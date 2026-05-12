@@ -16,6 +16,10 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 - Refined cover bleed and simplified textbook styling.
 
+### Fixed
+
+- Corrected optical alignment of the circular cover mark.
+
 ## 0.1.0 - 2026-05-12
 
 ### Added
