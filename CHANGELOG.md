@@ -4,6 +4,12 @@ All notable changes to Mardas MD2PDF are tracked here.
 
 Pre-1.0 headings identify development milestones. Dates mark their first contributing commits.
 
+## 0.3.0 - 2026-05-12
+
+### Added
+
+- Added a local Studio for configuring and previewing Markdown conversions.
+
 ## 0.2.0 - 2026-05-12
 
 ### Added
