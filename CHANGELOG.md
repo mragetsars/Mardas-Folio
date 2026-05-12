@@ -12,6 +12,10 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 - Added cover pages, page flow controls and watermarks.
 - Added dark and academic themes.
 
+### Changed
+
+- Refined cover bleed and simplified textbook styling.
+
 ## 0.1.0 - 2026-05-12
 
 ### Added
