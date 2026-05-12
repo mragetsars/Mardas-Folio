@@ -1,8 +1,14 @@
 # Changelog
 
-All notable changes to MD2PDF Pro are tracked here.
+All notable changes to Mardas MD2PDF are tracked here.
 
 Pre-1.0 headings identify development milestones. Dates mark their first contributing commits.
+
+## 0.2.0 - 2026-05-12
+
+### Added
+
+- Introduced the Mardas MD2PDF name and hierarchical tables of contents.
 
 ## 0.1.0 - 2026-05-12
 
