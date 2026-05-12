@@ -9,3 +9,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Added
 
 - Converted Markdown to structured HTML and printed it to PDF through Chromium with local styles and math support.
+
+### Changed
+
+- Removed block shadows and added a textbook theme.

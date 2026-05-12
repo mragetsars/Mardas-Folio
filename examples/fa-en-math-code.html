@@ -3,9 +3,95 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <base href="file:///mnt/data/md2pdf-pro/examples/">
+  <base href="file:///mnt/data/md2pdf-pro-v0.2/examples/">
   <title>نمونه حرفه‌ای تبدیل Markdown به PDF</title>
   <style></style>
+  <style>pre { line-height: 125%; }
+td.linenos .normal { color: #6e7681; background-color: #0d1117; padding-left: 5px; padding-right: 5px; }
+span.linenos { color: #6e7681; background-color: #0d1117; padding-left: 5px; padding-right: 5px; }
+td.linenos .special { color: #e6edf3; background-color: #6e7681; padding-left: 5px; padding-right: 5px; }
+span.linenos.special { color: #e6edf3; background-color: #6e7681; padding-left: 5px; padding-right: 5px; }
+.codehilite .hll { background-color: #6e7681 }
+.codehilite { background: #0d1117; color: #E6EDF3 }
+.codehilite .c { color: #8B949E; font-style: italic } /* Comment */
+.codehilite .err { color: #F85149 } /* Error */
+.codehilite .esc { color: #E6EDF3 } /* Escape */
+.codehilite .g { color: #E6EDF3 } /* Generic */
+.codehilite .k { color: #FF7B72 } /* Keyword */
+.codehilite .l { color: #A5D6FF } /* Literal */
+.codehilite .n { color: #E6EDF3 } /* Name */
+.codehilite .o { color: #FF7B72; font-weight: bold } /* Operator */
+.codehilite .x { color: #E6EDF3 } /* Other */
+.codehilite .p { color: #E6EDF3 } /* Punctuation */
+.codehilite .ch { color: #8B949E; font-style: italic } /* Comment.Hashbang */
+.codehilite .cm { color: #8B949E; font-style: italic } /* Comment.Multiline */
+.codehilite .cp { color: #8B949E; font-weight: bold; font-style: italic } /* Comment.Preproc */
+.codehilite .cpf { color: #8B949E; font-style: italic } /* Comment.PreprocFile */
+.codehilite .c1 { color: #8B949E; font-style: italic } /* Comment.Single */
+.codehilite .cs { color: #8B949E; font-weight: bold; font-style: italic } /* Comment.Special */
+.codehilite .gd { color: #FFA198; background-color: #490202 } /* Generic.Deleted */
+.codehilite .ge { color: #E6EDF3; font-style: italic } /* Generic.Emph */
+.codehilite .ges { color: #E6EDF3; font-weight: bold; font-style: italic } /* Generic.EmphStrong */
+.codehilite .gr { color: #FFA198 } /* Generic.Error */
+.codehilite .gh { color: #79C0FF; font-weight: bold } /* Generic.Heading */
+.codehilite .gi { color: #56D364; background-color: #0F5323 } /* Generic.Inserted */
+.codehilite .go { color: #8B949E } /* Generic.Output */
+.codehilite .gp { color: #8B949E } /* Generic.Prompt */
+.codehilite .gs { color: #E6EDF3; font-weight: bold } /* Generic.Strong */
+.codehilite .gu { color: #79C0FF } /* Generic.Subheading */
+.codehilite .gt { color: #FF7B72 } /* Generic.Traceback */
+.codehilite .g-Underline { color: #E6EDF3; text-decoration: underline } /* Generic.Underline */
+.codehilite .kc { color: #79C0FF } /* Keyword.Constant */
+.codehilite .kd { color: #FF7B72 } /* Keyword.Declaration */
+.codehilite .kn { color: #FF7B72 } /* Keyword.Namespace */
+.codehilite .kp { color: #79C0FF } /* Keyword.Pseudo */
+.codehilite .kr { color: #FF7B72 } /* Keyword.Reserved */
+.codehilite .kt { color: #FF7B72 } /* Keyword.Type */
+.codehilite .ld { color: #79C0FF } /* Literal.Date */
+.codehilite .m { color: #A5D6FF } /* Literal.Number */
+.codehilite .s { color: #A5D6FF } /* Literal.String */
+.codehilite .na { color: #E6EDF3 } /* Name.Attribute */
+.codehilite .nb { color: #E6EDF3 } /* Name.Builtin */
+.codehilite .nc { color: #F0883E; font-weight: bold } /* Name.Class */
+.codehilite .no { color: #79C0FF; font-weight: bold } /* Name.Constant */
+.codehilite .nd { color: #D2A8FF; font-weight: bold } /* Name.Decorator */
+.codehilite .ni { color: #FFA657 } /* Name.Entity */
+.codehilite .ne { color: #F0883E; font-weight: bold } /* Name.Exception */
+.codehilite .nf { color: #D2A8FF; font-weight: bold } /* Name.Function */
+.codehilite .nl { color: #79C0FF; font-weight: bold } /* Name.Label */
+.codehilite .nn { color: #FF7B72 } /* Name.Namespace */
+.codehilite .nx { color: #E6EDF3 } /* Name.Other */
+.codehilite .py { color: #79C0FF } /* Name.Property */
+.codehilite .nt { color: #7EE787 } /* Name.Tag */
+.codehilite .nv { color: #79C0FF } /* Name.Variable */
+.codehilite .ow { color: #FF7B72; font-weight: bold } /* Operator.Word */
+.codehilite .pm { color: #E6EDF3 } /* Punctuation.Marker */
+.codehilite .w { color: #6E7681 } /* Text.Whitespace */
+.codehilite .mb { color: #A5D6FF } /* Literal.Number.Bin */
+.codehilite .mf { color: #A5D6FF } /* Literal.Number.Float */
+.codehilite .mh { color: #A5D6FF } /* Literal.Number.Hex */
+.codehilite .mi { color: #A5D6FF } /* Literal.Number.Integer */
+.codehilite .mo { color: #A5D6FF } /* Literal.Number.Oct */
+.codehilite .sa { color: #79C0FF } /* Literal.String.Affix */
+.codehilite .sb { color: #A5D6FF } /* Literal.String.Backtick */
+.codehilite .sc { color: #A5D6FF } /* Literal.String.Char */
+.codehilite .dl { color: #79C0FF } /* Literal.String.Delimiter */
+.codehilite .sd { color: #A5D6FF } /* Literal.String.Doc */
+.codehilite .s2 { color: #A5D6FF } /* Literal.String.Double */
+.codehilite .se { color: #79C0FF } /* Literal.String.Escape */
+.codehilite .sh { color: #79C0FF } /* Literal.String.Heredoc */
+.codehilite .si { color: #A5D6FF } /* Literal.String.Interpol */
+.codehilite .sx { color: #A5D6FF } /* Literal.String.Other */
+.codehilite .sr { color: #79C0FF } /* Literal.String.Regex */
+.codehilite .s1 { color: #A5D6FF } /* Literal.String.Single */
+.codehilite .ss { color: #A5D6FF } /* Literal.String.Symbol */
+.codehilite .bp { color: #E6EDF3 } /* Name.Builtin.Pseudo */
+.codehilite .fm { color: #D2A8FF; font-weight: bold } /* Name.Function.Magic */
+.codehilite .vc { color: #79C0FF } /* Name.Variable.Class */
+.codehilite .vg { color: #79C0FF } /* Name.Variable.Global */
+.codehilite .vi { color: #79C0FF } /* Name.Variable.Instance */
+.codehilite .vm { color: #79C0FF } /* Name.Variable.Magic */
+.codehilite .il { color: #A5D6FF } /* Literal.Number.Integer.Long */</style>
   <style>/*
   MD2PDF Pro theme
   Goal: polished printable output for Persian/English mixed Markdown.
@@ -34,7 +120,7 @@
   --code-bg: #0f172a;
   --code-ink: #e2e8f0;
   --radius: 14px;
-  --shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+  --shadow: none;
   --text-size: 10.9pt;
 }
 
@@ -194,7 +280,7 @@ blockquote {
   background: var(--quote);
   color: #1e3a5f;
   page-break-inside: avoid;
-  box-shadow: 0 4px 18px rgba(37, 99, 235, 0.06);
+  box-shadow: none;
 }
 blockquote > :last-child { margin-bottom: 0; }
 .callout {
@@ -214,7 +300,7 @@ blockquote > :last-child { margin-bottom: 0; }
   border: 1px solid var(--line);
   border-radius: var(--radius);
   overflow: hidden;
-  box-shadow: var(--shadow);
+  box-shadow: none;
   page-break-inside: auto;
 }
 table {
@@ -249,7 +335,7 @@ img {
   display: block;
   margin: 1.1em auto;
   border-radius: 12px;
-  box-shadow: 0 9px 26px rgba(15, 23, 42, 0.12);
+  box-shadow: none;
 }
 figure { margin: 1.25em 0; page-break-inside: avoid; }
 figcaption {
@@ -279,7 +365,7 @@ figcaption {
   border-radius: var(--radius);
   background: var(--code-bg);
   color: var(--code-ink);
-  box-shadow: var(--shadow);
+  box-shadow: none;
   overflow: hidden;
   page-break-inside: avoid;
 }
@@ -402,92 +488,6 @@ kbd {
         --page-margin-x: 16mm;
       }
     </style>
-  <style>pre { line-height: 125%; }
-td.linenos .normal { color: #6e7681; background-color: #0d1117; padding-left: 5px; padding-right: 5px; }
-span.linenos { color: #6e7681; background-color: #0d1117; padding-left: 5px; padding-right: 5px; }
-td.linenos .special { color: #e6edf3; background-color: #6e7681; padding-left: 5px; padding-right: 5px; }
-span.linenos.special { color: #e6edf3; background-color: #6e7681; padding-left: 5px; padding-right: 5px; }
-.codehilite .hll { background-color: #6e7681 }
-.codehilite { background: #0d1117; color: #E6EDF3 }
-.codehilite .c { color: #8B949E; font-style: italic } /* Comment */
-.codehilite .err { color: #F85149 } /* Error */
-.codehilite .esc { color: #E6EDF3 } /* Escape */
-.codehilite .g { color: #E6EDF3 } /* Generic */
-.codehilite .k { color: #FF7B72 } /* Keyword */
-.codehilite .l { color: #A5D6FF } /* Literal */
-.codehilite .n { color: #E6EDF3 } /* Name */
-.codehilite .o { color: #FF7B72; font-weight: bold } /* Operator */
-.codehilite .x { color: #E6EDF3 } /* Other */
-.codehilite .p { color: #E6EDF3 } /* Punctuation */
-.codehilite .ch { color: #8B949E; font-style: italic } /* Comment.Hashbang */
-.codehilite .cm { color: #8B949E; font-style: italic } /* Comment.Multiline */
-.codehilite .cp { color: #8B949E; font-weight: bold; font-style: italic } /* Comment.Preproc */
-.codehilite .cpf { color: #8B949E; font-style: italic } /* Comment.PreprocFile */
-.codehilite .c1 { color: #8B949E; font-style: italic } /* Comment.Single */
-.codehilite .cs { color: #8B949E; font-weight: bold; font-style: italic } /* Comment.Special */
-.codehilite .gd { color: #FFA198; background-color: #490202 } /* Generic.Deleted */
-.codehilite .ge { color: #E6EDF3; font-style: italic } /* Generic.Emph */
-.codehilite .ges { color: #E6EDF3; font-weight: bold; font-style: italic } /* Generic.EmphStrong */
-.codehilite .gr { color: #FFA198 } /* Generic.Error */
-.codehilite .gh { color: #79C0FF; font-weight: bold } /* Generic.Heading */
-.codehilite .gi { color: #56D364; background-color: #0F5323 } /* Generic.Inserted */
-.codehilite .go { color: #8B949E } /* Generic.Output */
-.codehilite .gp { color: #8B949E } /* Generic.Prompt */
-.codehilite .gs { color: #E6EDF3; font-weight: bold } /* Generic.Strong */
-.codehilite .gu { color: #79C0FF } /* Generic.Subheading */
-.codehilite .gt { color: #FF7B72 } /* Generic.Traceback */
-.codehilite .g-Underline { color: #E6EDF3; text-decoration: underline } /* Generic.Underline */
-.codehilite .kc { color: #79C0FF } /* Keyword.Constant */
-.codehilite .kd { color: #FF7B72 } /* Keyword.Declaration */
-.codehilite .kn { color: #FF7B72 } /* Keyword.Namespace */
-.codehilite .kp { color: #79C0FF } /* Keyword.Pseudo */
-.codehilite .kr { color: #FF7B72 } /* Keyword.Reserved */
-.codehilite .kt { color: #FF7B72 } /* Keyword.Type */
-.codehilite .ld { color: #79C0FF } /* Literal.Date */
-.codehilite .m { color: #A5D6FF } /* Literal.Number */
-.codehilite .s { color: #A5D6FF } /* Literal.String */
-.codehilite .na { color: #E6EDF3 } /* Name.Attribute */
-.codehilite .nb { color: #E6EDF3 } /* Name.Builtin */
-.codehilite .nc { color: #F0883E; font-weight: bold } /* Name.Class */
-.codehilite .no { color: #79C0FF; font-weight: bold } /* Name.Constant */
-.codehilite .nd { color: #D2A8FF; font-weight: bold } /* Name.Decorator */
-.codehilite .ni { color: #FFA657 } /* Name.Entity */
-.codehilite .ne { color: #F0883E; font-weight: bold } /* Name.Exception */
-.codehilite .nf { color: #D2A8FF; font-weight: bold } /* Name.Function */
-.codehilite .nl { color: #79C0FF; font-weight: bold } /* Name.Label */
-.codehilite .nn { color: #FF7B72 } /* Name.Namespace */
-.codehilite .nx { color: #E6EDF3 } /* Name.Other */
-.codehilite .py { color: #79C0FF } /* Name.Property */
-.codehilite .nt { color: #7EE787 } /* Name.Tag */
-.codehilite .nv { color: #79C0FF } /* Name.Variable */
-.codehilite .ow { color: #FF7B72; font-weight: bold } /* Operator.Word */
-.codehilite .pm { color: #E6EDF3 } /* Punctuation.Marker */
-.codehilite .w { color: #6E7681 } /* Text.Whitespace */
-.codehilite .mb { color: #A5D6FF } /* Literal.Number.Bin */
-.codehilite .mf { color: #A5D6FF } /* Literal.Number.Float */
-.codehilite .mh { color: #A5D6FF } /* Literal.Number.Hex */
-.codehilite .mi { color: #A5D6FF } /* Literal.Number.Integer */
-.codehilite .mo { color: #A5D6FF } /* Literal.Number.Oct */
-.codehilite .sa { color: #79C0FF } /* Literal.String.Affix */
-.codehilite .sb { color: #A5D6FF } /* Literal.String.Backtick */
-.codehilite .sc { color: #A5D6FF } /* Literal.String.Char */
-.codehilite .dl { color: #79C0FF } /* Literal.String.Delimiter */
-.codehilite .sd { color: #A5D6FF } /* Literal.String.Doc */
-.codehilite .s2 { color: #A5D6FF } /* Literal.String.Double */
-.codehilite .se { color: #79C0FF } /* Literal.String.Escape */
-.codehilite .sh { color: #79C0FF } /* Literal.String.Heredoc */
-.codehilite .si { color: #A5D6FF } /* Literal.String.Interpol */
-.codehilite .sx { color: #A5D6FF } /* Literal.String.Other */
-.codehilite .sr { color: #79C0FF } /* Literal.String.Regex */
-.codehilite .s1 { color: #A5D6FF } /* Literal.String.Single */
-.codehilite .ss { color: #A5D6FF } /* Literal.String.Symbol */
-.codehilite .bp { color: #E6EDF3 } /* Name.Builtin.Pseudo */
-.codehilite .fm { color: #D2A8FF; font-weight: bold } /* Name.Function.Magic */
-.codehilite .vc { color: #79C0FF } /* Name.Variable.Class */
-.codehilite .vg { color: #79C0FF } /* Name.Variable.Global */
-.codehilite .vi { color: #79C0FF } /* Name.Variable.Instance */
-.codehilite .vm { color: #79C0FF } /* Name.Variable.Magic */
-.codehilite .il { color: #A5D6FF } /* Literal.Number.Integer.Long */</style>
   
       <script>
         window.MathJax = {
@@ -550,7 +550,7 @@ Object.defineProperty(e,"__esModule",{value:!0}),e.mhchemParser=void 0;var r=fun
       <nav class="md2pdf-toc" dir="auto"><h2>فهرست مطالب</h2><ol><li class="toc-level-1"><a href="#نمونه-markdown-فارسی-و-english-mixed">نمونه Markdown فارسی و English mixed</a></li><li class="toc-level-2"><a href="#فهرست-قابلیتها">فهرست قابلیت‌ها</a></li><li class="toc-level-2"><a href="#جدول-نمونه">جدول نمونه</a></li><li class="toc-level-2"><a href="#فرمول-ریاضی">فرمول ریاضی</a></li><li class="toc-level-2"><a href="#بلاک-کد-python">بلاک کد Python</a></li><li class="toc-level-2"><a href="#بلاک-کد-javascript">بلاک کد JavaScript</a></li><li class="toc-level-2"><a href="#نقلقول-و-لینک">نقل‌قول و لینک</a></li></ol></nav>
       <h1 class="mixed-script" dir="auto" id="نمونه-markdown-فارسی-و-english-mixed">نمونه Markdown فارسی و English mixed</h1>
 <p class="mixed-script" dir="auto">این یک پاراگراف فارسی است که در آن از عبارت‌های English مثل <code dir="ltr">Markdown</code>, <code dir="ltr">PDF</code>, <code dir="ltr">Playwright</code>, و <code dir="ltr">RTL/LTR</code> استفاده شده است. هدف این است که متن در PDF خوانا بماند و ترتیب کلمات فارسی و انگلیسی به‌هم نریزد.</p>
-<blockquote class="callout callout-note">
+<blockquote class="callout-note callout">
 <p class="mixed-script" dir="auto"><strong class="callout-title">نکته</strong> این قالب برای مستندات فنی، گزارش‌های آکادمیک، جزوه آموزشی، proposal، و documentation مناسب است.</p>
 </blockquote>
 <h2 dir="auto" id="فهرست-قابلیتها">فهرست قابلیت‌ها</h2>
