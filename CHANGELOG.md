@@ -10,6 +10,10 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 - Added a local Studio for configuring and previewing Markdown conversions.
 
+### Fixed
+
+- Refined the Studio interface and its metadata.
+
 ## 0.2.0 - 2026-05-12
 
 ### Added
