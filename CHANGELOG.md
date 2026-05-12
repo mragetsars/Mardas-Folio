@@ -13,3 +13,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Changed
 
 - Removed block shadows and added a textbook theme.
+
+### Fixed
+
+- Normalized indented code blocks and their captions.
