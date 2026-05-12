@@ -10,6 +10,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 - Introduced the Mardas MD2PDF name and hierarchical tables of contents.
 - Added cover pages, page flow controls and watermarks.
+- Added dark and academic themes.
 
 ## 0.1.0 - 2026-05-12
 
