@@ -13,6 +13,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Fixed
 
 - Refined the Studio interface and its metadata.
+- Corrected table of contents pagination and code fence handling.
 
 ## 0.2.0 - 2026-05-12
 
