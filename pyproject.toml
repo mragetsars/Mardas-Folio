@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [
-  { name = "mragetsars", email = "161657590+mragetsars@users.noreply.github.com" }
+  { name = "mragetsars" }
 ]
 keywords = ["markdown", "pdf", "rtl", "persian", "mathjax", "pygments", "playwright", "gui"]
 dependencies = [

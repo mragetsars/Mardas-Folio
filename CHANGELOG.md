@@ -9,6 +9,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Added
 
 - Added a local Studio for configuring and previewing Markdown conversions.
+- Extended front matter and updated the sample documents.
 
 ### Fixed
 
