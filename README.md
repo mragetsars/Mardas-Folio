@@ -100,7 +100,10 @@ Math formulas can be written inline:
 
 ```markdown
 Energy is $E = mc^2$.
+اثر $T$ و $\epsilon$ روی دقت
 ```
+
+Inline math is preserved even inside Persian/RTL paragraphs and headings, so symbols such as `$\epsilon$`, `$\Sigma$`, and `$T$` are handed to MathJax instead of being printed as raw backslash text.
 
 or as display math:
 
@@ -483,9 +486,9 @@ Mardas MD2PDF reads optional YAML front matter. It supports simple strings as we
 ```yaml
 ---
 title: "نمونه حرفه‌ای تبدیل Markdown به PDF"
-subtitle: "نمونه کامل قابلیت‌های متن، کد، فرمول و تصویر"
+subtitle: "نمونه کامل قابلیت‌های متن، جدول، فرمول، کد، تصویر و جلد"
 authors:
-  - name: "mragetsars"
+  - name: "Mardas"
     email: "161657590+mragetsars@users.noreply.github.com"
   - "Mardas MD2PDF Team"
 date: "1404-04-12"

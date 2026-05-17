@@ -16,6 +16,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 - Refined the Studio interface and its metadata.
 - Corrected table of contents pagination and code fence handling.
 - Embedded local Markdown images in the generated PDF.
+- Preserved inline math inside right-to-left text and table of contents entries.
 
 ## 0.2.0 - 2026-05-12
 
