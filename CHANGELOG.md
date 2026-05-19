@@ -18,6 +18,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 - Embedded local Markdown images in the generated PDF.
 - Preserved inline math inside right-to-left text and table of contents entries.
 - Hardened rendering options and Markdown input handling.
+- Improved footnote layout.
 
 ## 0.2.0 - 2026-05-12
 
