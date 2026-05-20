@@ -20,6 +20,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 - Hardened rendering options and Markdown input handling.
 - Improved footnote layout.
 - Adjusted math scaling and text direction.
+- Refined cover layout for different languages.
 
 ## 0.2.0 - 2026-05-12
 
