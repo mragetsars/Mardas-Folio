@@ -11,6 +11,10 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 - Added a local Studio for configuring and previewing Markdown conversions.
 - Extended front matter and updated the sample documents.
 
+### Changed
+
+- Separated the detailed guides from the README.
+
 ### Fixed
 
 - Refined the Studio interface and its metadata.
