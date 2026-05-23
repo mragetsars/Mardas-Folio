@@ -6,6 +6,10 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ## 0.4.0 - 2026-05-23
 
+### Added
+
+- Added progress feedback during PDF export.
+
 ### Changed
 
 - Rendered Mermaid flowcharts offline.
