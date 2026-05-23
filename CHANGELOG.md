@@ -15,6 +15,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 - Hardened display math and page break handling.
 - Removed the optional XML parser requirement.
+- Corrected manual page breaks and bidirectional footers.
 
 ## 0.3.0 - 2026-05-12
 
