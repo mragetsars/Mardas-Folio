@@ -11,6 +11,10 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 - Rendered Mermaid flowcharts offline.
 - Expanded support for GitHub-style Markdown.
 
+### Fixed
+
+- Hardened display math and page break handling.
+
 ## 0.3.0 - 2026-05-12
 
 ### Added
