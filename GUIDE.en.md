@@ -359,7 +359,7 @@ Callouts use GitHub-style markers and are translated according to the document l
 
 # GitHub-style Markdown Compatibility
 
-Version 0.4.0 expands the renderer toward a GitHub-like Markdown experience, adds export progress feedback, and improves print-safe Mermaid scaling while keeping PDF-specific behavior. The goal is not only to parse Markdown, but to make common README and project-documentation syntax render cleanly in a printable PDF.
+Version 0.4.0 tightens the local asset trust boundary, adds Studio payload limits, introduces CI, and documents the release workflow while keeping the GitHub-like Markdown rendering behavior introduced in the 1.5 series.
 
 ## Rendering profiles
 
