@@ -731,6 +731,8 @@ appearance:
 
 Discover choices with `--list-styles`, `--list-palettes`, and `--list-modes`.
 
+Dark mode is style-aware. `modern` uses a deep navy surface, `github` follows a GitHub-like dark surface, `textbook` keeps the nearly black screen/cover look, and `academic` uses a warm charcoal surface. Palettes still control accent colors in both light and dark modes, including cover decorations and callouts.
+
 # GUI Workflow
 
 Launch the GUI:

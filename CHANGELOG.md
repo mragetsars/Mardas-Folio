@@ -9,6 +9,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Added
 
 - Introduced a registry for publication appearance settings.
+- Added an appearance matrix audit helper for rendering every `style × palette × mode` combination after visual-system changes.
 - Added an appearance registry with built-in styles, palettes, mode validation, and list commands.
 - Added `docs/APPEARANCE.md` to document the new visual model and front-matter format.
 
@@ -18,6 +19,12 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 - Removed the parallel `--theme` and `--profile` CLI options so the public interface stays small and predictable.
 - Updated Studio to expose style, palette, and mode controls directly and to copy the new CLI syntax.
 - Refreshed README, English guide, Persian guide, helper scripts, CI smoke commands, and generated guide PDFs for the new appearance workflow.
+
+### Fixed
+
+- Tuned dark appearance surfaces per style so `modern`, `github`, `textbook`, and `academic` keep distinct dark backgrounds instead of sharing one generic navy surface.
+- Aligned dark cover pages with their content surfaces, including the nearly black `textbook` dark output.
+- Tinted light cover decorations with the selected palette so palette changes are visible on the cover as well as content pages.
 
 ## 0.5.0 - 2026-06-10
 
