@@ -16,6 +16,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 - Rendered Mermaid flowcharts offline.
 - Expanded support for GitHub-style Markdown.
+- Added `SECURITY.md` and documented trusted input boundaries in the README and guides.
 - Documented the local-image trust boundary and GUI asset limits.
 - Documented the CI and release workflow used to keep patch sets and releases consistent.
 
@@ -27,6 +28,9 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 - Kept large Mermaid diagrams within the printable area.
 - Restricted local image loading to the document boundary.
 - Bounded Studio render payloads.
+- Blocked unresolved local image sources with a transparent placeholder so Chromium cannot read parent-directory, absolute, missing, or oversized image paths through the document base URL.
+- Restricted safe raw-HTML `data:` image URLs to common raster formats and rejected obfuscated URL control characters.
+- Made Chromium sandbox mode configurable with `--chromium-sandbox auto|on|off`, keeping sandboxing on for normal users while preserving root/container compatibility.
 - Hardened local Markdown image embedding so document-local images still work, while absolute paths, `file:` URLs, parent-directory escapes, and current-working-directory fallbacks are no longer embedded silently.
 - Limited Mardas MD2PDF Studio render payloads, Markdown size, asset count, per-asset size, and total attached asset size.
 

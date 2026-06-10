@@ -359,7 +359,7 @@ Callouts use GitHub-style markers and are translated according to the document l
 
 # GitHub-style Markdown Compatibility
 
-Version 0.4.0 tightens the local asset trust boundary, adds Studio payload limits, introduces CI, and documents the release workflow while keeping the GitHub-like Markdown rendering behavior introduced in the 1.5 series.
+Version 0.4.0 extends the security boundary around local assets, safe HTML data URLs, and Chromium sandboxing while keeping the GitHub-like Markdown rendering behavior introduced in the 1.5 series.
 
 ## Rendering profiles
 
