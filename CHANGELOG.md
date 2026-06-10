@@ -9,11 +9,15 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Added
 
 - Added progress feedback during PDF export.
+- Added GitHub Actions CI for linting, pytest, and a Chromium render smoke test.
+- Added a release checklist for consistent version bumps, generated examples, tags, and release notes.
 
 ### Changed
 
 - Rendered Mermaid flowcharts offline.
 - Expanded support for GitHub-style Markdown.
+- Documented the local-image trust boundary and GUI asset limits.
+- Documented the CI and release workflow used to keep patch sets and releases consistent.
 
 ### Fixed
 
@@ -23,6 +27,8 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 - Kept large Mermaid diagrams within the printable area.
 - Restricted local image loading to the document boundary.
 - Bounded Studio render payloads.
+- Hardened local Markdown image embedding so document-local images still work, while absolute paths, `file:` URLs, parent-directory escapes, and current-working-directory fallbacks are no longer embedded silently.
+- Limited Mardas MD2PDF Studio render payloads, Markdown size, asset count, per-asset size, and total attached asset size.
 
 ## 0.3.0 - 2026-05-12
 
