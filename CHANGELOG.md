@@ -6,6 +6,15 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ## 0.5.0 - 2026-06-10
 
+### Added
+
+- Added PDF viewer outline bookmarks generated from Markdown headings.
+- Added an optional Chromium PDF smoke test that verifies rendered PDF metadata and outline entries.
+
+### Changed
+
+- Documented PDF outline navigation in the README and user guides.
+
 ### Fixed
 
 - Added PDF outline bookmarks for navigating headings.
