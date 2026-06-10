@@ -13,12 +13,19 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Documented the post-audit hardening fixes, remote asset boundary, deterministic guide builds, and Studio validation errors.
 - Documented the polished Studio workflow in the README and user guides.
 - Documented PDF outline navigation in the README and user guides.
 
 ### Fixed
 
 - Added PDF outline bookmarks for navigating headings.
+- Validated CLI and Studio page-size values so typos fail early instead of silently falling back to A4.
+- Added structured Studio validation for TOC depth, watermark opacity, direction, and boolean render options.
+- Blocked remote `http(s)` image assets by default, with an explicit `--allow-remote-assets` opt-in for trusted documents.
+- Replaced blocked or missing images with visible placeholders in the generated PDF.
+- Added print-fit handling for wide tables and improved theme-aware watermark layering.
+- Honored `SOURCE_DATE_EPOCH` for deterministic PDF metadata and example guide builds.
 - Improved Studio render error responses with stable JSON error codes and clearer client-side messages.
 - Added a warning when the Studio server binds to a non-local host.
 - Persisted Studio workspace settings and local drafts in browser local storage, with a reset control and keyboard shortcuts for common actions.
