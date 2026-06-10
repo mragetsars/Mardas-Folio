@@ -4,6 +4,12 @@ All notable changes to Mardas MD2PDF are tracked here.
 
 Pre-1.0 headings identify development milestones. Dates mark their first contributing commits.
 
+## 0.5.0 - 2026-06-10
+
+### Fixed
+
+- Added PDF outline bookmarks for navigating headings.
+
 ## 0.4.0 - 2026-05-23
 
 ### Added
