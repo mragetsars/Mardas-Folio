@@ -9,6 +9,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Added
 
 - Introduced a registry for publication appearance settings.
+- Added regression checks for palette-pure academic output, non-badge cover labels, and numbered code alignment CSS.
 - Added an appearance matrix audit helper for rendering every `style × palette × mode` combination after visual-system changes.
 - Added an appearance registry with built-in styles, palettes, mode validation, and list commands.
 - Added `docs/APPEARANCE.md` to document the new visual model and front-matter format.
@@ -22,6 +23,9 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Fixed
 
+- Removed badge-like cover label backgrounds so `cover_label` text no longer looks like an accidental highlight in Persian or English covers.
+- Kept academic appearance accents palette-driven instead of forcing the older warm brown/orange palette across all palette choices.
+- Aligned numbered code line gutters with code rows and switched highlighted code rows to the active palette accent surface.
 - Tuned dark appearance surfaces per style so `modern`, `github`, `textbook`, and `academic` keep distinct dark backgrounds instead of sharing one generic navy surface.
 - Aligned dark cover pages with their content surfaces, including the nearly black `textbook` dark output.
 - Tinted light cover decorations with the selected palette so palette changes are visible on the cover as well as content pages.
