@@ -13,11 +13,15 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Documented the polished Studio workflow in the README and user guides.
 - Documented PDF outline navigation in the README and user guides.
 
 ### Fixed
 
 - Added PDF outline bookmarks for navigating headings.
+- Improved Studio render error responses with stable JSON error codes and clearer client-side messages.
+- Added a warning when the Studio server binds to a non-local host.
+- Persisted Studio workspace settings and local drafts in browser local storage, with a reset control and keyboard shortcuts for common actions.
 
 ## 0.4.0 - 2026-05-23
 

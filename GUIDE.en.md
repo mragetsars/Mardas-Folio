@@ -359,7 +359,7 @@ Callouts use GitHub-style markers and are translated according to the document l
 
 # GitHub-style Markdown Compatibility
 
-Version 0.5.0 improves PDF navigation by writing viewer outline bookmarks from Markdown headings and adds an optional smoke test that verifies rendered PDF metadata and outline entries.
+Version 0.5.0 improves the Studio workflow with clearer render errors, a non-local bind warning, local workspace persistence, and keyboard shortcuts for saving Markdown and exporting PDFs.
 
 ## Rendering profiles
 
