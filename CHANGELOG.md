@@ -22,6 +22,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 - Corrected manual page breaks and bidirectional footers.
 - Kept large Mermaid diagrams within the printable area.
 - Restricted local image loading to the document boundary.
+- Bounded Studio render payloads.
 
 ## 0.3.0 - 2026-05-12
 
