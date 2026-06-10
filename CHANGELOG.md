@@ -9,6 +9,15 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Added
 
 - Introduced a registry for publication appearance settings.
+- Added an appearance registry with built-in styles, palettes, mode validation, and list commands.
+- Added `docs/APPEARANCE.md` to document the new visual model and front-matter format.
+
+### Changed
+
+- Replaced the older visual controls with one appearance model built from `--style`, `--palette`, and `--mode`.
+- Removed the parallel `--theme` and `--profile` CLI options so the public interface stays small and predictable.
+- Updated Studio to expose style, palette, and mode controls directly and to copy the new CLI syntax.
+- Refreshed README, English guide, Persian guide, helper scripts, CI smoke commands, and generated guide PDFs for the new appearance workflow.
 
 ## 0.5.0 - 2026-06-10
 
