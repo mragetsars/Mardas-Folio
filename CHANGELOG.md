@@ -9,6 +9,9 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Added
 
 - Added progress feedback during PDF export.
+- Added reusable maintenance scripts for local checks, guide PDF generation, and Python distribution builds.
+- Added a release artifact workflow for tagged builds that uploads Python distributions and regenerated guide PDFs.
+- Added release metadata tests to keep version strings, guide metadata, changelog entries, and maintenance scripts in sync.
 - Added GitHub Actions CI for linting, pytest, and a Chromium render smoke test.
 - Added a release checklist for consistent version bumps, generated examples, tags, and release notes.
 
@@ -16,6 +19,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 - Rendered Mermaid flowcharts offline.
 - Expanded support for GitHub-style Markdown.
+- Documented the maintenance workflow and updated the release checklist to use the shared scripts.
 - Added `SECURITY.md` and documented trusted input boundaries in the README and guides.
 - Documented the local-image trust boundary and GUI asset limits.
 - Documented the CI and release workflow used to keep patch sets and releases consistent.
