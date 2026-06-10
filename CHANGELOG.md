@@ -21,6 +21,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 - Removed the optional XML parser requirement.
 - Corrected manual page breaks and bidirectional footers.
 - Kept large Mermaid diagrams within the printable area.
+- Restricted local image loading to the document boundary.
 
 ## 0.3.0 - 2026-05-12
 
