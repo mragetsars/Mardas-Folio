@@ -10,7 +10,7 @@ summary: |
   This document also acts as a live rendering sample for cover pages, tables of contents, mixed RTL/LTR text, formulas, code, Mermaid flowcharts, images, tables, footnotes, page breaks, and safe HTML.
 institution: "Mardas Lab"
 course: "Markdown Publishing"
-version: "0.5.0"
+version: "0.6.0"
 status: "Development"
 keywords:
   - Markdown
@@ -193,7 +193,7 @@ department: "Department name"
 course: "Course or project title"
 supervisor: "Supervisor name"
 date: "2026-05-20"
-version: "0.5.0"
+version: "0.6.0"
 status: "Draft"
 keywords: [Markdown, PDF, RTL, MathJax]
 cover_label: "Technical Report"
@@ -359,7 +359,7 @@ Callouts use GitHub-style markers and are translated according to the document l
 
 # GitHub-style Markdown Compatibility
 
-Version 0.5.0 tightens the audit findings from the post-1.5.6 review: CLI and Studio page-size options are validated, Studio numeric options return client-facing errors, remote images are blocked by default, blocked images render visible placeholders, wide tables are fit for print, guide PDFs use deterministic metadata dates, and watermark layering is more theme-aware.
+Version 0.6.0 tightens the audit findings from the post-1.5.6 review: CLI and Studio page-size options are validated, Studio numeric options return client-facing errors, remote images are blocked by default, blocked images render visible placeholders, wide tables are fit for print, guide PDFs use deterministic metadata dates, and watermark layering is more theme-aware.
 
 ## Rendering profiles
 

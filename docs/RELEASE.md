@@ -36,7 +36,7 @@ Keep commit subjects short and conventional. Existing history uses subjects such
 feat: add PDF export progress feedback
 fix: harden display math and pagebreak directives
 docs: refresh guide PDF examples
-chore(release): prepare 0.5.0
+chore(release): prepare 0.6.0
 ```
 
 Prefer one concern per commit so generated patches stay reviewable.
