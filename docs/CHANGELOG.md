@@ -6,9 +6,17 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ## 0.7.0 - 2026-06-12
 
+### Added
+
+- Added `docs/STUDIO.md` to document the refined visual workflow and local-export behavior.
+
 ### Changed
 
 - Reorganized the package and documentation around separate source and guide directories.
+- Redesigned appearance controls in Studio.
+- Redesigned the Studio sidebar into clear Document, Appearance, Branding, Layout, and Advanced sections.
+- Replaced raw style, palette, mode, and branding dropdowns with visual choice cards while keeping the same backend render options.
+- Improved Studio CLI-copy output so branding options are included when selected.
 
 ## 0.6.0 - 2026-06-10
 
