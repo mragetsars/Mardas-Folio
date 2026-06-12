@@ -10,7 +10,7 @@ summary: |
   همین سند به عنوان نمونه زنده رندر نیز استفاده می‌شود و جلد، فهرست مطالب، متن ترکیبی فارسی/English، فرمول، کد، نمودار Mermaid، تصویر، جدول، پانویس، شکست صفحه و HTML امن را نمایش می‌دهد.
 institution: "Mardas Lab"
 course: "انتشار حرفه‌ای Markdown"
-version: "0.6.0"
+version: "0.7.0"
 status: "Development"
 keywords:
   - Markdown
@@ -199,7 +199,7 @@ department: "نام دانشکده یا دپارتمان"
 course: "نام درس یا پروژه"
 supervisor: "نام استاد یا راهنما"
 date: "۱۴۰۵-۰۲-۳۰"
-version: "0.6.0"
+version: "0.7.0"
 status: "Draft"
 keywords: [Markdown, PDF, RTL, MathJax]
 cover_label: "گزارش فنی"
@@ -207,7 +207,7 @@ branding:
   mode: full
 brand:
   name: "آزمایشگاه پژوهشی Acme"
-  logo: "src/assets/Mardas.png"
+  logo: "src/mardas_md2pdf/assets/Mardas.png"
   footer: "گزارش فنی داخلی"
 lang: fa
 dir: rtl
@@ -562,7 +562,7 @@ Mardas MD2PDF یک ابزار انتشار محلی است. فایل Markdown، 
 | `on` | همیشه sandbox کرومیوم را درخواست می‌کند. |
 | `off` | گزینه `--no-sandbox` را به Chromium می‌دهد؛ فقط در containerهای قابل اعتماد یا CI جداشده استفاده شود. |
 
-برای سندهای نامطمئن، خروجی را داخل container یا محیط disposable بسازید و `--unsafe-html` را خاموش نگه دارید. جزئیات کامل در `SECURITY.md` آمده است.
+برای سندهای نامطمئن، خروجی را داخل container یا محیط disposable بسازید و `--unsafe-html` را خاموش نگه دارید. جزئیات کامل در `../SECURITY.md` آمده است.
 
 ## ناوبری PDF و metadata
 
@@ -621,7 +621,7 @@ mrs-md2pdf input.md -o output.pdf --watermark "DRAFT"
 
 ```bash
 mrs-md2pdf input.md -o output.pdf \
-  --watermark-image ./src/assets/Mardas.png \
+  --watermark-image ./src/mardas_md2pdf/assets/Mardas.png \
   --watermark-opacity 0.05 \
   --watermark-width 95mm
 ```

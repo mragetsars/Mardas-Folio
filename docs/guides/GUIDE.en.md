@@ -10,7 +10,7 @@ summary: |
   This document also acts as a live rendering sample for cover pages, tables of contents, mixed RTL/LTR text, formulas, code, Mermaid flowcharts, images, tables, footnotes, page breaks, and safe HTML.
 institution: "Mardas Lab"
 course: "Markdown Publishing"
-version: "0.6.0"
+version: "0.7.0"
 status: "Development"
 keywords:
   - Markdown
@@ -201,7 +201,7 @@ department: "Department name"
 course: "Course or project title"
 supervisor: "Supervisor name"
 date: "2026-05-20"
-version: "0.6.0"
+version: "0.7.0"
 status: "Draft"
 keywords: [Markdown, PDF, RTL, MathJax]
 cover_label: "Technical Report"
@@ -209,7 +209,7 @@ branding:
   mode: full
 brand:
   name: "Acme Research Lab"
-  logo: "src/assets/Mardas.png"
+  logo: "src/mardas_md2pdf/assets/Mardas.png"
   footer: "Internal Technical Report"
 lang: en
 dir: ltr
@@ -382,7 +382,7 @@ Callouts use GitHub-style markers and are translated according to the document l
 
 # GitHub-style Markdown Compatibility
 
-Version 0.6.0 replaces the older parallel visual controls with one appearance model: `style` controls shape and layout, `palette` controls accent colors, and `mode` controls light or dark output. Use the GitHub style when the source document is similar to a README, project guide, API note, or engineering document:
+Version 0.7.0 replaces the older parallel visual controls with one appearance model: `style` controls shape and layout, `palette` controls accent colors, and `mode` controls light or dark output. Use the GitHub style when the source document is similar to a README, project guide, API note, or engineering document:
 
 ```bash
 mrs-md2pdf README.md -o README.pdf --style github --palette blue --mode light --toc
@@ -641,7 +641,7 @@ Chromium sandboxing is controlled by `--chromium-sandbox`:
 | `on` | Always request Chromium sandboxing. |
 | `off` | Pass `--no-sandbox`; use only in trusted containers or isolated CI jobs. |
 
-For untrusted documents, render in a container or disposable environment and keep `--unsafe-html` off. See `SECURITY.md` for the full policy.
+For untrusted documents, render in a container or disposable environment and keep `--unsafe-html` off. See `../SECURITY.md` for the full policy.
 
 ## PDF navigation and metadata
 
@@ -702,7 +702,7 @@ Image watermark:
 
 ```bash
 mrs-md2pdf input.md -o output.pdf \
-  --watermark-image ./src/assets/Mardas.png \
+  --watermark-image ./src/mardas_md2pdf/assets/Mardas.png \
   --watermark-opacity 0.05 \
   --watermark-width 95mm
 ```

@@ -28,7 +28,7 @@ summary: |
   appearance combination can be checked visually.
 institution: "Mardas Lab"
 course: "Appearance QA"
-version: "0.6.0"
+version: "0.7.0"
 status: "Audit"
 keywords:
   - appearance

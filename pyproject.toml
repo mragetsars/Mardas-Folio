@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mardas-md2pdf"
-version = "0.6.0"
+version = "0.7.0"
 description = "Persian/English Markdown to PDF converter with RTL/LTR typography, diagrams, MathJax, appearance presets, GUI workflow, and PDF-ready documentation features."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -35,7 +35,7 @@ mrs-md2pdf-gui = "mardas_md2pdf.gui:main"
 
 [tool.setuptools]
 packages = ["mardas_md2pdf", "mardas_md2pdf.assets", "mardas_md2pdf.assets.mathjax"]
-package-dir = {"mardas_md2pdf" = "src"}
+package-dir = {"" = "src"}
 include-package-data = true
 
 [tool.setuptools.package-data]

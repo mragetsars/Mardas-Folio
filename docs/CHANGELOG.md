@@ -4,6 +4,12 @@ All notable changes to Mardas MD2PDF are tracked here.
 
 Pre-1.0 headings identify development milestones. Dates mark their first contributing commits.
 
+## 0.7.0 - 2026-06-12
+
+### Changed
+
+- Reorganized the package and documentation around separate source and guide directories.
+
 ## 0.6.0 - 2026-06-10
 
 ### Added
