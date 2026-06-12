@@ -22,6 +22,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 - Replaced static Studio view-mode buttons with draggable/resizable panes and an auto-collapsing settings sidebar.
 - Retuned the Studio interface to pure light/dark surfaces with thin custom scrollbars and higher-contrast export-button interaction states.
 - Replaced emoji-based Studio controls with inline SVG icons, restored the project logo in the header, and refined micro-interactions for cards, accordions, toolbar buttons, and status counters.
+- Tightened Studio sidebar scrolling, compacted palette selection into color swatches, improved logo fitting, and raised dark-mode helper-text contrast.
 
 ## 0.6.0 - 2026-06-10
 
