@@ -47,6 +47,7 @@ The README is intentionally short and is meant to introduce the project. Complet
 - [Release checklist](./docs/RELEASE.md)
 - [Maintenance workflow](./docs/MAINTENANCE.md)
 - [Appearance system](./docs/APPEARANCE.md)
+- [Cover branding](./docs/BRANDING.md)
 - [Security policy](./SECURITY.md)
 
 Generated PDF versions of the guides are available in the [`examples/`](./examples/) directory.
@@ -66,6 +67,12 @@ Render a PDF:
 
 ```bash
 mrs-md2pdf input.md -o output.pdf --toc --style github --palette blue --mode light
+```
+
+Cover branding is off by default so exported PDFs belong to the document owner. Enable explicit branding only when desired:
+
+```bash
+mrs-md2pdf input.md -o output.pdf --branding full --brand-name "Acme Research Lab"
 ```
 
 Explore appearance choices:

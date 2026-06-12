@@ -16,6 +16,10 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Made cover branding explicit with `branding.mode: off`, `subtle`, or `full`.
+- Changed the default cover behavior to unbranded output, so ordinary user PDFs no longer show a large Mardas MD2PDF brand block.
+- Added custom organization branding through `brand.name`, `brand.logo`, `brand.footer`, and matching CLI/Studio options.
+- Added `docs/BRANDING.md` and refreshed the English/Persian guides for the new cover branding workflow.
 - Replaced the older visual controls with one appearance model built from `--style`, `--palette`, and `--mode`.
 - Removed the parallel `--theme` and `--profile` CLI options so the public interface stays small and predictable.
 - Updated Studio to expose style, palette, and mode controls directly and to copy the new CLI syntax.
