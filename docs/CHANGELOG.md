@@ -6,6 +6,12 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ## 0.8.0 - 2026-06-13
 
+### Added
+
+- Improved Markdown feature fidelity for advanced fenced-code metadata, including titles, line numbers, line highlights, aliases, and custom starting line numbers.
+- Expanded GitHub/Obsidian-style callout support with additional aliases such as `INFO`, `SUCCESS`, `QUESTION`, `DANGER`, `BUG`, `EXAMPLE`, `QUOTE`, and `ABSTRACT`.
+- Added `docs/MARKDOWN-FIDELITY.md` as the dedicated feature reference for supported Markdown syntax and renderer expectations.
+
 ### Changed
 
 - Expanded support for code fences, callouts and diagram rendering.

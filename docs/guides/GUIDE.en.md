@@ -31,6 +31,9 @@ branding:
 
 # Introduction
 
+> [!NOTE]
+> Version 0.8.0 improves renderer fidelity for advanced code-fence metadata, Mermaid flowcharts, and extended callouts. See `docs/MARKDOWN-FIDELITY.md` for the dedicated feature reference.
+
 Mardas MD2PDF is a Markdown-to-PDF publishing tool designed for documents that mix Persian and English content. It keeps the writing workflow simple while giving the final PDF a professional printed layout.
 
 The project is useful for reports, university documents, technical guides, educational notes, research drafts, project documentation, and any Markdown file that needs a clean PDF output.
