@@ -28,6 +28,8 @@ The Markdown layer handles front matter, heading collection, table of contents a
 
 ### PDF Rendering
 
+PDF navigation is kept consistent across both navigation layers: the visible table of contents and the PDF viewer outline/bookmarks both jump to the same real heading destinations after metadata writing and cover/content merging.
+
 The renderer builds the final printable HTML, validates page size and margin options, applies the selected style, palette, and mode, renders MathJax when enabled, separates the cover from numbered content pages, applies mode-aware watermark overlays, writes PDF metadata and bookmarks, and exports the result through Chromium.
 
 ### Interfaces

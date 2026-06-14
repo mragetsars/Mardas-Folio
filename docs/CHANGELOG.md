@@ -15,10 +15,13 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Changed
 
 - Expanded support for code fences, callouts and diagram rendering.
+- Added regression coverage that verifies copied visible TOC link annotations are converted from named destinations to explicit PDF destination arrays.
 - Added `docs/PDF-NAVIGATION.md` and refreshed guide metadata for the PDF navigation fix.
 
 ### Fixed
 
+- Rewrote visible PDF table-of-contents link annotations to explicit heading destinations so printed TOC entries keep working after pypdf metadata writes and cover/content merges.
+- Kept PDF viewer outline/bookmarks and visible TOC links bound to the same real heading coordinates instead of relying on viewer-specific named-destination resolution.
 - Preserved Chromium named destinations when pypdf writes metadata or merges cover/content PDFs, restoring clickable table-of-contents links in final PDFs.
 - Rebuilt PDF viewer outlines from the same heading IDs used by visible TOC links, so bookmarks jump to real content headings instead of matching TOC rows.
 - Added regression coverage for duplicate headings, Persian heading anchors, named destinations, and generated PDF outlines.
