@@ -15,11 +15,15 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Changed
 
 - Expanded support for code fences, callouts and diagram rendering.
+- Added `docs/PDF-TYPOGRAPHY.md` to document print-flow rules, long-code behavior, long-table behavior, and the visual audit checklist for generated PDFs.
+- Added regression coverage for long code/table print-flow classes and the injected print typography CSS.
 - Added regression coverage that verifies copied visible TOC link annotations are converted from named destinations to explicit PDF destination arrays.
 - Added `docs/PDF-NAVIGATION.md` and refreshed guide metadata for the PDF navigation fix.
 
 ### Fixed
 
+- Improved PDF print-flow rules so headings stay with following content, paragraphs use orphan/widow protection, and figures, callouts, math displays, Mermaid diagrams, and image placeholders avoid awkward page splits.
+- Marked long code blocks and long/wide tables with print-flow hints so compact blocks stay together while large technical blocks can split cleanly instead of leaving large blank pages.
 - Rewrote visible PDF table-of-contents link annotations to explicit heading destinations so printed TOC entries keep working after pypdf metadata writes and cover/content merges.
 - Kept PDF viewer outline/bookmarks and visible TOC links bound to the same real heading coordinates instead of relying on viewer-specific named-destination resolution.
 - Preserved Chromium named destinations when pypdf writes metadata or merges cover/content PDFs, restoring clickable table-of-contents links in final PDFs.

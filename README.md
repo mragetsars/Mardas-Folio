@@ -28,6 +28,8 @@ The Markdown layer handles front matter, heading collection, table of contents a
 
 ### PDF Rendering
 
+Print-flow rules now keep headings with their first block, protect ordinary paragraphs from orphan/widow lines, and let long code blocks or large tables split only when avoiding the split would waste page space.
+
 PDF navigation is kept consistent across both navigation layers: the visible table of contents and the PDF viewer outline/bookmarks both jump to the same real heading destinations after metadata writing and cover/content merging.
 
 The renderer builds the final printable HTML, validates page size and margin options, applies the selected style, palette, and mode, renders MathJax when enabled, separates the cover from numbered content pages, applies mode-aware watermark overlays, writes PDF metadata and bookmarks, and exports the result through Chromium.
@@ -53,6 +55,7 @@ The README is intentionally short and is meant to introduce the project. Complet
 - [Studio workflow](./docs/STUDIO.md)
 - [Markdown fidelity](./docs/MARKDOWN-FIDELITY.md)
 - [PDF navigation](./docs/PDF-NAVIGATION.md)
+- [PDF typography and print flow](./docs/PDF-TYPOGRAPHY.md)
 - [Security policy](./docs/SECURITY.md)
 
 Generated PDF versions of the guides are available in the [`examples/`](./examples/) directory.
