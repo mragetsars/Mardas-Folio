@@ -24,6 +24,8 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Fixed
 
+- Polished Chromium PDF running footers with bidi-safe document titles, compact running metadata, localized page labels, and style-aware footer rules.
+- Added PDF page labels so viewer page numbering restarts cleanly after a cover page while preserving cover pages as separate front matter.
 - Promoted common image and table caption patterns into semantic print blocks so captions stay attached to their figure or table in generated PDFs.
 - Added consistent caption classes for figures, tables, code listings, and Mermaid diagrams, with print CSS that prevents captions from orphaning away from their associated content.
 - Improved PDF print-flow rules so headings stay with following content, paragraphs use orphan/widow protection, and figures, callouts, math displays, Mermaid diagrams, and image placeholders avoid awkward page splits.
