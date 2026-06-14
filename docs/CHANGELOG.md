@@ -15,6 +15,13 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Changed
 
 - Expanded support for code fences, callouts and diagram rendering.
+- Added `docs/PDF-NAVIGATION.md` and refreshed guide metadata for the PDF navigation fix.
+
+### Fixed
+
+- Preserved Chromium named destinations when pypdf writes metadata or merges cover/content PDFs, restoring clickable table-of-contents links in final PDFs.
+- Rebuilt PDF viewer outlines from the same heading IDs used by visible TOC links, so bookmarks jump to real content headings instead of matching TOC rows.
+- Added regression coverage for duplicate headings, Persian heading anchors, named destinations, and generated PDF outlines.
 
 ## 0.7.0 - 2026-06-12
 

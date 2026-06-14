@@ -50,6 +50,7 @@ The README is intentionally short and is meant to introduce the project. Complet
 - [Cover branding](./docs/BRANDING.md)
 - [Studio workflow](./docs/STUDIO.md)
 - [Markdown fidelity](./docs/MARKDOWN-FIDELITY.md)
+- [PDF navigation](./docs/PDF-NAVIGATION.md)
 - [Security policy](./docs/SECURITY.md)
 
 Generated PDF versions of the guides are available in the [`examples/`](./examples/) directory.
