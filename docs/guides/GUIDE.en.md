@@ -606,11 +606,13 @@ When the caption starts with `Figure`, `Fig.`, `شکل`, or `تصویر`, the re
 
 Images are resolved relative to the Markdown file. Local images are embedded into the generated HTML/PDF when they are small enough to embed safely.
 
-![Project preview image](README.png)
+![Architecture diagram](images/architecture.svg)
+
+*Figure 1. Architecture overview.*
 
 Safe raw HTML images can also be used when explicit sizing is needed:
 
-<img src="README.png" width="70%" alt="Project preview image with explicit width">
+<img src="images/logo.svg" width="240" alt="Project logo with explicit width">
 
 ## Image rules
 

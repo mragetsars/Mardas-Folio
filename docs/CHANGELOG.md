@@ -35,6 +35,8 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 - Preserved Chromium named destinations when pypdf writes metadata or merges cover/content PDFs, restoring clickable table-of-contents links in final PDFs.
 - Rebuilt PDF viewer outlines from the same heading IDs used by visible TOC links, so bookmarks jump to real content headings instead of matching TOC rows.
 - Added regression coverage for duplicate headings, Persian heading anchors, named destinations, and generated PDF outlines.
+- Replaced blocked guide image placeholders with document-local SVG assets so the official English and Persian PDF examples demonstrate the successful local-image path.
+- Cleaned guide media examples so semantic figure captions and safe HTML images are visible in generated guide PDFs without relying on parent-directory or root-level assets.
 
 ## 0.7.0 - 2026-06-12
 
