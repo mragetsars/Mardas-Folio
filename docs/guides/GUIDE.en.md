@@ -51,6 +51,8 @@ The renderer does not draw paragraphs manually on a PDF canvas. Instead, it conv
 
 The guide intentionally contains compact test cases for the renderer. When you review the generated PDF, check that these samples appear correctly:
 
+Captioned images, tables, code listings, and Mermaid diagrams are now normalized as semantic print blocks so captions remain attached to their associated content in the generated PDF.
+
 | Sample area | What to verify in the PDF |
 | :--- | :--- |
 | Cover and metadata | Title, subtitle, authors, summary, version, status, keywords, and language-specific labels. |

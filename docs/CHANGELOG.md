@@ -15,6 +15,8 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Changed
 
 - Expanded support for code fences, callouts and diagram rendering.
+- Expanded `docs/PDF-TYPOGRAPHY.md` with caption and semantic print-block guidance for English and Persian documents.
+- Added regression coverage for image captions, table captions, code listing captions, Mermaid diagram captions, and caption-specific print CSS.
 - Added `docs/PDF-TYPOGRAPHY.md` to document print-flow rules, long-code behavior, long-table behavior, and the visual audit checklist for generated PDFs.
 - Added regression coverage for long code/table print-flow classes and the injected print typography CSS.
 - Added regression coverage that verifies copied visible TOC link annotations are converted from named destinations to explicit PDF destination arrays.
@@ -22,6 +24,8 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Fixed
 
+- Promoted common image and table caption patterns into semantic print blocks so captions stay attached to their figure or table in generated PDFs.
+- Added consistent caption classes for figures, tables, code listings, and Mermaid diagrams, with print CSS that prevents captions from orphaning away from their associated content.
 - Improved PDF print-flow rules so headings stay with following content, paragraphs use orphan/widow protection, and figures, callouts, math displays, Mermaid diagrams, and image placeholders avoid awkward page splits.
 - Marked long code blocks and long/wide tables with print-flow hints so compact blocks stay together while large technical blocks can split cleanly instead of leaving large blank pages.
 - Rewrote visible PDF table-of-contents link annotations to explicit heading destinations so printed TOC entries keep working after pypdf metadata writes and cover/content merges.
