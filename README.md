@@ -135,7 +135,7 @@ examples/
 └── GUIDE.fa.pdf
 ```
 
-These files are intended to show the real PDF output produced by the current documentation.
+These files are intended to show the real PDF output produced by the current documentation. They are also used as release-facing print samples during typography and media audits.
 
 
 ## Security Model
