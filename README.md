@@ -161,6 +161,8 @@ Clean local build and patch artifacts when the working tree starts to feel noisy
 
 The official guide PDFs also exercise document-local image embedding with semantic figure captions and safe HTML image sizing.
 
+The release process also audits the generated English and Persian guide PDFs visually, including Mermaid labels, local media samples, TOC navigation, footnotes, running footers, and RTL/LTR code isolation.
+
 The test suite covers Markdown transformation, GitHub-style features, direction handling, table of contents and outline generation, enhanced code highlighting, code-fence metadata, Mermaid SVG rendering, MathJax preservation, extended callouts, safe HTML, footnotes, local and remote image boundaries, renderer options, GUI availability, Studio option validation, page-size handling, wide-table print fitting, workspace persistence, deterministic example metadata, appearance validation, and fallback warnings. For visual changes to styles, palettes, or light/dark mode, run `python scripts/audit_appearance_matrix.py --output-dir build/appearance-audit --render-png` and inspect the generated matrix.
 
 ## Contributors

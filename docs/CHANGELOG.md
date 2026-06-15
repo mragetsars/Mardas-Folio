@@ -24,6 +24,9 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Fixed
 
+- Completed the Phase 11 visual audit pass for Mermaid label extraction, guide media consistency, and RTL/LTR code isolation.
+- Replaced stroked Mermaid edge-label halos with background label chips so PDF text extraction no longer duplicates edge-label glyphs.
+- Ensured the public guide Markdown points to document-local SVG assets instead of blocked `README.png` placeholders.
 - Polished the official guide PDF media audit by synchronizing the documented image snippets with the SVG assets rendered in the live samples.
 - Fixed the architecture SVG heading so its leading text is not clipped in generated guide PDFs.
 - Collapsed duplicated visible-TOC navigation notes in the English and Persian guides.
