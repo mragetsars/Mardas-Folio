@@ -183,3 +183,18 @@ def test_ci_uploads_visual_qa_artifacts():
     assert "scripts/audit_studio_visual.py" in workflow
     assert "actions/upload-artifact@v4" in workflow
     assert "build/visual-qa/" in workflow
+
+
+def test_studio_reference_documents_professional_workflow_features():
+    docs = (ROOT / "docs/STUDIO.md").read_text(encoding="utf-8")
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+
+    assert ".mardas.json" in docs
+    assert "Project files" in docs
+    assert "Save Project" in docs
+    assert "Open Project" in docs
+    assert "command palette" in docs
+    assert "Ctrl/Cmd+K" in docs
+    assert "Accurate" in docs
+    assert "Export debug HTML" in docs
+    assert "drag-and-drop asset" in readme or "drag-and-drop asset management" in readme

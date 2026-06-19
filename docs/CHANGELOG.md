@@ -10,6 +10,15 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 - Added project workspace files to Studio.
 - Added accurate previews and HTML export to Studio.
+- Added Studio project files (`.mardas.json`) that preserve Markdown, export options, and attached asset data for repeatable local workspaces.
+- Added a browser-side asset manager with append-only attachment handling, duplicate/limit checks, drag-and-drop support, per-asset removal, and one-click brand-logo assignment.
+- Added accurate Studio preview mode and debug HTML export using the Python renderer HTML endpoint without starting Chromium.
+- Added a command palette with professional workflow shortcuts for export, debug HTML, project save/open, asset actions, preview mode switching, and sidebar control.
+
+### Changed
+
+- Expanded Studio workflow documentation and refreshed public version metadata.
+- Added regression coverage for Studio project bundles, asset manager actions, accurate preview/debug HTML hooks, command palette wiring, and keyboard shortcuts.
 
 ## 0.9.0 - 2026-06-19
 
