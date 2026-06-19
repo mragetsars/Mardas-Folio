@@ -85,3 +85,6 @@ def test_persian_rtl_reference_document_exists():
     assert "persian-numeral" in docs
     assert "rtl-ascii-punctuation" in docs
     assert "md2pdf-caption--persian" in docs
+    assert "Persian navigation and references" in docs
+    assert "persian-generated-number" in docs
+    assert "footnotes--rtl" in docs
