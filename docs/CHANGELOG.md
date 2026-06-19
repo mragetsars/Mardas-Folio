@@ -21,6 +21,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Changed
 
 - Added regression coverage for process-tree timeout handling, bounded all-appearance feature audits, reliable Visual QA CLI controls, Studio first-run status messaging, and the no-isolation build mode.
+- Kept release metadata checks compatible with the supported Python 3.10 CI target by avoiding Python 3.11-only `tomllib` in the test suite.
 - Added regression coverage for Persian callouts in guides and mixed-script prose so future visual audits fail before raw callout markers reach generated PDFs.
 - Expanded Studio workflow documentation and refreshed public version metadata.
 - Added regression coverage for Studio project bundles, asset manager actions, accurate preview/debug HTML hooks, command palette wiring, and keyboard shortcuts.
