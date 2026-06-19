@@ -9,6 +9,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Changed
 
 - Improved direction handling and typography for Persian documents.
+- Added regression coverage for Persian mixed-script punctuation isolation and verified that inline code remains semantically unchanged.
 - Updated regression coverage so Persian TOC CSS must use compact inline rows and must not reintroduce the wide number/title grid split.
 - Expanded `docs/PERSIAN-RTL.md` with Persian table and TOC visual-audit guidance.
 - Added regression coverage for profiled Persian TOC items, table-level audit metadata, captioned Persian tables, and the related print CSS selectors.
@@ -19,6 +20,8 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Fixed
 
+- Isolated Latin technical runs inside Persian mixed-script prose so trailing ASCII punctuation such as `renderer.`, `GitHub Actions.`, and `PDF navigation?` stays attached to the Latin token during PDF rendering.
+- Added print CSS for inline LTR isolation spans and external links inside RTL article content without rewriting author text or inline code.
 - Restored the Persian printed table of contents to the compact English-like tree layout, keeping section numbers adjacent to titles instead of spreading them across the page.
 - Mirrored nested TOC indentation inward from the RTL edge with start-side tree rules, while preserving heading IDs, visible TOC links, and PDF outline destinations.
 - Added table-level visual-audit metadata for Persian/RTL tables, including direction profile, number profile, cell direction counts, and numeric-cell counts.
