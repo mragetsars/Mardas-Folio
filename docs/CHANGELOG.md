@@ -9,6 +9,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Changed
 
 - Improved direction handling and typography for Persian documents.
+- Added regression coverage for medium code/table flow hints and the corresponding print-density CSS contracts.
 - Added regression coverage to ensure every dark style/palette combination emits the full Mermaid contrast variable set and that renderer CSS consumes those variables.
 - Added regression coverage for Persian mixed-script punctuation isolation and verified that inline code remains semantically unchanged.
 - Updated regression coverage so Persian TOC CSS must use compact inline rows and must not reintroduce the wide number/title grid split.
@@ -21,6 +22,8 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Fixed
 
+- Improved print-flow density for medium and long technical blocks so moderately large tables, code listings, and Mermaid diagrams consume less vertical space without clipping content.
+- Added medium-size print-flow classes for code blocks and tables, allowing semi-large tables to split at row boundaries instead of moving as one sparse page block.
 - Tuned Mermaid diagram contrast in dark mode so diagram panels, SVG backgrounds, node fills, labels, borders, and caption accents use a complete dark-surface variable contract instead of inheriting only generic panel colors.
 - Brightened Mermaid strokes and label chips in dark appearance combinations, including low-accent palettes such as neutral and slate, without changing Mermaid parsing or supported syntax.
 - Isolated Latin technical runs inside Persian mixed-script prose so trailing ASCII punctuation such as `renderer.`, `GitHub Actions.`, and `PDF navigation?` stays attached to the Latin token during PDF rendering.
