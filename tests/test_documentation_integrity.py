@@ -93,7 +93,7 @@ def test_persian_rtl_reference_document_exists():
     assert "persian-generated-number" in docs
     assert "footnotes--rtl" in docs
     assert "toc-list--nested" in docs
-    assert "border-inline-end" in docs
+    assert "border-inline-start" in docs
 
 
 def test_guides_include_persian_rtl_live_smoke_samples():
