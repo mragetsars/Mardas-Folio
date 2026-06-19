@@ -17,8 +17,14 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Added regression coverage for Persian callouts in guides and mixed-script prose so future visual audits fail before raw callout markers reach generated PDFs.
 - Expanded Studio workflow documentation and refreshed public version metadata.
 - Added regression coverage for Studio project bundles, asset manager actions, accurate preview/debug HTML hooks, command palette wiring, and keyboard shortcuts.
+
+### Fixed
+
+- Normalized GitHub/Obsidian callout markers before Persian mixed-script isolation so raw markers such as `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, and `[!WARNING]` never leak into rendered Persian PDFs.
+- Preserved Persian-localized callout titles while still isolating Latin technical runs in the callout body.
 
 ## 0.9.0 - 2026-06-19
 

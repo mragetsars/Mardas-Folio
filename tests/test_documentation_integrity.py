@@ -123,6 +123,26 @@ def test_guides_include_persian_rtl_live_smoke_samples():
     assert fa.count("[^pipeline]") >= 2
 
 
+
+
+def test_guides_render_callouts_without_raw_alert_markers():
+    for guide in GUIDES:
+        result = render_markdown_file(guide, toc=True)
+        html = result.body_html
+        assert "[!NOTE]" not in html
+        assert "[!TIP]" not in html
+        assert "[!IMPORTANT]" not in html
+        assert "[!WARNING]" not in html
+        assert "callout-note" in html
+        assert "callout-tip" in html
+        assert "callout-warning" in html
+        if guide.name.endswith("fa.md"):
+            assert '<strong class="callout-title">نکته</strong>' in html
+            assert '<strong class="callout-title">مهم</strong>' in html
+        else:
+            assert '<strong class="callout-title">Note</strong>' in html
+            assert '<strong class="callout-title">Important</strong>' in html
+
 def test_guides_render_persian_rtl_samples_as_semantic_audit_html():
     for guide in GUIDES:
         result = render_markdown_file(guide, toc=True)
