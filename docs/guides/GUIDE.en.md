@@ -1,5 +1,4 @@
 ---
-Visible TOC links and PDF viewer bookmarks use the same preserved heading destinations, so both navigation surfaces jump to the actual content heading rather than to a matching row inside the table of contents.
 title: "Mardas MD2PDF Guide"
 subtitle: "Complete user manual and feature reference"
 authors:
@@ -333,9 +332,7 @@ mrs-md2pdf input.md -o output.pdf --h1-page-break
 
 The TOC is generated from Markdown headings and preserves readable inline math in headings such as $E = mc^2$ and $\epsilon$.
 
-Visible TOC links and PDF viewer bookmarks are both bound to the same heading destinations, so clicking either navigation layer jumps to the real content heading rather than a matching row inside the TOC.
-
-The visible TOC links and the PDF viewer outline use the same preserved heading destinations, so both should jump to the actual content heading rather than to a matching row inside the TOC.
+Visible TOC links and PDF viewer bookmarks use the same preserved heading destinations, so clicking either navigation layer jumps to the actual content heading rather than to a matching row inside the table of contents.
 
 # Markdown Feature Reference
 

@@ -15,6 +15,9 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Changed
 
 - Expanded support for code fences, callouts and diagram rendering.
+- Added `docs/DOCUMENTATION.md` to define the documentation map, guide-as-sample policy, changelog rules, and release documentation workflow.
+- Added documentation integrity checks for guide front matter, duplicate TOC notes, and changelog ordering.
+- Added regression coverage for repeated footnote references, unresolved footnote references, and footnote print CSS.
 - Expanded `docs/PDF-TYPOGRAPHY.md` with caption and semantic print-block guidance for English and Persian documents.
 - Added regression coverage for image captions, table captions, code listing captions, Mermaid diagram captions, and caption-specific print CSS.
 - Added `docs/PDF-TYPOGRAPHY.md` to document print-flow rules, long-code behavior, long-table behavior, and the visual audit checklist for generated PDFs.
@@ -24,12 +27,19 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Fixed
 
+- Restored the official English and Persian guide front matter so cover pages again use the intended project title, subtitle, authors, branding, metadata, and full guide-cover layout.
+- Removed stray TOC-navigation prose from the YAML front matter of both guides and collapsed duplicated TOC navigation paragraphs in the body.
+- Reorganized the changelog into a strictly descending, version-by-version history with complete Phase 11 entries.
 - Completed the Phase 11 visual audit pass for Mermaid label extraction, guide media consistency, and RTL/LTR code isolation.
 - Replaced stroked Mermaid edge-label halos with background label chips so PDF text extraction no longer duplicates edge-label glyphs.
 - Ensured the public guide Markdown points to document-local SVG assets instead of blocked `README.png` placeholders.
 - Polished the official guide PDF media audit by synchronizing the documented image snippets with the SVG assets rendered in the live samples.
 - Fixed the architecture SVG heading so its leading text is not clipped in generated guide PDFs.
 - Collapsed duplicated visible-TOC navigation notes in the English and Persian guides.
+- Replaced blocked guide image placeholders with document-local SVG assets so the official English and Persian PDF examples demonstrate the successful local-image path.
+- Cleaned guide media examples so semantic figure captions and safe HTML images are visible in generated guide PDFs without relying on parent-directory or root-level assets.
+- Polished PDF footnote references so repeated references use stable numeric markers and unresolved references remain visible instead of becoming broken links.
+- Improved printed footnote layout with explicit markers, body content, back-reference links, and page-flow rules that reduce awkward footnote splitting.
 - Polished Chromium PDF running footers with bidi-safe document titles, compact running metadata, localized page labels, and style-aware footer rules.
 - Added PDF page labels so viewer page numbering restarts cleanly after a cover page while preserving cover pages as separate front matter.
 - Promoted common image and table caption patterns into semantic print blocks so captions stay attached to their figure or table in generated PDFs.
@@ -41,8 +51,6 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 - Preserved Chromium named destinations when pypdf writes metadata or merges cover/content PDFs, restoring clickable table-of-contents links in final PDFs.
 - Rebuilt PDF viewer outlines from the same heading IDs used by visible TOC links, so bookmarks jump to real content headings instead of matching TOC rows.
 - Added regression coverage for duplicate headings, Persian heading anchors, named destinations, and generated PDF outlines.
-- Replaced blocked guide image placeholders with document-local SVG assets so the official English and Persian PDF examples demonstrate the successful local-image path.
-- Cleaned guide media examples so semantic figure captions and safe HTML images are visible in generated guide PDFs without relying on parent-directory or root-level assets.
 
 ## 0.7.0 - 2026-06-12
 
