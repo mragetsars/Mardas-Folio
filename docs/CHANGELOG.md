@@ -9,6 +9,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Added
 
 - Added project workspace files to Studio.
+- Added accurate previews and HTML export to Studio.
 
 ## 0.9.0 - 2026-06-19
 
