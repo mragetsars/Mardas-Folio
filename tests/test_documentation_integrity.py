@@ -82,3 +82,6 @@ def test_persian_rtl_reference_document_exists():
     assert "mixed-script" in docs
     assert "mixed-numeral" in docs
     assert "table-wrap--rtl" in docs
+    assert "persian-numeral" in docs
+    assert "rtl-ascii-punctuation" in docs
+    assert "md2pdf-caption--persian" in docs
