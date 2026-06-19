@@ -29,7 +29,7 @@ def test_guides_start_with_valid_front_matter():
         metadata = _front_matter(guide)
         assert metadata.get("title")
         assert metadata.get("summary")
-        assert metadata.get("version") == "0.8.0"
+        assert metadata.get("version") == "0.9.0"
         assert metadata.get("branding", {}).get("mode") == "full"
 
 
@@ -50,6 +50,7 @@ def test_changelog_is_descending_and_has_single_intro():
     assert changelog.count("All notable changes to Mardas MD2PDF are tracked here.") == 1
     versions = VERSION_RE.findall(changelog)
     assert versions == [
+        "0.9.0",
         "0.8.0",
         "0.7.0",
         "0.6.0",
@@ -59,6 +60,7 @@ def test_changelog_is_descending_and_has_single_intro():
         "0.2.0",
         "0.1.0",
     ]
+    assert "docs/ROADMAP.md" not in changelog
 
 
 def test_documentation_map_exists_and_mentions_guides():
@@ -68,3 +70,15 @@ def test_documentation_map_exists_and_mentions_guides():
     assert "docs/guides/GUIDE.en.md" in docs
     assert "docs/guides/GUIDE.fa.md" in docs
     assert "Changelog policy" in docs
+    assert "Historical changelog reconstruction" in docs
+    assert "docs/PERSIAN-RTL.md" in docs
+    assert "docs/ROADMAP.md" not in docs
+
+
+def test_persian_rtl_reference_document_exists():
+    docs = (ROOT / "docs/PERSIAN-RTL.md").read_text(encoding="utf-8")
+
+    assert "Persian and RTL Quality" in docs
+    assert "mixed-script" in docs
+    assert "mixed-numeral" in docs
+    assert "table-wrap--rtl" in docs

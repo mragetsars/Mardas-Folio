@@ -10,7 +10,7 @@ summary: |
   This document also acts as a live rendering sample for cover pages, tables of contents, mixed RTL/LTR text, formulas, code, Mermaid flowcharts, images, tables, footnotes, page breaks, and safe HTML.
 institution: "Mardas Lab"
 course: "Markdown Publishing"
-version: "0.8.0"
+version: "0.9.0"
 status: "Development"
 keywords:
   - Markdown
@@ -32,7 +32,7 @@ branding:
 # Introduction
 
 > [!NOTE]
-> Version 0.8.0 improves renderer fidelity for advanced code-fence metadata, Mermaid flowcharts, and extended callouts. See `docs/MARKDOWN-FIDELITY.md` for the dedicated feature reference.
+> Version 0.9.0 improves renderer fidelity for advanced code-fence metadata, Mermaid flowcharts, and extended callouts. See `docs/MARKDOWN-FIDELITY.md` for the dedicated feature reference.
 
 Mardas MD2PDF is a Markdown-to-PDF publishing tool designed for documents that mix Persian and English content. It keeps the writing workflow simple while giving the final PDF a professional printed layout.
 
@@ -208,7 +208,7 @@ department: "Department name"
 course: "Course or project title"
 supervisor: "Supervisor name"
 date: "2026-05-20"
-version: "0.8.0"
+version: "0.9.0"
 status: "Draft"
 keywords: [Markdown, PDF, RTL, MathJax]
 cover_label: "Technical Report"
@@ -304,6 +304,8 @@ Persian writing can include English identifiers such as `Playwright`, `MathJax`,
 
 Inline code remains stable: `mrs-md2pdf input.md -o output.pdf --toc`.
 
+For a focused Persian/RTL checklist covering mixed identifiers, numeric styles, RTL tables, and captions, see `docs/PERSIAN-RTL.md`.
+
 # Table of Contents
 
 Enable the table of contents:
@@ -391,7 +393,7 @@ Callouts use GitHub-style markers and are translated according to the document l
 
 # GitHub-style Markdown Compatibility
 
-Version 0.8.0 replaces the older parallel visual controls with one appearance model: `style` controls shape and layout, `palette` controls accent colors, and `mode` controls light or dark output. Use the GitHub style when the source document is similar to a README, project guide, API note, or engineering document:
+Version 0.9.0 replaces the older parallel visual controls with one appearance model: `style` controls shape and layout, `palette` controls accent colors, and `mode` controls light or dark output. Use the GitHub style when the source document is similar to a README, project guide, API note, or engineering document:
 
 ```bash
 mrs-md2pdf README.md -o README.pdf --style github --palette blue --mode light --toc

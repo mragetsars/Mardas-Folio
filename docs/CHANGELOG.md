@@ -4,6 +4,12 @@ All notable changes to Mardas MD2PDF are tracked here.
 
 Pre-1.0 headings identify development milestones. Dates mark their first contributing commits.
 
+## 0.9.0 - 2026-06-19
+
+### Changed
+
+- Improved direction handling and typography for Persian documents.
+
 ## 0.8.0 - 2026-06-13
 
 ### Added

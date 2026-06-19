@@ -39,7 +39,7 @@ Keep commit subjects short and conventional. Existing history uses subjects such
 feat: add PDF export progress feedback
 fix: harden display math and pagebreak directives
 docs: refresh guide PDF examples
-chore(release): prepare 0.8.0
+chore(release): prepare 0.9.0
 ```
 
 Prefer one concern per commit so generated patches stay reviewable.
