@@ -9,6 +9,8 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Changed
 
 - Improved direction handling and typography for Persian documents.
+- Closed the Persian/RTL quality reference with a release-facing contract for mixed-script prose, generated labels, TOC layout, footnotes, captions, table audit hooks, and guide sample policy.
+- Linked the Persian/RTL reference from the long-form documentation index.
 - Added regression coverage for medium code/table flow hints and the corresponding print-density CSS contracts.
 - Added regression coverage to ensure every dark style/palette combination emits the full Mermaid contrast variable set and that renderer CSS consumes those variables.
 - Added regression coverage for Persian mixed-script punctuation isolation and verified that inline code remains semantically unchanged.
