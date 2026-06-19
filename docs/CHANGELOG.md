@@ -10,6 +10,9 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 - Added project workspace files to Studio.
 - Added accurate previews and HTML export to Studio.
+- Added resumable and bounded Visual QA options: `--resume`, `--fail-fast`, `--max-cases`, and `--raster-timeout`.
+- Added `--all-appearances` for feature-heavy PDF smoke audits so table, code, Mermaid, MathJax, callout, footnote, caption, and mixed-script coverage can be rendered across the full appearance matrix.
+- Added `MARDAS_BUILD_NO_ISOLATION=1` support to `scripts/build_dist.sh` for offline or already-prepared release environments.
 - Added Studio project files (`.mardas.json`) that preserve Markdown, export options, and attached asset data for repeatable local workspaces.
 - Added a browser-side asset manager with append-only attachment handling, duplicate/limit checks, drag-and-drop support, per-asset removal, and one-click brand-logo assignment.
 - Added accurate Studio preview mode and debug HTML export using the Python renderer HTML endpoint without starting Chromium.
@@ -17,12 +20,16 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Added regression coverage for process-tree timeout handling, bounded all-appearance feature audits, reliable Visual QA CLI controls, Studio first-run status messaging, and the no-isolation build mode.
 - Added regression coverage for Persian callouts in guides and mixed-script prose so future visual audits fail before raw callout markers reach generated PDFs.
 - Expanded Studio workflow documentation and refreshed public version metadata.
 - Added regression coverage for Studio project bundles, asset manager actions, accurate preview/debug HTML hooks, command palette wiring, and keyboard shortcuts.
 
 ### Fixed
 
+- Stabilized Visual QA subprocess handling so batch renders terminate full process groups on timeout instead of allowing orphaned Chromium or Poppler helpers to hang the matrix.
+- Added explicit pdftoppm raster timeouts and clearer failure messages for PDF cases that create a file but do not exit cleanly.
+- Polished Studio first-run state messaging so a missing local draft is treated as a clean ready state instead of an error.
 - Normalized GitHub/Obsidian callout markers before Persian mixed-script isolation so raw markers such as `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, and `[!WARNING]` never leak into rendered Persian PDFs.
 - Preserved Persian-localized callout titles while still isolating Latin technical runs in the callout body.
 
