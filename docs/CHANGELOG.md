@@ -6,9 +6,16 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ## 0.9.0 - 2026-06-19
 
+### Added
+
+- Added a Visual QA system for appearance matrix artifacts, feature-heavy PDF smoke artifacts, dependency-free PNG snapshot comparison, and Studio screenshots.
+- Added CI artifact publishing for reduced visual QA outputs under `build/visual-qa/` so reviewers can inspect PDFs, PNG renders, manifests, galleries, and Studio screenshots without committing generated artifacts.
+
 ### Changed
 
 - Improved direction handling and typography for Persian documents.
+- Added `docs/VISUAL-QA.md` and linked it from the README and documentation index.
+- Added regression coverage for visual QA helper scripts, PNG statistics/diff behavior, filtered appearance audits, snapshot comparison summaries, Visual QA documentation links, and CI artifact wiring.
 - Closed the Persian/RTL quality reference with a release-facing contract for mixed-script prose, generated labels, TOC layout, footnotes, captions, table audit hooks, and guide sample policy.
 - Linked the Persian/RTL reference from the long-form documentation index.
 - Added regression coverage for medium code/table flow hints and the corresponding print-density CSS contracts.
