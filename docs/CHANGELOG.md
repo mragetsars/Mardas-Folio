@@ -9,6 +9,8 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Changed
 
 - Improved direction handling and typography for Persian documents.
+- Expanded `docs/PERSIAN-RTL.md` with Persian table and TOC visual-audit guidance.
+- Added regression coverage for profiled Persian TOC items, table-level audit metadata, captioned Persian tables, and the related print CSS selectors.
 - Expanded `docs/PERSIAN-RTL.md` with Persian footnote, caption, and footer visual-audit guidance.
 - Added regression coverage for Persian footnote body profiles, caption audit metadata, and localized footer templates.
 - Expanded `docs/PERSIAN-RTL.md` with punctuation review rules, numeral classes, and caption-specific RTL hooks.
@@ -16,6 +18,9 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Fixed
 
+- Added table-level visual-audit metadata for Persian/RTL tables, including direction profile, number profile, cell direction counts, and numeric-cell counts.
+- Added stable TOC item profile hooks so Persian, Latin, mixed-script, and numbered heading titles can be checked in generated HTML/PDF without changing heading anchors.
+- Strengthened captioned table handling for Persian captions so RTL table captions, mixed numerals, and table wrappers expose deterministic audit classes.
 - Polished Persian footnote body profiling so RTL, LTR, mixed-script, and mixed-number footnote content receive stable visual-audit hooks.
 - Added explicit caption direction and number-profile metadata for Persian, Latin, and mixed captions without rewriting author text.
 - Improved Persian printed footer wording from slash-separated page totals to a more readable localized `صفحه N از M` phrase.
