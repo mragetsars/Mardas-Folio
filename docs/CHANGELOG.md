@@ -9,11 +9,16 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Changed
 
 - Improved direction handling and typography for Persian documents.
+- Expanded `docs/PERSIAN-RTL.md` with Persian footnote, caption, and footer visual-audit guidance.
+- Added regression coverage for Persian footnote body profiles, caption audit metadata, and localized footer templates.
 - Expanded `docs/PERSIAN-RTL.md` with punctuation review rules, numeral classes, and caption-specific RTL hooks.
 - Added regression coverage for Persian/Latin numeral classification, RTL punctuation markers, Persian caption hooks, and table-cell punctuation/numeral profiling.
 
 ### Fixed
 
+- Polished Persian footnote body profiling so RTL, LTR, mixed-script, and mixed-number footnote content receive stable visual-audit hooks.
+- Added explicit caption direction and number-profile metadata for Persian, Latin, and mixed captions without rewriting author text.
+- Improved Persian printed footer wording from slash-separated page totals to a more readable localized `صفحه N از M` phrase.
 - Polished Persian numeral and punctuation profiling by distinguishing Persian-only digits, Latin-only digits, mixed numerals, Persian punctuation, and ASCII punctuation inside RTL-dominant text.
 - Added caption-specific RTL hooks for Persian, numbered, and mixed Persian/English captions so figure, table, code, and Mermaid captions remain reviewable in generated HTML/PDF.
 - Removed generated Python bytecode from the Phase 12 patch history and documented ignore rules in the apply helper.
