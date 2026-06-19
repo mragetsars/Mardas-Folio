@@ -31,7 +31,7 @@ def test_guides_start_with_valid_front_matter():
         metadata = _front_matter(guide)
         assert metadata.get("title")
         assert metadata.get("summary")
-        assert metadata.get("version") == "0.9.0"
+        assert metadata.get("version") == "0.10.0"
         assert metadata.get("branding", {}).get("mode") == "full"
 
 
@@ -52,6 +52,7 @@ def test_changelog_is_descending_and_has_single_intro():
     assert changelog.count("All notable changes to Mardas MD2PDF are tracked here.") == 1
     versions = VERSION_RE.findall(changelog)
     assert versions == [
+        "0.10.0",
         "0.9.0",
         "0.8.0",
         "0.7.0",
@@ -112,8 +113,8 @@ def test_guides_include_persian_rtl_live_smoke_samples():
 
     assert "Persian/RTL visual smoke sample" in en
     assert "نمونه smoke تصویری فارسی/RTL" in fa
-    assert "version 0.9.0" in en
-    assert "version 0.9.0" in fa
+    assert "version 0.10.0" in en
+    assert "version 0.10.0" in fa
     assert "۱۴۰۵" in en
     assert "۱۴۰۵" in fa
     assert "جدول ۱۲. نمونه جدول فارسی/RTL با عددهای ترکیبی." in en
