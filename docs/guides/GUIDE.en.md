@@ -63,6 +63,7 @@ Captioned images, tables, code listings, and Mermaid diagrams are now normalized
 | Mermaid | A `flowchart` code fence becomes an SVG diagram instead of a plain code block. |
 | Images and HTML | Local Markdown images and safe HTML image tags appear in the PDF. |
 | Footnotes and page flow | Numeric footnote references, repeated-reference back-links, multiline footnotes, manual page breaks, margins, and footer numbering remain stable. |
+| Persian/RTL audit | Persian punctuation, Latin/Persian numerals, RTL tables, mixed-script TOC headings, captions, and footnote backlinks remain readable. |
 
 ## Main capabilities
 
@@ -303,6 +304,20 @@ English writing can include Persian terms such as راست به چپ, فونت �
 Persian writing can include English identifiers such as `Playwright`, `MathJax`, `GitHub Actions`, `PDF`, and `RTL/LTR` inside the same paragraph.
 
 Inline code remains stable: `mrs-md2pdf input.md -o output.pdf --toc`.
+
+## Persian/RTL visual smoke sample
+
+This compact sample is intentionally part of the guide because the guide is both user documentation and a live renderer test case.[^pipeline] It keeps Persian punctuation, Latin package names, Persian digits, semantic table captions, and mixed-direction cells in the official PDF examples.
+
+آیا خروجی PDF برای `version 0.9.0` و شماره ۱۴۰۵ پایدار است؟ پاسخ: بله؛ جدول زیر باید RTL، mixed-script، و mixed-number hooks را فعال کند.
+
+| بخش نمونه | مقدار | انتظار در PDF |
+| :--- | :--- | :--- |
+| شماره فارسی | ۱۴۰۵ | عدد فارسی با متن RTL پایدار بماند. |
+| نسخه فنی | version 0.9.0 و ۱.۹.۵ | Latin/Persian numerals در یک سلول خوانا بمانند. |
+| شناسه انگلیسی | `PDF`, `TOC`, `MathJax` | identifierهای English داخل جدول فارسی جابه‌جا نشوند. |
+
+جدول ۱۲. نمونه جدول فارسی/RTL با عددهای ترکیبی.
 
 For a focused Persian/RTL checklist covering mixed identifiers, numeric styles, RTL tables, and captions, see `docs/PERSIAN-RTL.md`.
 
