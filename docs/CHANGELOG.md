@@ -23,6 +23,10 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Adopted the dedicated Mardas MD2PDF project logo as packaged SVG assets for the built-in cover brand label and Studio UI.
+- Kept the legacy `Mardas.png` raster asset as a compatibility fallback while preferring `mardas-md2pdf-mark.svg` for new built-in product branding.
+- Documented the official mark, app icon, guide-local logo copy, and custom-brand usage boundaries in the branding reference.
+- Added regression coverage for the packaged SVG logo asset contract and updated Studio logo checks for the new colored project mark.
 - Added regression coverage that rejects hard-coded blue product-brand styling and requires the modern emerald guide label to stay palette-aware and shadowless.
 - Clarified that official guides intentionally pin the local brand mark to preserve the established guide cover identity.
 - Restored regression coverage that requires the official guide front matter to keep `brand.logo: images/brand-mark.svg`.

@@ -42,6 +42,7 @@ include-package-data = true
 mardas_md2pdf = [
   "assets/*.css",
   "assets/*.png",
+  "assets/*.svg",
   "assets/*.html",
   "assets/mathjax/*"
 ]

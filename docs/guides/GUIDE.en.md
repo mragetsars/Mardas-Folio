@@ -217,7 +217,7 @@ branding:
   mode: full
 brand:
   name: "Acme Research Lab"
-  logo: "src/mardas_md2pdf/assets/Mardas.png"
+  logo: "assets/acme-logo.svg"
   footer: "Internal Technical Report"
 lang: en
 dir: ltr
@@ -730,7 +730,7 @@ Image watermark:
 
 ```bash
 mrs-md2pdf input.md -o output.pdf \
-  --watermark-image ./src/mardas_md2pdf/assets/Mardas.png \
+  --watermark-image ./src/mardas_md2pdf/assets/mardas-md2pdf-mark.svg \
   --watermark-opacity 0.05 \
   --watermark-width 95mm
 ```

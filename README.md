@@ -53,7 +53,7 @@ The README is intentionally short and is meant to introduce the project. Complet
 - [Release checklist](./docs/RELEASE.md)
 - [Maintenance workflow](./docs/MAINTENANCE.md)
 - [Appearance system](./docs/APPEARANCE.md)
-- [Cover branding](./docs/BRANDING.md)
+- [Cover branding and logo assets](./docs/BRANDING.md)
 - [Studio workflow](./docs/STUDIO.md)
 - [Markdown fidelity](./docs/MARKDOWN-FIDELITY.md)
 - [PDF navigation](./docs/PDF-NAVIGATION.md)

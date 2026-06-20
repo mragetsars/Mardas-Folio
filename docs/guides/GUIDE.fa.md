@@ -215,7 +215,7 @@ branding:
   mode: full
 brand:
   name: "آزمایشگاه پژوهشی Acme"
-  logo: "src/mardas_md2pdf/assets/Mardas.png"
+  logo: "assets/acme-logo.svg"
   footer: "گزارش فنی داخلی"
 lang: fa
 dir: rtl
@@ -649,7 +649,7 @@ mrs-md2pdf input.md -o output.pdf --watermark "DRAFT"
 
 ```bash
 mrs-md2pdf input.md -o output.pdf \
-  --watermark-image ./src/mardas_md2pdf/assets/Mardas.png \
+  --watermark-image ./src/mardas_md2pdf/assets/mardas-md2pdf-mark.svg \
   --watermark-opacity 0.05 \
   --watermark-width 95mm
 ```
