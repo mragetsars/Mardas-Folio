@@ -23,6 +23,8 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Clarified that official guides intentionally pin the local brand mark to preserve the established guide cover identity.
+- Restored regression coverage that requires the official guide front matter to keep `brand.logo: images/brand-mark.svg`.
 - Restored the official guide cover branding to use the packaged Mardas product logo instead of the temporary guide-local M-style placeholder mark.
 - Refined the cover branding badge frame so product branding keeps the compact professional label while custom organization brands remain neutral and user-owned.
 - Reworked the guide SVG brand samples and architecture diagram so they use a Mardas-like organic product mark rather than a literal `M` icon.
@@ -45,6 +47,8 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Fixed
 
+- Restored the classic guide cover branding label: a compact rounded pill, circular optical logo frame, and the guide-local `images/brand-mark.svg` artwork used by the earlier official examples.
+- Removed the product/custom cover-brand class split introduced in the previous branding polish so guide covers do not regress to a squared or overbuilt badge.
 - Fixed the Persian guide pipeline code sample so the mixed RTL/LTR text no longer reorders visually inside the code block.
 - Fixed remaining guide drift where the cover and semantic callouts still looked blue/violet/yellow despite the guide metadata declaring the emerald palette.
 - Fixed asymmetric Persian footer placement where page numbers and document titles no longer sat flush on the expected outer edges.
