@@ -23,6 +23,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Added regression coverage that rejects hard-coded blue product-brand styling and requires the modern emerald guide label to stay palette-aware and shadowless.
 - Clarified that official guides intentionally pin the local brand mark to preserve the established guide cover identity.
 - Restored regression coverage that requires the official guide front matter to keep `brand.logo: images/brand-mark.svg`.
 - Restored the official guide cover branding to use the packaged Mardas product logo instead of the temporary guide-local M-style placeholder mark.
@@ -47,6 +48,8 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Fixed
 
+- Restored the product cover brand label to use the active appearance palette instead of a hard-coded blue product mark, so the official emerald guides keep the old compact label geometry while matching the current cover theme.
+- Kept the guide cover brand label shadowless and compact, with the built-in Mardas product logo tinted through the surrounding palette-aware mark frame.
 - Restored the classic guide cover branding label: a compact rounded pill, circular optical logo frame, and the guide-local `images/brand-mark.svg` artwork used by the earlier official examples.
 - Removed the product/custom cover-brand class split introduced in the previous branding polish so guide covers do not regress to a squared or overbuilt badge.
 - Fixed the Persian guide pipeline code sample so the mixed RTL/LTR text no longer reorders visually inside the code block.

@@ -27,10 +27,6 @@ appearance:
   mode: light
 branding:
   mode: full
-brand:
-  name: "Mardas MD2PDF"
-  logo: "images/brand-mark.svg"
-  footer: "Markdown to PDF Engine"
 ---
 
 # معرفی

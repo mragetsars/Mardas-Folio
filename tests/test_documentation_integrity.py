@@ -41,10 +41,9 @@ def test_guides_share_mardas_appearance_contract():
     for guide in GUIDES:
         metadata = _front_matter(guide)
         assert metadata.get("appearance") == expected
-        assert metadata.get("brand", {}).get("logo") == "images/brand-mark.svg"
-        assert metadata.get("brand", {}).get("name") == "Mardas MD2PDF"
+        assert metadata.get("brand") is None
 
-    assert (ROOT / "docs/guides/images/brand-mark.svg").exists()
+    assert not (ROOT / "docs/guides/images/brand-mark.svg").exists()
 
 
 def test_guides_do_not_duplicate_toc_navigation_note():
