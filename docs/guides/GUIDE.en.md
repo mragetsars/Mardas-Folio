@@ -615,7 +615,7 @@ Markdown images are embedded when they point to local files. A common caption pa
 When the caption starts with `Figure`, `Fig.`, `شکل`, or `تصویر`, the renderer wraps the image and caption in a semantic figure block. Safe HTML image attributes such as `width` and `height` are preserved:
 
 ```html
-<img src="images/logo.svg" width="240" alt="Project logo">
+<img src="images/logo.svg" width="144" alt="Project logo">
 ```
 
 
@@ -627,7 +627,7 @@ Images are resolved relative to the Markdown file. Local images are embedded int
 
 Safe raw HTML images can also be used when explicit sizing is needed:
 
-<img src="images/logo.svg" width="240" alt="Project logo with explicit width">
+<img src="images/logo.svg" width="144" alt="Project logo with explicit width">
 
 ## Image rules
 

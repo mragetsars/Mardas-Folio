@@ -63,6 +63,11 @@ def test_project_logo_assets_are_packaged_and_documented():
         assert "#123563" in text
 
     assert guide_logo.read_text(encoding="utf-8") == mark.read_text(encoding="utf-8")
+    architecture = (ROOT / "docs/guides/images/architecture.svg").read_text(encoding="utf-8")
+    assert "architecture-project-mark" in architecture
+    assert "M18 52V22" not in architecture
+    assert "#088981" in architecture
+    assert "#123563" in architecture
     assert '"assets/*.svg"' in pyproject
     assert "mardas-md2pdf-mark.svg" in branding_docs
     assert "mardas-md2pdf-app-icon.svg" in branding_docs

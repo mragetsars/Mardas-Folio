@@ -23,6 +23,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Added regression coverage for Persian checked task lists and the official guide logo sample sizing.
 - Adopted the dedicated Mardas MD2PDF project logo as packaged SVG assets for the built-in cover brand label and Studio UI.
 - Kept the legacy `Mardas.png` raster asset as a compatibility fallback while preferring `mardas-md2pdf-mark.svg` for new built-in product branding.
 - Documented the official mark, app icon, guide-local logo copy, and custom-brand usage boundaries in the branding reference.
@@ -52,6 +53,9 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Fixed
 
+- Fixed Persian checked task-list items so `[x]` markers still become disabled PDF checkboxes after mixed-script isolation wraps the Latin `x`.
+- Rebalanced the official guide image samples so the standalone project mark remains compact and no longer forces a nearly blank Persian guide page.
+- Updated the guide architecture diagram to use the official Mardas MD2PDF mark instead of the temporary literal `M` placeholder.
 - Restored the product cover brand label to use the active appearance palette instead of a hard-coded blue product mark, so the official emerald guides keep the old compact label geometry while matching the current cover theme.
 - Kept the guide cover brand label shadowless and compact, with the built-in Mardas product logo tinted through the surrounding palette-aware mark frame.
 - Restored the classic guide cover branding label: a compact rounded pill, circular optical logo frame, and the guide-local `images/brand-mark.svg` artwork used by the earlier official examples.
