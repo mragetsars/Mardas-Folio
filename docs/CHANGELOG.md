@@ -23,6 +23,11 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Added a dedicated white vector cover-label mark for built-in Mardas MD2PDF branding while keeping the full-color mark for Studio and document-local examples.
+- Refined guide cover-brand mark sizing across packaged print styles so the logo remains centered in the compact label chip.
+- Reworked the official guide architecture/banner SVG for cleaner spacing, alignment, and emerald visual consistency.
+- Updated the English and Persian guide safe-HTML image sizing samples to reuse the architecture/banner asset instead of switching to the raw logo.
+- Strengthened documentation integrity tests for the white cover-mark asset and the guide image-sample contract.
 - Added regression coverage for Persian checked task lists and the official guide logo sample sizing.
 - Adopted the dedicated Mardas MD2PDF project logo as packaged SVG assets for the built-in cover brand label and Studio UI.
 - Kept the legacy `Mardas.png` raster asset as a compatibility fallback while preferring `mardas-md2pdf-mark.svg` for new built-in product branding.
