@@ -23,7 +23,7 @@ lang: fa
 dir: rtl
 appearance:
   style: modern
-  palette: blue
+  palette: emerald
   mode: light
 branding:
   mode: full
@@ -730,7 +730,7 @@ mrs-md2pdf input.md -o output.pdf --style academic --palette emerald --mode dark
 ```yaml
 appearance:
   style: modern
-  palette: blue
+  palette: emerald
   mode: light
 ```
 

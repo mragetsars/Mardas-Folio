@@ -22,8 +22,8 @@ cover_label: "Complete Guide"
 lang: en
 dir: ltr
 appearance:
-  style: github
-  palette: blue
+  style: modern
+  palette: emerald
   mode: light
 branding:
   mode: full
@@ -811,7 +811,7 @@ Or store it in front matter:
 ```yaml
 appearance:
   style: modern
-  palette: blue
+  palette: emerald
   mode: light
 ```
 
