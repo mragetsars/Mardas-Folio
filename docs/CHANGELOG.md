@@ -23,6 +23,10 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Reworked printed footer layout so the running metadata line stays truly centered while titles and page numbers align cleanly on the outer edges in both LTR and RTL guides.
+- Standardized both official guides on the `modern + emerald + light` appearance so the documentation, Studio palette, and embedded brand artwork follow one consistent Mardas visual language.
+- Refreshed the official guide SVG brand samples with a cleaner Mardas-style logo plate and a matching emerald architecture diagram.
+- Added regression coverage for footer slot alignment and the shared guide appearance contract.
 - Documented guide-level PDF preflight checks, chunked Visual QA runs, and the consolidated release gate.
 - Added regression coverage for PDF preflight parsing, explicit appearance triples, chunking contracts, dark footer contrast, guide preflight documentation, and release-gate script wiring.
 - Added regression coverage for process-tree timeout handling, bounded all-appearance feature audits, reliable Visual QA CLI controls, Studio first-run status messaging, and the no-isolation build mode.
@@ -33,6 +37,8 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Fixed
 
+- Fixed asymmetric Persian footer placement where page numbers and document titles no longer sat flush on the expected outer edges.
+- Fixed English/Persian guide sample drift caused by using different styles and palettes across the official example PDFs.
 - Reduced PDF preflight font warnings in modern/GitHub output by avoiding environment-specific Inter font embedding in print styles and guide SVG samples.
 - Improved footer contrast in dark-mode PDF output so page labels and running metadata stay readable across styles.
 - Stabilized Visual QA subprocess handling so batch renders terminate full process groups on timeout instead of allowing orphaned Chromium or Poppler helpers to hang the matrix.

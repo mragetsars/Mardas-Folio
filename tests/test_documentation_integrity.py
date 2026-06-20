@@ -35,6 +35,14 @@ def test_guides_start_with_valid_front_matter():
         assert metadata.get("branding", {}).get("mode") == "full"
 
 
+def test_guides_share_mardas_appearance_contract():
+    expected = {"style": "modern", "palette": "emerald", "mode": "light"}
+
+    for guide in GUIDES:
+        metadata = _front_matter(guide)
+        assert metadata.get("appearance") == expected
+
+
 def test_guides_do_not_duplicate_toc_navigation_note():
     en = (ROOT / "docs/guides/GUIDE.en.md").read_text(encoding="utf-8")
     fa = (ROOT / "docs/guides/GUIDE.fa.md").read_text(encoding="utf-8")
