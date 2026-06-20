@@ -58,7 +58,7 @@ The README is intentionally short and is meant to introduce the project. Complet
 - [Markdown fidelity](./docs/MARKDOWN-FIDELITY.md)
 - [PDF navigation](./docs/PDF-NAVIGATION.md)
 - [PDF typography and print flow](./docs/PDF-TYPOGRAPHY.md)
-- [Visual QA system](./docs/VISUAL-QA.md)
+- [Visual QA system](./docs/VISUAL-QA.md), including the consolidated `scripts/release_gate.sh` release check
 - [Security policy](./docs/SECURITY.md)
 
 Generated PDF versions of the guides are available in the [`examples/`](./examples/) directory.

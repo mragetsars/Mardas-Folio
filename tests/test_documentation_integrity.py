@@ -187,6 +187,8 @@ def test_visual_qa_reference_document_exists_and_stays_artifact_based():
     assert "scripts/audit_pdf_features.py" in docs
     assert "scripts/compare_visual_snapshots.py" in docs
     assert "scripts/audit_studio_visual.py" in docs
+    assert "scripts/run_visual_qa_matrix.py" in docs
+    assert "scripts/check_pdf_preflight.py" in docs
     assert "build/visual-qa/" in docs
     assert "must not be committed" in docs
     assert "[Visual QA system](./VISUAL-QA.md)" in docs_index

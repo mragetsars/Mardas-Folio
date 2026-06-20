@@ -10,6 +10,9 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 - Added project workspace files to Studio.
 - Added accurate previews and HTML export to Studio.
+- Added `scripts/check_pdf_preflight.py` for repeatable PDF font, rasterization, and parser-warning checks.
+- Added `scripts/run_visual_qa_matrix.py` as a chunked full-matrix Visual QA runner for appearance and feature-heavy PDF audits.
+- Added `scripts/release_gate.sh` to consolidate pytest, smoke rendering, guide rebuilds, PDF preflight, bounded Visual QA, and distribution builds into one release command.
 - Added resumable and bounded Visual QA options: `--resume`, `--fail-fast`, `--max-cases`, and `--raster-timeout`.
 - Added `--all-appearances` for feature-heavy PDF smoke audits so table, code, Mermaid, MathJax, callout, footnote, caption, and mixed-script coverage can be rendered across the full appearance matrix.
 - Added `MARDAS_BUILD_NO_ISOLATION=1` support to `scripts/build_dist.sh` for offline or already-prepared release environments.
@@ -20,6 +23,8 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Documented guide-level PDF preflight checks, chunked Visual QA runs, and the consolidated release gate.
+- Added regression coverage for PDF preflight parsing, explicit appearance triples, chunking contracts, dark footer contrast, guide preflight documentation, and release-gate script wiring.
 - Added regression coverage for process-tree timeout handling, bounded all-appearance feature audits, reliable Visual QA CLI controls, Studio first-run status messaging, and the no-isolation build mode.
 - Kept release metadata checks compatible with the supported Python 3.10 CI target by avoiding Python 3.11-only `tomllib` in the test suite.
 - Added regression coverage for Persian callouts in guides and mixed-script prose so future visual audits fail before raw callout markers reach generated PDFs.
@@ -28,6 +33,8 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Fixed
 
+- Reduced PDF preflight font warnings in modern/GitHub output by avoiding environment-specific Inter font embedding in print styles and guide SVG samples.
+- Improved footer contrast in dark-mode PDF output so page labels and running metadata stay readable across styles.
 - Stabilized Visual QA subprocess handling so batch renders terminate full process groups on timeout instead of allowing orphaned Chromium or Poppler helpers to hang the matrix.
 - Added explicit pdftoppm raster timeouts and clearer failure messages for PDF cases that create a file but do not exit cleanly.
 - Polished Studio first-run state messaging so a missing local draft is treated as a clean ready state instead of an error.
