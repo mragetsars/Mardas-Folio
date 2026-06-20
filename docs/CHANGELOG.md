@@ -23,6 +23,10 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Strengthened the official guide visual identity so the English and Persian examples use a visibly emerald Mardas cover, callout, table, heading, and footer accent contract instead of only storing `palette: emerald` in front matter.
+- Added a compact emerald guide brand mark and wired the official guides to use it for cover branding.
+- Updated guide quickstart and automation examples to prefer the same `modern + emerald + light` appearance used by the official examples.
+- Added regression coverage for the official guide brand mark, guide metadata, and modern-emerald callout/cover CSS contract.
 - Reworked printed footer layout so the running metadata line stays truly centered while titles and page numbers align cleanly on the outer edges in both LTR and RTL guides.
 - Standardized both official guides on the `modern + emerald + light` appearance so the documentation, Studio palette, and embedded brand artwork follow one consistent Mardas visual language.
 - Refreshed the official guide SVG brand samples with a cleaner Mardas-style logo plate and a matching emerald architecture diagram.
@@ -37,6 +41,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Fixed
 
+- Fixed remaining guide drift where the cover and semantic callouts still looked blue/violet/yellow despite the guide metadata declaring the emerald palette.
 - Fixed asymmetric Persian footer placement where page numbers and document titles no longer sat flush on the expected outer edges.
 - Fixed English/Persian guide sample drift caused by using different styles and palettes across the official example PDFs.
 - Reduced PDF preflight font warnings in modern/GitHub output by avoiding environment-specific Inter font embedding in print styles and guide SVG samples.

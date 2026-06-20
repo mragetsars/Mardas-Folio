@@ -27,6 +27,10 @@ appearance:
   mode: light
 branding:
   mode: full
+brand:
+  name: "Mardas MD2PDF"
+  logo: "images/brand-mark.svg"
+  footer: "Markdown to PDF Engine"
 ---
 
 # Introduction
@@ -140,10 +144,10 @@ Create a simple PDF:
 mrs-md2pdf input.md -o output.pdf
 ```
 
-Create a PDF with a table of contents and a GitHub-style appearance:
+Create a PDF with a table of contents and the project's recommended Mardas appearance:
 
 ```bash
-mrs-md2pdf input.md -o output.pdf --toc --style github --palette blue --mode light
+mrs-md2pdf input.md -o output.pdf --toc --style modern --palette emerald --mode light
 ```
 
 Create a long report with book-like page flow:
@@ -802,7 +806,7 @@ Mardas MD2PDF uses one appearance system instead of parallel visual presets. Cho
 Choose appearance from the CLI:
 
 ```bash
-mrs-md2pdf input.md -o output.pdf --style github --palette blue --mode light
+mrs-md2pdf input.md -o output.pdf --style modern --palette emerald --mode light
 mrs-md2pdf input.md -o output.pdf --style academic --palette emerald --mode dark
 ```
 
@@ -885,7 +889,7 @@ mrs-md2pdf --help
 A typical automation command can be as simple as:
 
 ```bash
-mrs-md2pdf docs/report.md -o build/report.pdf --toc --style modern --palette blue --mode light
+mrs-md2pdf docs/report.md -o build/report.pdf --toc --style modern --palette emerald --mode light
 ```
 
 The repository includes a GitHub Actions CI workflow that runs Ruff, pytest, and a Chromium render smoke test on supported Python versions. For CI workflows, prefer explicit options:
@@ -895,7 +899,7 @@ mrs-md2pdf docs/report.md -o build/report.pdf \
   --toc \
   --toc-depth 4 \
   --style modern \
-  --palette blue \
+  --palette emerald \
   --mode light \
   --page-size A4 \
   --dir auto \

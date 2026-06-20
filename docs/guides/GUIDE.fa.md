@@ -27,6 +27,10 @@ appearance:
   mode: light
 branding:
   mode: full
+brand:
+  name: "Mardas MD2PDF"
+  logo: "images/brand-mark.svg"
+  footer: "Markdown to PDF Engine"
 ---
 
 # معرفی
@@ -141,7 +145,7 @@ mrs-md2pdf input.md -o output.pdf
 تبدیل همراه با فهرست مطالب و ظاهر GitHub-style:
 
 ```bash
-mrs-md2pdf input.md -o output.pdf --toc --style github --palette blue --mode light
+mrs-md2pdf input.md -o output.pdf --toc --style modern --palette emerald --mode light
 ```
 
 تولید خروجی طولانی با رفتار شبیه کتاب:
@@ -721,7 +725,7 @@ mrs-md2pdf input.md -o output.pdf \
 انتخاب appearance از CLI:
 
 ```bash
-mrs-md2pdf input.md -o output.pdf --style github --palette blue --mode light
+mrs-md2pdf input.md -o output.pdf --style modern --palette emerald --mode light
 mrs-md2pdf input.md -o output.pdf --style academic --palette emerald --mode dark
 ```
 
@@ -804,7 +808,7 @@ mrs-md2pdf --help
 یک دستور ساده برای ساخت PDF در اسکریپت:
 
 ```bash
-mrs-md2pdf docs/report.md -o build/report.pdf --toc --style modern --palette blue --mode light
+mrs-md2pdf docs/report.md -o build/report.pdf --toc --style modern --palette emerald --mode light
 ```
 
 مخزن شامل workflow گیت‌هاب Actions است که Ruff، pytest و یک smoke test واقعی رندر با Chromium را روی نسخه‌های پشتیبانی‌شده Python اجرا می‌کند. برای CI بهتر است گزینه‌ها صریح باشند:
@@ -814,7 +818,7 @@ mrs-md2pdf docs/report.md -o build/report.pdf \
   --toc \
   --toc-depth 4 \
   --style modern \
-  --palette blue \
+  --palette emerald \
   --mode light \
   --page-size A4 \
   --dir auto \

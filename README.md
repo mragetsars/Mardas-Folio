@@ -77,7 +77,7 @@ python -m playwright install chromium
 Render a PDF:
 
 ```bash
-mrs-md2pdf input.md -o output.pdf --toc --style github --palette blue --mode light
+mrs-md2pdf input.md -o output.pdf --toc --style modern --palette emerald --mode light
 ```
 
 Cover branding is off by default so exported PDFs belong to the document owner. Enable explicit branding only when desired:
