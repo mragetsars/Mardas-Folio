@@ -27,10 +27,6 @@ appearance:
   mode: light
 branding:
   mode: full
-brand:
-  name: "Mardas MD2PDF"
-  logo: "images/brand-mark.svg"
-  footer: "Markdown to PDF Engine"
 ---
 
 # معرفی
@@ -43,7 +39,7 @@ brand:
 این پروژه برای گزارش‌های دانشگاهی، مستندات فنی، جزوه‌های آموزشی، راهنماهای نرم‌افزاری، پیش‌نویس‌های پژوهشی، گزارش پروژه و هر سند Markdown که نیاز به خروجی PDF تمیز دارد مناسب است.
 
 ```text
-Markdown -> HTML ساختاریافته -> PDF با Chromium
+Markdown -> Structured HTML -> Chromium PDF
 ```
 
 در این پروژه متن‌ها مستقیماً روی canvas فایل PDF رسم نمی‌شوند. ابتدا Markdown به HTML ساختاریافته تبدیل می‌شود، سپس CSS چاپی و تنظیمات appearance اعمال می‌شود، فرمول‌ها با MathJax رندر می‌شوند و در مرحله آخر Chromium خروجی PDF را تولید می‌کند. این روش باعث پشتیبانی بهتر از layout چاپی، متن‌های ترکیبی RTL/LTR، فرمول‌های SVG، کدهای هایلایت‌شده، تصویرهای محلی و جدول‌های پیچیده می‌شود.

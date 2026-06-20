@@ -23,6 +23,10 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Restored the official guide cover branding to use the packaged Mardas product logo instead of the temporary guide-local M-style placeholder mark.
+- Refined the cover branding badge frame so product branding keeps the compact professional label while custom organization brands remain neutral and user-owned.
+- Reworked the guide SVG brand samples and architecture diagram so they use a Mardas-like organic product mark rather than a literal `M` icon.
+- Updated regression coverage for guide branding metadata, packaged product logo usage, and the product/custom cover badge class contract.
 - Strengthened the official guide visual identity so the English and Persian examples use a visibly emerald Mardas cover, callout, table, heading, and footer accent contract instead of only storing `palette: emerald` in front matter.
 - Added a compact emerald guide brand mark and wired the official guides to use it for cover branding.
 - Updated guide quickstart and automation examples to prefer the same `modern + emerald + light` appearance used by the official examples.
@@ -41,6 +45,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Fixed
 
+- Fixed the Persian guide pipeline code sample so the mixed RTL/LTR text no longer reorders visually inside the code block.
 - Fixed remaining guide drift where the cover and semantic callouts still looked blue/violet/yellow despite the guide metadata declaring the emerald palette.
 - Fixed asymmetric Persian footer placement where page numbers and document titles no longer sat flush on the expected outer edges.
 - Fixed English/Persian guide sample drift caused by using different styles and palettes across the official example PDFs.
