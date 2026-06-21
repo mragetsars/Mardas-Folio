@@ -32,7 +32,7 @@ branding:
 # Introduction
 
 > [!NOTE]
-> Version 0.10.0 improves renderer fidelity for advanced code-fence metadata, Mermaid flowcharts, and extended callouts. See `docs/MARKDOWN-FIDELITY.md` for the dedicated feature reference.
+> This guide is the complete user manual and feature reference for Mardas MD2PDF. It teaches each supported feature with runnable Markdown and keeps those same examples in the official PDF output.
 
 Mardas MD2PDF is a Markdown-to-PDF publishing tool designed for documents that mix Persian and English content. It keeps the writing workflow simple while giving the final PDF a professional printed layout.
 
@@ -48,7 +48,7 @@ The renderer does not draw paragraphs manually on a PDF canvas. Instead, it conv
 > This guide is both documentation and a rendering sample. The PDF version of this file is available in the `examples/` directory, so users can inspect the actual output of every major feature.
 
 > [!TIP]
-> This guide is the canonical user manual. Focused files such as `docs/APPEARANCE.md`, `docs/PDF-TYPOGRAPHY.md`, and `docs/PERSIAN-RTL.md` are maintainer contracts that keep implementation and QA rules synchronized with the examples shown here.
+> Mardas MD2PDF now keeps user-facing feature documentation in this guide instead of maintaining parallel feature-reference pages. Release, maintenance, security, and changelog files remain under `docs/` for project operations.
 
 ## Rendering sample checklist
 
@@ -322,7 +322,7 @@ This compact sample is intentionally part of the guide because the guide is both
 
 جدول ۱۲. نمونه جدول فارسی/RTL با عددهای ترکیبی.
 
-For a focused Persian/RTL checklist covering mixed identifiers, numeric styles, RTL tables, and captions, see `docs/PERSIAN-RTL.md`.
+Use this section as the Persian/RTL checklist for mixed identifiers, numeric styles, RTL tables, captions, and footnote back-links. The Persian guide repeats the same concepts in an RTL document shell.
 
 # Table of Contents
 
@@ -847,7 +847,7 @@ The GUI is useful for users who prefer a visual workflow:
 7. Preview the document approximately, then export the final PDF and watch the export progress indicator in the footer.
 8. Use **Ctrl/Cmd+S** to save Markdown and **Ctrl/Cmd+Enter** to export quickly.
 
-Studio stores the current draft, layout, interface mode, direction toggle, editor width, and export settings in browser local storage. This makes accidental refreshes less disruptive during long editing sessions. Use **Reset State** when you want to clear the saved local draft and return to a clean workspace. The same workflow is documented in `docs/STUDIO.md`.
+Studio stores the current draft, layout, interface mode, direction toggle, editor width, and export settings in browser local storage. This makes accidental refreshes less disruptive during long editing sessions. Use **Reset State** when you want to clear the saved local draft and return to a clean workspace. This section is the Studio workflow reference for users.
 
 If an export fails, Studio shows the HTTP status and stable backend error code, such as `invalid_json`, `invalid_page_size`, `invalid_toc_depth`, `invalid_watermark_opacity`, `markdown_too_large`, or `render_failed`. If you bind Studio to a non-local host, the backend prints a warning because other users on the reachable network can submit Markdown and attached assets.
 

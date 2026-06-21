@@ -23,6 +23,9 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Removed the standalone feature/reference docs for appearance, branding, Markdown fidelity, PDF navigation, PDF typography, Persian/RTL, Studio, and visual QA because their user-facing content now belongs in the English and Persian guides.
+- Polished the guide-first documentation wording in the README, docs index, documentation policy, and both guides so the guides are explicitly the complete feature manual and live renderer sample.
+- Updated documentation integrity tests to reject stale feature-reference links and confirm the guides cover the retired feature areas.
 - Reorganized the documentation architecture around a guide-first model: the English and Persian guides are now explicitly the canonical user manuals and live renderer samples, while focused docs are maintainer contracts instead of parallel tutorials.
 - Rewrote the feature-reference docs for appearance, branding, Markdown fidelity, PDF navigation, PDF typography, Persian/RTL quality, Studio, and Visual QA to reduce guide/reference duplication and clarify ownership.
 - Updated the docs index, documentation policy, README documentation map, and guide notes to make the new ownership model visible.
