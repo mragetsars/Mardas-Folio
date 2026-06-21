@@ -23,6 +23,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Added regression coverage that highlighted numbered code strips preserve leading spaces, do not reintroduce the old padding offset, and keep the line break outside the `.hll` wrapper.
 - Added regression coverage that verifies the line after a highlighted numbered-code row keeps its leading indentation in the generated HTML.
 - Added regression assertions that numbered-code gutter spans stay inline and highlighted rows use full-width inline-block styling.
 - Added regression coverage that every bundled style emits the shared code metric tokens and that numbered-code CSS uses those tokens for gutter/code alignment.
@@ -82,6 +83,8 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Fixed
 
+- Removed the final highlighted-code indentation drift by eliminating the highlighted-line padding that shifted highlighted content one character to the right of the following indented code rows.
+- Normalized highlighted-line CSS to inherit the code row's font size and line height so advanced numbered code blocks use the same vertical rhythm as ordinary code blocks.
 - Fixed the remaining advanced highlighted-code indentation defect by normalizing Pygments highlighted-line HTML so the newline is emitted outside the `.hll` wrapper. This keeps full-row highlight strips without letting the highlighted inline box consume the next line's leading spaces.
 - Corrected numbered-code gutter alignment for highlighted advanced code blocks by keeping Pygments line-number spans inline. The previous block display override doubled the effective gutter line spacing and made numbers drift away from code rows.
 - Changed highlighted code rows from block boxes to full-width inline-block highlights so highlighted lines remain visually continuous without adding extra line breaks inside `<pre>` layout.
