@@ -47,6 +47,9 @@ The renderer does not draw paragraphs manually on a PDF canvas. Instead, it conv
 > [!NOTE]
 > This guide is both documentation and a rendering sample. The PDF version of this file is available in the `examples/` directory, so users can inspect the actual output of every major feature.
 
+> [!TIP]
+> This guide is the canonical user manual. Focused files such as `docs/APPEARANCE.md`, `docs/PDF-TYPOGRAPHY.md`, and `docs/PERSIAN-RTL.md` are maintainer contracts that keep implementation and QA rules synchronized with the examples shown here.
+
 ## Rendering sample checklist
 
 The guide intentionally contains compact test cases for the renderer. When you review the generated PDF, check that these samples appear correctly:

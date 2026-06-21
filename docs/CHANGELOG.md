@@ -23,6 +23,10 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Reorganized the documentation architecture around a guide-first model: the English and Persian guides are now explicitly the canonical user manuals and live renderer samples, while focused docs are maintainer contracts instead of parallel tutorials.
+- Rewrote the feature-reference docs for appearance, branding, Markdown fidelity, PDF navigation, PDF typography, Persian/RTL quality, Studio, and Visual QA to reduce guide/reference duplication and clarify ownership.
+- Updated the docs index, documentation policy, README documentation map, and guide notes to make the new ownership model visible.
+- Added documentation-integrity coverage for the guide-first model and the maintainer-contract classification of focused docs.
 - Corrected the official advanced-code-fence samples so `{2,5-6}` visibly highlights three existing code rows instead of demonstrating an out-of-range range on a four-line snippet.
 - Updated the Studio code insertion template and Markdown fidelity guide to use the same six-line sample, making line-highlight ranges easier to verify visually.
 - Added regression coverage for visible multi-line highlight ranges and for documentation/Studio samples that keep `{2,5-6}` within the actual code block length.
