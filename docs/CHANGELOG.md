@@ -23,6 +23,11 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Replaced the guide-local architecture banner artwork with the supplied structured print pipeline illustration so the English and Persian manuals use the cleaner approved visual.
+- Replaced the repository `README.png` hero artwork with the supplied dark banner so the public landing image matches the intended product presentation.
+- Removed the obsolete `docs/guides/images/logo.svg` file from the guide media contract; the guide directory now keeps only the local `architecture.svg` sample and the approved `logo.png` copy.
+- Documented the asset-layout policy for runtime packaged assets, guide-local documentation media, and the repository-level README artwork in `docs/BRANDING.md`.
+- Updated documentation/media integrity tests so malformed guide-local `logo.svg` artwork cannot silently return and the replacement architecture banner contract stays explicit.
 - Adopted the supplied Mardas MD2PDF application logo as canonical packaged full-color and white transparent PNG assets for Studio, cover branding, README artwork, and guide-local documentation assets.
 - Centralized built-in product logo resolution and Studio brand-asset routing in `brand_assets.py` so renderer and GUI paths use the same asset contract.
 - Refreshed the README hero image to use the dedicated application logo instead of the older generic mark artwork.
