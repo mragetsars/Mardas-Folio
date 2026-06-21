@@ -39,7 +39,7 @@ summary: |
   appearance combination can be checked visually.
 institution: "Mardas Lab"
 course: "Appearance QA"
-version: "0.10.0"
+version: "0.11.0"
 status: "Audit"
 keywords:
   - appearance

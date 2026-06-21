@@ -4,6 +4,18 @@ All notable changes to Mardas MD2PDF are tracked here.
 
 Pre-1.0 headings identify development milestones. Dates mark their first contributing commits.
 
+## 0.11.0 - 2026-06-21
+
+### Changed
+
+- Added regression coverage for page-local footnote sections, repeated-reference local clones, localized Persian footnote markers, and footnote print CSS.
+
+### Fixed
+
+- Placed footnotes on the pages that reference them.
+- Changed Markdown footnote rendering from a single document-end endnote section to page-local print footnote blocks inserted near the reference, avoiding guide footnote calls that jump to the final page of the PDF.
+- Updated the official English and Persian guide footnote samples so the Persian/RTL smoke sample and the dedicated Footnotes section use distinct footnote IDs and demonstrate local footnote placement.
+
 ## 0.10.0 - 2026-06-19
 
 ### Added
