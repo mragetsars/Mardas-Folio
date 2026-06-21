@@ -23,6 +23,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Added coverage for dark-mode palette contrast tokens, RTL-script code-block CSS, and process-tree-safe guide example builds.
 - Added release-script regression coverage for the process-tree-safe render-smoke wrapper.
 - Clarified the guide media asset contract in `docs/BRANDING.md` and `docs/PDF-TYPOGRAPHY.md` so sample media stays lightweight and build-friendly.
 - Updated guide media integrity tests to reject the removed nested-base64 `architecture.svg` path and enforce the optimized PNG contract.
@@ -76,6 +77,9 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Fixed
 
+- Improved dark-mode palette tokens so low-saturation palettes such as `slate` and `neutral` keep readable TOC links, headings, and accents on dark textbook/academic surfaces.
+- Marked code blocks containing Persian/Arabic script with stable CSS hooks and used Persian-capable font fallback inside those blocks so Persian YAML/string samples render joined and readable.
+- Hardened `scripts/build_examples.sh` to render guide PDFs through the shared process-tree-safe command runner and force `--progress off` for non-interactive release builds.
 - Made the `MARDAS_RENDER_SMOKE=1` path in `scripts/check.sh` run the guide render through the process-tree-safe Visual QA command helper so CI/release smoke checks do not hang when Chromium descendants inherit captured output handles.
 - Added `MARDAS_RENDER_SMOKE_TIMEOUT` for a bounded outer smoke-render timeout independent of the Chromium `MARDAS_TIMEOUT_MS` page timeout.
 - Disabled third-party pytest plugin autoload inside `scripts/check.sh` by default, with `MARDAS_ALLOW_PYTEST_PLUGINS=1` as an explicit opt-in, so local release checks stay deterministic after Playwright smoke renders.
