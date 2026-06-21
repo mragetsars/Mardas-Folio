@@ -192,6 +192,21 @@ def test_persian_rtl_reference_document_exists():
     assert "MARDAS_RENDER_SMOKE=1 bash scripts/check.sh" in docs
 
 
+def test_advanced_code_samples_keep_highlight_ranges_visible():
+    files = [
+        ROOT / "docs/MARKDOWN-FIDELITY.md",
+        ROOT / "docs/guides/GUIDE.en.md",
+        ROOT / "docs/guides/GUIDE.fa.md",
+        ROOT / "src/mardas_md2pdf/assets/gui.html",
+    ]
+    for path in files:
+        text = path.read_text(encoding="utf-8")
+        assert '```python title="renderer.py" {2,5-6} linenos' in text
+        assert "metadata = inspect_pdf(pdf)" in text
+        assert "log_export(metadata)" in text
+        assert "return pdf" in text
+
+
 def test_guides_include_persian_rtl_live_smoke_samples():
     en = (ROOT / "docs/guides/GUIDE.en.md").read_text(encoding="utf-8")
     fa = (ROOT / "docs/guides/GUIDE.fa.md").read_text(encoding="utf-8")

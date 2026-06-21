@@ -490,9 +490,13 @@ console.log(message);
 def convert(markdown: str) -> bytes:
     html = render_markdown(markdown)
     pdf = render_pdf(html)
+    metadata = inspect_pdf(pdf)
+    log_export(metadata)
     return pdf
 ```
 ````
+
+بخش `{2,5-6}` یعنی: خط ۲ و بازه‌ی شاملِ خط‌های ۵ تا ۶ برجسته شوند. شماره‌های highlight بر اساس ردیف‌های داخل همان snippet حساب می‌شوند، مگر اینکه برای شماره‌گذاری فایل اصلی از `linenostart` استفاده شده باشد.
 
 نمونه بالا در PDF به شکل یک بلوک کد با caption سفارشی، شماره خط و highlight رندر می‌شود:
 
@@ -500,6 +504,8 @@ def convert(markdown: str) -> bytes:
 def convert(markdown: str) -> bytes:
     html = render_markdown(markdown)
     pdf = render_pdf(html)
+    metadata = inspect_pdf(pdf)
+    log_export(metadata)
     return pdf
 ```
 

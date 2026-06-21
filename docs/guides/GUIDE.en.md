@@ -553,9 +553,13 @@ Code fences can carry a filename/title, line numbers, and highlighted lines. Thi
 def convert(markdown: str) -> bytes:
     html = render_markdown(markdown)
     pdf = render_pdf(html)
+    metadata = inspect_pdf(pdf)
+    log_export(metadata)
     return pdf
 ```
 ````
+
+The `{2,5-6}` part means: highlight line 2 and the inclusive line range 5 through 6. Highlight numbers refer to rows inside the shown snippet, unless `linenostart` is used for source-file numbering.
 
 The example above renders as a code block with a custom caption, line-number table, and highlighted lines:
 
@@ -563,6 +567,8 @@ The example above renders as a code block with a custom caption, line-number tab
 def convert(markdown: str) -> bytes:
     html = render_markdown(markdown)
     pdf = render_pdf(html)
+    metadata = inspect_pdf(pdf)
+    log_export(metadata)
     return pdf
 ```
 

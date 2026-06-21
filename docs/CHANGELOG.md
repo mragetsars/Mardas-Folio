@@ -23,6 +23,9 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Corrected the official advanced-code-fence samples so `{2,5-6}` visibly highlights three existing code rows instead of demonstrating an out-of-range range on a four-line snippet.
+- Updated the Studio code insertion template and Markdown fidelity guide to use the same six-line sample, making line-highlight ranges easier to verify visually.
+- Added regression coverage for visible multi-line highlight ranges and for documentation/Studio samples that keep `{2,5-6}` within the actual code block length.
 - Added regression coverage that highlighted numbered code strips preserve leading spaces, do not reintroduce the old padding offset, and keep the line break outside the `.hll` wrapper.
 - Added regression coverage that verifies the line after a highlighted numbered-code row keeps its leading indentation in the generated HTML.
 - Added regression assertions that numbered-code gutter spans stay inline and highlighted rows use full-width inline-block styling.
