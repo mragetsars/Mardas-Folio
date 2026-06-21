@@ -23,6 +23,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Added regression coverage that verifies the line after a highlighted numbered-code row keeps its leading indentation in the generated HTML.
 - Added regression assertions that numbered-code gutter spans stay inline and highlighted rows use full-width inline-block styling.
 - Added regression coverage that every bundled style emits the shared code metric tokens and that numbered-code CSS uses those tokens for gutter/code alignment.
 - Added regression coverage for Mermaid chip text centering, pipe-labelled dotted Mermaid edges, and clean numbered-code gutter CSS overrides.
@@ -81,6 +82,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Fixed
 
+- Fixed the remaining advanced highlighted-code indentation defect by normalizing Pygments highlighted-line HTML so the newline is emitted outside the `.hll` wrapper. This keeps full-row highlight strips without letting the highlighted inline box consume the next line's leading spaces.
 - Corrected numbered-code gutter alignment for highlighted advanced code blocks by keeping Pygments line-number spans inline. The previous block display override doubled the effective gutter line spacing and made numbers drift away from code rows.
 - Changed highlighted code rows from block boxes to full-width inline-block highlights so highlighted lines remain visually continuous without adding extra line breaks inside `<pre>` layout.
 - Aligned advanced numbered-code gutters with the actual code rows by moving numbered-code sizing and padding to shared per-style code metric tokens, then reusing those same metrics for both the code cell and the line-number gutter.
