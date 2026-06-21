@@ -23,6 +23,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Added regression coverage that every bundled style emits the shared code metric tokens and that numbered-code CSS uses those tokens for gutter/code alignment.
 - Added regression coverage for Mermaid chip text centering, pipe-labelled dotted Mermaid edges, and clean numbered-code gutter CSS overrides.
 - Added regression coverage for code highlight contrast CSS and Persian mixed-script table direction voting.
 - Added coverage for dark-mode palette contrast tokens, RTL-script code-block CSS, and process-tree-safe guide example builds.
@@ -79,6 +80,8 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Fixed
 
+- Aligned advanced numbered-code gutters with the actual code rows by moving numbered-code sizing and padding to shared per-style code metric tokens, then reusing those same metrics for both the code cell and the line-number gutter.
+- Removed another source of numbered-code drift: the gutter no longer depends on hardcoded textbook/academic padding overrides inside the renderer, so future style tuning stays synchronized automatically.
 - Centered Mermaid edge-label text inside its rounded label chips more reliably for Chromium PDF output by switching chip text to an explicit `tspan` vertical offset instead of relying on SVG baseline heuristics alone.
 - Removed the stray dark badge backgrounds that Pygments emits around numbered-code gutter spans so advanced code blocks render clean line numbers without per-line boxes.
 - Added support for common pipe-labelled dotted Mermaid edges such as `-.->|no| Retry`, so practical guide diagrams keep the expected label and retry node in offline rendering.
