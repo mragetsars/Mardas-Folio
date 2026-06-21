@@ -23,6 +23,10 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Adopted the supplied Mardas MD2PDF application logo as canonical packaged full-color and white transparent PNG assets for Studio, cover branding, README artwork, and guide-local documentation assets.
+- Centralized built-in product logo resolution and Studio brand-asset routing in `brand_assets.py` so renderer and GUI paths use the same asset contract.
+- Refreshed the README hero image to use the dedicated application logo instead of the older generic mark artwork.
+- Added regression coverage for canonical app-logo packaging, transparent PNG dimensions, Studio routing, renderer fallback order, and documentation references.
 - Added regression coverage for chunked Visual QA command capture and child-failure reporting.
 - Updated guide media integrity coverage so contradictory `images/logo.svg` expectations cannot make the baseline test suite fail.
 - Added a dedicated white vector cover-label mark for built-in Mardas MD2PDF branding while keeping the full-color mark for Studio and document-local examples.
@@ -32,7 +36,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 - Strengthened documentation integrity tests for the white cover-mark asset and the guide image-sample contract.
 - Added regression coverage for Persian checked task lists and the official guide logo sample sizing.
 - Adopted the dedicated Mardas MD2PDF project logo as packaged SVG assets for the built-in cover brand label and Studio UI.
-- Kept the legacy `Mardas.png` raster asset as a compatibility fallback while preferring `mardas-md2pdf-mark.svg` for new built-in product branding.
+- Kept the legacy raster compatibility fallback while preferring `mardas-md2pdf-mark.svg` for new built-in product branding.
 - Documented the official mark, app icon, guide-local logo copy, and custom-brand usage boundaries in the branding reference.
 - Added regression coverage for the packaged SVG logo asset contract and updated Studio logo checks for the new colored project mark.
 - Added regression coverage that rejects hard-coded blue product-brand styling and requires the modern emerald guide label to stay palette-aware and shadowless.
@@ -60,6 +64,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Fixed
 
+- Removed the legacy raster logo fallback from runtime branding and Studio asset routes so built-in branding no longer depends on the old Mardas logo file.
 - Replaced the chunked Visual QA runner's pipe-captured subprocess execution with the shared process-tree-safe command helper so batch audits report failed child chunks instead of hanging when Chromium or Poppler descendants inherit output handles.
 - Aligned the guide media regression contract with the current architecture-banner samples: guide Markdown must use the document-local `images/architecture.svg` sample, keep the packaged `images/logo.svg` asset available, and avoid reintroducing direct logo embeds in the manuals.
 - Fixed Persian checked task-list items so `[x]` markers still become disabled PDF checkboxes after mixed-script isolation wraps the Latin `x`.

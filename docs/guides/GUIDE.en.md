@@ -730,7 +730,7 @@ Image watermark:
 
 ```bash
 mrs-md2pdf input.md -o output.pdf \
-  --watermark-image ./src/mardas_md2pdf/assets/mardas-md2pdf-mark.svg \
+  --watermark-image ./src/mardas_md2pdf/assets/mardas-md2pdf-logo.png \
   --watermark-opacity 0.05 \
   --watermark-width 95mm
 ```

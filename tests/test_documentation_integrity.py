@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import struct
 from pathlib import Path
 
 import yaml
@@ -48,21 +49,34 @@ def test_guides_share_mardas_appearance_contract():
 
 
 
+def _png_dimensions(path: Path) -> tuple[int, int]:
+    data = path.read_bytes()
+    assert data.startswith(b"\x89PNG\r\n\x1a\n")
+    return struct.unpack(">II", data[16:24])
+
+
 def test_project_logo_assets_are_packaged_and_documented():
+    logo = ROOT / "src/mardas_md2pdf/assets/mardas-md2pdf-logo.png"
+    logo_white = ROOT / "src/mardas_md2pdf/assets/mardas-md2pdf-logo-white.png"
     mark = ROOT / "src/mardas_md2pdf/assets/mardas-md2pdf-mark.svg"
     mark_white = ROOT / "src/mardas_md2pdf/assets/mardas-md2pdf-mark-white.svg"
     app_icon = ROOT / "src/mardas_md2pdf/assets/mardas-md2pdf-app-icon.svg"
     guide_logo = ROOT / "docs/guides/images/logo.svg"
+    guide_logo_png = ROOT / "docs/guides/images/logo.png"
     branding_docs = (ROOT / "docs/BRANDING.md").read_text(encoding="utf-8")
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+
+    for asset in (logo, logo_white, guide_logo_png):
+        assert asset.exists(), f"missing canonical logo asset: {asset}"
+        assert _png_dimensions(asset) == (768, 768)
 
     for asset in (mark, mark_white, app_icon, guide_logo):
         assert asset.exists(), f"missing logo asset: {asset}"
         text = asset.read_text(encoding="utf-8")
         assert text.startswith("<svg")
         if asset != mark_white:
-            assert "#088981" in text
-            assert "#123563" in text
+            assert "#088A83" in text
+            assert "#123664" in text
 
     mark_white_text = mark_white.read_text(encoding="utf-8")
     assert "mask" in mark_white_text
@@ -71,9 +85,13 @@ def test_project_logo_assets_are_packaged_and_documented():
     architecture = (ROOT / "docs/guides/images/architecture.svg").read_text(encoding="utf-8")
     assert "architecture-project-mark" in architecture
     assert "M18 52V22" not in architecture
-    assert "#088981" in architecture
-    assert "#123563" in architecture
+    assert "#088A83" in architecture
+    assert "#123664" in architecture
+    assert not (ROOT / "src/mardas_md2pdf/assets" / ("Mardas" + ".png")).exists()
+    assert '"assets/*.png"' in pyproject
     assert '"assets/*.svg"' in pyproject
+    assert "mardas-md2pdf-logo.png" in branding_docs
+    assert "mardas-md2pdf-logo-white.png" in branding_docs
     assert "mardas-md2pdf-mark.svg" in branding_docs
     assert "mardas-md2pdf-mark-white.svg" in branding_docs
     assert "mardas-md2pdf-app-icon.svg" in branding_docs
