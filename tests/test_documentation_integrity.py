@@ -61,6 +61,7 @@ def test_project_logo_assets_are_packaged_and_documented():
     mark = ROOT / "src/mardas_md2pdf/assets/mardas-md2pdf-mark.svg"
     mark_white = ROOT / "src/mardas_md2pdf/assets/mardas-md2pdf-mark-white.svg"
     app_icon = ROOT / "src/mardas_md2pdf/assets/mardas-md2pdf-app-icon.svg"
+    gui_mark_mask = ROOT / "src/mardas_md2pdf/assets/mardas-md2pdf-mark-gui-mask.svg"
     guide_logo_png = ROOT / "docs/guides/images/logo.png"
     readme_png = ROOT / "README.png"
     branding_docs = (ROOT / "docs/BRANDING.md").read_text(encoding="utf-8")
@@ -73,13 +74,16 @@ def test_project_logo_assets_are_packaged_and_documented():
     assert readme_png.exists()
     assert _png_dimensions(readme_png) == (1916, 821)
 
-    for asset in (mark, mark_white, app_icon):
+    for asset in (mark, mark_white, app_icon, gui_mark_mask):
         assert asset.exists(), f"missing logo asset: {asset}"
         svg_text = asset.read_text(encoding="utf-8")
         assert svg_text.startswith("<svg")
-        if asset != mark_white:
+        if asset in (mark, app_icon):
             assert "#088A83" in svg_text
             assert "#123664" in svg_text
+        if asset == gui_mark_mask:
+            assert "mask" in svg_text
+            assert "#000000" in svg_text
 
     mark_white_text = mark_white.read_text(encoding="utf-8")
     assert "mask" in mark_white_text
@@ -97,6 +101,7 @@ def test_project_logo_assets_are_packaged_and_documented():
     assert "mardas-md2pdf-mark.svg" in branding_docs
     assert "mardas-md2pdf-mark-white.svg" in branding_docs
     assert "mardas-md2pdf-app-icon.svg" in branding_docs
+    assert "mardas-md2pdf-mark-gui-mask.svg" in branding_docs
     assert "should use `brand.logo` only for their own organization or lab logo" in branding_docs
     assert "Asset layout policy" in branding_docs
     assert "`src/mardas_md2pdf/assets/`" in branding_docs

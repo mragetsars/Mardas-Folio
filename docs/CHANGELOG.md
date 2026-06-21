@@ -23,6 +23,10 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Switched the Studio topbar brand mark from the raster logo to a dedicated monochrome SVG mask so the GUI uses a true vector logo.
+- Made the Studio brand mark inherit the exact same color as the `Mardas MD2PDF Studio` wordmark in both dark and light interface modes.
+- Documented the new Studio-specific vector brand-mask asset in `docs/BRANDING.md`.
+- Extended GUI, packaged-asset, and documentation-integrity tests to enforce the vector-branding contract for Studio.
 - Replaced the guide-local architecture banner artwork with the supplied structured print pipeline illustration so the English and Persian manuals use the cleaner approved visual.
 - Replaced the repository `README.png` hero artwork with the supplied dark banner so the public landing image matches the intended product presentation.
 - Removed the obsolete `docs/guides/images/logo.svg` file from the guide media contract; the guide directory now keeps only the local `architecture.svg` sample and the approved `logo.png` copy.
