@@ -607,7 +607,7 @@ If a Mermaid block uses advanced syntax outside the supported subset, keep a sma
 Markdown images are embedded when they point to local files. A common caption pattern is also promoted to a real PDF figure:
 
 ```md
-![Architecture diagram](images/architecture.svg)
+![Architecture diagram](images/architecture.png)
 
 *Figure 1. Architecture overview.*
 ```
@@ -615,19 +615,19 @@ Markdown images are embedded when they point to local files. A common caption pa
 When the caption starts with `Figure`, `Fig.`, `شکل`, or `تصویر`, the renderer wraps the image and caption in a semantic figure block. Safe HTML image attributes such as `width` and `height` are preserved:
 
 ```html
-<img src="images/architecture.svg" width="760" alt="Architecture diagram with explicit width">
+<img src="images/architecture.png" width="760" alt="Architecture diagram with explicit width">
 ```
 
 
 Images are resolved relative to the Markdown file. Local images are embedded into the generated HTML/PDF when they are small enough to embed safely.
 
-![Architecture diagram](images/architecture.svg)
+![Architecture diagram](images/architecture.png)
 
 *Figure 1. Architecture overview.*
 
 Safe raw HTML images can also be used when explicit sizing is needed. The guide deliberately reuses the same banner/architecture asset here so the HTML example exercises width handling without switching to an unrelated raw logo:
 
-<img src="images/architecture.svg" width="760" alt="Architecture diagram rendered from safe HTML with explicit width">
+<img src="images/architecture.png" width="760" alt="Architecture diagram rendered from safe HTML with explicit width">
 
 ## Image rules
 

@@ -89,10 +89,11 @@ def test_project_logo_assets_are_packaged_and_documented():
     assert "mask" in mark_white_text
     assert "#FFFFFF" in mark_white_text
     assert not (ROOT / "docs/guides/images/logo.svg").exists()
-    architecture = (ROOT / "docs/guides/images/architecture.svg").read_text(encoding="utf-8")
-    assert "Mardas MD2PDF structured print pipeline banner" in architecture
-    assert "data:image/png;base64," in architecture
-    assert 'viewBox="0 0 1774 887"' in architecture
+    architecture = ROOT / "docs/guides/images/architecture.png"
+    assert architecture.exists()
+    assert _png_dimensions(architecture) == (1200, 600)
+    assert architecture.stat().st_size < 450_000
+    assert not (ROOT / "docs/guides/images/architecture.svg").exists()
     assert not (ROOT / "src/mardas_md2pdf/assets" / ("Mardas" + ".png")).exists()
     assert '"assets/*.png"' in pyproject
     assert '"assets/*.svg"' in pyproject
@@ -113,8 +114,8 @@ def test_guides_reuse_architecture_banner_for_safe_html_examples():
     en = (ROOT / "docs/guides/GUIDE.en.md").read_text(encoding="utf-8")
     fa = (ROOT / "docs/guides/GUIDE.fa.md").read_text(encoding="utf-8")
 
-    assert '<img src="images/architecture.svg" width="760" alt="Architecture diagram rendered from safe HTML with explicit width">' in en
-    assert '<img src="images/architecture.svg" width="760" alt="نمودار معماری با اندازه مشخص در HTML امن">' in fa
+    assert '<img src="images/architecture.png" width="760" alt="Architecture diagram rendered from safe HTML with explicit width">' in en
+    assert '<img src="images/architecture.png" width="760" alt="نمودار معماری با اندازه مشخص در HTML امن">' in fa
     assert '<img src="images/logo.svg"' not in en
     assert '<img src="images/logo.svg"' not in fa
 
