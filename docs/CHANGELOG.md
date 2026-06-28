@@ -8,11 +8,14 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Added regression coverage for direct remote-image blocking, direct remote-image opt-in, and Studio attached assets with whitespace/Unicode path segments.
 - Added regression coverage for page-local footnote sections, repeated-reference local clones, localized Persian footnote markers, and footnote print CSS.
 
 ### Fixed
 
 - Placed footnotes on the pages that reference them.
+- Blocked remote Markdown images in the direct `render_markdown` API by default, matching the file-based renderer and CLI privacy boundary while still honoring `allow_remote_images=True`.
+- Preserved Studio attached asset paths with spaces and Unicode characters so Markdown image references and custom brand logos resolve to the uploaded browser asset names instead of dash-renamed sanitized paths.
 - Changed Markdown footnote rendering from a single document-end endnote section to page-local print footnote blocks inserted near the reference, avoiding guide footnote calls that jump to the final page of the PDF.
 - Updated the official English and Persian guide footnote samples so the Persian/RTL smoke sample and the dedicated Footnotes section use distinct footnote IDs and demonstrate local footnote placement.
 
