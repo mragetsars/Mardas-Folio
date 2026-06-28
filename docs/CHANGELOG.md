@@ -8,6 +8,10 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Made Studio default to a renderer-backed PDF-like preview that injects screen-only page sizing, margins, auto-fit scaling, paper shadow, and visible page-break markers so the preview is closer to exported PDF geometry.
+- Added an optional Exact PDF preview mode that renders the current document through the existing PDF endpoint and displays the result in the browser PDF viewer for highest-fidelity manual checks.
+- Refreshed Studio preview automatically when export options or attached assets change, instead of waiting for the next Markdown edit.
+- Added regression coverage for Studio preview page dimensions, injected preview CSS and scaling script, exact-PDF preview wiring, option/asset-triggered preview refreshes, and the live Studio visual-audit preview path.
 - Added regression coverage for numbered-code gutter CSS so print wrapping rules cannot reapply to line-number cells.
 - Verified the final visual QA matrix across all 56 style/palette/mode combinations for both appearance and feature-heavy samples, plus the Studio browser screenshot audit.
 - Added regression coverage for direct remote-image blocking, direct remote-image opt-in, and Studio attached assets with whitespace/Unicode path segments.
