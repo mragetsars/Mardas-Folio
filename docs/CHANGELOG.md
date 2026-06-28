@@ -8,12 +8,15 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Added regression coverage for numbered-code gutter CSS so print wrapping rules cannot reapply to line-number cells.
+- Verified the final visual QA matrix across all 56 style/palette/mode combinations for both appearance and feature-heavy samples, plus the Studio browser screenshot audit.
 - Added regression coverage for direct remote-image blocking, direct remote-image opt-in, and Studio attached assets with whitespace/Unicode path segments.
 - Added regression coverage for page-local footnote sections, repeated-reference local clones, localized Persian footnote markers, and footnote print CSS.
 
 ### Fixed
 
 - Placed footnotes on the pages that reference them.
+- Prevented multi-digit numbered-code gutters from wrapping one digit per visual row in print/PDF output, especially for `linenostart` values above 9 in dark academic/textbook visual QA cases.
 - Blocked remote Markdown images in the direct `render_markdown` API by default, matching the file-based renderer and CLI privacy boundary while still honoring `allow_remote_images=True`.
 - Preserved Studio attached asset paths with spaces and Unicode characters so Markdown image references and custom brand logos resolve to the uploaded browser asset names instead of dash-renamed sanitized paths.
 - Changed Markdown footnote rendering from a single document-end endnote section to page-local print footnote blocks inserted near the reference, avoiding guide footnote calls that jump to the final page of the PDF.
