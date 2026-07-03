@@ -8,6 +8,12 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Removed the Studio Exact PDF preview mode because the renderer-backed PDF-like preview provides the useful workflow with far less latency and fewer browser-viewer failure modes.
+- Added visible page-boundary markers to the Studio PDF-like preview so users can see where one simulated PDF page ends and the next page starts while editing.
+- Virtualized Markdown editor line numbers so long documents continue numbering correctly beyond several thousand lines without rendering a huge line-number text node.
+- Synchronized editor scroll with the renderer-backed preview iframe when PDF-like preview is active.
+- Expanded Studio visual audit checks to verify PDF-like page markers and long-editor line numbering through a browser session.
+- Updated GUI regression tests for the two-mode preview model and the paged PDF-like preview CSS/JavaScript.
 - Made Studio default to a renderer-backed PDF-like preview that injects screen-only page sizing, margins, auto-fit scaling, paper shadow, and visible page-break markers so the preview is closer to exported PDF geometry.
 - Added an optional Exact PDF preview mode that renders the current document through the existing PDF endpoint and displays the result in the browser PDF viewer for highest-fidelity manual checks.
 - Refreshed Studio preview automatically when export options or attached assets change, instead of waiting for the next Markdown edit.

@@ -763,7 +763,7 @@ mrs-md2pdf-gui
 4. استفاده از **Branding** فقط وقتی PDF باید نشان سازمان، محصول یا آزمایشگاه داشته باشد.
 5. استفاده از **Layout** برای فهرست مطالب، جلد و جریان صفحه‌ها.
 6. باز کردن **Advanced** فقط برای watermark، حذف شماره صفحه یا attach کردن assetهای محلی.
-7. استفاده از preview پیش‌فرض PDF-like برای HTML تولیدشده توسط renderer با شبیه‌سازی اندازه صفحه، margin و scale شدن صفحه در panel؛ در صورت نیاز به نزدیک‌ترین تطابق، فعال کردن Exact PDF preview.
+7. استفاده از preview پیش‌فرض PDF-like برای HTML تولیدشده توسط renderer با شبیه‌سازی اندازه صفحه، margin، scale شدن صفحه و markerهای مرز صفحه؛ برای بازخورد بسیار سریع هنگام ویرایش، استفاده از Fast preview.
 8. استفاده از **Ctrl/Cmd+S** برای ذخیره Markdown و **Ctrl/Cmd+Enter** برای export سریع PDF.
 
 Studio پیش‌نویس فعلی، layout، حالت روشن/تاریک، جهت preview، عرض editor و گزینه‌های export را در local storage مرورگر نگه می‌دارد. این کار باعث می‌شود refresh ناخواسته صفحه در جلسه‌های ویرایش طولانی کمتر آزاردهنده باشد. برای پاک کردن پیش‌نویس محلی و برگشتن به حالت تمیز از **Reset State** استفاده کنید. همین بخش مرجع روند کار با Studio برای کاربر است.
@@ -771,7 +771,7 @@ Studio پیش‌نویس فعلی، layout، حالت روشن/تاریک، جه
 اگر export با خطا روبه‌رو شود، Studio وضعیت HTTP و کد پایدار backend مثل `invalid_json`، `invalid_page_size`، `invalid_toc_depth`، `invalid_watermark_opacity`، `markdown_too_large` یا `render_failed` را نشان می‌دهد. اگر GUI را روی host غیرلوکال bind کنید، backend هشدار می‌دهد؛ چون کاربران قابل دسترس در شبکه می‌توانند Markdown و asset بفرستند.
 
 > [!IMPORTANT]
-> Studio اکنون به‌صورت پیش‌فرض preview نوع PDF-like با scale خودکار صفحه را نشان می‌دهد و حالت Exact PDF preview هم دارد. Fast preview هنوز برای ویرایش فوری مفید است، اما PDF نهایی همچنان توسط backend renderer و layout چاپی Chromium ساخته می‌شود.
+> Studio اکنون به‌صورت پیش‌فرض preview نوع PDF-like با scale خودکار صفحه و markerهای مرز صفحه را نشان می‌دهد. Fast preview هنوز برای ویرایش فوری مفید است، اما PDF نهایی همچنان توسط backend renderer و layout چاپی Chromium ساخته می‌شود.
 
 # مرجع CLI
 

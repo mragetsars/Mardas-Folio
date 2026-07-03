@@ -844,7 +844,7 @@ The GUI is useful for users who prefer a visual workflow:
 4. Choose **Branding** only when the PDF should show a product, organization, or lab mark.
 5. Use **Layout** for TOC, cover, and page-flow choices.
 6. Open **Advanced** only when you need watermarks, hidden page numbers, or attached local assets.
-7. Use the default PDF-like preview for renderer-backed HTML with page-size, margin, and fitted-sheet simulation; switch to Exact PDF preview when you need the browser PDF viewer to show the closest match before export.
+7. Use the default PDF-like preview for renderer-backed HTML with page size, margins, auto-fit scaling, and visible page-boundary markers; switch to Fast preview when you need instant browser-local feedback while editing.
 8. Use **Ctrl/Cmd+S** to save Markdown and **Ctrl/Cmd+Enter** to export quickly.
 
 Studio stores the current draft, layout, interface mode, direction toggle, editor width, and export settings in browser local storage. This makes accidental refreshes less disruptive during long editing sessions. Use **Reset State** when you want to clear the saved local draft and return to a clean workspace. This section is the Studio workflow reference for users.
@@ -852,7 +852,7 @@ Studio stores the current draft, layout, interface mode, direction toggle, edito
 If an export fails, Studio shows the HTTP status and stable backend error code, such as `invalid_json`, `invalid_page_size`, `invalid_toc_depth`, `invalid_watermark_opacity`, `markdown_too_large`, or `render_failed`. If you bind Studio to a non-local host, the backend prints a warning because other users on the reachable network can submit Markdown and attached assets.
 
 > [!IMPORTANT]
-> Studio now defaults to an auto-scaling PDF-like renderer preview and also offers an Exact PDF preview mode. Fast preview remains useful for instant editing, but the final PDF is still produced by the backend renderer and Chromium print layout.
+> Studio now defaults to an auto-scaling PDF-like renderer preview with visible page-boundary markers. Fast preview remains useful for instant editing, but the final PDF is still produced by the backend renderer and Chromium print layout.
 
 # CLI Reference
 
