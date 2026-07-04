@@ -8,6 +8,8 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Clarified Studio Mermaid wording so the fast browser preview is described as an approximate flowchart preview while exported PDFs continue to use the offline Mermaid flowchart renderer subset.
+- Added regression coverage for Studio direction/export synchronization, CLI command quoting, and latest-only backend preview request handling.
 - Added regression coverage for Studio API Host, Origin, Fetch Metadata, media-type, and token rejection paths, including an HTTP-level cross-origin POST check.
 - Removed the experimental automatic page-boundary guides from Studio PDF-like preview because screen-side DOM height simulation could not reliably match Chromium's print/PDF pagination across covers, TOCs, tables, images, code blocks, and font loading.
 - Kept the lighter PDF-like preview as a renderer-backed page-sized sheet with margins, auto-fit scaling, and explicit Markdown page-break indicators only.
@@ -34,6 +36,9 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Fixed
 
 - Placed footnotes on the pages that reference them.
+- Made the Studio direction toggle update the real document direction option and rerender PDF-like preview, so the visible renderer-backed preview matches the exported RTL/LTR setting instead of only flipping the legacy fast-preview container.
+- Rebuilt the Studio “Copy CLI command” workflow around POSIX shell quoting so filenames, metadata, brand labels, watermarks, spaces, quotes, and Persian text produce a safer command line.
+- Added latest-only request coordination for renderer-backed Studio previews so stale PDF-like preview requests return `stale_preview` instead of updating the UI after newer edits.
 - Hardened Studio render endpoints so `/api/render` and `/api/render-html` require same-origin requests, trusted local Host headers, `Content-Type: application/json`, and a per-session Studio API token.
 - Added `X-Content-Type-Options: nosniff` to Studio text, JSON, asset, and PDF responses to reduce browser content-type ambiguity.
 - Prevented multi-digit numbered-code gutters from wrapping one digit per visual row in print/PDF output, especially for `linenostart` values above 9 in dark academic/textbook visual QA cases.
