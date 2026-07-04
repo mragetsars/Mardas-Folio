@@ -8,6 +8,9 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Limited Studio editor-to-preview scroll synchronization to Fast preview only, because PDF-like preview includes renderer-only cover, TOC, and page geometry that cannot stay ratio-synchronized with the Markdown source pane.
+- Tuned PDF-like preview scrollbars so dark PDF previews inside the dark Studio interface no longer show a bright native scrollbar.
+- Added regression coverage for Fast-only scroll synchronization, hardened long-document line-number gutter behavior, PDF-like preview scrollbar styling, and updated Studio browser audit checks.
 - Kept Studio PDF-like preview responsive on very large drafts by pausing automatic renderer-backed refreshes above the large-document threshold and exposing an explicit manual refresh action.
 - Made local auto-save messaging more explicit when a draft is too large to persist in browser storage.
 - Added regression coverage for empty draft previews, query-string GET routing, filename/path length bounds, UTF-8-safe attachment headers, and large-document Studio preview safeguards.
@@ -43,6 +46,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Fixed
 
 - Placed footnotes on the pages that reference them.
+- Reworked Markdown editor line numbers into explicit virtualized rows with physical-line wrapping disabled, padding-aware scroll calculations, and resize-aware gutter refreshes for long documents.
 - Allowed empty Studio drafts to render as a blank PDF-like preview instead of surfacing a backend error while keeping PDF export validation strict.
 - Made Studio static GET routing ignore query strings so cache-busted `/index.html?...` and asset requests resolve correctly.
 - Bounded generated Studio filenames and asset path segments with hash suffixes while preserving file extensions.
