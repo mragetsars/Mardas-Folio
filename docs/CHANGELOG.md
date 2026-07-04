@@ -8,6 +8,8 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Polished Studio UI/UX for final-workflow maturity with clearer Preview status pills, less-clipped header controls, and non-blocking toast feedback for high-signal actions.
+- Improved command palette keyboard navigation with active-item tracking, Arrow/Home/End movement, and `aria-selected` state.
 - Limited Studio editor-to-preview scroll synchronization to Fast preview only, because PDF-like preview includes renderer-only cover, TOC, and page geometry that cannot stay ratio-synchronized with the Markdown source pane.
 - Tuned PDF-like preview scrollbars so dark PDF previews inside the dark Studio interface no longer show a bright native scrollbar.
 - Added regression coverage for Fast-only scroll synchronization, hardened long-document line-number gutter behavior, PDF-like preview scrollbar styling, and updated Studio browser audit checks.
@@ -46,6 +48,8 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Fixed
 
 - Placed footnotes on the pages that reference them.
+- Prevented the Preview status badge from visually clipping short status labels in narrow preview panes.
+- Replaced the confusing first-run restore failure message with a neutral local-state reset status.
 - Reworked Markdown editor line numbers into explicit virtualized rows with physical-line wrapping disabled, padding-aware scroll calculations, and resize-aware gutter refreshes for long documents.
 - Allowed empty Studio drafts to render as a blank PDF-like preview instead of surfacing a backend error while keeping PDF export validation strict.
 - Made Studio static GET routing ignore query strings so cache-busted `/index.html?...` and asset requests resolve correctly.
