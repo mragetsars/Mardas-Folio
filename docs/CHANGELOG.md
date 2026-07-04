@@ -8,6 +8,9 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Removed the experimental automatic page-boundary guides from Studio PDF-like preview because screen-side DOM height simulation could not reliably match Chromium's print/PDF pagination across covers, TOCs, tables, images, code blocks, and font loading.
+- Kept the lighter PDF-like preview as a renderer-backed page-sized sheet with margins, auto-fit scaling, and explicit Markdown page-break indicators only.
+- Updated Studio GUI regression and browser visual-audit checks to verify the PDF-like preview CSS is injected while deprecated page-guide overlays are absent.
 - Reworked Studio PDF-like page indicators from intrusive center-page boundary overlays to non-intrusive page guides that stay in the page margins and no longer cover document content.
 - Reduced Studio editing overhead by caching Markdown line counts, virtualizing gutter updates through animation frames, throttling editor-to-preview scroll synchronization, and replacing split-based word/line counting with allocation-light counters.
 - Added cancellation and request-key caching for renderer-backed PDF-like preview refreshes so stale preview requests do not update the UI and repeated unchanged renders are skipped.
