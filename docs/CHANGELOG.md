@@ -8,6 +8,10 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Improved developer and release workflow reliability by letting `python -m pytest` find the `src/` package directly from a checkout and by documenting the full-source distribution intent.
+- Made the full visual QA matrix more resumable and observable by skipping already completed child chunks, writing active-chunk heartbeat data, and preserving elapsed-time metadata in the matrix summary.
+- Clarified Studio Fast preview as an approximate, browser-local editing preview while keeping PDF-like preview as the renderer-backed fidelity path.
+- Added regression coverage for checkout-local pytest configuration, source-distribution manifest policy, visual-QA resumability/heartbeat controls, Fast-preview wording, and Studio project-bundle asset validation.
 - Clarified Studio Mermaid wording so the fast browser preview is described as an approximate flowchart preview while exported PDFs continue to use the offline Mermaid flowchart renderer subset.
 - Added regression coverage for Studio direction/export synchronization, CLI command quoting, and latest-only backend preview request handling.
 - Added regression coverage for Studio API Host, Origin, Fetch Metadata, media-type, and token rejection paths, including an HTTP-level cross-origin POST check.
@@ -36,6 +40,9 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Fixed
 
 - Placed footnotes on the pages that reference them.
+- Hardened Studio project-bundle loading so oversized, duplicate, malformed, or unsafe embedded assets are skipped before they enter browser state, with a clear skipped-asset warning.
+- Delayed browser object-URL revocation for Studio downloads to avoid download races in stricter browsers.
+- Warned when Markdown is too large for local auto-save instead of implying that the full draft was saved locally.
 - Made the Studio direction toggle update the real document direction option and rerender PDF-like preview, so the visible renderer-backed preview matches the exported RTL/LTR setting instead of only flipping the legacy fast-preview container.
 - Rebuilt the Studio “Copy CLI command” workflow around POSIX shell quoting so filenames, metadata, brand labels, watermarks, spaces, quotes, and Persian text produce a safer command line.
 - Added latest-only request coordination for renderer-backed Studio previews so stale PDF-like preview requests return `stale_preview` instead of updating the UI after newer edits.
