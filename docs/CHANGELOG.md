@@ -8,6 +8,10 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Reworked Studio PDF-like page indicators from intrusive center-page boundary overlays to non-intrusive page guides that stay in the page margins and no longer cover document content.
+- Reduced Studio editing overhead by caching Markdown line counts, virtualizing gutter updates through animation frames, throttling editor-to-preview scroll synchronization, and replacing split-based word/line counting with allocation-light counters.
+- Added cancellation and request-key caching for renderer-backed PDF-like preview refreshes so stale preview requests do not update the UI and repeated unchanged renders are skipped.
+- Updated Studio GUI regression and browser visual-audit checks for the margin-based PDF-like page guides and long-document editor behavior.
 - Removed the Studio Exact PDF preview mode because the renderer-backed PDF-like preview provides the useful workflow with far less latency and fewer browser-viewer failure modes.
 - Added visible page-boundary markers to the Studio PDF-like preview so users can see where one simulated PDF page ends and the next page starts while editing.
 - Virtualized Markdown editor line numbers so long documents continue numbering correctly beyond several thousand lines without rendering a huge line-number text node.
