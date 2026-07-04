@@ -8,6 +8,9 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Kept Studio PDF-like preview responsive on very large drafts by pausing automatic renderer-backed refreshes above the large-document threshold and exposing an explicit manual refresh action.
+- Made local auto-save messaging more explicit when a draft is too large to persist in browser storage.
+- Added regression coverage for empty draft previews, query-string GET routing, filename/path length bounds, UTF-8-safe attachment headers, and large-document Studio preview safeguards.
 - Improved developer and release workflow reliability by letting `python -m pytest` find the `src/` package directly from a checkout and by documenting the full-source distribution intent.
 - Made the full visual QA matrix more resumable and observable by skipping already completed child chunks, writing active-chunk heartbeat data, and preserving elapsed-time metadata in the matrix summary.
 - Clarified Studio Fast preview as an approximate, browser-local editing preview while keeping PDF-like preview as the renderer-backed fidelity path.
@@ -40,6 +43,11 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Fixed
 
 - Placed footnotes on the pages that reference them.
+- Allowed empty Studio drafts to render as a blank PDF-like preview instead of surfacing a backend error while keeping PDF export validation strict.
+- Made Studio static GET routing ignore query strings so cache-busted `/index.html?...` and asset requests resolve correctly.
+- Bounded generated Studio filenames and asset path segments with hash suffixes while preserving file extensions.
+- Emitted UTF-8-safe `Content-Disposition` filenames for Studio PDF downloads so non-ASCII filenames do not break HTTP headers.
+- Added a large debug-HTML export confirmation and retained delayed object-URL cleanup for browser download stability.
 - Hardened Studio project-bundle loading so oversized, duplicate, malformed, or unsafe embedded assets are skipped before they enter browser state, with a clear skipped-asset warning.
 - Delayed browser object-URL revocation for Studio downloads to avoid download races in stricter browsers.
 - Warned when Markdown is too large for local auto-save instead of implying that the full draft was saved locally.
