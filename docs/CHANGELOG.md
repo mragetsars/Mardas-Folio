@@ -8,6 +8,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Added regression coverage for Studio API Host, Origin, Fetch Metadata, media-type, and token rejection paths, including an HTTP-level cross-origin POST check.
 - Removed the experimental automatic page-boundary guides from Studio PDF-like preview because screen-side DOM height simulation could not reliably match Chromium's print/PDF pagination across covers, TOCs, tables, images, code blocks, and font loading.
 - Kept the lighter PDF-like preview as a renderer-backed page-sized sheet with margins, auto-fit scaling, and explicit Markdown page-break indicators only.
 - Updated Studio GUI regression and browser visual-audit checks to verify the PDF-like preview CSS is injected while deprecated page-guide overlays are absent.
@@ -33,6 +34,8 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Fixed
 
 - Placed footnotes on the pages that reference them.
+- Hardened Studio render endpoints so `/api/render` and `/api/render-html` require same-origin requests, trusted local Host headers, `Content-Type: application/json`, and a per-session Studio API token.
+- Added `X-Content-Type-Options: nosniff` to Studio text, JSON, asset, and PDF responses to reduce browser content-type ambiguity.
 - Prevented multi-digit numbered-code gutters from wrapping one digit per visual row in print/PDF output, especially for `linenostart` values above 9 in dark academic/textbook visual QA cases.
 - Blocked remote Markdown images in the direct `render_markdown` API by default, matching the file-based renderer and CLI privacy boundary while still honoring `allow_remote_images=True`.
 - Preserved Studio attached asset paths with spaces and Unicode characters so Markdown image references and custom brand logos resolve to the uploaded browser asset names instead of dash-renamed sanitized paths.
