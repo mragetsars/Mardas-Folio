@@ -4,6 +4,12 @@ All notable changes to Mardas MD2PDF are tracked here.
 
 Pre-1.0 headings identify development milestones. Dates mark their first contributing commits.
 
+## 0.12.0 - 2026-07-10
+
+### Changed
+
+- Enforced request size limits in Studio.
+
 ## 0.11.0 - 2026-06-21
 
 ### Changed
