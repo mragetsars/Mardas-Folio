@@ -9,6 +9,10 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Added
 
 - Added project navigation and a Problems panel to Studio.
+- Added a thread-affine `RenderSession` that reuses one Chromium process across repeated exports while creating a fresh browser context for every document.
+- Added a bounded Studio export queue with real stage progress, queue-wait/render timings, cooperative cancellation, retained disk-backed results, and explicit `429 export_queue_full` handling.
+- Added `scripts/benchmark_large_documents.py` with deterministic small, 50-page, 250-page, 500-page, and editor-loop profiles for cold and persistent-session measurements.
+- Added configurable Studio renderer controls: `--render-workers`, `--export-queue-size`, and `--render-idle-timeout`.
 - Added `mrs-md2pdf-gui --project PATH` for opening a live `mardas.toml` Project Workspace with a project file tree, Book Mode chapter badges, active-file navigation, and saved full-book preview/export.
 - Added a Problems Panel backed by the existing structured project, Book Mode, cross-reference, and citation diagnostics, including navigation to project-relative files and line/column locations.
 - Added authenticated project GET/save/validate/preview/export API routes and renderer-backed preview for unsaved Markdown content using the actual project configuration, bibliography, references, and project-root assets.
@@ -16,6 +20,11 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Changed
 
 - Reused Chromium across a bounded queue of export jobs.
+- Studio PDF downloads are streamed from bounded temporary result files instead of loading complete large PDFs into server memory.
+- Cached immutable packaged CSS, vendored MathJax, and bounded small local-image data URIs, and skipped full debug-HTML assembly when `--debug-html` is not requested.
+- Preserved the legacy synchronous Studio render routes while routing them through the same bounded render pool used by the asynchronous job API.
+- Extended the release gate and Chromium Studio audit to verify persistent-browser reuse, queued-export controls, packaged performance modules, and clean-wheel rendering.
+- Added render-session isolation/reuse, bounded-queue, cancellation, progress/timing, artifact-boundary, streamed-download, benchmark-contract, installed-wheel, Chromium-reuse, and Studio UI regression coverage.
 - Renamed the legacy `.mardas.json` toolbar actions to **Open Bundle** and **Save Bundle** so portable snapshots are clearly distinguished from a live on-disk Project Workspace.
 - Extended the release gate and Chromium Studio audit to verify Project Workspace loading, project controls, installed-wheel workspace APIs, hash-guarded saving, and project-relative diagnostics.
 - Preserved chapter source locations when Book Mode cross-reference or citation diagnostics are returned to Studio.
@@ -23,9 +32,16 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Security
 
+- Kept each reused Chromium export isolated in a fresh browser context and restarted the browser after renderer failures or disconnection.
+- Restricted completed export artifacts to regular files inside their assigned job directory, bounded result size and retention, and kept queue/job errors free of host paths and internal exceptions.
+- Kept cancellation cooperative at documented renderer checkpoints rather than terminating shared worker processes unsafely.
 - Restricted editable workspace files to bounded UTF-8 text files inside the resolved project root, rejected hidden/generated paths and all symbolic-link traversal, and kept diagnostics free of absolute host paths.
 - Added optimistic SHA-256 concurrency checks plus atomic, permission-preserving project-file replacement so external edits are never silently overwritten.
 - Kept Project Workspace disabled unless Studio is explicitly launched with `--project`; all project APIs retain the per-run token and Host/Origin request boundary.
+
+### Performance
+
+- Reduced measured mean wall time in the documented Linux benchmark environment by approximately 40% for the small profile, 21% for the 50-page profile, 37% for the editor-loop profile, 9% for the 250-page profile, and 11% for the 500-page profile when using a persistent render session; warm repeats improved by approximately 18-56% depending on profile.
 
 ## 0.16.0 - 2026-07-10
 
