@@ -1045,11 +1045,21 @@ Validation، منبع مفقود، BibTeX یا CSL JSON نامعتبر، کلی�
 
 # روند کار با GUI
 
-اجرای GUI:
+اجرای GUI برای یک سند مستقل:
 
 ```bash
 mrs-md2pdf-gui
 ```
+
+باز کردن workspace واقعی پروژه بر پایه `mardas.toml`:
+
+```bash
+mrs-md2pdf-gui --project path/to/project
+```
+
+در حالت Project Workspace، فصل‌های مرتب‌شده Book Mode و فایل‌های متنی پشتیبانی‌شده پروژه در Project Explorer نمایش داده می‌شوند. Problems Panel همان diagnosticهای پایدار `MARDAS-*` در فرمان‌های `validate` و `validate-book` را نشان می‌دهد؛ انتخاب هر مشکل، فایل مسئول را باز می‌کند و در صورت وجود اطلاعات مکان، editor را به خط و ستون مربوط می‌برد. Preview فایل Markdown فعال با تنظیمات واقعی پروژه، کتاب‌نامه، cross-reference و مرز assetهای project root ساخته می‌شود. دو فرمان **Preview Book** و **Export Book** کل نسخه ذخیره‌شده پروژه را پردازش می‌کنند؛ بنابراین ابتدا فایل فعال را ذخیره کنید.
+
+ویرایش فایل واقعی فقط زمانی فعال می‌شود که Studio صریحاً با `--project` اجرا شده باشد. Studio فقط فایل متنی UTF-8 پشتیبانی‌شده داخل project root را می‌پذیرد، مسیر hidden یا generated و symlink را رد می‌کند، برای هر فایل سقف ۴ مگابایت دارد و با SHA-256 نسخه بازشده، تغییر خارجی فایل را هنگام ذخیره تشخیص می‌دهد. ذخیره موفق به‌صورت atomic انجام می‌شود و permission فعلی فایل را حفظ می‌کند. کنترل‌های **Open Bundle** و **Save Bundle** همچنان برای snapshot قابل‌حمل `.mardas.json` در دسترس‌اند؛ bundle با workspace زنده پروژه یکسان نیست.
 
 رابط کاربری GUI برای کاربرانی مناسب است که روند بصری را ترجیح می‌دهند:
 
@@ -1060,7 +1070,7 @@ mrs-md2pdf-gui
 5. استفاده از **Layout** برای فهرست مطالب، جلد و جریان صفحه‌ها.
 6. باز کردن **Advanced** فقط برای watermark، حذف شماره صفحه یا attach کردن assetهای محلی.
 7. استفاده از preview پیش‌فرض PDF-like برای HTML تولیدشده توسط renderer با شبیه‌سازی اندازه صفحه، margin و scale شدن صفحه؛ Fast Preview فقط برای بازخورد بسیار سریع هنگام ویرایش است و parsing آن تقریبی است. Fast Preview مسیر تصویر remote/local را fetch نمی‌کند و schemeهای ناامن یا فایل‌سیستمی لینک را غیرفعال می‌کند.
-8. استفاده از **Ctrl/Cmd+S** برای ذخیره Markdown و **Ctrl/Cmd+Enter** برای export سریع PDF.
+8. استفاده از **Ctrl/Cmd+S** برای ذخیره Markdown یا فایل فعال Project Workspace، **Ctrl/Cmd+Shift+S** برای ذخیره bundle قابل‌حمل `.mardas.json` و **Ctrl/Cmd+Enter** برای export سریع PDF.
 
 Studio پیش‌نویس فعلی، layout، حالت روشن/تاریک، جهت preview، عرض editor و گزینه‌های export را در local storage مرورگر نگه می‌دارد. این کار باعث می‌شود refresh ناخواسته صفحه در جلسه‌های ویرایش طولانی کمتر آزاردهنده باشد. برای پاک کردن پیش‌نویس محلی و برگشتن به حالت تمیز از **Reset State** استفاده کنید. همین بخش مرجع روند کار با Studio برای کاربر است.
 
