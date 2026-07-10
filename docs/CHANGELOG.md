@@ -15,6 +15,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Reused Chromium across a bounded queue of export jobs.
 - Renamed the legacy `.mardas.json` toolbar actions to **Open Bundle** and **Save Bundle** so portable snapshots are clearly distinguished from a live on-disk Project Workspace.
 - Extended the release gate and Chromium Studio audit to verify Project Workspace loading, project controls, installed-wheel workspace APIs, hash-guarded saving, and project-relative diagnostics.
 - Preserved chapter source locations when Book Mode cross-reference or citation diagnostics are returned to Studio.
