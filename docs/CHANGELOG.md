@@ -23,12 +23,13 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Fixed
 
 - Resolved appearance consistently as `CLI > mardas.toml > front matter > built-in defaults`, including syntax highlighting, document CSS, footer styling, and Chromium PDF output.
+- Corrected clean-wheel release verification to check the stylesheet and branding asset names that are actually shipped in the package.
 - Restored front-matter appearance behavior when no CLI or project override is supplied instead of silently forcing CLI parser defaults.
 
 ### Security
 
 - Warned explicitly when project configuration enables unsanitized HTML or remote network assets and documented command-line safety overrides.
-- Rejected unknown schema sections/keys and invalid configured paths before Chromium starts.
+- Rejected oversized project files, unknown schema sections/keys, unsupported schema versions, invalid values, and invalid configured paths before Chromium starts.
 
 ## 0.12.0 - 2026-07-10
 
