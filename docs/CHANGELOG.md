@@ -4,6 +4,12 @@ All notable changes to Mardas MD2PDF are tracked here.
 
 Pre-1.0 headings identify development milestones. Dates mark their first contributing commits.
 
+## 0.14.0 - 2026-07-10
+
+### Added
+
+- Added deterministic composition of books from multiple Markdown files.
+
 ## 0.13.0 - 2026-07-10
 
 ### Added
