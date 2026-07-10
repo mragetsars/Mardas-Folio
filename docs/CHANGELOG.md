@@ -9,6 +9,17 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Changed
 
 - Enforced request size limits in Studio.
+- Added HTTP-level regression coverage for negative request lengths, unsupported transfer encodings, controlled renderer failures, conflicting asset paths, reserved paths, and partial-write prevention.
+
+### Fixed
+
+- Rejected normalized, case-insensitive, ancestor/descendant, and basename-fallback collisions between attached Studio assets before writing any temporary files.
+- Protected Studio working files such as `document.md` and the requested PDF output path from attached-asset overwrite collisions.
+
+### Security
+
+- Enforced required, non-negative, bounded `Content-Length` values, rejected unsupported `Transfer-Encoding`, and added deadlines plus exact-length checks for Studio request-body reads.
+- Prevented Studio renderer exceptions, temporary paths, and operating-system details from being returned to API clients while retaining full local error logs.
 
 ## 0.11.0 - 2026-06-21
 
