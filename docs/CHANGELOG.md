@@ -4,6 +4,12 @@ All notable changes to Mardas MD2PDF are tracked here.
 
 Pre-1.0 headings identify development milestones. Dates mark their first contributing commits.
 
+## 0.17.0 - 2026-07-10
+
+### Added
+
+- Added project navigation and a Problems panel to Studio.
+
 ## 0.16.0 - 2026-07-10
 
 ### Added
