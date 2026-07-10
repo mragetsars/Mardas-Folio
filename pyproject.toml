@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mardas-md2pdf"
-version = "0.12.0"
+version = "0.13.0"
 description = "Persian/English Markdown to PDF converter with RTL/LTR typography, diagrams, MathJax, appearance presets, GUI workflow, and PDF-ready documentation features."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -19,7 +19,8 @@ dependencies = [
   "beautifulsoup4>=4.12.0",
   "playwright>=1.45.0",
   "PyYAML>=6.0.0",
-  "pypdf>=4.0.0"
+  "pypdf>=4.0.0",
+  "tomli>=2.0.1; python_version < '3.11'"
 ]
 
 [project.optional-dependencies]
