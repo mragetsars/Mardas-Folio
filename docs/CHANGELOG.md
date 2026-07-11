@@ -9,6 +9,10 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Added
 
 - Introduced audits for accessibility and archival readiness.
+- Added cross-platform Linux, Windows, and macOS CI matrices with clean-wheel Unicode-path PDF rendering on every supported runner family.
+- Added deterministic SPDX 2.3 runtime SBOM generation from a clean installed-wheel environment, including exact runtime dependency versions and release-artifact SHA-256 digests.
+- Added validated `RELEASE-MANIFEST.json` and `CHECKSUMS.sha256` inventories plus platform-specific offline Python wheel bundles with self-verifying installers.
+- Added scheduled CodeQL analysis and weekly Dependabot maintenance for Python and GitHub Actions dependencies.
 - Added `audit-accessibility`, `audit-book-accessibility`, and `audit-pdf` commands with human-readable and JSON output plus configurable `--fail-on error|warning|never` release behavior.
 - Added bounded source diagnostics for document language, heading hierarchy, image alternative text, link purpose, table headers/captions, and built-in theme contrast.
 - Added PDF readiness inspection for catalog language, XMP metadata, font embedding, ToUnicode maps, tagging signals, JavaScript, attachments, output intents, encryption, and PDF/A identifiers.
@@ -16,6 +20,14 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Updated maintained GitHub Actions to their current Node 24-compatible major releases and separated core verification, platform wheel smoke, offline-bundle construction, and final attestation jobs.
+- Extended the release gate to generate and verify the SBOM, release manifest, and checksums after clean-wheel installation.
+- Defined offline distribution as a verified Python wheelhouse bundle rather than an unverified standalone executable; Chromium and a Python runtime remain explicit external prerequisites.
+- Added complete pytest coverage on Linux Python 3.10-3.13 and Windows/macOS Python 3.12-3.13, plus wheel-built Chromium rendering on all three operating systems.
+- Added artifact retention, release-file aggregation, provenance attestation, and SBOM attestation to the tag/manual release workflow while retaining explicit maintainer control of GitHub Release publication.
+- Added release-provenance, deterministic SPDX, manifest/checksum, offline-bundle, archive-boundary, workflow-contract, and cross-platform smoke regression coverage.
+- GitHub attestations are created only by the hosted release workflow; local builds can generate and verify matching manifests, checksums, SBOM structure, and offline bundles but cannot reproduce GitHub's OIDC identity locally.
+- Offline bundles include Python wheels only. A compatible Python interpreter and Chromium installation are still required for PDF rendering.
 - Added catalog `/Lang`, viewer `DisplayDocTitle`, document information metadata, and XMP metadata to generated PDFs without adding unverified tagging or PDF/A conformance flags.
 - Added deterministic figure/caption and table/caption relationships plus table-header `scope` attributes to rendered HTML where they can be derived safely.
 - Improved the light emerald and amber palette accent colors to meet the built-in 4.5:1 normal-text contrast threshold.
@@ -31,6 +43,9 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Security
 
+- Added OIDC/Sigstore-backed SLSA build-provenance and SPDX SBOM attestations for GitHub-hosted release artifacts without storing long-lived signing keys in the repository.
+- Rejected release and bundle path traversal, symlink members, duplicate inventory entries, unlisted or missing files, unexpected versions, oversized artifacts, malformed SPDX data, and checksum mismatches.
+- Kept offline installation index-free with checksum verification before virtual-environment creation and package installation.
 - Kept all accessibility and PDF audits local and bounded by the existing document, project, and file-size trust boundaries; no document content is sent to a network service.
 - Kept compliance claims explicit and conservative: built-in audits do not claim WCAG, PDF/UA, or PDF/A conformance and never fabricate structure trees, output intents, or PDF/A identifiers.
 
