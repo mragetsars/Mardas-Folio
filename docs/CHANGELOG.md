@@ -37,6 +37,9 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Fixed
 
+- Made the large-document benchmark importable on Windows and normalized macOS peak-RSS reporting to KiB.
+- Canonicalized Studio export roots so resolved artifacts remain consistently related to their temporary root on macOS and other symlinked temporary directories.
+- Made cross-platform path assertions and Windows absolute-path security fixtures portable without weakening the underlying boundary checks.
 - Classified Type 3 PDF fonts as embedded when their glyph programs are present in `/CharProcs`, avoiding false unembedded-font warnings in readiness reports.
 - Kept exact code-listing and Mermaid markup stable while limiting new ARIA figure associations to image figures with explicit captions.
 - Ignored literal inline-code examples and syntax-highlighting layout tables during source audits so accessibility diagnostics reflect real document semantics.
