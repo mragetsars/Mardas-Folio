@@ -9,6 +9,20 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Added
 
 - Exposed the publishing engine to desktop clients through a versioned sidecar API.
+- Added the versioned `mrs-md2pdf-sidecar` JSON-RPC 2.0 process interface over standard input/output with health, capability discovery, document/book render and validation operations, HTML preview, progress notifications, cooperative cancellation, busy-state protection, and controlled shutdown.
+- Added a common application-service layer for desktop requests, strict option/parameter validation, project-configuration merging, structured engine errors, and bundled-runtime browser resolution.
+- Added protocol v1 JSON schemas and accepted architecture decisions for product boundaries, stdio IPC, and the frozen runtime.
+- Added PyInstaller `onedir` packaging, runtime SHA-256 manifests, portable ZIP generation, frozen-runtime verification, and a Windows CI/release job that renders a Unicode-path PDF without a system Python or Chrome dependency.
+
+### Changed
+
+- Extended release manifests and attestations with a separately classified, integrity-verified standalone runtime artifact.
+- Added a `desktop` optional dependency group and the `mrs-md2pdf-sidecar` console entry point while preserving the existing CLI and browser-based Studio interfaces.
+- Added protocol parsing, configuration merge, runtime discovery, sidecar lifecycle, progress, cancellation, release-workflow, and standalone-runtime archive tamper tests.
+
+### Security
+
+- Replaced the future desktop localhost boundary with a bounded line-oriented stdio contract, rejects unknown request fields, keeps logs off the protocol stream, limits request size, and verifies every file in a standalone runtime archive.
 
 ## 0.18.0 - 2026-07-11
 

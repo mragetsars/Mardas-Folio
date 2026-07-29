@@ -140,12 +140,33 @@ pip install -e .[dev]
 pytest
 ```
 
-The package exposes two console commands:
+The package exposes three process interfaces:
 
 | Command | Purpose |
 | :--- | :--- |
 | `mrs-md2pdf` | Convert Markdown files to PDF from the command line. |
-| `mrs-md2pdf-gui` | Launch the local browser-based graphical interface. |
+| `mrs-md2pdf-gui` | Launch the current local browser-based graphical interface. |
+| `mrs-md2pdf-sidecar` | Start the versioned stdio JSON-RPC engine for native desktop clients. |
+
+## Standalone runtime for desktop packaging
+
+Release engineering can build a portable sidecar runtime that includes Python, the Mardas engine, Playwright resources, and pinned Chromium. The target computer does not need Python, pip, Node.js, Git, or Chrome. This runtime is the engine foundation for the upcoming native desktop shell; version 1.0.0-alpha.1 does not yet replace the current Studio UI.
+
+```bash
+python -m pip install -e '.[desktop]'
+python -m playwright install chromium --only-shell
+python scripts/build_standalone_runtime.py --clean
+```
+
+Verify the runtime manifest, protocol lifecycle, bundled browser, and a real Unicode-path PDF render:
+
+```bash
+python scripts/verify_standalone_runtime.py \
+  build/standalone-runtime/Mardas-MD2PDF-1.0.0-alpha.1-runtime-windows-x86_64 \
+  --render
+```
+
+The sidecar opens no localhost port. It reads one JSON-RPC request per line from `stdin`, writes protocol messages only to `stdout`, and sends logs to `stderr`. Desktop clients must call `system.health` and `system.capabilities` before rendering.
 
 # First PDF
 

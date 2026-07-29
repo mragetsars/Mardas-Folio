@@ -138,12 +138,33 @@ pip install -e .[dev]
 pytest
 ```
 
-بعد از نصب، دو دستور اصلی در دسترس است:
+بعد از نصب، سه رابط پردازشی در دسترس است:
 
 | دستور | کاربرد |
 | :--- | :--- |
 | `mrs-md2pdf` | تبدیل Markdown به PDF از خط فرمان. |
-| `mrs-md2pdf-gui` | اجرای رابط گرافیکی محلی. |
+| `mrs-md2pdf-gui` | اجرای رابط گرافیکی مرورگرمحور فعلی. |
+| `mrs-md2pdf-sidecar` | اجرای موتور JSON-RPC نسخه‌دار روی ورودی/خروجی استاندارد برای برنامه دسکتاپ. |
+
+## Runtime مستقل برای بسته‌بندی دسکتاپ
+
+فرایند انتشار می‌تواند یک runtime قابل‌حمل بسازد که Python، موتور Mardas، منابع Playwright و Chromium pin‌شده را داخل خود دارد. روی سیستم مقصد نیازی به نصب Python، pip، Node.js، Git یا Chrome نیست. این runtime زیرساخت موتور برنامه دسکتاپ آینده است و در نسخه 1.0.0-alpha.1 هنوز جایگزین رابط Studio فعلی نشده است.
+
+```bash
+python -m pip install -e '.[desktop]'
+python -m playwright install chromium --only-shell
+python scripts/build_standalone_runtime.py --clean
+```
+
+برای بررسی manifest داخلی، چرخه protocol، مرورگر همراه برنامه و یک رندر واقعی در مسیر Unicode/فارسی:
+
+```bash
+python scripts/verify_standalone_runtime.py \
+  build/standalone-runtime/Mardas-MD2PDF-1.0.0-alpha.1-runtime-windows-x86_64 \
+  --render
+```
+
+Sidecar هیچ پورت localhost باز نمی‌کند. هر خط `stdin` یک درخواست JSON-RPC است، `stdout` فقط برای پیام‌های protocol استفاده می‌شود و logها به `stderr` می‌روند. برنامه دسکتاپ باید پیش از رندر، `system.health` و `system.capabilities` را فراخوانی کند.
 
 # اولین خروجی PDF
 
