@@ -10,7 +10,7 @@ summary: |
   همین سند به عنوان نمونه زنده رندر نیز استفاده می‌شود و جلد، فهرست مطالب، متن ترکیبی فارسی/English، فرمول، کد، نمودار Mermaid، تصویر، جدول، پانویس، شکست صفحه و HTML امن را نمایش می‌دهد.
 institution: "Mardas Lab"
 course: "انتشار حرفه‌ای Markdown"
-version: "1.0.0-alpha.1"
+version: "1.0.0-alpha.2"
 status: "Prerelease"
 keywords:
   - Markdown
@@ -148,7 +148,7 @@ pytest
 
 ## Runtime مستقل برای بسته‌بندی دسکتاپ
 
-فرایند انتشار می‌تواند یک runtime قابل‌حمل بسازد که Python، موتور Mardas، منابع Playwright و Chromium pin‌شده را داخل خود دارد. روی سیستم مقصد نیازی به نصب Python، pip، Node.js، Git یا Chrome نیست. این runtime زیرساخت موتور برنامه دسکتاپ آینده است و در نسخه 1.0.0-alpha.1 هنوز جایگزین رابط Studio فعلی نشده است.
+فرایند انتشار می‌تواند یک runtime قابل‌حمل بسازد که Python، موتور Mardas، منابع Playwright و Chromium pin‌شده را داخل خود دارد. روی سیستم مقصد نیازی به نصب Python، pip، Node.js، Git یا Chrome نیست. این runtime زیرساخت موتور برنامه دسکتاپ آینده است و در نسخه 1.0.0-alpha.2 هنوز جایگزین رابط Studio فعلی نشده است.
 
 ```bash
 python -m pip install -e '.[desktop]'
@@ -160,7 +160,7 @@ python scripts/build_standalone_runtime.py --clean
 
 ```bash
 python scripts/verify_standalone_runtime.py \
-  build/standalone-runtime/Mardas-MD2PDF-1.0.0-alpha.1-runtime-windows-x86_64 \
+  build/standalone-runtime/Mardas-MD2PDF-1.0.0-alpha.2-runtime-windows-x86_64 \
   --render
 ```
 
@@ -243,7 +243,7 @@ department: "نام دانشکده یا دپارتمان"
 course: "نام درس یا پروژه"
 supervisor: "نام استاد یا راهنما"
 date: "۱۴۰۵-۰۲-۳۰"
-version: "1.0.0-alpha.1"
+version: "1.0.0-alpha.2"
 status: "Draft"
 keywords: [Markdown, PDF, RTL, MathJax]
 cover_label: "گزارش فنی"
@@ -343,12 +343,12 @@ mrs-md2pdf input.md -o output.pdf --no-cover-logo
 
 این نمونه کوچک عمداً داخل guide مانده است، چون guide هم راهنمای کاربر است و هم test case زنده renderer.[^rtl-smoke] این بخش نشانه‌گذاری فارسی، نام‌های لاتین، عدد فارسی، caption جدول، و سلول‌های mixed-direction را در PDF رسمی نگه می‌دارد.
 
-آیا خروجی PDF برای `version 1.0.0-alpha.1` و شماره ۱۴۰۵ پایدار است؟ پاسخ: بله؛ جدول زیر باید hookهای RTL، mixed-script و mixed-number را فعال کند.
+آیا خروجی PDF برای `version 1.0.0-alpha.2` و شماره ۱۴۰۵ پایدار است؟ پاسخ: بله؛ جدول زیر باید hookهای RTL، mixed-script و mixed-number را فعال کند.
 
 | بخش نمونه | مقدار | انتظار در PDF |
 | :--- | :--- | :--- |
 | شماره فارسی | ۱۴۰۵ | عدد فارسی کنار متن RTL پایدار بماند. |
-| نسخه فنی | version 1.0.0-alpha.1 و ۱.۹.۹ | عددهای Latin/Persian در یک سلول خوانا بمانند. |
+| نسخه فنی | version 1.0.0-alpha.2 و ۱.۹.۹ | عددهای Latin/Persian در یک سلول خوانا بمانند. |
 | شناسه انگلیسی | `PDF`, `TOC`, `MathJax` | identifierهای English داخل جدول فارسی جابه‌جا نشوند. |
 
 جدول ۱۲. نمونه جدول فارسی/RTL با عددهای ترکیبی.

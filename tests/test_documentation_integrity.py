@@ -33,7 +33,7 @@ def test_guides_start_with_valid_front_matter():
         metadata = _front_matter(guide)
         assert metadata.get("title")
         assert metadata.get("summary")
-        assert metadata.get("version") == "1.0.0-alpha.1"
+        assert metadata.get("version") == "1.0.0-alpha.2"
         assert metadata.get("branding", {}).get("mode") == "full"
 
 
@@ -144,6 +144,7 @@ def test_changelog_is_descending_and_has_single_intro():
     assert changelog.count("All notable changes to Mardas MD2PDF are tracked here.") == 1
     versions = VERSION_RE.findall(changelog)
     assert versions == [
+        "1.0.0-alpha.2",
         "1.0.0-alpha.1",
         "0.18.0",
         "0.17.0",
@@ -246,8 +247,8 @@ def test_guides_include_persian_rtl_live_smoke_samples():
 
     assert "Persian/RTL visual smoke sample" in en
     assert "نمونه smoke تصویری فارسی/RTL" in fa
-    assert "version 1.0.0-alpha.1" in en
-    assert "version 1.0.0-alpha.1" in fa
+    assert "version 1.0.0-alpha.2" in en
+    assert "version 1.0.0-alpha.2" in fa
     assert "۱۴۰۵" in en
     assert "۱۴۰۵" in fa
     assert "جدول ۱۲. نمونه جدول فارسی/RTL با عددهای ترکیبی." in en
@@ -567,4 +568,4 @@ def test_guides_document_the_standalone_runtime_boundary():
         assert "mrs-md2pdf-sidecar" in source
         assert "build_standalone_runtime.py" in source
         assert "verify_standalone_runtime.py" in source
-        assert "1.0.0-alpha.1" in source
+        assert "1.0.0-alpha.2" in source

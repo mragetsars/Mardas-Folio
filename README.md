@@ -2,7 +2,7 @@
 
 > **Professional Markdown to PDF converter for Persian, English, and mixed RTL/LTR technical documents**
 
-![Language](https://img.shields.io/badge/Language-Python-blue) ![Renderer](https://img.shields.io/badge/Renderer-Playwright%20%2B%20Chromium-green) ![Math](https://img.shields.io/badge/Math-MathJax-purple) ![Version](https://img.shields.io/badge/Version-v1.0.0--alpha.1-success) ![Status](https://img.shields.io/badge/Status-Prerelease-success) ![CI](https://github.com/mragetsars/Mardas-MD2PDF/actions/workflows/ci.yml/badge.svg)
+![Language](https://img.shields.io/badge/Language-Python-blue) ![Renderer](https://img.shields.io/badge/Renderer-Playwright%20%2B%20Chromium-green) ![Math](https://img.shields.io/badge/Math-MathJax-purple) ![Version](https://img.shields.io/badge/Version-v1.0.0--alpha.2-success) ![Status](https://img.shields.io/badge/Status-Prerelease-success) ![CI](https://github.com/mragetsars/Mardas-MD2PDF/actions/workflows/ci.yml/badge.svg)
 
 ## Overview
 
@@ -60,7 +60,7 @@ Release and operations references are [Changelog](./docs/CHANGELOG.md), [Release
 
 ## Standalone Runtime Foundation
 
-Version 1.0.0-alpha.1 adds the first self-contained desktop-engine artifact. The Windows release workflow builds a portable `onedir` runtime containing Python, Mardas MD2PDF, Playwright resources, and the pinned Chromium headless shell. A user of that runtime does not install Python, pip, Node.js, Git, or Chrome.
+Version 1.0.0-alpha.2 adds the first self-contained desktop-engine artifact. The Windows release workflow builds a portable `onedir` runtime containing Python, Mardas MD2PDF, Playwright resources, and the pinned Chromium headless shell. A user of that runtime does not install Python, pip, Node.js, Git, or Chrome.
 
 This artifact is the engine foundation for the native desktop application; it is not yet the redesigned Tauri GUI. The existing `mrs-md2pdf-gui` remains available while the native shell is developed.
 
@@ -76,7 +76,7 @@ Verify the frozen executable, internal SHA-256 manifest, bundled browser, JSON-R
 
 ```bash
 python scripts/verify_standalone_runtime.py \
-  build/standalone-runtime/Mardas-MD2PDF-1.0.0-alpha.1-runtime-windows-x86_64 \
+  build/standalone-runtime/Mardas-MD2PDF-1.0.0-alpha.2-runtime-windows-x86_64 \
   --render
 ```
 

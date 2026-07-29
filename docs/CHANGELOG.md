@@ -4,6 +4,12 @@ All notable changes to Mardas MD2PDF are tracked here.
 
 Pre-1.0 headings identify development milestones. Dates mark their first contributing commits.
 
+## 1.0.0-alpha.2 - 2026-07-29
+
+### Added
+
+- Added a native Tauri desktop shell.
+
 ## 1.0.0-alpha.1 - 2026-07-29
 
 ### Added
