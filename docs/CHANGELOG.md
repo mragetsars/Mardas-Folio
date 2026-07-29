@@ -20,6 +20,8 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Added Chromium PDF regression coverage for XMP stream dictionaries and POSIX regression coverage for atomic-output permissions.
+- Added release-integrity coverage that prevents Visual QA fixtures from drifting away from the package version.
 - Updated maintained GitHub Actions to their current Node 24-compatible major releases and separated core verification, platform wheel smoke, offline-bundle construction, and final attestation jobs.
 - Extended the release gate to generate and verify the SBOM, release manifest, and checksums after clean-wheel installation.
 - Defined offline distribution as a verified Python wheelhouse bundle rather than an unverified standalone executable; Chromium and a Python runtime remain explicit external prerequisites.
@@ -37,6 +39,9 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Fixed
 
+- Declared generated XMP streams with the required PDF `/Type /Metadata` and `/Subtype /XML` entries so external PDF tools no longer report an unknown metadata-stream type.
+- Made atomic PDF and debug-HTML output creation honor the process umask for new artifacts while preserving the mode of an existing destination during replacement.
+- Synchronized Visual QA fixture cover versions with the installed package version instead of retaining historical hard-coded release numbers.
 - Made the large-document benchmark importable on Windows and normalized macOS peak-RSS reporting to KiB.
 - Canonicalized Studio export roots so resolved artifacts remain consistently related to their temporary root on macOS and other symlinked temporary directories.
 - Made cross-platform path assertions and Windows absolute-path security fixtures portable without weakening the underlying boundary checks.
