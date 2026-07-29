@@ -543,6 +543,10 @@ def test_sidecar_architecture_and_protocol_docs_are_complete():
     assert "job.cancel" in protocol_doc
     assert "render.document" in protocol_doc
     assert "render.book" in protocol_doc
+    assert "document.read" in protocol_doc
+    assert "document.save" in protocol_doc
+    assert "preview.document_text" in protocol_doc
+    assert "MARDAS-DOCUMENT-CONFLICT" in protocol_doc
 
 
 def test_sidecar_json_schemas_are_valid_and_versioned():
@@ -570,3 +574,19 @@ def test_guides_document_the_standalone_runtime_boundary():
         assert "build_standalone_runtime.py" in source
         assert "verify_standalone_runtime.py" in source
         assert "1.0.0-alpha.3" in source
+
+
+def test_docs_describe_native_authoring_boundaries():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    desktop = (ROOT / "apps/desktop/README.md").read_text(encoding="utf-8")
+    en = (ROOT / "docs/guides/GUIDE.en.md").read_text(encoding="utf-8")
+    fa = (ROOT / "docs/guides/GUIDE.fa.md").read_text(encoding="utf-8")
+    security = (ROOT / "docs/SECURITY.md").read_text(encoding="utf-8")
+    maintenance = (ROOT / "docs/MAINTENANCE.md").read_text(encoding="utf-8")
+
+    for source in (readme, desktop, en, fa):
+        assert "conflict" in source.casefold()
+        assert "recovery" in source.casefold()
+        assert "textarea" in source.casefold()
+    assert "MARDAS-DOCUMENT-CONFLICT" in security or "revision tokens" in security
+    assert "unsaved-buffer preview/validation" in maintenance

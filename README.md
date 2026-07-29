@@ -58,11 +58,11 @@ Generated PDF versions of the guides are available in the [`examples/`](./exampl
 
 Release and operations references are [Changelog](./docs/CHANGELOG.md), [Release checklist](./docs/RELEASE.md), [Maintenance workflow](./docs/MAINTENANCE.md), [Security policy](./docs/SECURITY.md), and [Documentation policy](./docs/DOCUMENTATION.md).
 
-## Native Desktop Preview
+## Native Desktop Authoring Preview
 
-Version 1.0.0-alpha.3 introduces the first native **Mardas Studio** Windows application. The Tauri shell opens in its own application window, uses native open/save dialogs, enforces a single running instance, accepts `.md` and `.markdown` file associations, and communicates with the frozen Python rendering engine over JSON-RPC `stdin`/`stdout`. It does not open an external browser or a localhost HTTP server.
+Version 1.0.0-alpha.3 extends the native **Mardas Studio** Windows application from Quick Export into a conflict-safe authoring workspace. The Tauri shell still opens in its own application window, uses native dialogs, enforces a single running instance, accepts `.md` and `.markdown` file associations, and communicates with the frozen Python rendering engine over JSON-RPC `stdin`/`stdout`. It does not open an external browser or a localhost HTTP server.
 
-The first product workflow is intentionally focused: Start Center, recent documents, Quick Export presets, document validation, render progress, cooperative cancellation, and open/reveal-output actions. The existing browser Studio remains available for its advanced project/editor workflows while those capabilities move to the native interface in later phases.
+The desktop preview now includes multiple document tabs, session restore, bounded crash-recovery snapshots, atomic saves with external-change detection, literal find/replace, a Markdown outline, top-level front-matter controls, assets and citations panels, inline diagnostics, dirty-buffer validation, and a sanitized live preview linked back to source headings. Recovery storage never silently overwrites the source file; the user must explicitly save. The current editor is a dependency-free textarea foundation rather than the final CodeMirror-based editing surface, and the PDF export remains the authoritative print preview.
 
 A Windows release now produces:
 

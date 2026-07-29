@@ -168,11 +168,13 @@ python scripts/verify_standalone_runtime.py \
 
 The sidecar opens no localhost port. It reads one JSON-RPC request per line from `stdin`, writes protocol messages only to `stdout`, and sends logs to `stderr`. Desktop clients must call `system.health` and `system.capabilities` before rendering.
 
-## Native Mardas Studio preview
+## Native Mardas Studio authoring preview
 
-Mardas Studio now opens in a native Tauri window instead of a browser tab. Its Start Center provides native file selection, recent documents, and a focused Quick Export workflow. Choose a document preset, page size, appearance, language, and table-of-contents setting; then validate the Markdown or export the PDF while structured progress and cancellation travel through the sidecar protocol.
+Mardas Studio opens in a native Tauri window instead of a browser tab. Its Start Center provides native file selection, recent documents, and Quick Export. Version 1.0.0-alpha.3 also adds an authoring workspace with multiple document tabs, saved-session restore, a heading outline, literal find/replace, formatting commands, top-level front-matter controls, local assets, citations, diagnostics, and an unsaved-buffer preview.
 
-The Windows installer includes the frozen engine and pinned Chromium. A normal user does not clone the repository, install Python, run Playwright setup, build Rust, or start a local server. Double-clicking an associated `.md` or `.markdown` file forwards it to the existing application instance. The browser-based Studio remains available for advanced project editing until those workflows are migrated.
+Document saving is conflict-aware. The engine returns a revision when a file is opened, writes changes atomically, and stops instead of silently overwriting a file changed by another program. Browser storage keeps bounded recovery snapshots for dirty buffers, but recovery never saves to the source file without an explicit user action. Imported assets are restricted to supported local file types and are copied below the document's `assets/` directory.
+
+The current editor is a dependency-free textarea foundation. It does not yet provide the complete CodeMirror workflow, and its live preview is intentionally approximate: PDF export remains authoritative for MathJax, Mermaid, pagination, fonts, and print layout. The Windows installer includes the frozen engine and pinned Chromium, so a normal user does not install Python, Playwright, Rust, or a local server.
 
 # First PDF
 

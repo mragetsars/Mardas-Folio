@@ -166,11 +166,13 @@ python scripts/verify_standalone_runtime.py \
 
 Sidecar هیچ پورت localhost باز نمی‌کند. هر خط `stdin` یک درخواست JSON-RPC است، `stdout` فقط برای پیام‌های protocol استفاده می‌شود و logها به `stderr` می‌روند. برنامه دسکتاپ باید پیش از رندر، `system.health` و `system.capabilities` را فراخوانی کند.
 
-## پیش‌نمایش بومی Mardas Studio
+## پیش‌نمایش نویسندگی بومی Mardas Studio
 
-Mardas Studio اکنون به‌جای tab مرورگر در یک پنجره بومی Tauri باز می‌شود. Start Center انتخاب فایل بومی، اسناد اخیر و روند ساده **Quick Export** را ارائه می‌کند. کاربر preset سند، اندازه صفحه، ظاهر، زبان و فهرست مطالب را انتخاب می‌کند؛ سپس می‌تواند Markdown را بررسی یا PDF را تولید کند. progress ساختاریافته و لغو تعاملی از قرارداد sidecar عبور می‌کنند.
+Mardas Studio به‌جای tab مرورگر در یک پنجره بومی Tauri باز می‌شود. Start Center انتخاب فایل بومی، اسناد اخیر و **Quick Export** را ارائه می‌کند. نسخه 1.0.0-alpha.3 یک فضای نویسندگی چندتب نیز دارد که session اسناد ذخیره‌شده را بازیابی می‌کند و outline عنوان‌ها، find/replace متنی، فرمان‌های قالب‌بندی، فرم front matter سطح اول، assetها، citationها، diagnostics و پیش‌نمایش بافر ذخیره‌نشده را کنار editor قرار می‌دهد.
 
-installer ویندوز موتور frozen و Chromium pin‌شده را داخل خود دارد. کاربر عادی لازم نیست repository را clone کند، Python نصب کند، setup مربوط به Playwright را اجرا کند، Rust را build کند یا local server بالا بیاورد. double-click روی فایل `.md` یا `.markdown` آن را به همان instance فعال برنامه می‌فرستد. Studio مرورگرمحور تا زمان انتقال workflowهای پیشرفته ویرایش پروژه همچنان در دسترس است.
+ذخیره سند conflict-aware است. موتور هنگام بازکردن فایل یک revision برمی‌گرداند، تغییرات را اتمیک می‌نویسد و اگر برنامه دیگری فایل را تغییر داده باشد، به‌جای overwrite خاموش متوقف می‌شود. local storage فقط snapshot محدود recovery را برای بافرهای dirty نگه می‌دارد و بدون اقدام صریح کاربر چیزی در فایل اصلی ذخیره نمی‌کند. assetهای واردشده نیز به نوع‌های محلی مجاز محدودند و زیر پوشه `assets/` سند کپی می‌شوند.
+
+editor فعلی یک پایه dependency-free مبتنی بر textarea است و هنوز workflow کامل CodeMirror را ارائه نمی‌کند. پیش‌نمایش زنده نیز تقریبی است؛ خروجی PDF مرجع نهایی MathJax، Mermaid، صفحه‌بندی، فونت و layout چاپی باقی می‌ماند. installer ویندوز موتور frozen و Chromium pin‌شده را داخل خود دارد، بنابراین کاربر عادی لازم نیست Python، Playwright، Rust یا local server را آماده کند.
 
 # اولین خروجی PDF
 
