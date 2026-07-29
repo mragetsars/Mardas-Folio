@@ -10,6 +10,11 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 - Introduced audits for accessibility and archival readiness.
 - Added strict publication quality gates.
+- Added `standard` and `strict-publication` quality profiles with independent `error`, `warn`, or `ignore` policies for MathJax completeness, required publication fonts, and PDF navigation preservation.
+- Added bounded JSON render-quality reports containing MathJax detection/render counts, browser font evidence and local font-directory hashes, PDF destination/link reconstruction evidence, and final render status.
+- Added Publication Quality controls to Studio, CLI-command export of those settings, and quality summaries on completed queued exports.
+- Added semantic Visual QA contracts for appearance, feature-heavy PDF, and Studio manifests without committing machine-specific raster baselines.
+- Added scoped Pyright, critical branch-coverage, dependency-audit, and minimum/latest `pypdf` compatibility gates.
 - Added cross-platform Linux, Windows, and macOS CI matrices with clean-wheel Unicode-path PDF rendering on every supported runner family.
 - Added deterministic SPDX 2.3 runtime SBOM generation from a clean installed-wheel environment, including exact runtime dependency versions and release-artifact SHA-256 digests.
 - Added validated `RELEASE-MANIFEST.json` and `CHECKSUMS.sha256` inventories plus platform-specific offline Python wheel bundles with self-verifying installers.
@@ -21,6 +26,11 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Extracted PDF destination, link-annotation, outline, and page-label post-processing into `pdf_navigation.py` and replaced direct use of `PdfWriter._pages` and `PdfWriter._root_object` with public writer APIs.
+- Changed generated project configuration so category policies inherit the selected quality profile unless explicitly overridden.
+- Extended Studio visual auditing and release verification to require Publication Quality controls and semantic visual-contract reports.
+- Made offline/pre-provisioned distribution builds fall back to the installed `setuptools.build_meta` backend when the PyPA `build` frontend is unavailable.
+- Added policy, JSON-report, strict-font, unresolved-MathJax, navigation-failure, Studio quality-control, queued quality-summary, visual-contract, source-archive permission, and release-workflow regression coverage.
 - Added Chromium PDF regression coverage for XMP stream dictionaries and POSIX regression coverage for atomic-output permissions.
 - Added release-integrity coverage that prevents Visual QA fixtures from drifting away from the package version.
 - Updated maintained GitHub Actions to their current Node 24-compatible major releases and separated core verification, platform wheel smoke, offline-bundle construction, and final attestation jobs.
@@ -40,6 +50,10 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Fixed
 
+- Prevented MathJax failures and unresolved formula nodes from being silently accepted when strict publication output is requested.
+- Recorded malformed, unmapped, out-of-range, or unresolvable PDF destinations and link annotations instead of silently discarding navigation failures.
+- Made strict font requirements deterministic and explicit while preserving warning-based behavior for existing standard-profile users.
+- Preserved source-distribution archive permissions while normalizing reproducible tar metadata, preventing normalized release archives from becoming owner-only files.
 - Declared generated XMP streams with the required PDF `/Type /Metadata` and `/Subtype /XML` entries so external PDF tools no longer report an unknown metadata-stream type.
 - Made atomic PDF and debug-HTML output creation honor the process umask for new artifacts while preserving the mode of an existing destination during replacement.
 - Synchronized Visual QA fixture cover versions with the installed package version instead of retaining historical hard-coded release numbers.
@@ -52,6 +66,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Security
 
+- Added an installed-environment `pip-audit` gate and retained bounded, path-safe quality-report handling in Studio temporary export storage.
 - Added OIDC/Sigstore-backed SLSA build-provenance and SPDX SBOM attestations for GitHub-hosted release artifacts without storing long-lived signing keys in the repository.
 - Rejected release and bundle path traversal, symlink members, duplicate inventory entries, unlisted or missing files, unexpected versions, oversized artifacts, malformed SPDX data, and checksum mismatches.
 - Kept offline installation index-free with checksum verification before virtual-environment creation and package installation.
