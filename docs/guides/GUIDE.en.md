@@ -150,7 +150,7 @@ The package exposes three process interfaces:
 
 ## Standalone runtime for desktop packaging
 
-Release engineering can build a portable sidecar runtime that includes Python, the Mardas engine, Playwright resources, and pinned Chromium. The target computer does not need Python, pip, Node.js, Git, or Chrome. This runtime is the engine foundation for the upcoming native desktop shell; version 1.0.0-alpha.2 does not yet replace the current Studio UI.
+Release engineering can build a portable sidecar runtime that includes Python, the Mardas engine, Playwright resources, and pinned Chromium. The target computer does not need Python, pip, Node.js, Git, or Chrome. Version 1.0.0-alpha.2 embeds this verified runtime in the first native Mardas Studio Windows installer.
 
 ```bash
 python -m pip install -e '.[desktop]'
@@ -167,6 +167,12 @@ python scripts/verify_standalone_runtime.py \
 ```
 
 The sidecar opens no localhost port. It reads one JSON-RPC request per line from `stdin`, writes protocol messages only to `stdout`, and sends logs to `stderr`. Desktop clients must call `system.health` and `system.capabilities` before rendering.
+
+## Native Mardas Studio preview
+
+Mardas Studio now opens in a native Tauri window instead of a browser tab. Its Start Center provides native file selection, recent documents, and a focused Quick Export workflow. Choose a document preset, page size, appearance, language, and table-of-contents setting; then validate the Markdown or export the PDF while structured progress and cancellation travel through the sidecar protocol.
+
+The Windows installer includes the frozen engine and pinned Chromium. A normal user does not clone the repository, install Python, run Playwright setup, build Rust, or start a local server. Double-clicking an associated `.md` or `.markdown` file forwards it to the existing application instance. The browser-based Studio remains available for advanced project editing until those workflows are migrated.
 
 # First PDF
 

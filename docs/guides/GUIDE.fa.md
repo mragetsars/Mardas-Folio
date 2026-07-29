@@ -148,7 +148,7 @@ pytest
 
 ## Runtime مستقل برای بسته‌بندی دسکتاپ
 
-فرایند انتشار می‌تواند یک runtime قابل‌حمل بسازد که Python، موتور Mardas، منابع Playwright و Chromium pin‌شده را داخل خود دارد. روی سیستم مقصد نیازی به نصب Python، pip، Node.js، Git یا Chrome نیست. این runtime زیرساخت موتور برنامه دسکتاپ آینده است و در نسخه 1.0.0-alpha.2 هنوز جایگزین رابط Studio فعلی نشده است.
+فرایند انتشار می‌تواند یک runtime قابل‌حمل بسازد که Python، موتور Mardas، منابع Playwright و Chromium pin‌شده را داخل خود دارد. روی سیستم مقصد نیازی به نصب Python، pip، Node.js، Git یا Chrome نیست. نسخه 1.0.0-alpha.2 همین runtime اعتبارسنجی‌شده را داخل نخستین installer بومی Mardas Studio برای Windows قرار می‌دهد.
 
 ```bash
 python -m pip install -e '.[desktop]'
@@ -165,6 +165,12 @@ python scripts/verify_standalone_runtime.py \
 ```
 
 Sidecar هیچ پورت localhost باز نمی‌کند. هر خط `stdin` یک درخواست JSON-RPC است، `stdout` فقط برای پیام‌های protocol استفاده می‌شود و logها به `stderr` می‌روند. برنامه دسکتاپ باید پیش از رندر، `system.health` و `system.capabilities` را فراخوانی کند.
+
+## پیش‌نمایش بومی Mardas Studio
+
+Mardas Studio اکنون به‌جای tab مرورگر در یک پنجره بومی Tauri باز می‌شود. Start Center انتخاب فایل بومی، اسناد اخیر و روند ساده **Quick Export** را ارائه می‌کند. کاربر preset سند، اندازه صفحه، ظاهر، زبان و فهرست مطالب را انتخاب می‌کند؛ سپس می‌تواند Markdown را بررسی یا PDF را تولید کند. progress ساختاریافته و لغو تعاملی از قرارداد sidecar عبور می‌کنند.
+
+installer ویندوز موتور frozen و Chromium pin‌شده را داخل خود دارد. کاربر عادی لازم نیست repository را clone کند، Python نصب کند، setup مربوط به Playwright را اجرا کند، Rust را build کند یا local server بالا بیاورد. double-click روی فایل `.md` یا `.markdown` آن را به همان instance فعال برنامه می‌فرستد. Studio مرورگرمحور تا زمان انتقال workflowهای پیشرفته ویرایش پروژه همچنان در دسترس است.
 
 # اولین خروجی PDF
 
