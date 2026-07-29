@@ -9,6 +9,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Added
 
 - Added document operations that detect conflicting edits.
+- Introduced the native authoring workspace.
 
 ## 1.0.0-alpha.2 - 2026-07-29
 
