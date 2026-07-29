@@ -154,7 +154,7 @@ Keep commit subjects short and conventional. Existing history uses subjects such
 feat: add PDF export progress feedback
 fix: harden display math and pagebreak directives
 docs: refresh guide PDF examples
-chore(release): prepare 1.0.0-alpha.2
+chore(release): prepare 1.0.0-alpha.3
 ```
 
 Prefer one concern per commit so generated patches stay reviewable.
