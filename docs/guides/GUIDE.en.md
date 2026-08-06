@@ -170,11 +170,13 @@ The sidecar opens no localhost port. It reads one JSON-RPC request per line from
 
 ## Native Mardas Studio authoring preview
 
-Mardas Studio opens in a native Tauri window instead of a browser tab. Its Start Center provides native file selection, recent documents, and Quick Export. Version 1.0.0-alpha.3 also adds an authoring workspace with multiple document tabs, saved-session restore, a heading outline, literal find/replace, formatting commands, top-level front-matter controls, local assets, citations, diagnostics, and an unsaved-buffer preview.
+Mardas Studio opens in a native Tauri window instead of a browser tab. Its Start Center provides native file selection, recent documents, Quick Export, and a project-directory picker. Version 1.0.0-alpha.3 adds an intelligent project sidebar that restores the last project, lists supported files below the `mardas.toml` root, searches Unicode content with bounded literal or restricted-regex queries, and opens each result at its exact line.
 
-Document saving is conflict-aware. The engine returns a revision when a file is opened, writes changes atomically, and stops instead of silently overwriting a file changed by another program. Browser storage keeps bounded recovery snapshots for dirty buffers, but recovery never saves to the source file without an explicit user action. Imported assets are restricted to supported local file types and are copied below the document's `assets/` directory.
+The bibliography panel indexes the project's configured local BibTeX and CSL JSON sources, supports title/author/year/key search, marks cited entries, reports malformed sources, and inserts a selected citation at the editor cursor. Preview headings now contain trusted source-line metadata produced by the Python Markdown engine, so duplicate headings navigate reliably between preview, outline, and editor.
 
-The current editor is a dependency-free textarea foundation. It does not yet provide the complete CodeMirror workflow, and its live preview is intentionally approximate: PDF export remains authoritative for MathJax, Mermaid, pagination, fonts, and print layout. The Windows installer includes the frozen engine and pinned Chromium, so a normal user does not install Python, Playwright, Rust, or a local server.
+Document saving remains conflict-aware. The engine returns a revision when a file is opened, writes changes atomically, and stops instead of silently overwriting a file changed by another program. Browser storage keeps bounded recovery snapshots for dirty buffers, but recovery never saves to the source file without an explicit user action. Imported assets remain restricted to supported local file types below the document's `assets/` directory.
+
+The current editor is still a dependency-free textarea, but it now sits behind a tested editor adapter so future local-bundled editor replacement does not own recovery, save-conflict, project, or preview state. PDF export remains authoritative for MathJax, Mermaid, pagination, fonts, and print layout. The Windows installer includes the frozen engine and pinned Chromium, so a normal user does not install Python, Playwright, Rust, or a local server.
 
 # First PDF
 

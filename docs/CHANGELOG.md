@@ -10,18 +10,34 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 - Added document operations that detect conflicting edits.
 - Introduced the native authoring workspace.
+- Added a native project-directory workflow with a bounded file tree, restored project sessions, Unicode-aware literal search, deliberately restricted regular-expression search, exact source-line result navigation, and cooperative cancellation.
+- Added a searchable desktop bibliography index for configured local BibTeX and CSL JSON sources, cited/uncited status, parse diagnostics, and one-click citation insertion.
+- Added trusted Markdown heading source maps to preview payloads and duplicate-safe bidirectional navigation between editor, outline, and preview.
+- Added a stable editor adapter that decouples document, recovery, conflict, project, and preview state from the current editing widget.
 - Added a native multi-document authoring workspace with tabs, saved-session restore, bounded crash recovery, outline navigation, literal find/replace, formatting commands, top-level front-matter controls, assets, citations, diagnostics, and source-linked preview headings.
 - Added versioned sidecar document operations for UTF-8 read, conflict-aware atomic save, asset discovery/import, and validation or preview of unsaved editor buffers.
 - Added native multi-file open, Markdown Save As, and local asset pickers to the Tauri shell.
 
 ### Changed
 
+- Extended the desktop engine API to 1.2.0 with project open, refresh, read, conflict-aware save, search, and bibliography-index operations.
+- Restored the active project with the document session and pruned hidden, generated, dependency, patch, and symlink directories before project enumeration.
+- Replaced order-based preview heading linkage with backend-provided source-line metadata.
+- Added Markdown source-map, project traversal/search/cancellation, bibliography-index, sidecar allowlist, editor-adapter, project API, session restore, native-shell, and frontend workflow coverage.
 - Extended the desktop engine API to 1.1.0 and moved recent-document opening into the authoring workspace while retaining the focused Quick Export workflow.
 - Made the desktop preview explicitly recovery-safe: local recovery snapshots do not overwrite the source document, and external file changes require an explicit overwrite decision.
 - Added application-service conflict, asset-boundary, sidecar authoring, frontend document/session/recovery, Markdown analysis, editor command, find/replace, and desktop contract coverage.
 
+### Fixed
+
+- Registered every new project and bibliography operation in the sidecar job allowlist so native UI requests no longer fail at the process boundary.
+- Prevented repeated bibliography refreshes from duplicating diagnostics in the Problems panel.
+
 ### Security
 
+- Added project-root, supported-file, size, and symbolic-link boundaries to the new desktop project operations.
+- Bounded project search query length, result count, line length, and file scope; rejected lookarounds, backreferences, quantified groups, and excessive repeats in interactive regular expressions.
+- Preserved DOM sanitization and rejected out-of-project bibliography sources.
 - Bounded document and asset sizes, rejected symbolic-link asset sources/directories, retained safe-HTML processing, and added defense-in-depth DOM sanitization for dirty-buffer previews.
 
 ## 1.0.0-alpha.2 - 2026-07-29
