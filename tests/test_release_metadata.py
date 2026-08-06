@@ -22,8 +22,8 @@ def _project_version() -> str:
 
 
 def test_project_version_metadata_matches() -> None:
-    assert _project_version() == "1.0.0a3"
-    version = "1.0.0-alpha.3"
+    assert _project_version() == "1.0.0a4"
+    version = "1.0.0-alpha.4"
 
     assert f'__version__ = "{version}"' in _read("src/mardas_md2pdf/__init__.py")
     assert f"Version-v{version.replace('-', '--')}-success" in _read("README.md")

@@ -4,6 +4,12 @@ All notable changes to Mardas MD2PDF are tracked here.
 
 Pre-1.0 headings identify development milestones. Dates mark their first contributing commits.
 
+## 1.0.0-alpha.4 - 2026-08-06
+
+### Added
+
+- Extended conflict detection to the book project lifecycle.
+
 ## 1.0.0-alpha.3 - 2026-07-29
 
 ### Added

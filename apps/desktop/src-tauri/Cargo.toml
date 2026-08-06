@@ -1,6 +1,6 @@
 [package]
 name = "mardas-studio"
-version = "1.0.0-alpha.3"
+version = "1.0.0-alpha.4"
 description = "Native desktop shell for the Mardas MD2PDF publishing engine"
 authors = ["mragetsars"]
 license = "MIT"
