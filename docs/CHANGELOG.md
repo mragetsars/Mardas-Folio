@@ -10,6 +10,10 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 - Extended conflict detection to the book project lifecycle.
 
+### Changed
+
+- Connected book projects to the native publishing workflow.
+
 ## 1.0.0-alpha.3 - 2026-07-29
 
 ### Added
