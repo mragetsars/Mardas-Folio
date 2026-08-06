@@ -178,6 +178,23 @@ Document saving remains conflict-aware. The engine returns a revision when a fil
 
 The current editor is still a dependency-free textarea, but it now sits behind a tested editor adapter so future local-bundled editor replacement does not own recovery, save-conflict, project, or preview state. PDF export remains authoritative for MathJax, Mermaid, pagination, fonts, and print layout. The Windows installer includes the frozen engine and pinned Chromium, so a normal user does not install Python, Playwright, Rust, or a local server.
 
+
+### Create and publish a Book Project
+
+Choose **New Book Project** in the Start Center, select a parent directory, and enter the book title. Mardas Studio creates a self-contained project with `mardas.toml`, a first Markdown chapter, shared asset and bibliography directories, and a `dist` output directory.
+
+The **Book** panel provides the normal publishing workflow:
+
+1. Add or duplicate chapters.
+2. Open each chapter in the multi-tab editor.
+3. Reorder chapters with the arrow controls or drag-and-drop.
+4. Remove a chapter from the configured book without deleting its source file.
+5. Validate all configured chapters and project references.
+6. Preview the assembled book.
+7. Export one PDF with the native output picker.
+
+Chapter changes use the current project-configuration revision. If `mardas.toml` changes outside Mardas Studio, the operation stops instead of silently overwriting the newer file. Full-book preview and export are cancellable sidecar jobs and use the same Book Mode engine as the command line.
+
 # First PDF
 
 Create a simple PDF:

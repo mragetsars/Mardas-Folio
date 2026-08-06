@@ -9,10 +9,24 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Added
 
 - Extended conflict detection to the book project lifecycle.
+- Added a native Book Project creation flow that generates a self-contained Unicode-safe project with `mardas.toml`, an initial chapter, shared assets and bibliography directories, and a deterministic PDF output path.
+- Added chapter creation, duplication, ordering, drag-and-drop, and non-destructive removal from the configured book.
+- Added whole-book validation, cancellable assembled-book preview, and native-path PDF export through the desktop Sidecar.
+- Added a dedicated Book panel and Start Center entry points so ordinary users can complete the workflow without editing TOML or using the CLI.
 
 ### Changed
 
 - Connected book projects to the native publishing workflow.
+- Extended the desktop engine API to 1.3.0 and the versioned Sidecar method contract with the complete Book Project lifecycle.
+- Made the request JSON Schema an exact tested mirror of the engine capability list.
+- Preserved the existing Python Book Mode as the single implementation used by desktop validation, preview, and export.
+- Added project creation, Unicode path, unsafe folder, symbolic-link, stale-config conflict, add, duplicate, reorder, remove, Sidecar contract, validation, preview, export, frontend API, drag-and-drop, and native UI coverage.
+
+### Security
+
+- Guarded every chapter-list mutation with the SHA-256 revision of `mardas.toml` to prevent silent overwrite after an external project change.
+- Bounded project titles, folder names, chapter count, chapter content, paths, and file allocation; rejected hidden, reserved, symbolic-link, traversal, and pre-existing project targets.
+- Made chapter removal non-destructive: the file remains in the project and only its Book Mode entry is removed.
 
 ## 1.0.0-alpha.3 - 2026-07-29
 
