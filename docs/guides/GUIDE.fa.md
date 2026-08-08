@@ -10,7 +10,7 @@ summary: |
   همین سند به عنوان نمونه زنده رندر نیز استفاده می‌شود و جلد، فهرست مطالب، متن ترکیبی فارسی/English، فرمول، کد، نمودار Mermaid، تصویر، جدول، پانویس، شکست صفحه و HTML امن را نمایش می‌دهد.
 institution: "Mardas Lab"
 course: "انتشار حرفه‌ای Markdown"
-version: "1.0.0-alpha.5"
+version: "1.0.0-alpha.6"
 status: "Prerelease"
 keywords:
   - Markdown
@@ -148,7 +148,7 @@ pytest
 
 ## Runtime مستقل برای بسته‌بندی دسکتاپ
 
-فرایند انتشار می‌تواند یک runtime قابل‌حمل بسازد که Python، موتور Mardas، منابع Playwright و Chromium pin‌شده را داخل خود دارد. روی سیستم مقصد نیازی به نصب Python، pip، Node.js، Git یا Chrome نیست. نسخه 1.0.0-alpha.5 همین runtime اعتبارسنجی‌شده را داخل نخستین installer بومی Mardas Studio برای Windows قرار می‌دهد.
+فرایند انتشار می‌تواند یک runtime قابل‌حمل بسازد که Python، موتور Mardas، منابع Playwright و Chromium pin‌شده را داخل خود دارد. روی سیستم مقصد نیازی به نصب Python، pip، Node.js، Git یا Chrome نیست. نسخه 1.0.0-alpha.6 همین runtime اعتبارسنجی‌شده را داخل نخستین installer بومی Mardas Studio برای Windows قرار می‌دهد.
 
 ```bash
 python -m pip install -e '.[desktop]'
@@ -160,7 +160,7 @@ python scripts/build_standalone_runtime.py --clean
 
 ```bash
 python scripts/verify_standalone_runtime.py \
-  build/standalone-runtime/Mardas-MD2PDF-1.0.0-alpha.5-runtime-windows-x86_64 \
+  build/standalone-runtime/Mardas-MD2PDF-1.0.0-alpha.6-runtime-windows-x86_64 \
   --render
 ```
 
@@ -168,7 +168,7 @@ Sidecar هیچ پورت localhost باز نمی‌کند. هر خط `stdin` یک
 
 ## پیش‌نمایش نویسندگی بومی Mardas Studio
 
-Mardas Studio به‌جای tab مرورگر در یک پنجره بومی Tauri باز می‌شود. Start Center انتخاب فایل بومی، اسناد اخیر، **Quick Export** و انتخاب پوشه پروژه را ارائه می‌کند. نسخه 1.0.0-alpha.5 یک پنل پروژه هوشمند دارد که آخرین پروژه را در session بعدی بازیابی می‌کند، فایل‌های پشتیبانی‌شده زیر ریشه `mardas.toml` را نمایش می‌دهد، در محتوای Unicode با جست‌وجوی متنی یا regex محدودشده می‌گردد و هر نتیجه را در خط دقیق editor باز می‌کند.
+Mardas Studio به‌جای tab مرورگر در یک پنجره بومی Tauri باز می‌شود. Start Center انتخاب فایل بومی، اسناد اخیر، **Quick Export** و انتخاب پوشه پروژه را ارائه می‌کند. نسخه 1.0.0-alpha.6 یک پنل پروژه هوشمند دارد که آخرین پروژه را در session بعدی بازیابی می‌کند، فایل‌های پشتیبانی‌شده زیر ریشه `mardas.toml` را نمایش می‌دهد، در محتوای Unicode با جست‌وجوی متنی یا regex محدودشده می‌گردد و هر نتیجه را در خط دقیق editor باز می‌کند.
 
 پنل منابع، فایل‌های محلی BibTeX و CSL JSON تنظیم‌شده در پروژه را index می‌کند، جست‌وجوی عنوان، نویسنده، سال و کلید را ارائه می‌دهد، منبع‌های استفاده‌شده را مشخص می‌کند، خطاهای parse را نشان می‌دهد و citation انتخابی را در محل cursor درج می‌کند. headingهای پیش‌نمایش نیز metadata معتبر خط منبع را از موتور Markdown پایتون دریافت می‌کنند؛ بنابراین عنوان‌های تکراری میان preview، outline و editor به مقصد صحیح هدایت می‌شوند.
 
@@ -286,7 +286,7 @@ department: "نام دانشکده یا دپارتمان"
 course: "نام درس یا پروژه"
 supervisor: "نام استاد یا راهنما"
 date: "۱۴۰۵-۰۲-۳۰"
-version: "1.0.0-alpha.5"
+version: "1.0.0-alpha.6"
 status: "Draft"
 keywords: [Markdown, PDF, RTL, MathJax]
 cover_label: "گزارش فنی"
@@ -386,12 +386,12 @@ mrs-md2pdf input.md -o output.pdf --no-cover-logo
 
 این نمونه کوچک عمداً داخل guide مانده است، چون guide هم راهنمای کاربر است و هم test case زنده renderer.[^rtl-smoke] این بخش نشانه‌گذاری فارسی، نام‌های لاتین، عدد فارسی، caption جدول، و سلول‌های mixed-direction را در PDF رسمی نگه می‌دارد.
 
-آیا خروجی PDF برای `version 1.0.0-alpha.5` و شماره ۱۴۰۵ پایدار است؟ پاسخ: بله؛ جدول زیر باید hookهای RTL، mixed-script و mixed-number را فعال کند.
+آیا خروجی PDF برای `version 1.0.0-alpha.6` و شماره ۱۴۰۵ پایدار است؟ پاسخ: بله؛ جدول زیر باید hookهای RTL، mixed-script و mixed-number را فعال کند.
 
 | بخش نمونه | مقدار | انتظار در PDF |
 | :--- | :--- | :--- |
 | شماره فارسی | ۱۴۰۵ | عدد فارسی کنار متن RTL پایدار بماند. |
-| نسخه فنی | version 1.0.0-alpha.5 و ۱.۹.۹ | عددهای Latin/Persian در یک سلول خوانا بمانند. |
+| نسخه فنی | version 1.0.0-alpha.6 و ۱.۹.۹ | عددهای Latin/Persian در یک سلول خوانا بمانند. |
 | شناسه انگلیسی | `PDF`, `TOC`, `MathJax` | identifierهای English داخل جدول فارسی جابه‌جا نشوند. |
 
 جدول ۱۲. نمونه جدول فارسی/RTL با عددهای ترکیبی.
