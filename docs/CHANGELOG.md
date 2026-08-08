@@ -4,6 +4,12 @@ All notable changes to Mardas MD2PDF are tracked here.
 
 Pre-1.0 headings identify development milestones. Dates mark their first contributing commits.
 
+## 1.0.0-alpha.5 - 2026-08-08
+
+### Added
+
+- Added verification for native desktop packages across platforms.
+
 ## 1.0.0-alpha.4 - 2026-08-06
 
 ### Added
