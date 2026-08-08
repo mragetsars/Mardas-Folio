@@ -195,6 +195,14 @@ The **Book** panel provides the normal publishing workflow:
 
 Chapter changes use the current project-configuration revision. If `mardas.toml` changes outside Mardas Studio, the operation stops instead of silently overwriting the newer file. Full-book preview and export are cancellable sidecar jobs and use the same Book Mode engine as the command line.
 
+## Guided desktop experience and accessibility
+
+On first launch, Mardas Studio presents a short onboarding flow instead of dropping a new user directly into technical controls. The flow explains document and Book Project choices, offline operation, recovery safety, and the main keyboard shortcuts. It can be skipped and restarted later from **Settings**.
+
+The Start Center includes local templates for a blank document, report, academic document, and technical document. Choosing a template creates editable Markdown locally; no template is downloaded at runtime. **Settings** provides searchable controls for system/light/dark appearance, content scale, reduced motion, automatic preview, and interface language. **Help** explains the main document, book, export, recovery, and privacy workflows, while `Ctrl/Cmd+Shift+P` opens the command palette and `F1` opens Help.
+
+Keyboard accessibility is part of the desktop contract: a skip link reaches the main content, icon-only controls have accessible names, dialogs trap focus while open and restore the previous focus when closed, safe dialogs respond to `Escape`, toast feedback uses an ARIA live region, and visible focus remains available for keyboard users. CI performs a structural accessibility audit on every desktop contract build and runs a browser-backed UX smoke for onboarding, templates, preferences, command navigation, and RTL locale behavior.
+
 # First PDF
 
 Create a simple PDF:

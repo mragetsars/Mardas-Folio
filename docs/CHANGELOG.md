@@ -9,6 +9,9 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Added
 
 - Extended conflict detection to the book project lifecycle.
+- Added a first-run desktop onboarding flow with document/book guidance, recovery and offline-safety explanations, restartable help, and local template-based document creation.
+- Added local document templates, searchable Settings and Help surfaces, and a keyboard command palette without introducing runtime CDN dependencies.
+- Added local interface preferences for system/light/dark appearance, content scale, reduced-motion behavior, automatic preview, and Persian/English UI language.
 - Added a native Book Project creation flow that generates a self-contained Unicode-safe project with `mardas.toml`, an initial chapter, shared assets and bibliography directories, and a deterministic PDF output path.
 - Added chapter creation, duplication, ordering, drag-and-drop, and non-destructive removal from the configured book.
 - Added whole-book validation, cancellable assembled-book preview, and native-path PDF export through the desktop Sidecar.
@@ -17,6 +20,13 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Changed
 
 - Connected book projects to the native publishing workflow.
+- Made primary desktop actions discoverable from the top bar and command palette while keeping advanced publishing controls progressively disclosed.
+- Localized editor status, runtime state, tooltips, icon-only control names, and new UX surfaces in both Persian and English.
+- Improved responsive desktop layouts for the expanded authoring sidebar, templates, help, settings, and modal surfaces.
+- Added a skip-to-content link, visible keyboard focus treatment, accessible names for interactive controls, modal focus trapping and restoration, safe Escape handling, and ARIA live feedback.
+- Added reduced-motion and enlarged-content preferences without changing document or PDF content.
+- Added deterministic preference, template, command-palette, modal-focus, desktop UX, and accessibility contracts.
+- Added a structural accessibility audit to desktop CI and release gates, plus a browser-backed Chromium UX smoke in CI for onboarding, templates, settings, command navigation, and RTL behavior.
 - Extended the desktop engine API to 1.3.0 and the versioned Sidecar method contract with the complete Book Project lifecycle.
 - Made the request JSON Schema an exact tested mirror of the engine capability list.
 - Preserved the existing Python Book Mode as the single implementation used by desktop validation, preview, and export.
