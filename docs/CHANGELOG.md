@@ -4,6 +4,12 @@ All notable changes to Mardas MD2PDF are tracked here.
 
 Pre-1.0 headings identify development milestones. Dates mark their first contributing commits.
 
+## 1.0.0-alpha.7 - 2026-08-08
+
+### Added
+
+- Added offline editing with a locally bundled editor.
+
 ## 1.0.0-alpha.6 - 2026-08-08
 
 ### Added
