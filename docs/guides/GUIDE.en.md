@@ -168,6 +168,14 @@ python scripts/verify_standalone_runtime.py \
 
 The sidecar opens no localhost port. It reads one JSON-RPC request per line from `stdin`, writes protocol messages only to `stdout`, and sends logs to `stderr`. Desktop clients must call `system.health` and `system.capabilities` before rendering.
 
+## Installable desktop packages and support diagnostics
+
+Release builds now treat Mardas Studio as an installable desktop application rather than requiring end users to prepare a development environment. The verified release matrix produces Windows Setup and portable packages, architecture-specific macOS DMGs, and Linux AppImage/Debian packages. The normal application bundles the Mardas sidecar and its pinned Chromium renderer; users do not need Python, Node.js, Rust, Git, or a separate Playwright installation.
+
+From **Help → Save Support Bundle**, users can create a troubleshooting ZIP that records the Mardas/runtime versions and renderer availability. The bundle deliberately excludes document contents, document paths, environment variables, and the home-directory path.
+
+Automatic update metadata is prepared for signed releases, but production auto-update remains disabled until a maintainer-owned Tauri updater signing key is provisioned. Update private keys must never be stored in a document, project, support bundle, or repository.
+
 ## Native Mardas Studio authoring preview
 
 Mardas Studio opens in a native Tauri window instead of a browser tab. Its Start Center provides native file selection, recent documents, Quick Export, and a project-directory picker. Version 1.0.0-alpha.5 adds an intelligent project sidebar that restores the last project, lists supported files below the `mardas.toml` root, searches Unicode content with bounded literal or restricted-regex queries, and opens each result at its exact line.
