@@ -174,7 +174,7 @@ Release builds now treat Mardas Studio as an installable desktop application rat
 
 From **Help → Save Support Bundle**, users can create a troubleshooting ZIP that records the Mardas/runtime versions and renderer availability. The bundle deliberately excludes document contents, document paths, environment variables, and the home-directory path.
 
-Automatic update metadata is prepared for signed releases, but production auto-update remains disabled until a maintainer-owned Tauri updater signing key is provisioned. Update private keys must never be stored in a document, project, support bundle, or repository.
+Signed release builds in version 1.0.0-alpha.6 expose **Settings → Software Updates**. Update checks are user-initiated, run through the native Rust boundary, use an HTTPS metadata endpoint, and install only Tauri-signed payloads. Development/source builds without the maintainer public key show updates as unavailable rather than contacting the network. Version tags stage a GitHub Draft Release after Windows, macOS, Linux, checksums, SBOM, updater metadata, and attestations verify; a maintainer still decides whether the draft is safe to publish. The updater private key must never be stored in a document, project, support bundle, or repository.
 
 ## Native Mardas Studio authoring preview
 
