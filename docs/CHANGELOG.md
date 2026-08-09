@@ -1,8 +1,14 @@
 # Changelog
 
-All notable changes to Mardas MD2PDF are tracked here.
+All notable changes to Mardas Folio are tracked here.
 
 Pre-1.0 headings identify development milestones. Dates mark their first contributing commits.
+
+## 1.0.0-beta.1 - 2026-08-10
+
+### Changed
+
+- Renamed the integrated desktop product to Mardas Folio.
 
 ## 1.0.0-alpha.7 - 2026-08-08
 
@@ -176,13 +182,13 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Added
 
 - Added a native Tauri desktop shell.
-- Added the first native Tauri 2 Mardas Studio shell with no external-browser launch or localhost server, native Markdown/PDF file dialogs, single-instance file forwarding, persisted window state, and `.md`/`.markdown` associations.
+- Added the first native Tauri 2 Mardas Folio shell with no external-browser launch or localhost server, native Markdown/PDF file dialogs, single-instance file forwarding, persisted window state, and `.md`/`.markdown` associations.
 - Added a user-centered Start Center, recent documents, Quick Export presets, basic publication settings, validation, structured progress, cooperative cancellation, and open/reveal-output actions in Persian and English.
 - Added deterministic frontend manifests, verified runtime staging, generated native icons, NSIS installer construction and verification, and a Windows desktop CI/release artifact.
 
 ### Changed
 
-- Extended release manifests, checksums, attestations, and minimum release requirements with the versioned `Mardas-Studio-*-setup.exe` artifact.
+- Extended release manifests, checksums, attestations, and minimum release requirements with the versioned `Mardas-Folio-*-setup.exe` artifact.
 - Kept the browser-based Studio available for advanced editing while establishing the native desktop application as the end-user distribution path.
 - Added frontend unit contracts, atomic-build cleanup regression coverage, native-shell source/configuration contracts, runtime-staging tamper tests, installer PE/integrity validation, and Windows installer workflow assertions.
 

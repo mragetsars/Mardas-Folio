@@ -154,7 +154,7 @@ Keep commit subjects short and conventional. Existing history uses subjects such
 feat: add PDF export progress feedback
 fix: harden display math and pagebreak directives
 docs: refresh guide PDF examples
-chore(release): prepare 1.0.0-alpha.7
+chore(release): prepare 1.0.0-beta.1
 ```
 
 Prefer one concern per commit so generated patches stay reviewable.
@@ -197,7 +197,7 @@ python scripts/build_desktop_app.py `
   --runtime build/standalone-runtime/Mardas-MD2PDF-X.Y.Z-runtime-windows-x86_64 `
   --clean
 python scripts/verify_desktop_installer.py `
-  build/desktop/Mardas-Studio-X.Y.Z-windows-x86_64-setup.exe `
+  build/desktop/Mardas-Folio-X.Y.Z-windows-x86_64-setup.exe `
   --version X.Y.Z
 ```
 

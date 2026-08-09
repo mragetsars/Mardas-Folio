@@ -1,6 +1,6 @@
 [package]
-name = "mardas-studio"
-version = "1.0.0-alpha.7"
+name = "mardas-folio"
+version = "1.0.0-beta.1"
 description = "Native desktop shell for the Mardas MD2PDF publishing engine"
 authors = ["mragetsars"]
 license = "MIT"
@@ -9,7 +9,7 @@ edition = "2021"
 rust-version = "1.97.1"
 
 [[bin]]
-name = "mardas-studio"
+name = "mardas-folio"
 path = "src/main.rs"
 
 [build-dependencies]

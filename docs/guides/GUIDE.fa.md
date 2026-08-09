@@ -10,7 +10,7 @@ summary: |
   همین سند به عنوان نمونه زنده رندر نیز استفاده می‌شود و جلد، فهرست مطالب، متن ترکیبی فارسی/English، فرمول، کد، نمودار Mermaid، تصویر، جدول، پانویس، شکست صفحه و HTML امن را نمایش می‌دهد.
 institution: "Mardas Lab"
 course: "انتشار حرفه‌ای Markdown"
-version: "1.0.0-alpha.7"
+version: "1.0.0-beta.1"
 status: "Prerelease"
 keywords:
   - Markdown
@@ -148,7 +148,7 @@ pytest
 
 ## Runtime مستقل برای بسته‌بندی دسکتاپ
 
-فرایند انتشار می‌تواند یک runtime قابل‌حمل بسازد که Python، موتور Mardas، منابع Playwright و Chromium pin‌شده را داخل خود دارد. روی سیستم مقصد نیازی به نصب Python، pip، Node.js، Git یا Chrome نیست. نسخه 1.0.0-alpha.7 می‌تواند همین runtime اعتبارسنجی‌شده را در بسته‌های بومی Mardas Studio که روی runner همان سیستم‌عامل ساخته می‌شوند قرار دهد.
+فرایند انتشار می‌تواند یک runtime قابل‌حمل بسازد که Python، موتور Mardas، منابع Playwright و Chromium pin‌شده را داخل خود دارد. روی سیستم مقصد نیازی به نصب Python، pip، Node.js، Git یا Chrome نیست. نسخه 1.0.0-beta.1 می‌تواند همین runtime اعتبارسنجی‌شده را در بسته‌های بومی Mardas Folio که روی runner همان سیستم‌عامل ساخته می‌شوند قرار دهد.
 
 ```bash
 python -m pip install -e '.[desktop]'
@@ -160,7 +160,7 @@ python scripts/build_standalone_runtime.py --clean
 
 ```bash
 python scripts/verify_standalone_runtime.py \
-  build/standalone-runtime/Mardas-MD2PDF-1.0.0-alpha.7-runtime-windows-x86_64 \
+  build/standalone-runtime/Mardas-MD2PDF-1.0.0-beta.1-runtime-windows-x86_64 \
   --render
 ```
 
@@ -168,20 +168,20 @@ python scripts/verify_standalone_runtime.py \
 
 Sidecar هیچ پورت localhost باز نمی‌کند. هر خط `stdin` یک درخواست JSON-RPC است، `stdout` فقط برای پیام‌های protocol استفاده می‌شود و logها به `stderr` می‌روند. سقف envelope کدشده درخواست ۶۴ MiB و سقف متن UTF-8 رمزگشایی‌شده عملیات مستقل هر سند ۸ MiB است؛ فایل‌های Project Workspace همچنان مرز سخت‌گیرانه‌تر ۴ MiB دارند. برنامه دسکتاپ باید پیش از رندر، `system.health` و `system.capabilities` را فراخوانی کند.
 
-## پیش‌نمایش نویسندگی بومی Mardas Studio
+## پیش‌نمایش نویسندگی بومی Mardas Folio
 
-Mardas Studio به‌جای tab مرورگر در یک پنجره بومی Tauri باز می‌شود. Start Center انتخاب فایل بومی، اسناد اخیر، **Quick Export** و انتخاب پوشه پروژه را ارائه می‌کند. نسخه 1.0.0-alpha.7 یک پنل پروژه هوشمند دارد که آخرین پروژه را در session بعدی بازیابی می‌کند، فایل‌های پشتیبانی‌شده زیر ریشه `mardas.toml` را نمایش می‌دهد، در محتوای Unicode با جست‌وجوی متنی یا regex محدودشده می‌گردد و هر نتیجه را در خط دقیق editor باز می‌کند.
+Mardas Folio به‌جای tab مرورگر در یک پنجره بومی Tauri باز می‌شود. Start Center انتخاب فایل بومی، اسناد اخیر، **Quick Export** و انتخاب پوشه پروژه را ارائه می‌کند. نسخه 1.0.0-beta.1 یک پنل پروژه هوشمند دارد که آخرین پروژه را در session بعدی بازیابی می‌کند، فایل‌های پشتیبانی‌شده زیر ریشه `mardas.toml` را نمایش می‌دهد، در محتوای Unicode با جست‌وجوی متنی یا regex محدودشده می‌گردد و هر نتیجه را در خط دقیق editor باز می‌کند.
 
 پنل منابع، فایل‌های محلی BibTeX و CSL JSON تنظیم‌شده در پروژه را index می‌کند، جست‌وجوی عنوان، نویسنده، سال و کلید را ارائه می‌دهد، منبع‌های استفاده‌شده را مشخص می‌کند، خطاهای parse را نشان می‌دهد و citation انتخابی را در محل cursor درج می‌کند. headingهای پیش‌نمایش نیز metadata معتبر خط منبع را از موتور Markdown پایتون دریافت می‌کنند؛ بنابراین عنوان‌های تکراری میان preview، outline و editor به مقصد صحیح هدایت می‌شوند.
 
-ذخیره سند همچنان conflict-aware است. Engine API نسخه 1.0.0-alpha.7 برای Markdown از `document.read`/`document.save` و برای فایل‌های UTF-8 پشتیبانی‌شده با پسوند `.bib`، `.json`، `.toml`، `.txt`، `.yaml` و `.yml` از `document.read_text`/`document.save_text` استفاده می‌کند. پاسخ خواندن و ذخیره `kind`، `revision` و `read_only` را برمی‌گرداند؛ عملیات پروژه همین metadata را همراه token تعارض SHA-256 نگه می‌دارد. تغییرات اتمیک نوشته می‌شوند و اگر برنامه دیگری فایل را تغییر داده باشد، به‌جای overwrite خاموش متوقف می‌شوند. local storage برای هر سند snapshot محدود recovery نگه می‌دارد و بدون اقدام صریح کاربر چیزی در فایل اصلی ذخیره نمی‌کند. assetهای واردشده نیز به نوع‌های محلی مجاز زیر پوشه `assets/` سند محدودند.
+ذخیره سند همچنان conflict-aware است. Engine API نسخه 1.0.0-beta.1 برای Markdown از `document.read`/`document.save` و برای فایل‌های UTF-8 پشتیبانی‌شده با پسوند `.bib`، `.json`، `.toml`، `.txt`، `.yaml` و `.yml` از `document.read_text`/`document.save_text` استفاده می‌کند. پاسخ خواندن و ذخیره `kind`، `revision` و `read_only` را برمی‌گرداند؛ عملیات پروژه همین metadata را همراه token تعارض SHA-256 نگه می‌دارد. تغییرات اتمیک نوشته می‌شوند و اگر برنامه دیگری فایل را تغییر داده باشد، به‌جای overwrite خاموش متوقف می‌شوند. local storage برای هر سند snapshot محدود recovery نگه می‌دارد و بدون اقدام صریح کاربر چیزی در فایل اصلی ذخیره نمی‌کند. assetهای واردشده نیز به نوع‌های محلی مجاز زیر پوشه `assets/` سند محدودند.
 
 textarea قبلی با CodeMirror 6 و همان editor adapter تست‌شده جایگزین شده است. bundle قطعی editor و noticeهای آن داخل برنامه قرار دارند؛ بنابراین کل محیط ویرایش بدون CDN یا دانلود dependency در زمان اجرا کاملاً آفلاین کار می‌کند و state مربوط به recovery، conflict، پروژه و preview همچنان خارج از widget می‌ماند. خروجی PDF مرجع نهایی MathJax، Mermaid، صفحه‌بندی، فونت و layout چاپی باقی می‌ماند. بسته‌های بومی موتور frozen و Chromium pin‌شده را داخل خود دارند، بنابراین کاربر عادی لازم نیست Python، Playwright، Rust یا local server را آماده کند.
 
 
 ### ساخت و انتشار Book Project
 
-در Start Center گزینه **پروژه کتاب جدید** را انتخاب کنید، پوشه مادر و عنوان کتاب را مشخص کنید. Mardas Studio یک پروژه مستقل شامل `mardas.toml`، فصل نخست Markdown، پوشه‌های مشترک asset و bibliography و پوشه خروجی `dist` می‌سازد.
+در Start Center گزینه **پروژه کتاب جدید** را انتخاب کنید، پوشه مادر و عنوان کتاب را مشخص کنید. Mardas Folio یک پروژه مستقل شامل `mardas.toml`، فصل نخست Markdown، پوشه‌های مشترک asset و bibliography و پوشه خروجی `dist` می‌سازد.
 
 پنل **کتاب** مسیر عادی انتشار را ارائه می‌کند:
 
@@ -197,9 +197,9 @@ textarea قبلی با CodeMirror 6 و همان editor adapter تست‌شده �
 
 ## بسته‌های نصب دسکتاپ و فایل پشتیبانی
 
-build انتشار credentialدار نسخه 1.0.0-alpha.7 فقط در صورت قراردادن کلید عمومی نگهدارنده می‌تواند بخش **Settings → Software Updates** را فعال کند. بررسی update فقط با اقدام کاربر انجام می‌شود، درخواست از مرز بومی Rust عبور می‌کند، endpoint باید HTTPS باشد و نصب فقط برای payload دارای امضای معتبر Tauri انجام می‌شود. build توسعه‌ای بدون آن کلید updater فعال ندارد. tag نسخه فقط پس از موفقیت jobهای Windows، macOS، Linux، checksum، SBOM، metadata بروزرسانی و attestation می‌تواند یک GitHub Draft Release بسازد و هرگز خودکار منتشر نمی‌کند. تست‌های repository تضمین code signing ویندوز یا Developer ID/notarization مک نیستند؛ مدرک آن‌ها باید از اجرای واقعی انتشار credentialدار بازبینی شود.
+build انتشار credentialدار نسخه 1.0.0-beta.1 فقط در صورت قراردادن کلید عمومی نگهدارنده می‌تواند بخش **Settings → Software Updates** را فعال کند. بررسی update فقط با اقدام کاربر انجام می‌شود، درخواست از مرز بومی Rust عبور می‌کند، endpoint باید HTTPS باشد و نصب فقط برای payload دارای امضای معتبر Tauri انجام می‌شود. build توسعه‌ای بدون آن کلید updater فعال ندارد. tag نسخه فقط پس از موفقیت jobهای Windows، macOS، Linux، checksum، SBOM، metadata بروزرسانی و attestation می‌تواند یک GitHub Draft Release بسازد و هرگز خودکار منتشر نمی‌کند. تست‌های repository تضمین code signing ویندوز یا Developer ID/notarization مک نیستند؛ مدرک آن‌ها باید از اجرای واقعی انتشار credentialدار بازبینی شود.
 
-فرایند انتشار اکنون Mardas Studio را به‌عنوان یک برنامه دسکتاپ قابل نصب در نظر می‌گیرد، نه ابزاری که کاربر نهایی مجبور باشد محیط توسعه آن را آماده کند. ماتریس انتشار برای ساخت Setup و بسته قابل‌حمل Windows، فایل‌های DMG مخصوص معماری‌های macOS و بسته‌های AppImage و Debian برای Linux پیکربندی شده است. مقصدهای پشتیبانی‌شده شامل Windows 11 روی x86-64 (یا Windows Server 2019 و جدیدتر)، macOS 14 و جدیدتر روی Apple Silicon یا Intel، و بسته‌های Linux روی x86-64 با مبنای آزمون Ubuntu 22.04 هستند. AppImage ممکن است روی توزیع‌های جدیدتر و سازگار با glibc نیز اجرا شود، اما آن‌ها بیرون از ماتریس پذیرش رسمی‌اند. موفقیت هر خروجی باید از job همان release تأیید شود. برنامه عادی Sidecar و Chromium pin‌شده‌ی رندر را همراه خود دارد؛ کاربر نهایی به Python، Node.js، Rust، Git یا نصب جداگانه Playwright نیاز ندارد.
+فرایند انتشار اکنون Mardas Folio را به‌عنوان یک برنامه دسکتاپ قابل نصب در نظر می‌گیرد، نه ابزاری که کاربر نهایی مجبور باشد محیط توسعه آن را آماده کند. ماتریس انتشار برای ساخت Setup و بسته قابل‌حمل Windows، فایل‌های DMG مخصوص معماری‌های macOS و بسته‌های AppImage و Debian برای Linux پیکربندی شده است. مقصدهای پشتیبانی‌شده شامل Windows 11 روی x86-64 (یا Windows Server 2019 و جدیدتر)، macOS 14 و جدیدتر روی Apple Silicon یا Intel، و بسته‌های Linux روی x86-64 با مبنای آزمون Ubuntu 22.04 هستند. AppImage ممکن است روی توزیع‌های جدیدتر و سازگار با glibc نیز اجرا شود، اما آن‌ها بیرون از ماتریس پذیرش رسمی‌اند. موفقیت هر خروجی باید از job همان release تأیید شود. برنامه عادی Sidecar و Chromium pin‌شده‌ی رندر را همراه خود دارد؛ کاربر نهایی به Python، Node.js، Rust، Git یا نصب جداگانه Playwright نیاز ندارد.
 
 از مسیر **Help → ذخیره بسته پشتیبانی** می‌توان یک ZIP تشخیصی ساخت که نسخه Mardas، وضعیت runtime و در دسترس بودن renderer را ثبت می‌کند. این بسته عمداً محتوای سندها، مسیر سندها، متغیرهای محیطی و مسیر پوشه home کاربر را در خود قرار نمی‌دهد.
 
@@ -207,7 +207,7 @@ build انتشار credentialدار نسخه 1.0.0-alpha.7 فقط در صورت 
 
 ## تجربه هدایت‌شده دسکتاپ و دسترس‌پذیری
 
-در نخستین اجرا، Mardas Studio به‌جای نمایش مستقیم کنترل‌های فنی، یک راهنمای شروع کوتاه نشان می‌دهد. این راهنما تفاوت سند و Book Project، کارکرد آفلاین، ایمنی recovery و میانبرهای اصلی را توضیح می‌دهد. کاربر می‌تواند آن را رد کند و بعداً از **تنظیمات** دوباره اجرا کند.
+در نخستین اجرا، Mardas Folio به‌جای نمایش مستقیم کنترل‌های فنی، یک راهنمای شروع کوتاه نشان می‌دهد. این راهنما تفاوت سند و Book Project، کارکرد آفلاین، ایمنی recovery و میانبرهای اصلی را توضیح می‌دهد. کاربر می‌تواند آن را رد کند و بعداً از **تنظیمات** دوباره اجرا کند.
 
 Start Center قالب‌های محلی برای سند خالی، گزارش، متن دانشگاهی و سند فنی دارد. انتخاب قالب، Markdown قابل‌ویرایش را کاملاً محلی می‌سازد و در زمان اجرا چیزی از اینترنت دانلود نمی‌شود. **تنظیمات** امکان جست‌وجوی گزینه‌ها و انتخاب ظاهر system/light/dark، مقیاس محتوا، کاهش حرکت، پیش‌نمایش خودکار و زبان رابط را فراهم می‌کند. **راهنما** مسیرهای سند، کتاب، خروجی، recovery و حریم خصوصی را توضیح می‌دهد؛ `Ctrl/Cmd+Shift+P` Command Palette و `F1` راهنما را باز می‌کند.
 
@@ -290,7 +290,7 @@ department: "نام دانشکده یا دپارتمان"
 course: "نام درس یا پروژه"
 supervisor: "نام استاد یا راهنما"
 date: "۱۴۰۵-۰۲-۳۰"
-version: "1.0.0-alpha.7"
+version: "1.0.0-beta.1"
 status: "Draft"
 keywords: [Markdown, PDF, RTL, MathJax]
 cover_label: "گزارش فنی"
@@ -390,12 +390,12 @@ mrs-md2pdf input.md -o output.pdf --no-cover-logo
 
 این نمونه کوچک عمداً داخل guide مانده است، چون guide هم راهنمای کاربر است و هم test case زنده renderer.[^rtl-smoke] این بخش نشانه‌گذاری فارسی، نام‌های لاتین، عدد فارسی، caption جدول، و سلول‌های mixed-direction را در PDF رسمی نگه می‌دارد.
 
-آیا خروجی PDF برای `version 1.0.0-alpha.7` و شماره ۱۴۰۵ پایدار است؟ پاسخ: بله؛ جدول زیر باید hookهای RTL، mixed-script و mixed-number را فعال کند.
+آیا خروجی PDF برای `version 1.0.0-beta.1` و شماره ۱۴۰۵ پایدار است؟ پاسخ: بله؛ جدول زیر باید hookهای RTL، mixed-script و mixed-number را فعال کند.
 
 | بخش نمونه | مقدار | انتظار در PDF |
 | :--- | :--- | :--- |
 | شماره فارسی | ۱۴۰۵ | عدد فارسی کنار متن RTL پایدار بماند. |
-| نسخه فنی | version 1.0.0-alpha.7 و ۱.۹.۹ | عددهای Latin/Persian در یک سلول خوانا بمانند. |
+| نسخه فنی | version 1.0.0-beta.1 و ۱.۹.۹ | عددهای Latin/Persian در یک سلول خوانا بمانند. |
 | شناسه انگلیسی | `PDF`, `TOC`, `MathJax` | identifierهای English داخل جدول فارسی جابه‌جا نشوند. |
 
 جدول ۱۲. نمونه جدول فارسی/RTL با عددهای ترکیبی.
