@@ -15,6 +15,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Reworked navigation and controls in the desktop workspace.
 - Increased the bounded sidecar JSON-RPC request envelope to 64 MiB while retaining an independent 8 MiB UTF-8 limit for each editable document.
 - Standardized document and project read/save responses around `kind`, `revision`, and `read_only` metadata; project responses also retain their SHA-256 conflict token and normalized paths.
 - Made recovery scheduling and snapshots document-specific, serialized saves per document, and guarded preview, validation, asset, bibliography, project, and open-file results against stale asynchronous completion.
