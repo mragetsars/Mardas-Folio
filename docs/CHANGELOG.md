@@ -6,6 +6,10 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ## 1.0.0-beta.1 - 2026-08-10
 
+### Added
+
+- Added live editing with a source view.
+
 ### Changed
 
 - Renamed the integrated desktop product to Mardas Folio.
