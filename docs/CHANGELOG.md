@@ -9,6 +9,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Added
 
 - Added live editing with a source view.
+- Exposed render settings alongside a live output preview.
 
 ### Changed
 
