@@ -89,7 +89,7 @@ The builder verifies the deterministic offline frontend, including the checked-i
 
 ## Signed updater payloads
 
-Version 1.0.0-alpha.7 can ask Tauri to create signed updater artifacts in addition to the normal installers:
+Version 1.0.0-beta.1 can ask Tauri to create signed updater artifacts in addition to the normal installers:
 
 ```bash
 python scripts/build_native_desktop.py   --runtime <verified-runtime>   --create-updater-artifacts   --clean
