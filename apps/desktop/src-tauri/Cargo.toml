@@ -4,7 +4,7 @@ version = "1.0.0-beta.1"
 description = "Native desktop shell for the Mardas Folio publishing engine"
 authors = ["mragetsars"]
 license = "MIT"
-repository = "https://github.com/mragetsars/Mardas-MD2PDF"
+repository = "https://github.com/mragetsars/Mardas-Folio"
 edition = "2021"
 rust-version = "1.97.1"
 
