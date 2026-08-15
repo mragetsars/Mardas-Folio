@@ -156,6 +156,7 @@ def test_changelog_is_descending_and_has_single_intro():
     assert changelog.count("All notable changes to Mardas Folio are tracked here.") == 1
     versions = VERSION_RE.findall(changelog)
     assert versions == [
+        "1.0.0-beta.2",
         "1.0.0-beta.1",
         "1.0.0-alpha.7",
         "1.0.0-alpha.6",
