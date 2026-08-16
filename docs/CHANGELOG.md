@@ -4,6 +4,17 @@ All notable changes to Mardas Folio are tracked here.
 
 Pre-1.0 headings identify development milestones. Dates mark their first contributing commits.
 
+## 1.0.0-beta.3 - 2026-08-16
+
+### Changed
+
+- Integrated fixes for bidirectional selection and editor navigation.
+
+### Fixed
+
+- Finished the text-selection repair begun in the previous editor update. Each line was by then measured in its own direction, so the highlight was drawn over the right text, but not over all of it: on a line whose direction changes exactly once — a Persian sentence closing with an English term, or an English one closing with a Persian term — one of the two runs was painted as a rectangle of zero width. Selecting `- [x] یک کار انجام‌شده` highlighted 34px of the 135px it had selected. What was selected was always correct; only the painting of it was wrong.
+- Put the caret at the end of the line when End is pressed on a line that changes direction. The same lookup decides where Home and End land, so End stopped at the boundary between the two runs instead of the line's end: on `متن فارسی with English inside it` it landed on offset 10 of 32. Unlike the selection, this one moved the caret for real, so the next thing typed went into the middle of the line. It was also inconsistent with itself — the same line with wrapping switched off landed correctly, and the writing view always wraps.
+
 ## 1.0.0-beta.2 - 2026-08-15
 
 ### Changed
