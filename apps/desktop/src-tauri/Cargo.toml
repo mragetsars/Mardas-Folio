@@ -1,6 +1,6 @@
 [package]
 name = "mardas-folio"
-version = "1.0.0-beta.3"
+version = "1.0.0-beta.4"
 description = "Native desktop shell for the Mardas Folio publishing engine"
 authors = ["mragetsars"]
 license = "MIT"

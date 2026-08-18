@@ -31,8 +31,8 @@ def _project_version() -> str:
 
 
 def test_project_version_metadata_matches() -> None:
-    assert _project_version() == "1.0.0b3"
-    version = "1.0.0-beta.3"
+    assert _project_version() == "1.0.0b4"
+    version = "1.0.0-beta.4"
 
     assert f'__version__ = "{version}"' in _read("src/mardas_folio/__init__.py")
     assert f"Version-v{version.replace('-', '--')}-success" in _read("README.md")
