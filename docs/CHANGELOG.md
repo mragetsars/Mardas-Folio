@@ -9,6 +9,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Changed
 
 - Integrated Persian search normalization and larger pointer targets.
+- Aligned Studio with the desktop brand and separated unrelated design tokens.
 
 ### Fixed
 
