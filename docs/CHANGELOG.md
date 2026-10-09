@@ -4,6 +4,12 @@ All notable changes to Mardas Folio are tracked here.
 
 Pre-1.0 headings identify development milestones. Dates mark their first contributing commits.
 
+## 1.0.0-beta.5 - 2026-10-09
+
+### Changed
+
+- Made the browser Studio panes accessible on small screens.
+
 ## 1.0.0-beta.4 - 2026-08-18
 
 ### Changed
