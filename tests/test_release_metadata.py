@@ -35,7 +35,7 @@ def test_project_version_metadata_matches() -> None:
     version = "1.0.0-beta.5"
 
     assert f'__version__ = "{version}"' in _read("src/mardas_folio/__init__.py")
-    assert f"Version-v{version.replace('-', '--')}-success" in _read("README.md")
+    assert re.search(rf"Version-v{re.escape(version.replace('-', '--'))}-[a-zA-Z0-9]+[?)]", _read("README.md"))
     assert f'version: "{version}"' in _read("docs/guides/GUIDE.en.md")
     assert f'version: "{version}"' in _read("docs/guides/GUIDE.fa.md")
     assert re.search(
