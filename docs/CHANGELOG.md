@@ -4,11 +4,11 @@ All notable changes to Mardas Folio are tracked here.
 
 Pre-1.0 headings identify development milestones. Dates mark their first contributing commits.
 
-## 1.0.0-beta.5 - 2026-10-09
+## 1.0.0-beta.6 - 2026-11-09
 
 ### Changed
 
-- Made the browser Studio panes accessible on small screens.
+- Unified desktop appearance and navigation with the Geist design system.
 - Separated Write, Source and Read activities from the optional side-preview layout. Reading and side preview now share content rendering and typography, preserve position across view changes, and show paused or stale content explicitly.
 - Moved the complete project file tree into the file navigator, added a primary New Document action, and clarified document metadata, project defaults and PDF-only settings. Plain text resources have their own language and command boundary.
 - Made whole-book review a separate saved-chapter scope. Review, checks and export save changed project inputs first or stop on cancellation/conflict; content review preserves chapter order and references without publication cover or watermark decoration.
@@ -38,6 +38,12 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 - Kept support bundle creation usable with malformed runtime manifests and rejected existing or dangling output symlinks before resolving destinations.
 - Preserved original-text direction in mixed prose after Latin isolation, and kept comma-separated Persian phrase lists in English source order. Both fixes are covered by actual browser geometry and PDF inspection.
 - Kept all export settings reachable above sticky actions, allowed pointer access through non-interactive toasts, and named filtered settings as their own translated accessibility region.
+
+## 1.0.0-beta.5 - 2026-10-09
+
+### Changed
+
+- Made the browser Studio panes accessible on small screens.
 
 ## 1.0.0-beta.4 - 2026-08-18
 
