@@ -9,6 +9,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Changed
 
 - Unified desktop appearance and navigation with the Geist design system.
+- Consolidated the working application before separating its modules.
 - Separated Write, Source and Read activities from the optional side-preview layout. Reading and side preview now share content rendering and typography, preserve position across view changes, and show paused or stale content explicitly.
 - Moved the complete project file tree into the file navigator, added a primary New Document action, and clarified document metadata, project defaults and PDF-only settings. Plain text resources have their own language and command boundary.
 - Made whole-book review a separate saved-chapter scope. Review, checks and export save changed project inputs first or stop on cancellation/conflict; content review preserves chapter order and references without publication cover or watermark decoration.
