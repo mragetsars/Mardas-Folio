@@ -4,6 +4,12 @@ All notable changes to Mardas Folio are tracked here.
 
 Pre-1.0 headings identify development milestones. Dates mark their first contributing commits.
 
+## 1.0.0-beta.7 - 2026-11-21
+
+### Added
+
+- Added a document library to Mardas Folio.
+
 ## 1.0.0-beta.6 - 2026-11-09
 
 ### Changed
