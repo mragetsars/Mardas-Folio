@@ -11,6 +11,10 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 - Added a document library to Mardas Folio.
 - Added table alignment controls for individual cells and groups of cells.
 
+### Changed
+
+- Enabled in-place editing of Markdown table cells.
+
 ## 1.0.0-beta.6 - 2026-11-09
 
 ### Changed
