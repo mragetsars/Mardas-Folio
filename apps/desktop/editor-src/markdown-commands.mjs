@@ -18,6 +18,8 @@
  * user delete characters by hand to undo a click.
  */
 
+import { openDiagramInsert } from "./diagram-insert.mjs";
+import { isolateHistory } from "@codemirror/commands";
 import { EditorSelection } from "@codemirror/state";
 import { syntaxTree } from "@codemirror/language";
 import { openMathEditor, updateMath } from "./math-editor.mjs";
@@ -379,6 +381,18 @@ export function markdownCommandNames() {
 export function runMarkdownCommand(view, name) {
   const command = MARKDOWN_COMMANDS[name];
   if (!command || !view || view.state.readOnly) return false;
+  if (name === "mermaid" && view.dom?.dataset.editorMode === "live") {
+    const origin = view.state.doc;
+    return openDiagramInsert(view, (source) => {
+      if (view.state.readOnly || view.state.doc !== origin) return false;
+      view.dispatch({
+        ...insertBlock("\`\`\`mermaid\n" + source + "\n\`\`\`")(view.state),
+        userEvent: "input.diagram",
+        annotations: isolateHistory.of("full"),
+      });
+      return true;
+    });
+  }
   if (["math-inline", "math-block"].includes(name) && view.dom?.dataset.editorMode === "live") {
     const display = name === "math-block";
     const origin = view.state.doc;

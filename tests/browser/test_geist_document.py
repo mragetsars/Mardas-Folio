@@ -537,6 +537,45 @@ def test_geist_document_controls(
         page.keyboard.press("Control+z")
         expect(mirror).to_have_value(SOURCE)
 
+        diagram.locator(".cm-diagram-controls > summary").click()
+        diagram.locator(".cm-editor-source > summary").click()
+        diagram_code = diagram.get_by_role(
+            "textbox", name="کد Mermaid" if locale == "fa" else "Mermaid source"
+        )
+        import_diagram = diagram.get_by_role(
+            "button",
+            name="ورود Mermaid" if locale == "fa" else "Import Mermaid",
+            exact=True,
+        )
+        diagram_code.fill("sequenceDiagram\nA->>B: Hello")
+        import_diagram.click()
+        expect(diagram.locator(".cm-editor-source [role=status]")).not_to_be_empty()
+        expect(diagram.locator(".md2pdf-mermaid-svg")).to_contain_text("Retry options")
+        diagram_code.fill("%% retained comment\nflowchart BT; A[Draft]; A --> B[Review]")
+        import_diagram.click()
+        expect(diagram.locator(".md2pdf-mermaid-svg")).to_contain_text("Review")
+        node_rows = diagram.locator(".cm-diagram-group").first.locator(".cm-diagram-fields")
+        expect(node_rows).to_have_count(2)
+        node_rows.first.get_by_role(
+            "button",
+            name="تکثیر گره" if locale == "fa" else "Duplicate node",
+            exact=True,
+        ).click()
+        expect(node_rows).to_have_count(3)
+        diagram.get_by_role(
+            "button",
+            name="واگردانی پیش‌نویس" if locale == "fa" else "Undo draft",
+            exact=True,
+        ).click()
+        expect(node_rows).to_have_count(2)
+        expect(diagram_code).to_have_value(
+            "%% retained comment\nflowchart BT; A[Draft]; A --> B[Review]"
+        )
+        diagram.locator(".cm-diagram-apply").click()
+        expect(mirror).to_have_value(re.compile(r"%% retained comment"))
+        page.keyboard.press("Control+z")
+        expect(mirror).to_have_value(SOURCE)
+
         paragraph = editor.locator(".cm-content .cm-line", has_text="Paragraph under other topic.")
         nested = editor.locator(".cm-line", has_text="Nested topic")
         paragraph.hover()

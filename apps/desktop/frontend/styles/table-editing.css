@@ -332,6 +332,29 @@ body:has(.cm-block-drag-ghost:not([hidden])) .cm-selection-toolbar,
   padding: 8px 12px;
   font: var(--ui-text-sm)/1.5 var(--app-font);
 }
+.cm-diagram-preview-status:empty {
+  display: none;
+}
+.cm-diagram .cm-editor-source {
+  margin: 8px 12px 12px;
+}
+.cm-diagram .cm-editor-source textarea {
+  box-sizing: border-box;
+  inline-size: 100%;
+  resize: vertical;
+  padding: 7px 9px;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: 6px;
+  background: var(--ui-page);
+  color: var(--ui-text);
+  font: var(--ui-text-sm)/1.5 var(--app-mono);
+}
+.cm-diagram .cm-editor-source p {
+  margin: 0;
+}
+.cm-diagram button:disabled {
+  opacity: 0.55;
+}
 .cm-diagram > header {
   border-block-end: 1px solid var(--ui-border);
   color: var(--ui-muted);
