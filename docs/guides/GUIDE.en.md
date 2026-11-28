@@ -550,7 +550,7 @@ The renderer normalizes them into the same PDF page-break element.
 
 # MathJax
 
-In the visual writing view, open an equation to edit its parts. Use the tool categories or search, then insert a structure into the focused field. For example, insert a fraction, move to its denominator and insert a square root there. Undo and Redo act on the equation draft. Expand **Import or view TeX** to load a formula or copy the current source. If an imported expression is outside the visual grammar, the editor preserves its TeX and displays a notice.
+In the visual writing view, open an equation to edit it in mathematical notation. Click an exponent, fraction slot, limit, or matrix cell and type where it appears. Use Tab or the arrow keys to move between slots. The compact toolbar inserts common structures and **Find symbols and structures** opens the full catalog. Selecting a structure reveals its options, such as matrix dimensions or a root index. Undo and Redo act on the draft until **Apply**. Open **Import or view TeX** to load or copy source, or **Compare MathJax output** to inspect the publishing render. TeX outside the visual grammar is preserved.
 
 Inline math should match the surrounding line height: $E = mc^2$, $T = 500$, and $\Sigma = I \cdot \epsilon$ should sit naturally inside a paragraph.
 
@@ -669,7 +669,7 @@ def greet(name):
 
 # Mermaid Flowcharts
 
-In the visual writing view, choose **Mermaid diagram** from the insert tools to start with a blank flowchart, a pair of connected nodes or a decision with branches. Open **Edit diagram** to change the direction, add or duplicate nodes and edit connections. Select a node or connection in the preview to open its properties. **Import or view Mermaid** provides source import and copy for supported flowcharts. Undo and Redo work on the draft before **Apply diagram changes**. Existing fences that use unsupported features retain their source.
+In the visual writing view, choose **Mermaid diagram** from the insert tools to start with a blank flowchart, connected nodes, or a decision and branches. **Edit diagram** opens a dedicated workspace. Select an element on the canvas to see its properties, or double-click a node to edit its label. Use **Connect nodes** and select the starting node and the destination. Search finds nodes and connections by label. **Fit**, **1:1**, and **Pan** change the view of the diagram while the saved layout follows its flow direction and connections. **Mermaid source** provides import and copy. Undo and Redo work on the draft, and **Apply** writes one change to the document. Unsupported fences retain their source.
 
 Mermaid-style flowchart fences are rendered as SVG diagrams during HTML post-processing. The renderer currently focuses on the common project-documentation subset: `flowchart` / `graph`, `TD`, `TB`, `BT`, `LR`, `RL`, rectangle nodes, rounded nodes, circles, diamonds, solid edges, dotted edges, thick edges, and labelled arrows.
 
