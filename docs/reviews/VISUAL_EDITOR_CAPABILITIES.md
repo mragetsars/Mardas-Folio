@@ -70,15 +70,15 @@ The applicable inventory has 16 groups. Visual creation and editing are verified
 ### Build and Trial installation
 
 - The native x86-64 Windows release build used the existing Trial Tauri override and locally staged SDK. The final frontend verifier and deterministic CodeMirror bundle check passed. The bundle SHA-256 is dbcba4d48dbd45034a9422b383523cb24ad8787233d92308c5cfb7eb6d32d078.
-- The in-place shell update at \`%USERPROFILE%\\Programs\\Mardas Folio Trial\\mardas-folio.exe\` retained the identifier \`io.github.mragetsars.mardas-folio.trial\` and the existing \`.local-data\` profile. The installed shell SHA-256 is e85b760836c8b209707f15b7e879e8d07f8382617cb66f1d02a5840d0febb6bb. Sidecar, Stable and both shortcut hashes matched before and after.
+- The in-place shell update at `%USERPROFILE%\\Programs\\Mardas Folio Trial\\mardas-folio.exe` retained the identifier `io.github.mragetsars.mardas-folio.trial` and the existing `.local-data` profile. The installed shell SHA-256 is e85b760836c8b209707f15b7e879e8d07f8382617cb66f1d02a5840d0febb6bb. Sidecar, Stable and both shortcut hashes matched before and after.
 - Actual WebView2 smoke on the installed executable verified nested MathJax edit and Apply, invalid Mermaid import recovery, duplication, draft undo/redo, and insertion of a second decision flowchart while preserving the first fence. The installed sidecar produced a three-page PDF and the extracted text contains both updated graphs.
 - In-place build staging already contained the user's pre-existing preview and export work. The Trial update retained that source pairing with its installed engine. Commit staging was restricted to this mission's files.
-- Logs for Linux validation and build are in the source tree under \`build/local-containment/editor-qa\`. Native logs, screenshots, diagnostic PDF and the rollback executable are in the Trial installation under \`local-qa/visual-editors\`. The smoke run used the Trial's local temporary directory, WebView2 profile and library. Its identifier-specific AppData folders were absent after the run.
+- Logs for Linux validation and build are in the source tree under `build/local-containment/editor-qa`. Native logs, screenshots, diagnostic PDF and the rollback executable are in the Trial installation under `local-qa/visual-editors`. The smoke run used the Trial's local temporary directory, WebView2 profile and library. Its identifier-specific AppData folders were absent after the run.
 
 ### Commands used
 
-- \`node apps/desktop/scripts/build-editor.mjs --check\` and \`node scripts/test.mjs\` from \`apps/desktop\` verified the frontend bundle and ran the Node contracts.
-- \`MARDAS_BROWSER_TESTS=1 .venv/bin/python -m pytest -q tests/browser/test_geist_document.py\` exercised the real frontend in Chromium.
-- \`.venv/bin/python -m pytest -q tests/desktop/test_desktop_app.py tests/engine/test_markdown_feature_completeness.py tests/engine/test_renderer_options.py tests/tooling/test_documentation_integrity.py\` checked the surrounding contracts.
-- \`python -m mardas_folio.cli\` rendered both guides with the modern style, amber palette and light mode. \`pdftoppm\` and \`pdftotext\` were used on PDF output.
-- \`cargo tauri build --target x86_64-pc-windows-msvc --no-bundle --config <Trial override> -- --locked\` built the Windows shell. \`scripts/verify_desktop_frontend.py\` verified its staged assets.
+- `node apps/desktop/scripts/build-editor.mjs --check` and `node scripts/test.mjs` from `apps/desktop` verified the frontend bundle and ran the Node contracts.
+- `MARDAS_BROWSER_TESTS=1 .venv/bin/python -m pytest -q tests/browser/test_geist_document.py` exercised the real frontend in Chromium.
+- `.venv/bin/python -m pytest -q tests/desktop/test_desktop_app.py tests/engine/test_markdown_feature_completeness.py tests/engine/test_renderer_options.py tests/tooling/test_documentation_integrity.py` checked the surrounding contracts.
+- `python -m mardas_folio.cli` rendered both guides with the modern style, amber palette and light mode. `pdftoppm` and `pdftotext` were used on PDF output.
+- `cargo tauri build --target x86_64-pc-windows-msvc --no-bundle --config <Trial override> -- --locked` built the Windows shell. `scripts/verify_desktop_frontend.py` verified its staged assets.
