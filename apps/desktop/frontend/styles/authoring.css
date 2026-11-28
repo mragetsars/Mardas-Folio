@@ -244,7 +244,7 @@ html[data-focus-mode="true"] body[data-view="workspace"] .reading-document {
   min-inline-size: 0;
   font-weight: 550;
 }
-.cm-editor-dialog-body :is(input, textarea) {
+.cm-editor-dialog-body :is(input, textarea, select) {
   inline-size: 100%;
   padding: 7px 9px;
   border: 1px solid var(--ui-border-strong);
@@ -253,26 +253,122 @@ html[data-focus-mode="true"] body[data-view="workspace"] .reading-document {
   color: var(--ui-text);
   font: var(--ui-text-sm)/1.5 var(--app-mono);
 }
-.cm-math-templates,
-.cm-math-template-fields:not([hidden]) {
+.cm-math-dialog {
+  inline-size: min(880px, calc(100vw - 32px));
+}
+.cm-formula-workspace,
+.cm-formula-macro-fields,
+.cm-formula-palette,
+.cm-editor-source[open] {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+}
+.cm-formula-filters,
+.cm-formula-actions,
+.cm-math-templates {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
-  gap: 5px;
+  align-items: center;
+  gap: 6px;
 }
-.cm-math-template-fields label {
-  flex: 1 1 120px;
+.cm-formula-filters input {
+  flex: 1 1 190px;
+}
+.cm-formula-filters select {
+  inline-size: auto;
+  max-inline-size: 100%;
+}
+.cm-math-templates {
+  max-block-size: 148px;
+  overflow: auto;
+  padding: 3px;
 }
 .cm-math-templates button {
-  min-inline-size: 34px;
-  min-block-size: 30px;
+  min-inline-size: 36px;
+  min-block-size: 32px;
+  padding-inline: 7px;
+}
+.cm-formula-parts {
+  max-block-size: min(42vh, 390px);
+  overflow: auto;
+  padding: 10px;
   border: 1px solid var(--ui-border);
-  border-radius: 5px;
-  color: var(--ui-text);
+  border-radius: 8px;
   background: var(--ui-page);
 }
-.cm-math-templates button:hover {
-  background: var(--ui-control-hover);
+.cm-formula-sequence {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-inline-size: max-content;
+}
+.cm-formula-parts > .cm-formula-sequence {
+  min-inline-size: 0;
+}
+.cm-formula-structure {
+  display: grid;
+  gap: 5px;
+  padding: 5px 6px;
+  border: 1px solid var(--ui-border);
+  border-radius: 6px;
+  background: var(--ui-panel);
+}
+.cm-formula-structure-title,
+.cm-formula-grid-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.cm-formula-structure-title {
+  justify-content: space-between;
+  font-weight: 600;
+}
+.cm-formula-slot {
+  padding: 3px 6px;
+  border-inline-start: 2px solid var(--ui-border-strong);
+}
+.cm-formula-slot-name {
+  display: block;
+  margin-block-end: 2px;
+  color: var(--ui-muted);
+}
+.cm-formula-grid,
+.cm-formula-grid-rows {
+  display: grid;
+  gap: 4px;
+}
+.cm-editor-dialog-body input.cm-formula-input {
+  inline-size: auto;
+  min-inline-size: 3.5ch;
+  max-inline-size: min(28ch, 58vw);
+  padding: 3px 5px;
+}
+.cm-editor-dialog-body input.cm-formula-active {
+  border-color: var(--ui-accent);
+}
+.cm-formula-mini {
+  min-inline-size: 24px;
+  min-block-size: 24px;
+  padding: 0 4px;
+}
+.cm-editor-source {
+  min-inline-size: 0;
+}
+.cm-editor-source > summary {
+  cursor: pointer;
+  color: var(--ui-muted);
+}
+.cm-editor-source textarea {
+  margin-block-start: 6px;
+}
+.cm-formula-source-note {
+  border-inline-start: 2px solid var(--ui-border-strong);
+  padding-inline-start: 8px;
+}
+.cm-formula-workspace [hidden] {
+  display: none;
 }
 .cm-math-dialog-preview {
   display: grid;

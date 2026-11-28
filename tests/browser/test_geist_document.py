@@ -423,24 +423,83 @@ def test_geist_document_controls(
         math_dialog = page.locator(".cm-math-dialog")
         inline = editor.locator(".cm-md-math-preview:not(.cm-md-math-block-preview)")
         inline.locator(".cm-math-edit").press("Enter")
-        expression = math_dialog.locator("input").first
-        expect(expression).to_have_value("E=mc^2")
-        expression.fill("a^2+b^2=c^2")
+        expression = math_dialog.get_by_role(
+            "textbox", name="فرمول" if locale == "fa" else "Equation", exact=True
+        ).first
+        expect(expression).to_have_value("E=mc")
+        expression.fill("F=ma")
+        exponent = math_dialog.get_by_role(
+            "textbox", name="توان" if locale == "fa" else "Exponent", exact=True
+        )
+        exponent.fill("3")
         expect(math_dialog.locator(".cm-math-dialog-preview mjx-container")).to_be_visible()
         math_dialog.locator('button[type="submit"]').click()
-        expect(mirror).to_have_value(SOURCE.replace("E=mc^2", "a^2+b^2=c^2"))
+        expect(mirror).to_have_value(SOURCE.replace("E=mc^2", "F=ma^{3}"))
         page.keyboard.press("Control+z")
         expect(mirror).to_have_value(SOURCE)
         editor.locator(".cm-md-math-block-preview .cm-math-edit").press("Enter")
-        expect(math_dialog.locator("textarea")).to_have_value("x^2+1")
-        math_dialog.locator("button").filter(has_text="½").click()
-        math_dialog.locator(".cm-math-template-fields input").first.fill("a")
-        math_dialog.locator(".cm-math-template-fields input").last.fill("b")
-        math_dialog.locator(".cm-math-template-fields button").click()
-        expect(math_dialog.locator("textarea")).to_have_value(re.compile(r"\\frac\{a\}\{b\}"))
+        math_dialog.get_by_role(
+            "button", name="کسر" if locale == "fa" else "Fraction", exact=True
+        ).click()
+        math_dialog.get_by_role(
+            "textbox", name="صورت" if locale == "fa" else "Numerator", exact=True
+        ).fill("a")
+        math_dialog.get_by_role(
+            "textbox", name="مخرج" if locale == "fa" else "Denominator", exact=True
+        ).click()
+        math_dialog.get_by_role(
+            "button", name="ریشهٔ دوم" if locale == "fa" else "Square root", exact=True
+        ).click()
+        math_dialog.get_by_role(
+            "textbox", name="عبارت زیر ریشه" if locale == "fa" else "Radicand", exact=True
+        ).fill("b")
+        math_dialog.get_by_role(
+            "button", name="واگردانی" if locale == "fa" else "Undo", exact=True
+        ).click()
+        math_dialog.get_by_role(
+            "button", name="انجام دوباره" if locale == "fa" else "Redo", exact=True
+        ).click()
+        math_dialog.get_by_text(
+            "ورود یا مشاهدهٔ TeX" if locale == "fa" else "Import or view TeX", exact=True
+        ).click()
+        expect(math_dialog.locator("textarea")).to_have_value(
+            re.compile(r"\\frac\{a\}\{\\sqrt\{b\}\}")
+        )
         math_dialog.locator('button[type="submit"]').click()
-        expect(mirror).to_have_value(re.compile(r"\\frac\{a\}\{b\}"))
+        expect(mirror).to_have_value(re.compile(r"\\frac\{a\}\{\\sqrt\{b\}\}"))
         page.keyboard.press("Control+z")
+        expect(mirror).to_have_value(SOURCE)
+
+        editor.locator(".cm-md-math-block-preview .cm-math-edit").press("Enter")
+        math_dialog.get_by_text(
+            "ورود یا مشاهدهٔ TeX" if locale == "fa" else "Import or view TeX",
+            exact=True,
+        ).click()
+        tex = math_dialog.locator("textarea")
+        import_tex = math_dialog.get_by_role(
+            "button",
+            name="ورود TeX" if locale == "fa" else "Import TeX",
+            exact=True,
+        )
+        expect(math_dialog.locator(".cm-math-dialog-preview mjx-container")).to_be_visible()
+        before = math_dialog.locator(".cm-math-dialog-preview").inner_html()
+        tex.fill(r"\frac{")
+        import_tex.click()
+        expect(math_dialog.get_by_role("status")).not_to_be_empty()
+        assert math_dialog.locator(".cm-math-dialog-preview").inner_html() == before
+        expect(mirror).to_have_value(SOURCE)
+        tex.fill(r"\begin{pmatrix}1&2\\3&4\end{pmatrix}")
+        import_tex.click()
+        expect(math_dialog.locator(".cm-formula-grid-row")).to_have_count(2)
+        math_dialog.get_by_role(
+            "button",
+            name="افزودن سطر" if locale == "fa" else "Add row",
+            exact=True,
+        ).click()
+        expect(math_dialog.locator(".cm-formula-grid-row")).to_have_count(3)
+        math_dialog.locator(".cm-formula-grid-row").last.locator("input").first.fill("5")
+        expect(tex).to_have_value(re.compile(r"\\begin\{pmatrix\}.*5"))
+        page.keyboard.press("Escape")
         expect(mirror).to_have_value(SOURCE)
 
         diagram = editor.locator(".cm-diagram")
