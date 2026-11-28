@@ -253,132 +253,647 @@ html[data-focus-mode="true"] body[data-view="workspace"] .reading-document {
   color: var(--ui-text);
   font: var(--ui-text-sm)/1.5 var(--app-mono);
 }
-.cm-math-dialog {
-  inline-size: min(880px, calc(100vw - 32px));
+
+.cm-editor-workspace {
+  inline-size: min(1050px, calc(100vw - 32px));
+  block-size: min(690px, calc(100dvh - 32px));
+  overflow: hidden;
 }
-.cm-formula-workspace,
-.cm-formula-macro-fields,
-.cm-formula-palette,
-.cm-editor-source[open] {
+.cm-editor-workspace > form {
   display: grid;
-  gap: 8px;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  block-size: 100%;
+}
+.cm-editor-workspace form > :is(header, footer) {
+  background: var(--ui-panel);
+  padding: 10px 16px;
+}
+.cm-editor-workspace .cm-editor-dialog-body {
+  align-content: start;
+  min-block-size: 0;
+  overflow: auto;
+}
+.cm-editor-workspace [hidden] {
+  display: none !important;
+}
+.cm-editor-workspace .cm-editor-dirty {
+  margin-inline-end: auto;
+  font-size: var(--ui-text-xs);
+  color: var(--ui-muted);
+}
+.cm-editor-source {
   min-inline-size: 0;
 }
-.cm-formula-filters,
+.cm-editor-source[open],
+.cm-formula-macro-fields {
+  display: grid;
+  gap: 9px;
+}
+.cm-editor-source > summary {
+  cursor: pointer;
+  color: var(--ui-text-soft);
+  padding: 4px 0;
+}
+.cm-editor-source textarea {
+  margin-block-start: 4px;
+  resize: vertical;
+}
+.cm-formula-workspace {
+  display: grid;
+  grid-template-rows: auto minmax(165px, 1fr) repeat(4, auto);
+  gap: 9px;
+  min-inline-size: 0;
+}
+.cm-math-dialog .cm-editor-dialog-body {
+  display: flex;
+  flex-direction: column;
+}
+.cm-math-dialog .cm-formula-workspace {
+  flex: 1 0 auto;
+}
+.cm-formula-palette {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 8px 14px;
+}
 .cm-formula-actions,
+.cm-formula-filters,
 .cm-math-templates {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
+.cm-formula-palette > .cm-formula-actions {
+  margin-inline-end: auto;
+}
+.cm-formula-filters {
+  margin-block-start: 9px;
+}
 .cm-formula-filters input {
-  flex: 1 1 190px;
+  flex: 1 1 175px;
 }
 .cm-formula-filters select {
   inline-size: auto;
   max-inline-size: 100%;
 }
-.cm-math-templates {
-  max-block-size: 148px;
+.cm-math-library[open] {
+  flex: 1 0 100%;
+}
+.cm-math-library .cm-math-templates {
+  max-block-size: 7.4rem;
   overflow: auto;
   padding: 3px;
 }
 .cm-math-templates button {
-  min-inline-size: 36px;
+  min-inline-size: 34px;
   min-block-size: 32px;
-  padding-inline: 7px;
+  padding: 2px 7px;
+  font:
+    1.05rem/1.2 "Cambria Math",
+    "STIX Two Text",
+    "DejaVu Serif",
+    serif;
 }
 .cm-formula-parts {
-  max-block-size: min(42vh, 390px);
+  display: flex;
+  min-block-size: 165px;
+  max-block-size: min(44dvh, 420px);
+  min-inline-size: 0;
+  padding: 24px clamp(12px, 4vw, 40px);
   overflow: auto;
-  padding: 10px;
   border: 1px solid var(--ui-border);
   border-radius: 8px;
   background: var(--ui-page);
-}
-.cm-formula-sequence {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 5px;
-  min-inline-size: max-content;
+  color: var(--ui-text);
+  font:
+    clamp(1.4rem, 3.1vw, 2.2rem)/1.15 "Cambria Math",
+    "STIX Two Text",
+    "DejaVu Serif",
+    serif;
 }
 .cm-formula-parts > .cm-formula-sequence {
-  min-inline-size: 0;
+  margin: auto;
 }
-.cm-formula-structure {
-  display: grid;
-  gap: 5px;
-  padding: 5px 6px;
-  border: 1px solid var(--ui-border);
-  border-radius: 6px;
-  background: var(--ui-panel);
-}
-.cm-formula-structure-title,
-.cm-formula-grid-row {
-  display: flex;
+.cm-formula-sequence,
+.cm-formula-slot,
+.cm-notation-structure,
+.cm-notation-root,
+.cm-notation-call,
+.cm-notation-enclosure {
+  display: inline-flex;
   align-items: center;
-  gap: 5px;
+  flex: none;
+  min-inline-size: min-content;
 }
-.cm-formula-structure-title {
-  justify-content: space-between;
-  font-weight: 600;
-}
-.cm-formula-slot {
-  padding: 3px 6px;
-  border-inline-start: 2px solid var(--ui-border-strong);
-}
-.cm-formula-slot-name {
-  display: block;
-  margin-block-end: 2px;
-  color: var(--ui-muted);
-}
-.cm-formula-grid,
-.cm-formula-grid-rows {
-  display: grid;
-  gap: 4px;
+.cm-formula-sequence {
+  gap: 0.035em;
+  white-space: pre;
 }
 .cm-editor-dialog-body input.cm-formula-input {
+  field-sizing: content;
+  align-self: center;
+  flex: none;
   inline-size: auto;
-  min-inline-size: 3.5ch;
-  max-inline-size: min(28ch, 58vw);
-  padding: 3px 5px;
+  min-inline-size: 0.64em;
+  max-inline-size: min(64ch, 70vw);
+  padding: 0.02em 0.04em;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  caret-color: var(--ui-accent);
 }
-.cm-editor-dialog-body input.cm-formula-active {
-  border-color: var(--ui-accent);
+.cm-editor-dialog-body input.cm-formula-input[data-empty] {
+  inline-size: 0.9em;
+  min-inline-size: 0.9em;
+  background: var(--ui-panel-soft);
+  box-shadow: inset 0 -1px var(--ui-border-strong);
 }
-.cm-formula-mini {
-  min-inline-size: 24px;
-  min-block-size: 24px;
-  padding: 0 4px;
+.cm-editor-dialog-body input.cm-formula-boundary[data-empty]:not(:focus) {
+  inline-size: 0.25em;
+  min-inline-size: 0.25em;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
 }
-.cm-editor-source {
-  min-inline-size: 0;
+.cm-editor-dialog-body input.cm-formula-input:focus {
+  outline: 1px solid var(--ui-accent);
+  outline-offset: 1px;
+  background: var(--ui-selected-bg);
 }
-.cm-editor-source > summary {
+.cm-notation-structure {
+  position: relative;
+  border-radius: 3px;
+}
+.cm-notation-structure[role="button"] {
   cursor: pointer;
-  color: var(--ui-muted);
 }
-.cm-editor-source textarea {
-  margin-block-start: 6px;
+.cm-notation-selected,
+.cm-notation-structure:focus-visible {
+  outline: 1px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+.cm-notation-glyph {
+  user-select: none;
+}
+.cm-notation-operator {
+  margin-inline: 0.07em 0.01em;
+  font-size: 1.32em;
+}
+.cm-notation-modifier {
+  display: none;
+}
+.cm-notation-fraction,
+.cm-notation-stack {
+  display: inline-grid;
+  justify-items: center;
+  align-items: center;
+  flex: none;
+  margin-inline: 0.12em;
+}
+.cm-notation-fraction > .cm-formula-slot {
+  justify-content: center;
+  min-inline-size: 100%;
+  padding: 0.03em 0.16em;
+  font-size: 0.82em;
+}
+.cm-notation-fraction:not(.cm-notation-binomial) > .cm-formula-slot:first-child {
+  border-block-end: 1px solid currentColor;
+}
+.cm-notation-radical {
+  font-size: 1.37em;
+  align-self: stretch;
+  line-height: 1.05;
+  margin-inline-end: -0.08em;
+}
+.cm-notation-radicand {
+  border-block-start: 1px solid currentColor;
+  padding-inline: 0.08em 0.13em;
+}
+.cm-notation-index {
+  align-self: start;
+  font-size: 0.55em;
+}
+.cm-notation-scripts {
+  position: relative;
+  display: inline-grid;
+  grid-template-rows: minmax(0.6em, auto) minmax(0.6em, auto);
+  align-items: center;
+  margin-inline-start: -0.06em;
+  min-inline-size: 0.35em;
+  line-height: 1;
+}
+.cm-notation-sup,
+.cm-notation-sub {
+  grid-column: 1;
+  font-size: 0.68em;
+}
+.cm-notation-sup {
+  grid-row: 1;
+  align-self: end;
+}
+.cm-notation-sub {
+  grid-row: 2;
+  align-self: start;
+}
+.cm-editor-dialog-body input.cm-notation-between-scripts {
+  position: absolute;
+  inset-inline-end: 0;
+  font-size: 0.55em;
+}
+.cm-notation-between-scripts[data-empty]:not(:focus) {
+  opacity: 0;
+}
+.cm-notation-delimiter {
+  font-size: calc(1em + min(3em, (var(--math-rows) - 1) * 0.52em));
+  line-height: 0.9;
+}
+.cm-formula-grid-rows {
+  display: inline-grid;
+  grid-template-columns: repeat(var(--math-columns), max-content);
+  gap: 0.12em 0.48em;
+  padding-inline: 0.18em;
+  font-size: 0.8em;
+}
+.cm-formula-grid-row {
+  display: contents;
+}
+.cm-formula-grid-row > .cm-formula-slot {
+  justify-content: center;
+}
+.cm-notation-accent {
+  font-size: 0.77em;
+  line-height: 0.65;
+}
+.cm-notation-overline {
+  inline-size: 100%;
+  border-block-start: 1px solid currentColor;
+}
+.cm-notation-upright {
+  font-style: normal;
+}
+.cm-notation-bold {
+  font-weight: 700;
+}
+.cm-notation-italic {
+  font-style: italic;
+}
+.cm-notation-mono {
+  font-family: var(--app-mono);
+}
+.cm-notation-boxed {
+  border: 1px solid currentColor;
+}
+.cm-notation-crossed {
+  text-decoration: line-through;
+}
+.cm-notation-phantom {
+  opacity: 0.65;
+}
+.cm-notation-space {
+  color: var(--ui-muted);
+  font-size: 0.65em;
+}
+.cm-formula-context,
+.cm-formula-structure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--ui-panel-soft);
+}
+.cm-formula-context :is(input, select) {
+  min-inline-size: 5ch;
+  inline-size: auto;
+  max-inline-size: 12rem;
+}
+.cm-formula-context {
+  min-block-size: 42px;
+}
+.cm-formula-context[data-empty] {
+  visibility: hidden;
+}
+.cm-formula-context > strong {
+  font-size: var(--ui-text-xs);
 }
 .cm-formula-source-note {
   border-inline-start: 2px solid var(--ui-border-strong);
   padding-inline-start: 8px;
 }
-.cm-formula-workspace [hidden] {
-  display: none;
-}
 .cm-math-dialog-preview {
   display: grid;
   place-items: center;
-  min-block-size: 80px;
-  max-block-size: 220px;
+  min-block-size: 72px;
+  max-block-size: 200px;
   overflow: auto;
   padding: 12px;
-  border: 1px solid var(--ui-border);
-  border-radius: 7px;
+  border-radius: 6px;
   background: var(--ui-page);
   direction: ltr;
+}
+.cm-math-dialog-preview mjx-container {
+  font-size: 1.25em;
+}
+
+.cm-diagram {
+  margin-block: 8px;
+  border: 1px solid var(--ui-border);
+  border-radius: 8px;
+  background: var(--ui-panel);
+  color: var(--ui-text);
+}
+.cm-diagram > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  font: var(--ui-text-xs)/1.4 var(--app-font);
+  color: var(--ui-muted);
+}
+.cm-diagram > header .cm-diagram-edit {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  padding: 3px 8px;
+  min-block-size: 27px;
+}
+.cm-diagram-edit .ui-icon {
+  inline-size: 14px;
+  block-size: 14px;
+}
+.cm-diagram-canvas {
+  display: grid;
+  min-block-size: 56px;
+  padding: 8px 12px 12px;
+  place-items: center;
+  overflow: auto;
+  font: var(--ui-text-sm)/1.5 var(--app-font);
+  direction: ltr;
+}
+.cm-diagram-canvas svg {
+  inline-size: auto;
+  max-inline-size: min(100%, 720px);
+  max-block-size: 540px;
+}
+.cm-diagram-dialog {
+  inline-size: min(1240px, calc(100vw - 32px));
+  block-size: min(800px, calc(100dvh - 32px));
+}
+.cm-editor-workspace.cm-editor-expanded {
+  inline-size: calc(100vw - 12px);
+  block-size: calc(100dvh - 12px);
+  max-block-size: none;
+}
+.cm-diagram-dialog .cm-editor-dialog-body {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+}
+.cm-diagram-workspace {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  block-size: 100%;
+}
+.cm-diagram-toolbar,
+.cm-diagram-viewport-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px 12px;
+  background: var(--ui-panel);
+}
+.cm-diagram-toolbar {
+  border-block-end: 1px solid var(--ui-border);
+}
+.cm-diagram-viewport-bar {
+  border-block-start: 1px solid var(--ui-border);
+  justify-content: space-between;
+}
+.cm-diagram-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.cm-diagram-tools button,
+.cm-diagram-viewport-bar button {
+  min-inline-size: 32px;
+  min-block-size: 31px;
+  padding: 3px 8px;
+}
+.cm-diagram-tools button[aria-pressed="true"] {
+  background: var(--ui-selected-bg);
+  border-color: var(--ui-accent);
+}
+.cm-diagram-search {
+  position: relative;
+  flex: 1 1 155px;
+  min-inline-size: 0;
+}
+.cm-diagram-search input {
+  font-family: var(--app-font);
+}
+.cm-diagram-results {
+  position: absolute;
+  inset: 100% 0 auto;
+  z-index: 2;
+  max-block-size: min(42dvh, 260px);
+  overflow: auto;
+  margin-block-start: 4px;
+  padding: 4px;
+  background: var(--ui-panel);
+  border: 1px solid var(--ui-border-strong);
+  border-radius: 8px;
+  box-shadow: var(--ui-shadow-float);
+}
+.cm-diagram-result {
+  display: block;
+  inline-size: 100%;
+  min-block-size: 32px;
+  padding: 5px 8px;
+  text-align: start;
+  white-space: normal;
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  color: var(--ui-text);
+  font: inherit;
+}
+.cm-diagram-result:is(:hover, :focus-visible) {
+  background: var(--ui-control-hover);
+}
+.cm-diagram-results p {
+  padding: 5px 8px;
+}
+.cm-diagram-split {
+  display: flex;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+.cm-diagram-surface {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+.cm-diagram-viewport {
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--ui-panel-soft);
+  cursor: grab;
+  outline-offset: -2px;
+}
+.cm-diagram-panning:active,
+.cm-diagram-viewport:active:not(:has([data-diagram-pick]:active)) {
+  cursor: grabbing;
+}
+.cm-diagram-world {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  box-sizing: border-box;
+  inline-size: max-content;
+  min-inline-size: 100%;
+  min-block-size: 100%;
+  padding: 24px;
+  color: var(--ui-muted);
+}
+.cm-diagram-dialog .cm-diagram-world > svg {
+  flex: none;
+  max-inline-size: none;
+  max-block-size: none;
+  user-select: none;
+}
+.cm-diagram-viewport [data-diagram-pick] {
+  cursor: pointer;
+  outline: none;
+}
+.cm-diagram-connecting:not(.cm-diagram-panning) [data-diagram-pick="nodes"] {
+  cursor: crosshair;
+}
+.cm-diagram-viewport.cm-diagram-panning [data-diagram-pick] {
+  cursor: grab;
+}
+.cm-diagram-viewport
+  [data-diagram-pick]:is(:hover, :focus-visible, [aria-pressed="true"], .cm-diagram-from)
+  :is(.md2pdf-mermaid-node-shape, path:not(.cm-diagram-edge-hit)) {
+  stroke: var(--geist-blue-700, #0070f3);
+  stroke-width: 3px;
+}
+.cm-diagram-viewport [data-diagram-pick].cm-diagram-from .md2pdf-mermaid-node-shape {
+  stroke-dasharray: 5 4;
+}
+.cm-diagram-dialog .cm-diagram-world .md2pdf-mermaid-edge .cm-diagram-edge-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 16px;
+  pointer-events: stroke;
+}
+.cm-diagram-instruction {
+  padding: 5px 12px;
+  background: var(--ui-panel);
+  color: var(--ui-text-soft);
+  font-size: var(--ui-text-xs);
+}
+.cm-diagram-instruction:empty {
+  display: none;
+}
+.cm-diagram-zoom output {
+  min-inline-size: 5ch;
+  text-align: center;
+  color: var(--ui-text-soft);
+  font: var(--ui-text-xs)/1 var(--app-mono);
+}
+.cm-diagram-count {
+  color: var(--ui-muted);
+  font-size: var(--ui-text-xs);
+}
+.cm-diagram-properties {
+  flex: 0 0 clamp(180px, 25vw, 260px);
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 16px;
+  min-block-size: 0;
+  overflow: auto;
+  border-inline-start: 1px solid var(--ui-border);
+  background: var(--ui-panel);
+}
+.cm-diagram-properties h3 {
+  margin: 0;
+  font-size: var(--ui-text-sm);
+}
+.cm-diagram-properties :is(input, select) {
+  font-family: var(--app-font);
+}
+.cm-diagram-properties .cm-diagram-delete {
+  color: var(--ui-danger);
+}
+.cm-diagram-source {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  block-size: 100%;
+  overflow: auto;
+  padding: 16px;
+}
+.cm-diagram-source textarea {
+  min-block-size: min(38dvh, 280px);
+  resize: vertical;
+}
+.cm-diagram-dialog .cm-editor-source-toggle {
+  margin-inline-end: auto;
+}
+@media (max-width: 670px) {
+  .cm-editor-workspace {
+    inline-size: calc(100vw - 16px);
+    block-size: calc(100dvh - 16px);
+    max-block-size: none;
+  }
+  .cm-diagram-split {
+    flex-direction: column;
+  }
+  .cm-diagram-properties {
+    flex: 0 0 auto;
+    max-block-size: 29%;
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--ui-border);
+    padding: 8px 12px;
+  }
+  .cm-diagram-count {
+    display: none;
+  }
+}
+
+.cm-editor-progress {
+  color: var(--ui-muted);
+  font-size: var(--ui-text-xs);
+}
+.cm-editor-progress:empty {
+  display: none;
+}
+.cm-formula-grid-row > .cm-formula-slot[data-alignment="l"] {
+  justify-content: start;
+}
+.cm-formula-grid-row > .cm-formula-slot[data-alignment="r"] {
+  justify-content: end;
+}
+.cm-formula-grid-row > .cm-formula-slot[data-divider] {
+  border-inline-start: 1px solid currentColor;
+  padding-inline-start: 0.14em;
+}
+.cm-formula-grid-row > .cm-formula-slot[data-last-divider] {
+  border-inline-end: 1px solid currentColor;
+  padding-inline-end: 0.14em;
 }

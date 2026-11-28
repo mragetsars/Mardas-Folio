@@ -1,6 +1,6 @@
 import { spriteIcon } from "../frontend/js/ui/icons.mjs";
 
-export function editorDialog(view, title) {
+export function editorDialog(view, title, { returnFocus } = {}) {
   const fa = document.documentElement.lang.startsWith("fa");
   const dialog = document.createElement("dialog");
   dialog.className = "cm-editor-dialog";
@@ -30,16 +30,26 @@ export function editorDialog(view, title) {
   apply.type = "submit";
   apply.className = "button primary";
   apply.textContent = fa ? "اعمال" : "Apply";
-  footer.append(message, cancel, apply);
+  const dirty = document.createElement("output");
+  dirty.className = "cm-editor-dirty";
+  dirty.textContent = fa ? "تغییرات پیش‌نویس" : "Draft changes";
+  dirty.hidden = true;
+  const progress = document.createElement("output");
+  progress.className = "cm-editor-progress";
+  footer.append(dirty, progress, message, cancel, apply);
   form.append(header, body, footer);
   dialog.append(form);
   dialog.addEventListener("close", () => {
     dialog.remove();
-    if (view.dom.isConnected) view.contentDOM.focus({ preventScroll: true });
+    const target = returnFocus?.isConnected ? returnFocus : view.contentDOM;
+    if (target.isConnected) target.focus({ preventScroll: true });
   });
   return {
     dialog,
     body,
+    footer,
+    dirty,
+    progress,
     apply,
     message,
     open(submit) {

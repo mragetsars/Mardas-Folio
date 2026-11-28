@@ -159,8 +159,13 @@ export class MathWidget extends WidgetType {
         if (!isCurrent()) return;
         openMathEditor(view, {
           display: this.display,
+          originalMarkup: this.markup,
+          trigger: edit,
           expression: this.markup.slice(this.display ? 2 : 1, this.display ? -2 : -1).trim(),
-          apply: (insert) => updateMath(view, this.from, this.to, insert, this.markup),
+          apply: (insert) =>
+            insert === this.markup
+              ? isCurrent()
+              : updateMath(view, this.from, this.to, insert, this.markup),
         });
       };
       wrapper.addEventListener("click", open);

@@ -1,4 +1,4 @@
-import { fences, mathAtoms, mathCalls, mathGrids } from "./math-catalog.mjs";
+import { fenceOptions, mathAtoms, mathCalls, mathGrids } from "./math-catalog.mjs";
 
 export const mathSourceLimit = 16_384;
 export const mathGridLimit = 12;
@@ -18,6 +18,7 @@ const plainSlot = (name) => ["text", "color", "length"].includes(name);
 const colorPattern = /^(?:[a-z]+|#[0-9a-f]{3}(?:[0-9a-f]{3})?)$/i;
 const lengthPattern = /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:em|ex|mu|pt|px|in|cm|mm)$/;
 const controlPattern = /^\\(?:[a-zA-Z]+[ \t\r\n]*|[^\n])/;
+const arrayPreamble = /^(?:[lcr|]*[lcr][lcr|]*)$/;
 const environmentPattern = /^\\begin\s*\{([A-Za-z]+)\}/;
 
 export const mathText = (value = "") => ({ kind: "text", value });
@@ -64,7 +65,12 @@ export function mathStructure(tool, initial = []) {
       const columns = ["gathered", "substack"].includes(tool.key) ? 1 : 2;
       const rows = Array.from({ length: 2 }, () => Array.from({ length: columns }, empty));
       rows[0][0] = first;
-      return { kind: "grid", key: tool.key, rows };
+      return {
+        kind: "grid",
+        key: tool.key,
+        rows,
+        ...(tool.key === "array" ? { alignment: "cc" } : {}),
+      };
     }
     case "fence":
       return { kind: "fence", left: tool.left, right: tool.right, body: first };
@@ -101,7 +107,8 @@ function writeNode(node, expansions) {
         .map((row) => row.map((cell) => writeMath(cell, expansions).trim()).join(" & "))
         .join(" \\\\ ");
       if (node.key === "substack") return "\\substack{" + content + "}";
-      return "\\begin{" + node.key + "} " + content + " \\end{" + node.key + "}";
+      const preamble = node.key === "array" ? "{" + node.alignment + "}" : "";
+      return "\\begin{" + node.key + "}" + preamble + " " + content + " \\end{" + node.key + "}";
     }
     case "call":
       return (
@@ -144,8 +151,18 @@ export function validMathDraft(nodes) {
         case "atom":
         case "macro-use":
           return true;
-        case "grid":
-          return node.rows.every((row) => row.every((cell) => visit(cell, depth + 1)));
+        case "grid": {
+          const width =
+            node.key === "array" ? node.alignment?.replaceAll("|", "").length : mathGridLimit;
+          if (
+            node.key === "array" &&
+            (!arrayPreamble.test(node.alignment || "") || width > mathGridLimit)
+          )
+            return false;
+          return node.rows.every(
+            (row) => row.length <= width && row.every((cell) => visit(cell, depth + 1)),
+          );
+        }
         case "call":
           return (
             (!node.optional ||
@@ -207,7 +224,13 @@ export function readMath(source, macros = new Set()) {
           position += environment[0].length;
           const key = environment[1];
           if (!mathGrids.has(key) || key === "substack") fail();
-          add(grid(key, "\\end{" + key + "}", depth + 1));
+          if (key === "array") {
+            const preamble = literal("layout").trim();
+            if (!arrayPreamble.test(preamble) || preamble.length > 36) fail();
+            const array = grid(key, "\\end{array}", depth + 1);
+            array.alignment = preamble;
+            add(array);
+          } else add(grid(key, "\\end{" + key + "}", depth + 1));
         } else {
           const command = control();
           const name = command.slice(1);
@@ -223,7 +246,11 @@ export function readMath(source, macros = new Set()) {
             const body = sequence(depth + 1, ["\\right"]);
             if (control() !== "\\right") fail();
             const right = delimiter();
-            if (!fences.some(([open, close]) => left === open && right === close)) fail();
+            if (
+              !fenceOptions.some(([open]) => left === open) ||
+              !fenceOptions.some(([, close]) => right === close)
+            )
+              fail();
             add({ kind: "fence", left, right, body });
           } else if (command === "\\substack" && consume("{")) {
             add(grid(name, "}", depth + 1));

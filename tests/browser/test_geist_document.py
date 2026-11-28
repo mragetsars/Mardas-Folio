@@ -66,7 +66,9 @@ def test_geist_document_controls(
         return None
 
     with component_browser.new_context(
-        viewport={"width": 1440, "height": 900}, color_scheme="light"
+        viewport={"width": 1440, "height": 900},
+        color_scheme="light",
+        device_scale_factor=1.25 if locale == "fa" else 1,
     ) as context:
         page = context.new_page()
         page.set_default_timeout(7000)
@@ -420,7 +422,14 @@ def test_geist_document_controls(
         page.locator("#workspace-layout-button").click()
         page.locator("#workspace-toggle-preview").click()
 
+        def ux(en, fa):
+            return fa if locale == "fa" else en
+
         math_dialog = page.locator(".cm-math-dialog")
+        apply_math = math_dialog.locator('button[type="submit"]')
+        compare = math_dialog.get_by_text(
+            ux("Compare MathJax output", "مقایسهٔ خروجی MathJax"), exact=True
+        )
         inline = editor.locator(".cm-md-math-preview:not(.cm-md-math-block-preview)")
         inline.locator(".cm-math-edit").press("Enter")
         expression = math_dialog.get_by_role(
@@ -432,7 +441,7 @@ def test_geist_document_controls(
             "textbox", name="توان" if locale == "fa" else "Exponent", exact=True
         )
         exponent.fill("3")
-        expect(math_dialog.locator(".cm-math-dialog-preview mjx-container")).to_be_visible()
+        expect(apply_math).to_be_enabled()
         math_dialog.locator('button[type="submit"]').click()
         expect(mirror).to_have_value(SOURCE.replace("E=mc^2", "F=ma^{3}"))
         page.keyboard.press("Control+z")
@@ -481,98 +490,207 @@ def test_geist_document_controls(
             name="ورود TeX" if locale == "fa" else "Import TeX",
             exact=True,
         )
+        compare.click()
         expect(math_dialog.locator(".cm-math-dialog-preview mjx-container")).to_be_visible()
         before = math_dialog.locator(".cm-math-dialog-preview").inner_html()
         tex.fill(r"\frac{")
         import_tex.click()
-        expect(math_dialog.get_by_role("status")).not_to_be_empty()
+        expect(math_dialog.locator(".cm-editor-source [role=status]")).not_to_be_empty()
         assert math_dialog.locator(".cm-math-dialog-preview").inner_html() == before
         expect(mirror).to_have_value(SOURCE)
         tex.fill(r"\begin{pmatrix}1&2\\3&4\end{pmatrix}")
         import_tex.click()
         expect(math_dialog.locator(".cm-formula-grid-row")).to_have_count(2)
+        first_cell = math_dialog.get_by_role("textbox", name=ux("Row 1, column 1", "سطر 1، ستون 1"))
+        first_cell.press("ArrowDown")
+        expect(
+            math_dialog.get_by_role("textbox", name=ux("Row 2, column 1", "سطر 2، ستون 1"))
+        ).to_be_focused()
         math_dialog.get_by_role(
             "button",
             name="افزودن سطر" if locale == "fa" else "Add row",
             exact=True,
         ).click()
         expect(math_dialog.locator(".cm-formula-grid-row")).to_have_count(3)
-        math_dialog.locator(".cm-formula-grid-row").last.locator("input").first.fill("5")
+        math_dialog.get_by_role("button", name=ux("Add column", "افزودن ستون"), exact=True).click()
+        cell = math_dialog.get_by_role("textbox", name=ux("Row 3, column 3", "سطر 3، ستون 3"))
+        cell.fill("5")
         expect(tex).to_have_value(re.compile(r"\\begin\{pmatrix\}.*5"))
+        page.keyboard.press("Escape")
+        expect(mirror).to_have_value(SOURCE)
+
+        editor.locator(".cm-md-math-block-preview .cm-math-edit").press("Enter")
+        math_dialog.get_by_role("button", name=ux("Integral with limits", "انتگرال با حد")).click()
+        lower = math_dialog.get_by_role("textbox", name=ux("Subscript", "زیروند"), exact=True)
+        upper = math_dialog.get_by_role("textbox", name=ux("Exponent", "توان"), exact=True).last
+        expect(lower).to_be_focused()
+        lower.fill("0")
+        lower.press("Tab")
+        expect(upper).to_be_focused()
+        upper.fill("1")
+        compare.click()
+        expect(apply_math).to_be_enabled()
+        expect(math_dialog.locator(".cm-math-dialog-preview mjx-container")).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(mirror).to_have_value(SOURCE)
+
+        editor.locator(".cm-md-math-block-preview .cm-math-edit").press("Enter")
+        math_dialog.get_by_text(ux("Import or view TeX", "ورود یا مشاهدهٔ TeX"), exact=True).click()
+        tex.fill(r"\begin{array}{l|r}a&b\\c&d\end{array}")
+        import_tex.click()
+        aligned = math_dialog.get_by_role("textbox", name=ux("Row 1, column 1", "سطر 1، ستون 1"))
+        aligned.click()
+        expect(aligned).to_be_focused()
+        math_dialog.get_by_role("combobox", name=ux("Column alignment", "تراز ستون")).select_option(
+            "c"
+        )
+        expect(tex).to_have_value(re.compile(r"\{c\|r\}"))
         page.keyboard.press("Escape")
         expect(mirror).to_have_value(SOURCE)
 
         diagram = editor.locator(".cm-diagram")
         expect(diagram.locator(".md2pdf-mermaid-svg")).to_be_visible()
+        original_height = diagram.bounding_box()["height"]
+        open_diagram = diagram.get_by_role("button", name=ux("Edit diagram", "ویرایش نمودار"))
+        open_diagram.press("Enter")
+        drawing = page.locator(".cm-diagram-dialog")
+        canvas = drawing.locator(".cm-diagram-viewport")
+        original_svg = canvas.locator(".md2pdf-mermaid-svg")
+        expect(original_svg).to_be_visible()
+        assert diagram.bounding_box()["height"] == original_height
+        assert diagram.locator("input").count() == 0
         assert (
-            diagram.locator(".md2pdf-mermaid-bg").evaluate("el => getComputedStyle(el).fill")
+            canvas.locator(".md2pdf-mermaid-bg").evaluate("el => getComputedStyle(el).fill")
             != "rgb(0, 0, 0)"
         )
-        diagram.locator(".cm-diagram-controls > summary").click()
-        diagram.locator("input").first.fill("Updated node")
-        expect(diagram.locator(".md2pdf-mermaid-svg")).to_contain_text("Updated node")
+
+        properties = drawing.locator(".cm-diagram-properties")
+        original_svg.locator('[data-diagram-pick="nodes"]').first.dblclick()
+        label = properties.get_by_role("textbox", name=ux("Node label", "نام گره"))
+        expect(label).to_be_focused()
+        label.fill("Updated node")
+        expect(original_svg).to_contain_text("Updated node")
         expect(mirror).to_have_value(SOURCE)
-        diagram.locator(".cm-diagram-group > summary").nth(1).click()
-        dotted = diagram.locator(".cm-diagram-group").nth(1).locator(".cm-diagram-fields").last
-        expect(dotted.locator("select").nth(2)).to_have_value("-.->")
-        expect(dotted.locator("input")).to_have_value("no")
-        dotted.locator("input").fill("try again")
-        diagram.locator(".cm-diagram-apply").click()
+        original_svg.locator('[data-diagram-pick="edges"]').last.press("Enter")
+        edge_label = properties.get_by_role("textbox", name=ux("Connection label", "برچسب اتصال"))
+        expect(edge_label).to_have_value("no")
+        edge_label.fill("try again")
+        expect(original_svg).to_contain_text("try again")
+        apply_graph = drawing.locator('button[type="submit"]')
+        apply_graph.click()
         expect(diagram.locator(".md2pdf-mermaid-svg")).to_contain_text("Updated node")
         expect(mirror).to_have_value(re.compile(r"-\.->\|try again\| Fix"))
         editor.locator(".cm-content").focus()
         page.keyboard.press("Control+z")
         expect(mirror).to_have_value(SOURCE)
 
-        nodes = diagram.locator('[data-diagram-pick="nodes"]')
-        nodes.first.click()
-        expect(nodes.first).to_have_attribute("aria-pressed", "true")
-        expect(diagram.locator(".cm-diagram-field-selected input").first).to_be_visible()
-        diagram.locator('.cm-diagram-tools button[aria-pressed="false"]').click()
-        nodes.first.click()
-        nodes.last.click()
-        expect(diagram.locator(".cm-diagram-field-selected select[data-endpoint]")).to_have_count(2)
-        diagram.locator(".cm-diagram-apply").click()
-        expect(mirror).not_to_have_value(SOURCE)
+        open_diagram.click()
+        expect(original_svg).to_be_visible()
+        nodes = original_svg.locator('[data-diagram-pick="nodes"]')
+        drawing.get_by_role("button", name=ux("Connect nodes", "اتصال گره‌ها")).click()
+        nodes.first.press("Space")
+        nodes.last.press("Space")
+        expect(properties.get_by_role("combobox")).to_have_count(3)
+        expect(apply_graph).to_be_enabled()
+        expect(mirror).to_have_value(SOURCE)
+        page.keyboard.press("Escape")
+        expect(drawing).to_have_count(0)
+        expect(open_diagram).to_be_focused()
+
+        open_diagram.click()
+        source_button = drawing.get_by_role("button", name=ux("Mermaid source", "کد Mermaid"))
+        source_button.click()
+        diagram_code = drawing.get_by_role("textbox", name=ux("Mermaid source", "کد Mermaid"))
+        import_diagram = drawing.get_by_role("button", name=ux("Import Mermaid", "ورود Mermaid"))
+        diagram_code.fill("sequenceDiagram\nA->>B: Hello")
+        import_diagram.click()
+        expect(drawing.locator(".cm-diagram-source [role=status]")).not_to_be_empty()
+        expect(mirror).to_have_value(SOURCE)
+        diagram_code.fill("%% retained comment\nflowchart BT; A[Draft]; A --> B[Review]")
+        import_diagram.click()
+        expect(original_svg).to_contain_text("Review")
+        nodes.first.press("Enter")
+        drawing.get_by_role("button", name=ux("Duplicate", "تکثیر"), exact=True).click()
+        expect(nodes).to_have_count(3)
+        drawing.get_by_role(
+            "button", name=ux("Undo diagram change", "واگردانی تغییر نمودار")
+        ).click()
+        expect(nodes).to_have_count(2)
+        apply_graph.click()
+        expect(mirror).to_have_value(
+            re.compile(r"%% retained comment\nflowchart BT; A\[Draft\]; A --> B\[Review\]")
+        )
         page.keyboard.press("Control+z")
         expect(mirror).to_have_value(SOURCE)
 
-        diagram.locator(".cm-diagram-controls > summary").click()
-        diagram.locator(".cm-editor-source > summary").click()
-        diagram_code = diagram.get_by_role(
-            "textbox", name="کد Mermaid" if locale == "fa" else "Mermaid source"
-        )
-        import_diagram = diagram.get_by_role(
-            "button",
-            name="ورود Mermaid" if locale == "fa" else "Import Mermaid",
-            exact=True,
-        )
-        diagram_code.fill("sequenceDiagram\nA->>B: Hello")
+        open_diagram.click()
+        source_button.click()
+        sample = ["flowchart LR", *(f"n{i}[Item {i:02d}]" for i in range(50))]
+        sample += [f"n{i} --> n{i + 1}" for i in range(49)]
+        sample += [f"n{i} -.-> n{i + 2}" for i in range(21)]
+        diagram_code.fill("\n".join(sample))
         import_diagram.click()
-        expect(diagram.locator(".cm-editor-source [role=status]")).not_to_be_empty()
-        expect(diagram.locator(".md2pdf-mermaid-svg")).to_contain_text("Retry options")
-        diagram_code.fill("%% retained comment\nflowchart BT; A[Draft]; A --> B[Review]")
-        import_diagram.click()
-        expect(diagram.locator(".md2pdf-mermaid-svg")).to_contain_text("Review")
-        node_rows = diagram.locator(".cm-diagram-group").first.locator(".cm-diagram-fields")
-        expect(node_rows).to_have_count(2)
-        node_rows.first.get_by_role(
-            "button",
-            name="تکثیر گره" if locale == "fa" else "Duplicate node",
-            exact=True,
-        ).click()
-        expect(node_rows).to_have_count(3)
-        diagram.get_by_role(
-            "button",
-            name="واگردانی پیش‌نویس" if locale == "fa" else "Undo draft",
-            exact=True,
-        ).click()
-        expect(node_rows).to_have_count(2)
-        expect(diagram_code).to_have_value(
-            "%% retained comment\nflowchart BT; A[Draft]; A --> B[Review]"
+        expect(nodes).to_have_count(50)
+        expect(original_svg.locator('[data-diagram-pick="edges"]')).to_have_count(70)
+        finder = drawing.get_by_role(
+            "searchbox", name=ux("Find nodes or connections", "یافتن گره یا اتصال")
         )
-        diagram.locator(".cm-diagram-apply").click()
-        expect(mirror).to_have_value(re.compile(r"%% retained comment"))
+        finder.fill("Item 49")
+        finder.press("Enter")
+        expect(label).to_have_value("Item 49")
+        zoom = drawing.locator(".cm-diagram-zoom output")
+        drawing.get_by_role(
+            "button", name=ux("Reset zoom to 100%", "بازنشانی بزرگ‌نمایی به ۱۰۰٪")
+        ).click()
+        expect(zoom).to_have_text("100%")
+        drawing.get_by_role("button", name=ux("Zoom in", "بزرگ‌نمایی"), exact=True).click()
+        expect(zoom).to_have_text("125%")
+        drawing.get_by_role("button", name=ux("Pan canvas", "پیمایش بوم")).click()
+        expect(canvas).to_have_class(re.compile("cm-diagram-panning"))
+        assert canvas.evaluate("el => el.scrollWidth > el.clientWidth")
+        canvas.evaluate("el => { el.scrollLeft = 500 }")
+        bounds = canvas.bounding_box()
+        start_x, y = bounds["x"] + bounds["width"] / 2, bounds["y"] + bounds["height"] / 2
+        page.mouse.move(start_x, y)
+        page.mouse.down()
+        page.mouse.move(start_x - 130, y, steps=6)
+        page.mouse.up()
+        assert canvas.evaluate("el => el.scrollLeft") > 500
+        drawing.get_by_role("button", name=ux("Fit to canvas", "جا دادن در بوم")).click()
+        assert canvas.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+        label.fill("Last station")
+        expect(original_svg).to_contain_text("Last station")
+        expect(label).to_be_focused()
+        drawing.get_by_role("button", name=ux("Cancel", "لغو"), exact=True).click()
+        expect(mirror).to_have_value(SOURCE)
+
+        editor.locator(".cm-line", has_text="Paragraph under other topic.").click()
+        page.locator("#insert-menu-button").click()
+        page.locator('[data-editor-command="mermaid"][role="menuitem"]').click()
+        starter = page.get_by_role("dialog", name=ux("Insert flowchart", "درج فلوچارت"))
+        starter.get_by_role("combobox", name=ux("Starting point", "نقطهٔ شروع")).select_option(
+            "blank"
+        )
+        starter.locator('button[type="submit"]').click()
+        blank = editor.locator(".cm-diagram").filter(
+            has_text=ux("Open the diagram to add a node.", "برای افزودن گره، نمودار را باز کنید.")
+        )
+        blank.locator(".cm-diagram-edit").click()
+        add_node = drawing.get_by_role("button", name=ux("Add node", "افزودن گره"))
+        add_node.click()
+        expect(label).to_be_focused()
+        label.fill("From scratch")
+        properties.get_by_role("combobox", name=ux("Shape", "شکل")).select_option("diamond")
+        add_node.click()
+        label.fill("Next step")
+        expect(nodes).to_have_count(2)
+        drawing.get_by_role("button", name=ux("Connect nodes", "اتصال گره‌ها")).click()
+        nodes.filter(has_text="From scratch").click()
+        nodes.filter(has_text="Next step").click()
+        expect(original_svg.locator('[data-diagram-pick="edges"]')).to_have_count(1)
+        apply_graph.click()
+        expect(mirror).to_have_value(re.compile(r"node1\{.+From scratch"))
+        page.keyboard.press("Control+z")
         page.keyboard.press("Control+z")
         expect(mirror).to_have_value(SOURCE)
 
@@ -649,19 +767,21 @@ def test_geist_document_controls(
         theme = page.locator("#setting-theme")
         expect(theme.locator('input[value="system"]')).to_be_checked()
         theme.locator('label:has(input[value="dark"])').click()
+        page.locator("#setting-document-zoom").fill("75")
         page.locator("#settings-form button[type='submit']").click()
         expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+        expect(page.locator("#document-zoom-reset")).to_have_text("75%")
         page.set_viewport_size({"width": 860, "height": 660})
         editor.locator(".cm-scroller").evaluate("(el) => { el.scrollTop = 0 }")
         editor.locator(".cm-md-math-block-preview .cm-math-edit").press("Enter")
-        expect(math_dialog.locator(".cm-math-dialog-preview mjx-container")).to_be_visible()
+        expect(math_dialog.locator(".cm-formula-parts")).to_be_visible()
         assert math_dialog.evaluate(
             "(el) => { const r = el.getBoundingClientRect(); "
             "return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }"
         )
         page.keyboard.press("Escape")
         expect(math_dialog).to_have_count(0)
-        expect(editor.locator(".cm-content")).to_be_focused()
+        expect(editor.locator(".cm-md-math-block-preview .cm-math-edit")).to_be_focused()
         expect(editor.locator(".cm-diagram .md2pdf-mermaid-svg")).to_be_visible()
         page.set_viewport_size({"width": 1440, "height": 900})
         page.locator("#settings-button").click()

@@ -47,7 +47,7 @@ test("unknown commands, unsafe or ambiguous syntax and excessive nesting stay ou
     "\\href{https://example.invalid}{x}",
     "x % comment\n+y",
     "\\sqrt{x",
-    "\\left(x\\right]",
+    "\\left) x \\right[",
     "\\begin{matrix}x\\\\[2pt]y\\end{matrix}",
     "{".repeat(30) + "a" + "}".repeat(30),
     "x".repeat(16_385),
@@ -69,4 +69,18 @@ test("palette constructors produce readable syntax and escape literal values", (
   }
   assert.equal(writeMath([mathText("50% & $5")]), "50\\% \\& \\$5");
   assert.equal(readMath("\\alphabeta"), null);
+});
+
+test("column alignment and independent delimiters round-trip without changing operands", () => {
+  const source = "\\left[\\begin{array}{|l|cr|}a & b & c \\\\ 1 & 2 & 3\\end{array}\\right)";
+  const nodes = readMath(source);
+  const fence = nodes[1];
+  assert.equal(fence.right, ")");
+  assert.equal(fence.body[1].alignment, "|l|cr|");
+  fence.body[1].alignment = "|c|cr|";
+  const serialized = writeMath(nodes);
+  assert.match(serialized, /\\begin\{array\}\{\|c\|cr\|\}/);
+  assert.equal(writeMath(readMath(serialized)), serialized);
+  assert.equal(readMath("\\begin{array}{@{}c}a\\end{array}"), null);
+  assert.equal(readMath("\\begin{array}{c}a&b\\end{array}"), null);
 });

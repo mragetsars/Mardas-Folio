@@ -58,6 +58,10 @@ export const fences = [
   ["\\lfloor", "\\rfloor", "Floor", "جزء صحیح پایین"],
   ["\\lceil", "\\rceil", "Ceiling", "جزء صحیح بالا"],
 ];
+export const fenceOptions = [
+  ...fences.map(([left, right, ...names]) => [left, right, ...names]),
+  [".", ".", "Invisible", "نامرئی"],
+];
 for (const [left, right, en, fa] of fences)
   tool(
     "essentials",
@@ -78,6 +82,7 @@ for (const [key, glyph, en, fa] of [
   ["vmatrix", "|▦|", "Determinant", "دترمینان"],
   ["Vmatrix", "‖▦‖", "Double-bar matrix", "ماتریس با دو خط"],
   ["matrix", "▦", "Plain matrix", "ماتریس ساده"],
+  ["array", "▤", "Array with column alignment", "آرایه با تراز ستون"],
   ["smallmatrix", "▪", "Compact matrix", "ماتریس فشرده"],
   ["cases", "{⋮", "Cases", "تابع چندضابطه‌ای"],
   ["aligned", "≐", "Aligned equations", "معادلات هم‌تراز"],
