@@ -9,6 +9,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Added
 
 - Added visual editing for formulas and flowcharts.
+- Added bounded undo history to the visual editors.
 
 ## 1.0.0-beta.7 - 2026-11-21
 
