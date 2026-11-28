@@ -25,11 +25,18 @@ export function openDiagramInsert(view, insert) {
     directions.map(([key, en, persian]) => [key, t(en, persian)]),
   );
   panel.open(() => {
-    if (insert(diagramTemplate(template.value, direction.value, fa))) return true;
-    panel.message.textContent = t(
-      "The document changed. Reopen this dialog.",
-      "سند تغییر کرده است. این پنجره را دوباره باز کنید.",
-    );
+    const failure = insert(diagramTemplate(template.value, direction.value, fa));
+    if (!failure) return true;
+    panel.message.textContent =
+      failure === "open-fence"
+        ? t(
+            "Close the current code block before inserting the flowchart.",
+            "پیش از درج فلوچارت، بلوک کد فعلی را ببندید.",
+          )
+        : t(
+            "The document changed. Reopen this dialog.",
+            "سند تغییر کرده است. این پنجره را دوباره باز کنید.",
+          );
     return false;
   });
   template.focus();

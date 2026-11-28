@@ -258,3 +258,16 @@ test("block maths and a mermaid diagram open on their own lines", () => {
     /\n\n```mermaid\ngraph TD\n {2}A\[Start\] --> B\[End\]\n```$/,
   );
 });
+
+test("inserting a diagram after a focused fence preserves the existing block", () => {
+  const doc = "```mermaid\nflowchart LR\nA --> B\n```\n\nAfter";
+  const state = EditorState.create({ doc, selection: { anchor: 0 }, extensions: [markdown()] });
+  const next = state.update(MARKDOWN_COMMANDS.mermaid(state)).state.doc.toString();
+  assert.ok(next.startsWith(doc.slice(0, doc.indexOf("\n\nAfter")) + "\n\n" + "```mermaid"));
+  assert.ok(next.endsWith("\n\n\nAfter"));
+  const unclosed = EditorState.create({
+    doc: "```mermaid\nflowchart LR\nA",
+    extensions: [markdown()],
+  });
+  assert.equal(MARKDOWN_COMMANDS.mermaid(unclosed), null);
+});

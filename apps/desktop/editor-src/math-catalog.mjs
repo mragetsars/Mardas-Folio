@@ -368,7 +368,9 @@ atoms("format", [
 
 export const mathTools = catalog;
 export const mathCalls = new Map(
-  catalog.filter((entry) => entry.kind === "call").map((entry) => [entry.key, entry]),
+  catalog
+    .filter((entry) => entry.kind === "call" && !entry.withOptional)
+    .map((entry) => [entry.key, entry]),
 );
 export const mathGrids = new Map(
   catalog.filter((entry) => entry.kind === "grid").map((entry) => [entry.key, entry]),

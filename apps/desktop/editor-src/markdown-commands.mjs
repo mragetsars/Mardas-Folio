@@ -18,6 +18,7 @@
  * user delete characters by hand to undo a click.
  */
 
+import { fencedCodeSpec } from "./code-block-tools.mjs";
 import { openDiagramInsert } from "./diagram-insert.mjs";
 import { isolateHistory } from "@codemirror/commands";
 import { EditorSelection } from "@codemirror/state";
@@ -244,9 +245,19 @@ export function setHeading(level) {
  * only where one is missing, so pressing the button twice does not open a
  * growing gap.
  */
-function insertBlock(text, { caretOffset = null } = {}) {
+function insertBlock(text, { caretOffset = null, afterFence = false } = {}) {
   return (state) => {
-    const line = state.doc.lineAt(state.selection.main.from);
+    const position = state.selection.main.from;
+    let line = state.doc.lineAt(position);
+    if (afterFence) {
+      for (let node = syntaxTree(state).resolveInner(position, 1); node; node = node.parent) {
+        if (node.name !== "FencedCode") continue;
+        const fence = fencedCodeSpec(state, node);
+        if (fence?.closeFrom == null) return null;
+        line = state.doc.lineAt(fence.closeFrom);
+        break;
+      }
+    }
     const lead = line.text.trim() ? "\n\n" : "";
     const tail = line.to < state.doc.length ? "\n" : "";
     const insert = `${lead}${text}${tail}`;
@@ -365,7 +376,10 @@ export const MARKDOWN_COMMANDS = Object.freeze({
   footnote: insertFootnote,
   "math-inline": inlineCommand("$", "$", "E = mc^2"),
   "math-block": insertBlock("$$\n\n$$", { caretOffset: 3 }),
-  mermaid: insertBlock("```mermaid\ngraph TD\n  A[Start] --> B[End]\n```", { caretOffset: 11 }),
+  mermaid: insertBlock("```mermaid\ngraph TD\n  A[Start] --> B[End]\n```", {
+    caretOffset: 11,
+    afterFence: true,
+  }),
 });
 
 export function markdownCommandNames() {
@@ -384,13 +398,17 @@ export function runMarkdownCommand(view, name) {
   if (name === "mermaid" && view.dom?.dataset.editorMode === "live") {
     const origin = view.state.doc;
     return openDiagramInsert(view, (source) => {
-      if (view.state.readOnly || view.state.doc !== origin) return false;
+      if (view.state.readOnly || view.state.doc !== origin) return "stale";
+      const transaction = insertBlock("```mermaid\n" + source + "\n```", { afterFence: true })(
+        view.state,
+      );
+      if (!transaction) return "open-fence";
       view.dispatch({
-        ...insertBlock("\`\`\`mermaid\n" + source + "\n\`\`\`")(view.state),
+        ...transaction,
         userEvent: "input.diagram",
         annotations: isolateHistory.of("full"),
       });
-      return true;
+      return null;
     });
   }
   if (["math-inline", "math-block"].includes(name) && view.dom?.dataset.editorMode === "live") {

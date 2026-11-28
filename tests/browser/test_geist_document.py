@@ -463,7 +463,7 @@ def test_geist_document_controls(
             "ورود یا مشاهدهٔ TeX" if locale == "fa" else "Import or view TeX", exact=True
         ).click()
         expect(math_dialog.locator("textarea")).to_have_value(
-            re.compile(r"\\frac\{a\}\{\\sqrt\{b\}\}")
+            re.compile(r"x\^\{2\}\\frac\{a\}\{\\sqrt\{b\}\}")
         )
         math_dialog.locator('button[type="submit"]').click()
         expect(mirror).to_have_value(re.compile(r"\\frac\{a\}\{\\sqrt\{b\}\}"))
@@ -651,6 +651,19 @@ def test_geist_document_controls(
         theme.locator('label:has(input[value="dark"])').click()
         page.locator("#settings-form button[type='submit']").click()
         expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+        page.set_viewport_size({"width": 860, "height": 660})
+        editor.locator(".cm-scroller").evaluate("(el) => { el.scrollTop = 0 }")
+        editor.locator(".cm-md-math-block-preview .cm-math-edit").press("Enter")
+        expect(math_dialog.locator(".cm-math-dialog-preview mjx-container")).to_be_visible()
+        assert math_dialog.evaluate(
+            "(el) => { const r = el.getBoundingClientRect(); "
+            "return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }"
+        )
+        page.keyboard.press("Escape")
+        expect(math_dialog).to_have_count(0)
+        expect(editor.locator(".cm-content")).to_be_focused()
+        expect(editor.locator(".cm-diagram .md2pdf-mermaid-svg")).to_be_visible()
+        page.set_viewport_size({"width": 1440, "height": 900})
         page.locator("#settings-button").click()
         expect(theme.locator('input[value="dark"]')).to_be_checked()
         accent = page.locator("#setting-accent")

@@ -349,17 +349,20 @@ export function openMathEditor(view, { display, expression, apply: commit }) {
               : item.kind === "script"
                 ? mathTools.find((tool) => tool.kind === "script" && tool.key === item.key)
                 : null;
-      const name = entry
-        ? t(...entry.name)
-        : item.kind === "fence"
-          ? t(
-              ...fences
-                .find(([left, right]) => left === item.left && right === item.right)
-                .slice(2),
-            )
-          : item.kind === "macro-use"
-            ? item.name
-            : t("Group", "گروه");
+      const name =
+        item.kind === "call" && item.key === "sqrt" && item.optional
+          ? t("Indexed root", "ریشهٔ درجهٔ دلخواه")
+          : entry
+            ? t(...entry.name)
+            : item.kind === "fence"
+              ? t(
+                  ...fences
+                    .find(([left, right]) => left === item.left && right === item.right)
+                    .slice(2),
+                )
+              : item.kind === "macro-use"
+                ? item.name
+                : t("Group", "گروه");
       if (["atom", "macro-use"].includes(item.kind)) structure.classList.add("cm-formula-atom");
       structure.setAttribute("role", "group");
       structure.ariaLabel = name;
@@ -619,9 +622,21 @@ export function openMathEditor(view, { display, expression, apply: commit }) {
 
   function insertTool(tool) {
     if (!active) return;
-    const { item, field, sequence } = active;
-    const start = field.selectionStart ?? item.value.length;
-    const end = field.selectionEnd ?? start;
+    let { item } = active;
+    const { field, sequence } = active;
+    let start = field.selectionStart ?? item.value.length;
+    let end = field.selectionEnd ?? start;
+    if (tool.kind !== "script" && start === end && end === item.value.length) {
+      // A collapsed caret at the end of the base belongs after its scripts.
+      // Inserting here would give the existing exponent a different base.
+      let cursor = sequence.indexOf(item);
+      while (sequence[cursor + 1]?.kind === "script") {
+        cursor += 2;
+        item = sequence[cursor];
+        start = end = 0;
+        if (item.value.trim()) break;
+      }
+    }
     const selected = item.value.slice(start, end);
     const before = item.value.slice(0, start) + (tool.kind === "script" ? selected : "");
     const next = mathText(item.value.slice(end));
