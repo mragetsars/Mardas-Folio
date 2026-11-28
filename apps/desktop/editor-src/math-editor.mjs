@@ -3,6 +3,7 @@ import { isolateHistory } from "@codemirror/commands";
 import { draftHistory, draftHistoryShortcut } from "./draft-history.mjs";
 import { editorDialog } from "./editor-dialog.mjs";
 import { mathNotation } from "./math-notation.mjs";
+import { mathToolArt } from "./math-tool-art.mjs";
 import {
   fenceOptions,
   fences,
@@ -31,9 +32,9 @@ import {
   loadFormula,
   macroUses,
   mathMacroLimit,
-  mathNodes,
-  nextMacroName,
   renameMacro,
+  reusableLabel,
+  reusableName,
   validFormulaSize,
 } from "./math-formula.mjs";
 
@@ -73,7 +74,10 @@ export function openMathEditor(
   const panel = editorDialog(
     view,
     display ? t("Display equation", "فرمول مستقل") : t("Inline equation", "فرمول درون‌متنی"),
-    { returnFocus: trigger },
+    {
+      returnFocus: trigger,
+      hasDraft: () => formulaSource(draft) !== initial || sourceDirty || Boolean(definitionEdit),
+    },
   );
   panel.dialog.classList.add("cm-editor-workspace", "cm-math-dialog");
 
@@ -97,6 +101,9 @@ export function openMathEditor(
   const focusFields = new WeakMap();
   const initial = formulaSource(draft);
   let active;
+  let equationAnchor;
+  let definitionEdit = null;
+  let viewScale = 1;
   let selected = null;
   let revision = 0;
   let timer;
@@ -117,10 +124,20 @@ export function openMathEditor(
     "Find symbols and structures",
     "جست‌وجوی نماد و ساختار",
   );
-  const section = element("select");
-  section.ariaLabel = t("Tool category", "دستهٔ ابزار");
-  for (const [id, label] of Object.entries(mathSections)) section.add(new Option(t(...label), id));
-  filters.append(search, section);
+  let category = "essentials";
+  const categories = element("div", "cm-math-categories");
+  categories.setAttribute("role", "group");
+  categories.ariaLabel = t("Tool category", "دستهٔ ابزار");
+  for (const [id, label] of Object.entries(mathSections)) {
+    const toolGroup = button(t(...label), () => {
+      category = id;
+      search.value = "";
+      showTools();
+    });
+    toolGroup.dataset.category = id;
+    categories.append(toolGroup);
+  }
+  filters.append(search, categories);
   const quick = element("div", "cm-math-templates cm-math-quick");
   quick.setAttribute("role", "group");
   quick.ariaLabel = t("Common equation tools", "ابزارهای پرکاربرد فرمول");
@@ -133,12 +150,40 @@ export function openMathEditor(
     filters,
     tools,
   );
-  palette.append(actions, quick, library);
+  const toolsBar = element("div", "cm-math-toolbar");
+  toolsBar.append(quick, actions);
+  palette.append(toolsBar, library);
 
   const work = element("section", "cm-formula-parts");
   work.dir = "ltr";
   work.setAttribute("role", "region");
   work.ariaLabel = t("Editable equation", "فرمول قابل ویرایش");
+  const viewTools = element("div", "cm-math-view-tools");
+  const zoomStatus = element("output", "", "100%");
+  zoomStatus.ariaLabel = t("Equation editing zoom", "بزرگ‌نمایی ویرایش فرمول");
+  const smaller = button(
+    t("Zoom out equation", "کوچک‌نمایی فرمول"),
+    () => scaleView(viewScale / 1.25),
+    "−",
+  );
+  const larger = button(
+    t("Zoom in equation", "بزرگ‌نمایی فرمول"),
+    () => scaleView(viewScale * 1.25),
+    "+",
+  );
+  const resetScale = button(
+    t("Reset equation zoom", "بازنشانی بزرگ‌نمایی فرمول"),
+    () => scaleView(1),
+    "1:1",
+  );
+  viewTools.append(smaller, zoomStatus, larger, resetScale);
+  function scaleView(scale) {
+    viewScale = Math.max(0.5, Math.min(2, scale));
+    work.style.setProperty("--math-view-scale", String(viewScale));
+    zoomStatus.value = Math.round(viewScale * 100) + "%";
+    smaller.disabled = viewScale <= 0.5;
+    larger.disabled = viewScale >= 2;
+  }
   const context = element("section", "cm-formula-context");
   context.setAttribute("aria-label", t("Selection properties", "ویژگی‌های بخش انتخاب‌شده"));
   const compare = element("details", "cm-editor-source cm-formula-compare");
@@ -162,16 +207,27 @@ export function openMathEditor(
   const macroFields = element("div", "cm-formula-macro-fields");
   macros.append(macroSummary, macroFields);
   compare.append(preview);
-  editor.append(palette, work, context, macros, notice, compare);
+  const extras = element("div", "cm-math-extras");
+  const fieldBar = element("div", "cm-math-field-bar");
+  fieldBar.append(context, viewTools);
+  editor.append(work, fieldBar, notice, extras);
 
-  const code = element("details", "cm-editor-source");
+  const code = element("details", "cm-editor-source cm-math-source");
   code.append(element("summary", "", t("Import or view TeX", "ورود یا مشاهدهٔ TeX")));
-  const input = element("textarea");
+  const currentCode = element("textarea", "cm-source-current");
+  currentCode.rows = 2;
+  currentCode.dir = "ltr";
+  currentCode.readOnly = true;
+  const currentLabel = element("label", "", t("Current TeX", "TeX فعلی"));
+  currentLabel.append(currentCode);
+  const input = element("textarea", "cm-source-import");
   input.rows = 3;
   input.dir = "ltr";
   input.maxLength = mathSourceLimit;
   input.spellcheck = false;
-  input.ariaLabel = t("TeX source", "کد TeX");
+  const importLabel = element("label", "", t("TeX to import", "TeX برای ورود"));
+  importLabel.append(input);
+  input.placeholder = t("Paste TeX here", "کد TeX را اینجا بچسبانید");
   const codeStatus = element("p");
   codeStatus.setAttribute("role", "status");
   const importSource = button(t("Import TeX", "ورود TeX"), async () => {
@@ -213,7 +269,10 @@ export function openMathEditor(
       return;
     }
     draft = candidateDraft;
+    definitionEdit = null;
+    input.value = "";
     sourceDirty = false;
+    importSource.disabled = true;
     codeStatus.textContent = t("TeX imported.", "کد TeX وارد شد.");
     redraw();
     changed();
@@ -224,7 +283,7 @@ export function openMathEditor(
       await navigator.clipboard.writeText(value);
       codeStatus.textContent = t("Copied.", "کپی شد.");
     } catch {
-      if (!sourceDirty) input.select();
+      currentCode.select();
       codeStatus.textContent = t(
         "Clipboard unavailable. You can select and copy the source.",
         "دسترسی به کلیپ‌بورد ممکن نیست. می‌توانید کد را انتخاب و کپی کنید.",
@@ -233,25 +292,40 @@ export function openMathEditor(
   });
   const codeActions = element("div", "cm-formula-actions");
   codeActions.append(importSource, copy);
-  code.append(input, codeActions, codeStatus);
+  importSource.disabled = true;
+  code.append(currentLabel, importLabel, codeActions, codeStatus);
+  const optionalPanels = [macros, compare, code];
+  extras.append(...optionalPanels);
+  for (const detail of optionalPanels) {
+    detail.addEventListener("toggle", () => {
+      if (!detail.open) return;
+      for (const other of optionalPanels) if (other !== detail) other.open = false;
+      if (detail === macros) drawMacros();
+    });
+  }
   input.addEventListener("input", () => {
-    sourceDirty = true;
+    sourceDirty = Boolean(input.value.trim());
     sourceRevision += 1;
     codeStatus.textContent = "";
     importSource.disabled = !input.value.trim();
   });
 
-  async function render(source, version) {
+  async function render(
+    source,
+    version,
+    isCurrent = () => version === revision,
+    asDisplay = display,
+  ) {
     const staging = element("div");
     const formula = element(
       "span",
-      "math " + (display ? "display" : "inline"),
-      mathMarkup(source, display),
+      "math " + (asDisplay ? "display" : "inline"),
+      mathMarkup(source, asDisplay),
     );
     staging.append(formula);
     try {
       const result = await renderer?.(staging, {
-        isCurrent: () => panel.dialog.open && version === revision,
+        isCurrent: () => panel.dialog.open && isCurrent(),
       });
       if (result?.failed || formula.dataset.mathError === "true") return null;
       return formula;
@@ -266,6 +340,14 @@ export function openMathEditor(
     const source = formulaSource(draft).trim();
     panel.apply.disabled = true;
     panel.message.textContent = "";
+    if (definitionEdit) {
+      undo.disabled = redo.disabled = true;
+      panel.message.textContent = t(
+        "Save or cancel the expression edit.",
+        "ویرایش عبارت را ذخیره یا لغو کنید.",
+      );
+      return;
+    }
     if (!source) {
       preview.replaceChildren();
       return;
@@ -300,20 +382,28 @@ export function openMathEditor(
     panel.dirty.hidden = formulaSource(draft) === initial;
     undo.disabled = !history.canUndo;
     redo.disabled = !history.canRedo;
-    if (!sourceDirty) {
-      input.value = formulaSource(draft);
-      importSource.disabled = !input.value;
-    }
+    currentCode.value = formulaSource(draft);
     updatePreview();
   }
 
   function travel(forward) {
+    if (definitionEdit) return;
     const value = history.step(forward);
     if (!value) return;
+    const fields = [...work.querySelectorAll(".cm-formula-input")];
+    const position = Math.max(0, fields.indexOf(equationAnchor?.field));
+    const offset = equationAnchor?.field.selectionStart;
     draft = value;
     redraw();
     changed();
-    (work.querySelector("input") || input).focus();
+    const next =
+      work.querySelectorAll(".cm-formula-input")[position] || work.querySelector("input");
+    (next || input).focus();
+    if (next && offset !== null && offset !== undefined)
+      next.setSelectionRange(
+        Math.min(offset, next.value.length),
+        Math.min(offset, next.value.length),
+      );
   }
 
   function changeContext(target) {
@@ -332,6 +422,7 @@ export function openMathEditor(
   function setActive(field, sequence, item, owner) {
     active?.field.classList.remove("cm-formula-active");
     active = { field, sequence, item };
+    if (work.contains(field)) equationAnchor = active;
     field.classList.add("cm-formula-active");
     changeContext(owner);
   }
@@ -379,7 +470,7 @@ export function openMathEditor(
       return pair ? t(...pair.slice(2)) : t("Delimiters", "جداکننده‌ها");
     }
     if (item.kind === "script") return t(...slotNames[item.key === "^" ? "exponent" : "subscript"]);
-    return item.kind === "macro-use" ? item.name : t("Group", "گروه");
+    return item.kind === "macro-use" ? reusableLabel(item.name) : t("Group", "گروه");
   }
 
   function sequenceView(sequence, title, owner) {
@@ -505,7 +596,20 @@ export function openMathEditor(
         if (item.kind === "script")
           structure.classList.add(item.key === "^" ? "cm-notation-sup" : "cm-notation-sub");
       }
-      structure.append(mathNotation(item, args, optional, { create: element, caption }));
+      const notation = mathNotation(item, args, optional, { create: element, caption });
+      structure.append(notation);
+      if (item.kind === "macro-use") {
+        structure.classList.add("cm-notation-reference");
+        const expanded = formulaPreview({ nodes: [item], definitions: draft.definitions })?.trim();
+        if (expanded) {
+          queueMicrotask(async () => {
+            if (!structure.isConnected || !panel.dialog.open) return;
+            const formula = await render(expanded, revision, () => structure.isConnected, false);
+            if (formula?.querySelector("mjx-container") && structure.isConnected)
+              notation.replaceChildren(formula);
+          });
+        }
+      }
       return structure;
     }
   }
@@ -740,97 +844,220 @@ export function openMathEditor(
 
   function drawMacros() {
     macroFields.replaceChildren();
+    if (!macros.open || !draft.nodes) return;
+    if (definitionEdit) {
+      const edit = definitionEdit;
+      const name = element("input");
+      name.dir = "auto";
+      name.maxLength = 48;
+      name.value = edit.label;
+      name.addEventListener("input", () => {
+        edit.label = name.value;
+      });
+      const label = element("label", "", t("Expression name", "نام عبارت"));
+      label.append(name);
+      const body = element("div", "cm-reusable-equation");
+      body.append(slot(t("Replacement", "عبارت جایگزین"), edit.body));
+      const feedback = element("p");
+      feedback.setAttribute("role", "alert");
+      const save = button(t("Save expression", "ذخیرهٔ عبارت"), async () => {
+        const requested = edit.label;
+        const candidateName =
+          edit.original && requested.trim() === reusableLabel(edit.original.name)
+            ? edit.original.name
+            : reusableName(requested);
+        if (
+          !candidateName ||
+          draft.definitions.some((item) => item !== edit.original && item.name === candidateName)
+        ) {
+          feedback.textContent = t(
+            "Enter a unique name with letters or numbers.",
+            "نامی یکتا با حروف یا رقم وارد کنید.",
+          );
+          name.focus();
+          return;
+        }
+        const source = writeMath(edit.body).trim();
+        const definedBefore = edit.original
+          ? draft.definitions.slice(0, edit.index)
+          : draft.definitions;
+        const compatible = formulaPreview({ nodes: edit.body, definitions: definedBefore })?.trim();
+        if (!source || !compatible || !formulaSyntax(source, display)) {
+          feedback.textContent = t(
+            "Enter a valid replacement before saving.",
+            "پیش از ذخیره یک عبارت جایگزین معتبر وارد کنید.",
+          );
+          body.querySelector("input")?.focus();
+          return;
+        }
+        const base = revision;
+        save.disabled = true;
+        const rendered = await render(compatible, base);
+        save.disabled = false;
+        if (
+          !panel.dialog.open ||
+          definitionEdit !== edit ||
+          revision !== base ||
+          requested !== edit.label
+        )
+          return;
+        if (!rendered) {
+          feedback.textContent = t(
+            "The replacement could not be rendered.",
+            "عبارت جایگزین رندر نشد.",
+          );
+          return;
+        }
+        const previous = structuredClone(draft);
+        if (edit.original) {
+          if (candidateName !== edit.original.name)
+            renameMacro(draft, edit.original, candidateName);
+          edit.original.body = edit.body;
+        } else draft.definitions.push({ name: candidateName, body: edit.body });
+        if (!validFormulaSize(draft)) {
+          draft = previous;
+          definitionEdit = null;
+          changed();
+          redraw();
+          panel.message.textContent = t(
+            "This definition exceeds the formula limit.",
+            "اندازهٔ تعریف از حد فرمول بیشتر است.",
+          );
+          return;
+        }
+        definitionEdit = null;
+        redraw(equationAnchor?.item);
+        changed();
+        macroFields.querySelector("button")?.focus({ preventScroll: true });
+      });
+      const abandon = button(t("Cancel expression edit", "لغو ویرایش عبارت"), () => {
+        definitionEdit = null;
+        redraw(equationAnchor?.item);
+        changed();
+      });
+      const controls = element("div", "cm-formula-actions");
+      controls.append(save, abandon);
+      const technical = element("details", "cm-editor-source");
+      technical.append(
+        element("summary", "", t("Scope and TeX name", "دامنه و نام TeX")),
+        element(
+          "p",
+          "",
+          t(
+            "This expression belongs to this equation and has no parameters.",
+            "این عبارت به همین فرمول تعلق دارد و پارامتر ندارد.",
+          ),
+        ),
+      );
+      if (edit.original) technical.append(element("code", "", "\\" + edit.original.name));
+      macroFields.append(label, body, controls, feedback, technical);
+      return;
+    }
     const add = button(t("Define expression", "تعریف عبارت"), () => {
-      const body = [mathText()];
-      const name = nextMacroName(draft.definitions);
-      draft.definitions.push({ name, body });
-      redraw(body[0]);
-      changed();
+      definitionEdit = { label: "", body: [mathText()] };
+      updatePreview();
+      drawMacros();
+      macroFields.querySelector("input")?.focus();
     });
     add.disabled = draft.definitions.length >= mathMacroLimit;
+    if (!draft.definitions.length)
+      macroFields.append(
+        element(
+          "p",
+          "",
+          t(
+            "Save a subexpression to insert it more than once in this equation.",
+            "عبارت جایگزین را ذخیره کنید تا بتوانید آن را چند بار در این فرمول درج کنید.",
+          ),
+        ),
+      );
     macroFields.append(add);
     draft.definitions.forEach((macro, index) => {
-      const row = element("div", "cm-formula-structure");
+      const label = reusableLabel(macro.name);
+      const row = element("div", "cm-reusable-card");
       const actions = element("div", "cm-formula-actions");
-      const name = element("label", "", t("Macro name", "نام ماکرو"));
-      const nameControl = element("input");
-      nameControl.dir = "ltr";
-      nameControl.value = macro.name;
-      nameControl.maxLength = 29;
-      nameControl.title = t(
-        "Start with folio, followed by letters.",
-        "با folio آغاز کنید و سپس از حروف لاتین استفاده کنید.",
+      const sample = element("div", "cm-reusable-preview");
+      sample.dir = "ltr";
+      const use = button(
+        t("Insert " + label, "درج " + label),
+        () => {
+          if (!equationAnchor) return;
+          active = equationAnchor;
+          insertTool({ kind: "macro-use", name: macro.name });
+        },
+        t("Insert", "درج"),
       );
-      name.append(nameControl);
-      const rename = button(t("Rename", "تغییر نام"), () => {
-        if (nameControl.value === macro.name) return;
-        if (!renameMacro(draft, macro, nameControl.value)) {
-          panel.message.textContent = t(
-            "Use a unique name starting with folio, followed by letters.",
-            "نامی یکتا با پیشوند folio و سپس حروف لاتین وارد کنید.",
-          );
-          nameControl.focus();
-          return;
-        }
-        redraw();
-        changed();
-      });
-      const use = button(t("Insert " + macro.name, "درج " + macro.name), () => {
-        if (!active) return;
-        const inDefinition = draft.definitions.findIndex(({ body }) => {
-          for (const node of mathNodes(body)) if (node === active.item) return true;
-          return false;
-        });
-        if (inDefinition !== -1 && inDefinition <= index) {
-          panel.message.textContent = t(
-            "Choose the equation or a later definition first.",
-            "ابتدا فرمول یا یکی از تعریف‌های بعدی را انتخاب کنید.",
-          );
-          return;
-        }
-        insertTool({ kind: "macro-use", name: macro.name });
-      });
-      const remove = button(t("Remove definition", "حذف تعریف"), () => {
-        if (macroUses(draft, macro.name).length) {
-          panel.message.textContent = t(
-            "Remove this macro from the formula before deleting its definition.",
-            "پیش از حذف تعریف، موارد استفاده از این ماکرو را بردارید.",
-          );
-          return;
-        }
-        draft.definitions.splice(index, 1);
-        redraw();
-        changed();
-      });
-      actions.append(rename, use, remove);
-      row.append(name, slot(t("Replacement", "عبارت جایگزین"), macro.body), actions);
+      const edit = button(
+        t("Edit " + label, "ویرایش " + label),
+        () => {
+          definitionEdit = { label, index, original: macro, body: structuredClone(macro.body) };
+          updatePreview();
+          drawMacros();
+          macroFields.querySelector("input")?.focus();
+        },
+        t("Edit name or body", "ویرایش نام یا عبارت"),
+      );
+      const remove = button(
+        t("Remove " + label, "حذف " + label),
+        () => {
+          if (macroUses(draft, macro.name).length) {
+            panel.message.textContent = t(
+              "This expression is in use. Remove its references before deleting it.",
+              "این عبارت در حال استفاده است. ابتدا ارجاعاتش را حذف کنید.",
+            );
+            return;
+          }
+          draft.definitions.splice(index, 1);
+          redraw(equationAnchor?.item);
+          changed();
+        },
+        t("Delete", "حذف"),
+      );
+      actions.append(use, edit, remove);
+      row.append(element("strong", "", label), sample, actions);
       macroFields.append(row);
+      const source = formulaPreview({
+        nodes: macro.body,
+        definitions: draft.definitions.slice(0, index),
+      })?.trim();
+      if (source) {
+        void render(source, revision, () => sample.isConnected && macros.open).then((formula) => {
+          if (formula && sample.isConnected) sample.replaceChildren(formula);
+        });
+      } else sample.textContent = t("Empty replacement", "عبارت جایگزین خالی");
     });
   }
 
   function redraw(focusItem) {
+    const remembered = equationAnchor;
+    const offset = remembered?.field.selectionStart;
+    const end = remembered?.field.selectionEnd;
     work.replaceChildren();
-    active = null;
+    active = equationAnchor = null;
     selected = null;
     drawContext();
-    work.hidden = palette.hidden = macros.hidden = !draft.nodes;
+    work.hidden = fieldBar.hidden = palette.hidden = macros.hidden = !draft.nodes;
     notice.hidden = Boolean(draft.nodes);
     if (!draft.nodes) return;
     drawMacros();
-    if (draft.definitions.length) macros.open = true;
     const root = sequenceView(draft.nodes, t("Equation", "فرمول"));
     work.append(root);
     const fieldToFocus = focusItem && focusFields.get(focusItem);
-    if (fieldToFocus) {
-      fieldToFocus.focus();
-      fieldToFocus.setSelectionRange(fieldToFocus.value.length, fieldToFocus.value.length);
-    } else if (root.firstElementChild) {
+    const restored = remembered && focusFields.get(remembered.item);
+    if (restored && work.contains(restored)) {
+      setActive(restored, remembered.sequence, remembered.item);
+      restored.setSelectionRange(offset, end);
+    } else if (root.firstElementChild)
       setActive(root.firstElementChild, draft.nodes, draft.nodes[0]);
+    if (fieldToFocus?.isConnected) {
+      fieldToFocus.focus();
+      if (fieldToFocus !== restored)
+        fieldToFocus.setSelectionRange(fieldToFocus.value.length, fieldToFocus.value.length);
     }
   }
 
   function insertTool(tool) {
-    if (!active) return;
+    if (!active || (definitionEdit && !macroFields.contains(active.field))) return;
     let { item } = active;
     const { field, sequence } = active;
     let start = field.selectionStart ?? item.value.length;
@@ -880,7 +1107,24 @@ export function openMathEditor(
     if (event.altKey || event.metaKey || event.ctrlKey || event.isComposing) return;
     const field = event.target.closest(".cm-formula-input");
     if (!field) return;
-    const fields = [...work.querySelectorAll(".cm-formula-input")];
+    const fields = [
+      ...(work.contains(field) ? work : macroFields).querySelectorAll(".cm-formula-input"),
+    ];
+    if (active?.field === field && field.selectionStart === field.selectionEnd) {
+      const index = active.sequence.indexOf(active.item);
+      const atStart = event.key === "Backspace" && field.selectionStart === 0;
+      const atEnd = event.key === "Delete" && field.selectionEnd === field.value.length;
+      const sibling = atStart
+        ? active.sequence[index - 1]
+        : atEnd
+          ? active.sequence[index + 1]
+          : null;
+      if (sibling && sibling.kind !== "text") {
+        event.preventDefault();
+        removeStructure({ sequence: active.sequence, node: sibling });
+        return;
+      }
+    }
     if (["Enter", "Tab"].includes(event.key)) {
       const direction = event.shiftKey ? -1 : 1;
       let next = fields.indexOf(field) + direction;
@@ -966,55 +1210,66 @@ export function openMathEditor(
     changed();
   }
 
+  function toolButton(tool, useLabel = true) {
+    const label = t(...tool.name);
+    const control = button(label, () => insertTool(tool), " ");
+    control.replaceChildren(mathToolArt(tool));
+    if (useLabel) control.append(element("span", "cm-math-tool-name", label));
+    // Keep the native caret and selection until the tool has read their offsets.
+    control.addEventListener("pointerdown", (event) => {
+      if (event.button === 0 && document.activeElement === active?.field) event.preventDefault();
+    });
+    return control;
+  }
+
   function showTools() {
     tools.replaceChildren();
-    const query = search.value.trim().toLowerCase().replace(/[يى]/g, "ی").replace(/ك/g, "ک");
-    section.disabled = Boolean(query);
+    const normalize = (text) => text.toLowerCase().replace(/[يى]/g, "ی").replace(/ك/g, "ک");
+    const query = normalize(search.value.trim());
+    for (const item of categories.children)
+      item.setAttribute("aria-pressed", String(!query && item.dataset.category === category));
     const entries = mathTools.filter((tool) => {
-      if (!query) return tool.section === section.value;
-      return [tool.glyph, tool.key, tool.source, ...tool.name].some((value) =>
-        value?.toLowerCase().includes(query),
+      if (!query)
+        return tool.section === category && (!quickTools.includes(tool) || tool.withOptional);
+      return [tool.glyph, tool.key, tool.source, ...tool.name].some(
+        (value) => value && normalize(value).includes(query),
       );
     });
-    for (const tool of entries.filter(
-      (tool) =>
-        Boolean(query) ||
-        !["frac", "sqrt", "^", "_", "pmatrix"].includes(tool.key) ||
-        tool.withOptional,
-    ))
-      tools.append(button(t(...tool.name), () => insertTool(tool), tool.glyph));
+    for (const tool of entries) tools.append(toolButton(tool, tool.kind !== "atom"));
     if (!entries.length)
       tools.append(element("p", "", t("No matching tools.", "ابزار منطبقی پیدا نشد.")));
   }
 
-  for (const key of ["frac", "sqrt", "^", "_", "pmatrix"]) {
-    const tool = mathTools.find((item) => item.key === key);
-    if (tool) quick.append(button(t(...tool.name), () => insertTool(tool), tool.glyph));
-  }
+  const quickTools = ["frac", "sqrt", "^", "_", "pmatrix"].map((key) =>
+    mathTools.find((item) => item.key === key),
+  );
   const integral = mathTools.find((item) => item.source === "\\int");
-  if (integral)
-    quick.append(
-      button(
-        t("Integral with limits", "انتگرال با حد"),
-        () => insertTool({ ...integral, limits: true }),
-        integral.glyph,
-      ),
-    );
+  quickTools.push({ ...integral, name: ["Integral with limits", "انتگرال با حد"], limits: true });
+  for (const tool of quickTools) quick.append(toolButton(tool));
   search.addEventListener("input", showTools);
-  section.addEventListener("change", showTools);
+  search.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    tools.querySelector("button")?.click();
+  });
   panel.dialog.addEventListener("keydown", (event) => {
-    if (event.target === input || event.target === search) return;
+    if (
+      [input, currentCode, search].includes(event.target) ||
+      definitionEdit ||
+      event.defaultPrevented
+    )
+      return;
     const shortcut = draftHistoryShortcut(event);
     if (!shortcut) return;
     event.preventDefault();
     travel(shortcut === "redo");
   });
   panel.dialog.addEventListener("close", () => clearTimeout(timer));
-  panel.body.append(editor, code);
+  panel.body.append(palette, editor);
   redraw();
   showTools();
   panel.open(() => {
-    if (panel.apply.disabled) return false;
+    if (panel.apply.disabled || definitionEdit) return false;
     const replacement = formulaSource(draft).trim();
     const markup =
       originalMarkup && replacement === initial ? originalMarkup : mathMarkup(replacement, display);
@@ -1028,6 +1283,7 @@ export function openMathEditor(
   work.addEventListener("keydown", navigateEquation);
   work.addEventListener("copy", copyPart);
   work.addEventListener("paste", pastePart);
+  macroFields.addEventListener("keydown", navigateEquation);
   if (draft.nodes) work.querySelector("input")?.focus();
   else {
     code.open = true;

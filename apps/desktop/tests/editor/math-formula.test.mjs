@@ -6,6 +6,8 @@ import {
   loadFormula,
   macroUses,
   renameMacro,
+  reusableLabel,
+  reusableName,
 } from "../../editor-src/math-formula.mjs";
 
 test("definitions round-trip and expand without sending a definition to shared MathJax", () => {
@@ -46,4 +48,21 @@ test("macro expansion has a fixed size limit", () => {
     definitions.push("\\newcommand{\\folio" + suffixes[i] + "}{" + previous + previous + "}");
   }
   assert.equal(formulaPreview(loadFormula(definitions.join("") + "\\folioK")), null);
+});
+
+test("bilingual names and references survive serialization and rename", () => {
+  const first = reusableName("Area 2");
+  const second = reusableName("ناحیه‌بندی ۲");
+  assert.match(first, /^[A-Za-z]+$/);
+  assert.equal(reusableLabel(first), "Area 2");
+  assert.equal(reusableLabel(second), "ناحیه‌بندی ۲");
+  assert.equal(reusableLabel("folioA"), "A");
+  assert.equal(reusableName(""), null);
+  assert.equal(reusableName("a".repeat(33)), null);
+  const draft = loadFormula("\\newcommand{\\" + first + "}{x+1}\\" + first);
+  assert.equal(renameMacro(draft, draft.definitions[0], second), true);
+  const reopened = loadFormula(formulaSource(draft));
+  assert.equal(reusableLabel(reopened.definitions[0].name), "ناحیه‌بندی ۲");
+  assert.equal(macroUses(reopened, second).length, 1);
+  assert.equal(formulaPreview(reopened), "x+1");
 });

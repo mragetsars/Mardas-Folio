@@ -19,6 +19,10 @@ The desktop build also copies the publisher's vendored MathJax 3 browser compone
 from `src/mardas_folio/assets/mathjax/tex-svg-full.js` for offline preview rendering.
 MathJax is distributed under the Apache License 2.0; its project and notice are at
 https://www.mathjax.org/ and `js/vendor/mathjax/NOTICE.md` in the built frontend.
+The editable equation view also bundles the unmodified Main Regular and Math Italic
+WOFF fonts from the [MathJax 3.2.1 package](https://www.npmjs.com/package/mathjax/v/3.2.1).
+The included Apache License 2.0 is in `assets/fonts/MathJax/LICENSE`.
+
 The desktop copy contains a guarded compatibility patch in
 `scripts/prepare_preview_mathjax.py`: ten class prototype `toString` assignments
 explicitly create their own writable property before assignment so MathJax runs

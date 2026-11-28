@@ -3,8 +3,10 @@ import { mathSourceLimit, readMath, validMathDraft, writeMath } from "./math-mod
 // MathJax 3.2 retains macro definitions across texReset(). The editor expands
 // its bounded definitions for preview and emits actual TeX definitions only
 // on Apply. Arbitrary definitions belong to the document, not the draft.
-const definition = /^\\newcommand\s*\{\\(folio[A-Za-z]{1,24})\}\s*\{/;
-const macroName = /^folio[A-Za-z]{1,24}$/;
+const namedPrefix = "folioNameQ";
+const token = "folio(?:NameQ(?:[A-P]{2}){1,96}|[A-Za-z]{1,24})";
+const definition = new RegExp("^\\\\newcommand\\s*\\{\\\\(" + token + ")\\}\\s*\\{");
+const macroName = new RegExp("^" + token + "$");
 const mutatingCommand =
   /\\(?:[egx]?def|let|futurelet|newcommand|renewcommand|providecommand|newenvironment|renewenvironment|DeclareMathOperator|definecolor|global|require)(?![A-Za-z])/;
 export const mathMacroLimit = 12;
@@ -105,12 +107,34 @@ export function renameMacro(draft, macro, name) {
   return true;
 }
 
-export function nextMacroName(definitions) {
-  for (const prefix of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
-    const name = "folio" + prefix;
-    if (!definitions.some((definition) => definition.name === name)) return name;
+export function reusableName(label) {
+  const clean = label.trim().normalize("NFC");
+  if (!/^[\p{L}\p{N}][\p{L}\p{M}\p{N} _\u200c-]{0,31}$/u.test(clean)) return null;
+  const bytes = new TextEncoder().encode(clean);
+  if (bytes.length > 96) return null;
+  const letters = "ABCDEFGHIJKLMNOP";
+  return (
+    namedPrefix + Array.from(bytes, (byte) => letters[byte >> 4] + letters[byte & 15]).join("")
+  );
+}
+
+export function reusableLabel(name) {
+  if (name.startsWith(namedPrefix)) {
+    const suffix = name.slice(namedPrefix.length);
+    if (/^(?:[A-P]{2}){1,96}$/.test(suffix)) {
+      const bytes = Uint8Array.from(
+        suffix.match(/../g),
+        (pair) => ((pair.charCodeAt(0) - 65) << 4) + pair.charCodeAt(1) - 65,
+      );
+      try {
+        const label = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+        if (reusableName(label) === name) return label;
+      } catch {
+        // Legacy names can start with the same prefix.
+      }
+    }
   }
-  return null;
+  return name.slice("folio".length);
 }
 
 export function validFormulaSize(draft) {

@@ -101,6 +101,7 @@ def test_geist_document_controls(
             });"""
         )
         page.goto(frontend_url)
+        expect(page.locator('.editor-surface[data-editor="codemirror"]')).to_have_count(1)
         import_files = page.locator("#shelf-import")
         expect(import_files).to_have_css("background-color", "rgb(0, 0, 0)")
         expect(page.locator("#library-view")).to_have_css("background-color", "rgb(255, 255, 255)")
@@ -436,6 +437,10 @@ def test_geist_document_controls(
             "textbox", name="فرمول" if locale == "fa" else "Equation", exact=True
         ).first
         expect(expression).to_have_value("E=mc")
+        assert math_dialog.evaluate(
+            """dialog => dialog.getBoundingClientRect().height
+                - dialog.querySelector("form").getBoundingClientRect().height < 4"""
+        )
         expression.fill("F=ma")
         exponent = math_dialog.get_by_role(
             "textbox", name="توان" if locale == "fa" else "Exponent", exact=True
@@ -471,9 +476,10 @@ def test_geist_document_controls(
         math_dialog.get_by_text(
             "ورود یا مشاهدهٔ TeX" if locale == "fa" else "Import or view TeX", exact=True
         ).click()
-        expect(math_dialog.locator("textarea")).to_have_value(
-            re.compile(r"x\^\{2\}\\frac\{a\}\{\\sqrt\{b\}\}")
+        current_tex = math_dialog.get_by_role(
+            "textbox", name=ux("Current TeX", "TeX فعلی"), exact=True
         )
+        expect(current_tex).to_have_value(re.compile(r"x\^\{2\}\\frac\{a\}\{\\sqrt\{b\}\}"))
         math_dialog.locator('button[type="submit"]').click()
         expect(mirror).to_have_value(re.compile(r"\\frac\{a\}\{\\sqrt\{b\}\}"))
         page.keyboard.press("Control+z")
@@ -484,7 +490,18 @@ def test_geist_document_controls(
             "ورود یا مشاهدهٔ TeX" if locale == "fa" else "Import or view TeX",
             exact=True,
         ).click()
-        tex = math_dialog.locator("textarea")
+        tex = math_dialog.get_by_role(
+            "textbox", name=ux("TeX to import", "TeX برای ورود"), exact=True
+        )
+        read_tex = math_dialog.get_by_text(
+            ux("Import or view TeX", "ورود یا مشاهدهٔ TeX"), exact=True
+        )
+        discard_math = math_dialog.get_by_role(
+            "button", name=ux("Discard draft", "کنارگذاشتن پیش‌نویس"), exact=True
+        )
+        discard_graph = page.locator(".cm-diagram-dialog").get_by_role(
+            "button", name=ux("Discard draft", "کنارگذاشتن پیش‌نویس"), exact=True
+        )
         import_tex = math_dialog.get_by_role(
             "button",
             name="ورود TeX" if locale == "fa" else "Import TeX",
@@ -493,6 +510,9 @@ def test_geist_document_controls(
         compare.click()
         expect(math_dialog.locator(".cm-math-dialog-preview mjx-container")).to_be_visible()
         before = math_dialog.locator(".cm-math-dialog-preview").inner_html()
+        read_tex.click()
+        expect(current_tex).to_have_value("x^2+1")
+        expect(tex).to_have_value("")
         tex.fill(r"\frac{")
         import_tex.click()
         expect(math_dialog.locator(".cm-editor-source [role=status]")).not_to_be_empty()
@@ -515,8 +535,9 @@ def test_geist_document_controls(
         math_dialog.get_by_role("button", name=ux("Add column", "افزودن ستون"), exact=True).click()
         cell = math_dialog.get_by_role("textbox", name=ux("Row 3, column 3", "سطر 3، ستون 3"))
         cell.fill("5")
-        expect(tex).to_have_value(re.compile(r"\\begin\{pmatrix\}.*5"))
+        expect(current_tex).to_have_value(re.compile(r"\\begin\{pmatrix\}.*5"))
         page.keyboard.press("Escape")
+        discard_math.click()
         expect(mirror).to_have_value(SOURCE)
 
         editor.locator(".cm-md-math-block-preview .cm-math-edit").press("Enter")
@@ -525,13 +546,19 @@ def test_geist_document_controls(
         upper = math_dialog.get_by_role("textbox", name=ux("Exponent", "توان"), exact=True).last
         expect(lower).to_be_focused()
         lower.fill("0")
+        expect(lower).to_have_value("0")
         lower.press("Tab")
         expect(upper).to_be_focused()
         upper.fill("1")
+        expect(upper).to_have_value("1")
+        expect(math_dialog.locator(".cm-source-current")).to_have_value(
+            re.compile(r"\\int_\{0\}\^\{1\}")
+        )
         compare.click()
         expect(apply_math).to_be_enabled()
         expect(math_dialog.locator(".cm-math-dialog-preview mjx-container")).to_be_visible()
         page.keyboard.press("Escape")
+        discard_math.click()
         expect(mirror).to_have_value(SOURCE)
 
         editor.locator(".cm-md-math-block-preview .cm-math-edit").press("Enter")
@@ -544,8 +571,70 @@ def test_geist_document_controls(
         math_dialog.get_by_role("combobox", name=ux("Column alignment", "تراز ستون")).select_option(
             "c"
         )
-        expect(tex).to_have_value(re.compile(r"\{c\|r\}"))
+        expect(current_tex).to_have_value(re.compile(r"\{c\|r\}"))
         page.keyboard.press("Escape")
+        discard_math.click()
+        expect(mirror).to_have_value(SOURCE)
+
+        editor.locator(".cm-md-math-block-preview .cm-math-edit").press("Enter")
+        palette = math_dialog.get_by_text(
+            ux("Find symbols and structures", "یافتن نماد و ساختار"), exact=True
+        )
+        palette.click()
+        tool_search = math_dialog.get_by_role("searchbox")
+        tool_search.fill(ux("alpha", "آلفا"))
+        alpha = math_dialog.get_by_role("button", name=ux("Alpha", "آلفا"), exact=True)
+        expect(alpha).to_be_visible()
+        tool_search.fill("no-such-symbol")
+        expect(
+            math_dialog.get_by_text(ux("No matching tools.", "ابزار منطبقی پیدا نشد."))
+        ).to_be_visible()
+        palette.click()
+        library = math_dialog.get_by_text(
+            ux("Reusable expressions", "عبارت‌های قابل استفادهٔ مجدد"), exact=True
+        )
+        library.click()
+        math_dialog.get_by_role("button", name=ux("Define expression", "تعریف عبارت")).click()
+        name = math_dialog.get_by_role("textbox", name=ux("Expression name", "نام عبارت"))
+        save = math_dialog.get_by_role("button", name=ux("Save expression", "ذخیرهٔ عبارت"))
+        label_text = ux("Area 2", "مساحت ۲")
+        name.fill(label_text)
+        save.click()
+        expect(
+            math_dialog.get_by_text(
+                ux(
+                    "Enter a valid replacement before saving.",
+                    "پیش از ذخیره یک عبارت جایگزین معتبر وارد کنید.",
+                )
+            )
+        ).to_be_visible()
+        math_dialog.get_by_role("textbox", name=ux("Replacement", "عبارت جایگزین")).fill("a+b")
+        save.click()
+        use = math_dialog.get_by_role(
+            "button", name=ux(f"Insert {label_text}", f"درج {label_text}"), exact=True
+        )
+        expect(use).to_be_visible()
+        expect(math_dialog.locator(".cm-reusable-preview mjx-container")).to_be_visible()
+        use.click()
+        expect(math_dialog.locator(".cm-notation-reference mjx-container")).to_be_visible()
+        math_dialog.get_by_role(
+            "button", name=ux(f"Remove {label_text}", f"حذف {label_text}"), exact=True
+        ).click()
+        expect(
+            math_dialog.get_by_text(
+                ux(
+                    "This expression is in use. Remove its references before deleting it.",
+                    "این عبارت در حال استفاده است. ابتدا ارجاعاتش را حذف کنید.",
+                )
+            )
+        ).to_be_visible()
+        page.keyboard.press("Escape")
+        keep = math_dialog.get_by_role("button", name=ux("Keep editing", "ادامهٔ ویرایش"))
+        expect(keep).to_be_focused()
+        keep.click()
+        expect(use).to_be_visible()
+        page.keyboard.press("Escape")
+        discard_math.click()
         expect(mirror).to_have_value(SOURCE)
 
         diagram = editor.locator(".cm-diagram")
@@ -567,8 +656,10 @@ def test_geist_document_controls(
         properties = drawing.locator(".cm-diagram-properties")
         original_svg.locator('[data-diagram-pick="nodes"]').first.dblclick()
         label = properties.get_by_role("textbox", name=ux("Node label", "نام گره"))
-        expect(label).to_be_focused()
-        label.fill("Updated node")
+        inline_label = drawing.get_by_role("textbox", name=ux("Edit node label", "ویرایش نام گره"))
+        expect(inline_label).to_be_focused()
+        inline_label.fill("Updated node")
+        inline_label.press("Enter")
         expect(original_svg).to_contain_text("Updated node")
         expect(mirror).to_have_value(SOURCE)
         original_svg.locator('[data-diagram-pick="edges"]').last.press("Enter")
@@ -594,13 +685,21 @@ def test_geist_document_controls(
         expect(apply_graph).to_be_enabled()
         expect(mirror).to_have_value(SOURCE)
         page.keyboard.press("Escape")
+        discard_graph.click()
         expect(drawing).to_have_count(0)
         expect(open_diagram).to_be_focused()
 
         open_diagram.click()
         source_button = drawing.get_by_role("button", name=ux("Mermaid source", "کد Mermaid"))
         source_button.click()
-        diagram_code = drawing.get_by_role("textbox", name=ux("Mermaid source", "کد Mermaid"))
+        diagram_code = drawing.get_by_role(
+            "textbox", name=ux("Mermaid to import", "Mermaid برای ورود"), exact=True
+        )
+        current_graph = drawing.get_by_role(
+            "textbox", name=ux("Current Mermaid", "Mermaid فعلی"), exact=True
+        )
+        expect(current_graph).to_have_attribute("readonly", "")
+        expect(diagram_code).to_have_value("")
         import_diagram = drawing.get_by_role("button", name=ux("Import Mermaid", "ورود Mermaid"))
         diagram_code.fill("sequenceDiagram\nA->>B: Hello")
         import_diagram.click()
@@ -662,6 +761,7 @@ def test_geist_document_controls(
         expect(original_svg).to_contain_text("Last station")
         expect(label).to_be_focused()
         drawing.get_by_role("button", name=ux("Cancel", "لغو"), exact=True).click()
+        discard_graph.click()
         expect(mirror).to_have_value(SOURCE)
 
         editor.locator(".cm-line", has_text="Paragraph under other topic.").click()
@@ -680,13 +780,10 @@ def test_geist_document_controls(
         add_node.click()
         expect(label).to_be_focused()
         label.fill("From scratch")
-        properties.get_by_role("combobox", name=ux("Shape", "شکل")).select_option("diamond")
-        add_node.click()
+        properties.get_by_role("button", name=ux("Diamond", "لوزی"), exact=True).click()
+        properties.get_by_role("button", name=ux("Add connected node", "افزودن گره متصل")).click()
         label.fill("Next step")
         expect(nodes).to_have_count(2)
-        drawing.get_by_role("button", name=ux("Connect nodes", "اتصال گره‌ها")).click()
-        nodes.filter(has_text="From scratch").click()
-        nodes.filter(has_text="Next step").click()
         expect(original_svg.locator('[data-diagram-pick="edges"]')).to_have_count(1)
         apply_graph.click()
         expect(mirror).to_have_value(re.compile(r"node1\{.+From scratch"))

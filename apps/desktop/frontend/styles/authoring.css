@@ -298,80 +298,257 @@ html[data-focus-mode="true"] body[data-view="workspace"] .reading-document {
   margin-block-start: 4px;
   resize: vertical;
 }
-.cm-formula-workspace {
-  display: grid;
-  grid-template-rows: auto minmax(165px, 1fr) repeat(4, auto);
-  gap: 9px;
-  min-inline-size: 0;
+/* MathJax's overlay fonts declare 30-unit ascent and descent. Supply line
+   metrics for the browser's editable input paint and caret geometry. */
+@font-face {
+  font-family: "Folio TeX";
+  src: url("../assets/fonts/MathJax/MathJax_Main-Regular.woff") format("woff");
+  ascent-override: 90%;
+  descent-override: 27%;
+  line-gap-override: 0%;
+  font-display: swap;
 }
-.cm-math-dialog .cm-editor-dialog-body {
+
+@font-face {
+  font-family: "Folio TeX";
+  src: url("../assets/fonts/MathJax/MathJax_Math-Italic.woff") format("woff");
+  unicode-range: U+0041-005A, U+0061-007A, U+0391-03FF;
+  ascent-override: 90%;
+  descent-override: 27%;
+  line-gap-override: 0%;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Folio TeX Upright";
+  src: url("../assets/fonts/MathJax/MathJax_Main-Regular.woff") format("woff");
+  ascent-override: 90%;
+  descent-override: 27%;
+  line-gap-override: 0%;
+  font-display: swap;
+}
+
+.cm-editor-workspace footer[data-confirming] > :not(.cm-editor-confirmation) {
+  display: none;
+}
+.cm-editor-confirmation {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.cm-editor-confirmation > span {
+  margin-inline-end: auto;
+}
+.cm-editor-discard {
+  color: var(--ui-danger);
+}
+
+.cm-math-dialog {
+  --formula-font: "Folio TeX", "Cambria Math", "STIX Two Text", serif;
+  inline-size: min(920px, calc(100vw - 24px));
+  block-size: fit-content;
+  max-block-size: calc(100dvh - 24px);
+}
+.cm-math-dialog > form {
   display: flex;
   flex-direction: column;
+  block-size: auto;
+  max-block-size: calc(100dvh - 26px);
 }
-.cm-math-dialog .cm-formula-workspace {
-  flex: 1 0 auto;
-}
-.cm-formula-palette {
+.cm-math-dialog .cm-editor-dialog-body,
+.cm-formula-workspace {
   display: flex;
-  flex-wrap: wrap;
-  align-items: start;
-  gap: 8px 14px;
+  flex-direction: column;
+  gap: 8px;
+  min-inline-size: 0;
+  min-block-size: 0;
 }
+.cm-math-dialog .cm-editor-dialog-body {
+  overflow: hidden;
+}
+.cm-formula-workspace {
+  flex: 1 1 auto;
+}
+.cm-formula-palette,
+.cm-math-toolbar,
 .cm-formula-actions,
-.cm-formula-filters,
-.cm-math-templates {
+.cm-math-templates,
+.cm-math-categories,
+.cm-math-view-tools,
+.cm-math-field-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
-.cm-formula-palette > .cm-formula-actions {
-  margin-inline-end: auto;
+.cm-formula-palette {
+  flex: none;
+  display: grid;
+}
+.cm-math-toolbar {
+  justify-content: space-between;
+}
+.cm-math-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 .cm-formula-filters {
-  margin-block-start: 9px;
+  display: grid;
+  gap: 6px;
 }
 .cm-formula-filters input {
-  flex: 1 1 175px;
-}
-.cm-formula-filters select {
-  inline-size: auto;
-  max-inline-size: 100%;
-}
-.cm-math-library[open] {
-  flex: 1 0 100%;
+  font-family: var(--app-font);
 }
 .cm-math-library .cm-math-templates {
-  max-block-size: 7.4rem;
+  max-block-size: min(7.5rem, 16dvh);
   overflow: auto;
   padding: 3px;
 }
+.cm-math-quick button,
 .cm-math-templates button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   min-inline-size: 34px;
-  min-block-size: 32px;
+  min-block-size: 34px;
+  padding: 3px 7px;
+}
+.cm-math-tool-art {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 1em;
+  direction: ltr;
+  font: 1.18rem/0.9 var(--formula-font);
+}
+.cm-math-tool-name {
+  font-size: var(--ui-text-xs);
+  text-align: start;
+}
+.cm-template-hole {
+  display: inline-block;
+  inline-size: 0.36em;
+  block-size: 0.42em;
+  border: 1px solid currentColor;
+}
+.cm-template-fraction,
+.cm-template-limits {
+  display: inline-grid;
+  justify-items: center;
+  gap: 0.12em;
+}
+.cm-template-fraction:not(.cm-template-binomial) .cm-template-hole:first-child {
+  outline: 1px solid transparent;
+  box-shadow: 0 0.14em 0 -0.07em currentColor;
+}
+.cm-template-radicand {
+  display: flex;
+  align-self: stretch;
+  align-items: center;
+  border-block-start: 1px solid currentColor;
+  padding: 0.08em;
+}
+.cm-template-index,
+.cm-template-sub {
+  font-size: 0.75em;
+}
+.cm-template-index {
+  align-self: start;
+}
+.cm-template-sub {
+  align-self: end;
+}
+.cm-template-matrix {
+  display: inline-grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 0.12em;
+  padding-inline: 0.12em;
+}
+.cm-template-limits {
+  font-size: 0.76em;
+}
+.cm-math-categories button[aria-pressed="true"] {
+  border-color: var(--ui-accent);
+  background: var(--ui-selected-bg);
+}
+.cm-math-field-bar {
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  min-inline-size: 0;
+}
+.cm-math-view-tools {
+  flex: none;
+  margin-inline-start: auto;
+  font-size: var(--ui-text-xs);
+}
+.cm-math-view-tools button {
+  min-block-size: 28px;
   padding: 2px 7px;
-  font:
-    1.05rem/1.2 "Cambria Math",
-    "STIX Two Text",
-    "DejaVu Serif",
-    serif;
+}
+.cm-math-extras {
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  gap: 4px;
+  padding: 2px;
+}
+.cm-math-extras > details {
+  flex: none;
+  border-block-start: 1px solid var(--ui-border);
+}
+.cm-reusable-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(70px, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--ui-border);
+  border-radius: 6px;
+}
+.cm-reusable-card strong {
+  overflow-wrap: anywhere;
+}
+.cm-reusable-preview,
+.cm-reusable-equation {
+  overflow: auto;
+  padding: 4px 6px;
+  text-align: center;
+}
+.cm-reusable-preview mjx-container {
+  margin: 0 !important;
+}
+.cm-reusable-equation {
+  min-block-size: 42px;
+  border: 1px solid var(--ui-border);
+  border-radius: 6px;
+  background: var(--ui-page);
+  direction: ltr;
+  font: 1.4rem/1.1 var(--formula-font);
+}
+.cm-source-current {
+  color: var(--ui-text-soft) !important;
+  background: var(--ui-panel-soft) !important;
 }
 .cm-formula-parts {
   display: flex;
-  min-block-size: 165px;
-  max-block-size: min(44dvh, 420px);
+  flex: none;
+  min-block-size: 100px;
+  max-block-size: min(29dvh, 288px);
   min-inline-size: 0;
-  padding: 24px clamp(12px, 4vw, 40px);
+  padding: 17px clamp(12px, 4vw, 36px);
   overflow: auto;
   border: 1px solid var(--ui-border);
   border-radius: 8px;
   background: var(--ui-page);
   color: var(--ui-text);
-  font:
-    clamp(1.4rem, 3.1vw, 2.2rem)/1.15 "Cambria Math",
-    "STIX Two Text",
-    "DejaVu Serif",
-    serif;
+  font: calc(clamp(1.36rem, 2.9vw, 2rem) * var(--math-view-scale, 1)) / 1.16 var(--formula-font);
 }
 .cm-formula-parts > .cm-formula-sequence {
   margin: auto;
@@ -396,15 +573,18 @@ html[data-focus-mode="true"] body[data-view="workspace"] .reading-document {
   align-self: center;
   flex: none;
   inline-size: auto;
-  min-inline-size: 0.64em;
+  min-inline-size: 0.88em;
   max-inline-size: min(64ch, 70vw);
-  padding: 0.02em 0.04em;
+  min-block-size: 0;
+  block-size: 1.21em;
+  padding: 0.025em 0.11em;
   border: 0;
   border-radius: 3px;
   background: transparent;
   color: inherit;
   font: inherit;
-  text-align: center;
+  line-height: 1.17;
+  text-align: start;
   caret-color: var(--ui-accent);
 }
 .cm-editor-dialog-body input.cm-formula-input[data-empty] {
@@ -440,9 +620,16 @@ html[data-focus-mode="true"] body[data-view="workspace"] .reading-document {
 .cm-notation-glyph {
   user-select: none;
 }
+.cm-notation-reference {
+  padding-inline: 0.05em;
+}
+.cm-notation-reference mjx-container {
+  margin: 0 !important;
+}
 .cm-notation-operator {
   margin-inline: 0.07em 0.01em;
-  font-size: 1.32em;
+  font-size: 1.34em;
+  align-self: center;
 }
 .cm-notation-modifier {
   display: none;
@@ -483,7 +670,8 @@ html[data-focus-mode="true"] body[data-view="workspace"] .reading-document {
   display: inline-grid;
   grid-template-rows: minmax(0.6em, auto) minmax(0.6em, auto);
   align-items: center;
-  margin-inline-start: -0.06em;
+  margin-inline-start: -0.04em;
+  margin-inline-end: 0.045em;
   min-inline-size: 0.35em;
   line-height: 1;
 }
@@ -534,7 +722,7 @@ html[data-focus-mode="true"] body[data-view="workspace"] .reading-document {
   border-block-start: 1px solid currentColor;
 }
 .cm-notation-upright {
-  font-style: normal;
+  font-family: "Folio TeX Upright", "Cambria Math", serif;
 }
 .cm-notation-bold {
   font-weight: 700;
@@ -574,7 +762,8 @@ html[data-focus-mode="true"] body[data-view="workspace"] .reading-document {
   max-inline-size: 12rem;
 }
 .cm-formula-context {
-  min-block-size: 42px;
+  min-block-size: 28px;
+  padding: 3px 8px;
 }
 .cm-formula-context[data-empty] {
   visibility: hidden;
@@ -695,8 +884,9 @@ html[data-focus-mode="true"] body[data-view="workspace"] .reading-document {
 }
 .cm-diagram-search {
   position: relative;
-  flex: 1 1 155px;
-  min-inline-size: 0;
+  flex: 0 1 260px;
+  margin-inline-start: auto;
+  min-inline-size: min(150px, 100%);
 }
 .cm-diagram-search input {
   font-family: var(--app-font);
@@ -739,6 +929,7 @@ html[data-focus-mode="true"] body[data-view="workspace"] .reading-document {
   min-block-size: 0;
 }
 .cm-diagram-surface {
+  position: relative;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto auto;
   flex: 1 1 auto;
@@ -750,7 +941,9 @@ html[data-focus-mode="true"] body[data-view="workspace"] .reading-document {
   min-block-size: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  background: var(--ui-panel-soft);
+  background-color: var(--ui-panel-soft);
+  background-image: radial-gradient(var(--ui-border-strong) 0.75px, transparent 0.75px);
+  background-size: 16px 16px;
   cursor: grab;
   outline-offset: -2px;
 }
@@ -775,6 +968,12 @@ html[data-focus-mode="true"] body[data-view="workspace"] .reading-document {
   max-block-size: none;
   user-select: none;
 }
+.cm-diagram-dialog .cm-diagram-world .md2pdf-mermaid-node-label {
+  font-size: calc(var(--ui-text-xs) + 2px);
+}
+.cm-diagram-dialog .cm-diagram-world .md2pdf-mermaid-edge-label {
+  font-size: calc(var(--ui-text-2xs) + 1px);
+}
 .cm-diagram-viewport [data-diagram-pick] {
   cursor: pointer;
   outline: none;
@@ -798,6 +997,8 @@ html[data-focus-mode="true"] body[data-view="workspace"] .reading-document {
   fill: none;
   stroke: transparent;
   stroke-width: 16px;
+  stroke-dasharray: none;
+  vector-effect: non-scaling-stroke;
   pointer-events: stroke;
 }
 .cm-diagram-instruction {
@@ -849,8 +1050,67 @@ html[data-focus-mode="true"] body[data-view="workspace"] .reading-document {
   padding: 16px;
 }
 .cm-diagram-source textarea {
-  min-block-size: min(38dvh, 280px);
+  min-block-size: 60px;
   resize: vertical;
+}
+.cm-diagram-shapes {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  min-inline-size: 0;
+  padding: 4px 0 0;
+  margin: 0;
+  border: 0;
+}
+.cm-diagram-shapes legend {
+  padding: 0;
+  font-weight: 550;
+}
+.cm-diagram-shapes button {
+  min-inline-size: 0;
+  padding: 3px;
+  font-size: 1rem;
+}
+.cm-diagram-shapes button[aria-pressed="true"] {
+  border-color: var(--ui-accent);
+  background: var(--ui-selected-bg);
+}
+.cm-diagram-label-editor {
+  z-index: 3;
+  position: absolute;
+  display: flex;
+  align-items: end;
+  gap: 6px;
+  inline-size: min(290px, calc(100% - 16px));
+  padding: 8px;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: 8px;
+  background: var(--ui-panel);
+  box-shadow: 0 4px 18px #0004;
+}
+.cm-diagram-label-editor label {
+  flex: 1;
+}
+.cm-diagram-label-editor input {
+  font-family: var(--app-font);
+}
+@media (max-width: 620px), (max-height: 640px) {
+  .cm-math-quick {
+    gap: 3px;
+  }
+  .cm-math-quick button {
+    min-block-size: 30px;
+  }
+  .cm-math-quick .cm-math-tool-name {
+    display: none;
+  }
+  .cm-math-dialog .cm-editor-dialog-body {
+    padding: 10px;
+  }
+  .cm-formula-parts {
+    min-block-size: 76px;
+    padding-block: 10px;
+  }
 }
 .cm-diagram-dialog .cm-editor-source-toggle {
   margin-inline-end: auto;

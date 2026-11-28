@@ -13,6 +13,18 @@ import {
 
 const normalize = (text) =>
   String(text).toLocaleLowerCase().replace(/[يى]/g, "ی").replace(/ك/g, "ک");
+const shapeGlyphs = {
+  rect: "▭",
+  round: "▢",
+  diamond: "◇",
+  circle: "○",
+  stadium: "⬬",
+  database: "⛁",
+  hexagon: "⬡",
+  subroutine: "▣",
+  parallelogram: "▱",
+  reverseParallelogram: "▱",
+};
 const connectors = [
   ["-->", "Arrow", "پیکان"],
   ["---", "Line", "خط"],
@@ -23,7 +35,10 @@ const connectors = [
 export function openDiagramEditor(view, { model, source, renderer, trigger, apply }) {
   const fa = document.documentElement.lang.startsWith("fa");
   const t = (en, persian) => (fa ? persian : en);
-  const modal = editorDialog(view, t("Edit diagram", "ویرایش نمودار"), { returnFocus: trigger });
+  const modal = editorDialog(view, t("Edit diagram", "ویرایش نمودار"), {
+    returnFocus: trigger,
+    hasDraft: () => code() !== source || sourceDirty || Boolean(labelEdit),
+  });
   modal.dialog.classList.add("cm-editor-workspace", "cm-diagram-dialog");
   const state = {
     model: model && structuredClone(model),
@@ -46,10 +61,12 @@ export function openDiagramEditor(view, { model, source, renderer, trigger, appl
   let sourceDirty = false;
   let zoom = 1;
   let fit = true;
+  let fitImported = false;
   let pan = null;
   let suppressClick = false;
   let rendered = null;
   let activeWorkspace = null;
+  let labelEdit = null;
 
   function create(tag, cls, label) {
     const element = document.createElement(tag);
@@ -97,18 +114,7 @@ export function openDiagramEditor(view, { model, source, renderer, trigger, appl
   const toolbar = create("div", "cm-diagram-toolbar");
   const workflow = create("div", "cm-diagram-tools");
   const historyTools = create("div", "cm-diagram-tools");
-  const add = button(
-    t("Add node", "افزودن گره"),
-    () => {
-      if (atLimit()) return;
-      const node = newDiagramNode(draft.model, t("New node", "گره جدید"));
-      draft.model.nodes.push(node);
-      setConnection(false);
-      choose("nodes", node.id, { focus: true, reveal: true });
-      changed();
-    },
-    t("+ Node", "+ گره"),
-  );
+  const add = button(t("Add node", "افزودن گره"), () => addNode(), t("+ Add node", "+ افزودن گره"));
   const connect = button(t("Connect nodes", "اتصال گره‌ها"), () => setConnection(!connecting));
   const undo = button(
     t("Undo diagram change", "واگردانی تغییر نمودار"),
@@ -140,7 +146,7 @@ export function openDiagramEditor(view, { model, source, renderer, trigger, appl
   const results = create("div", "cm-diagram-results");
   results.hidden = true;
   searchArea.append(search, results);
-  toolbar.append(workflow, searchArea, historyTools);
+  toolbar.append(workflow, historyTools, searchArea);
 
   const split = create("div", "cm-diagram-split");
   const surface = create("div", "cm-diagram-surface");
@@ -155,8 +161,8 @@ export function openDiagramEditor(view, { model, source, renderer, trigger, appl
   const zoomTools = create("div", "cm-diagram-tools cm-diagram-zoom");
   const zoomValue = create("output");
   zoomValue.ariaLabel = t("Canvas zoom", "بزرگ‌نمایی بوم");
-  const zoomOut = button(t("Zoom out", "کوچک‌نمایی"), () => setZoom(zoom / 1.25), "−");
-  const zoomIn = button(t("Zoom in", "بزرگ‌نمایی"), () => setZoom(zoom * 1.25), "+");
+  const zoomOut = button(t("Zoom out", "کوچک‌نمایی"), () => zoomSelection(zoom / 1.25), "−");
+  const zoomIn = button(t("Zoom in", "بزرگ‌نمایی"), () => zoomSelection(zoom * 1.25), "+");
   const fitButton = button(
     t("Fit to canvas", "جا دادن در بوم"),
     () => {
@@ -167,7 +173,7 @@ export function openDiagramEditor(view, { model, source, renderer, trigger, appl
   );
   const reset = button(
     t("Reset zoom to 100%", "بازنشانی بزرگ‌نمایی به ۱۰۰٪"),
-    () => setZoom(1),
+    () => zoomSelection(1),
     "1:1",
   );
   const panButton = button(
@@ -196,7 +202,24 @@ export function openDiagramEditor(view, { model, source, renderer, trigger, appl
 
   const instruction = create("div", "cm-diagram-instruction");
   instruction.setAttribute("role", "status");
-  surface.append(viewport, instruction, bar);
+  // The dialog itself owns the outer form. Keep Enter local to this control.
+  const labelField = create("input");
+  labelField.type = "text";
+  labelField.dir = "auto";
+  labelField.maxLength = 500;
+  const inlineLabel = labelControl("", labelField);
+  const saveLabel = button(t("Save label", "ذخیرهٔ برچسب"), () => finishLabel(true), "✓");
+  const cancelLabel = button(
+    t("Cancel label edit", "لغو ویرایش برچسب"),
+    () => finishLabel(false),
+    "×",
+  );
+  const labelTools = create("div", "cm-diagram-tools");
+  labelTools.append(saveLabel, cancelLabel);
+  const floating = create("div", "cm-diagram-label-editor");
+  floating.append(inlineLabel, labelTools);
+  floating.hidden = true;
+  surface.append(viewport, instruction, bar, floating);
   const properties = create("aside", "cm-diagram-properties");
   properties.ariaLabel = t("Diagram properties", "ویژگی‌های نمودار");
   split.append(surface, properties);
@@ -204,13 +227,17 @@ export function openDiagramEditor(view, { model, source, renderer, trigger, appl
 
   const sourcePane = create("section", "cm-diagram-source");
   sourcePane.hidden = Boolean(model);
-  const sourceInput = create("textarea");
+  const currentSource = create("textarea", "cm-source-current");
+  currentSource.dir = "ltr";
+  currentSource.rows = 4;
+  currentSource.readOnly = true;
+  currentSource.value = source;
+  const sourceInput = create("textarea", "cm-source-import");
   sourceInput.dir = "ltr";
   sourceInput.spellcheck = false;
   sourceInput.maxLength = diagramSourceLimit;
-  sourceInput.ariaLabel = t("Mermaid source", "کد Mermaid");
-  sourceInput.value = source;
-  sourceInput.readOnly = !model;
+  sourceInput.rows = 4;
+  sourceInput.placeholder = t("Paste a flowchart here", "کد فلوچارت را اینجا بچسبانید");
   const sourceStatus = create("p");
   sourceStatus.setAttribute("role", "status");
   const sourceActions = create("div", "cm-diagram-tools");
@@ -220,7 +247,7 @@ export function openDiagramEditor(view, { model, source, renderer, trigger, appl
       await navigator.clipboard.writeText(code());
       sourceStatus.textContent = t("Copied.", "کپی شد.");
     } catch {
-      if (!sourceDirty) sourceInput.select();
+      currentSource.select();
       sourceStatus.textContent = t(
         "Clipboard unavailable. Select the source to copy it.",
         "کلیپ‌بورد در دسترس نیست. کد را انتخاب و کپی کنید.",
@@ -243,7 +270,8 @@ export function openDiagramEditor(view, { model, source, renderer, trigger, appl
             "این نمودار خارج از ساختار قابل ویرایش فلوچارت است. کد اصلی حفظ می‌شود.",
           ),
     ),
-    sourceInput,
+    labelControl(t("Current Mermaid", "Mermaid فعلی"), currentSource),
+    ...(model ? [labelControl(t("Mermaid to import", "Mermaid برای ورود"), sourceInput)] : []),
     sourceActions,
     sourceStatus,
   );
@@ -254,23 +282,31 @@ export function openDiagramEditor(view, { model, source, renderer, trigger, appl
   modal.apply.hidden = !model;
   sourceToggle.classList.add("cm-editor-source-toggle");
   sourceInput.addEventListener("input", () => {
-    sourceDirty = true;
+    sourceDirty = Boolean(sourceInput.value);
     sourceStatus.textContent = "";
   });
 
   function setSourcePane(show) {
+    if (show && labelEdit) finishLabel(true, false);
     sourcePane.hidden = !show;
     workspace.hidden = show;
     sourceToggle.setAttribute("aria-pressed", String(show));
-    if (show) sourceInput.focus();
-    else {
-      viewport.focus();
-      if (fit) requestAnimationFrame(() => resize(true));
-    }
+    if (show) currentSource.focus();
+    else viewport.focus({ preventScroll: true });
   }
 
-  function atLimit() {
-    return draft.model.nodes.length + draft.model.edges.length >= diagramItemLimit;
+  function atLimit(extra = 1) {
+    return draft.model.nodes.length + draft.model.edges.length + extra > diagramItemLimit;
+  }
+
+  function addNode(parent = null) {
+    if (atLimit(parent ? 2 : 1)) return;
+    const node = newDiagramNode(draft.model, t("New node", "گره جدید"));
+    draft.model.nodes.push(node);
+    if (parent) draft.model.edges.push({ from: parent, to: node.id, label: "", kind: "-->" });
+    setConnection(false);
+    choose("nodes", node.id, { focus: true, reveal: true });
+    changed();
   }
 
   function selected() {
@@ -368,8 +404,8 @@ export function openDiagramEditor(view, { model, source, renderer, trigger, appl
       if (from === null) {
         from = key;
         instruction.textContent = t(
-          "Select the destination node. Escape cancels.",
-          "گره مقصد را انتخاب کنید. Escape اتصال را لغو می‌کند.",
+          "From " + nodeCaption(key) + " · Select the destination. Esc cancels.",
+          "مبدأ " + nodeCaption(key) + " · مقصد را انتخاب کنید. Esc لغو می‌کند.",
         );
         reflect();
         return;
@@ -432,17 +468,26 @@ export function openDiagramEditor(view, { model, source, renderer, trigger, appl
     label.querySelector("input").disabled = kind === "edges" && entry.kind === "---";
     properties.append(label);
     if (kind === "nodes") {
-      properties.append(
-        selectControl(
-          t("Shape", "شکل"),
-          entry.shape,
-          Object.entries(shapes).map(([id, [, , en, persian]]) => [id, t(en, persian)]),
-          (shape) => {
+      const palette = create("fieldset", "cm-diagram-shapes");
+      palette.append(create("legend", "", t("Shape", "شکل")));
+      for (const [shape, [, , en, persian]] of Object.entries(shapes)) {
+        const option = button(
+          t(en, persian),
+          () => {
             entry.shape = shape;
+            for (const control of palette.querySelectorAll("button"))
+              control.setAttribute("aria-pressed", String(control === option));
             changed();
           },
-        ),
-      );
+          shapeGlyphs[shape],
+        );
+        option.dataset.shape = shape;
+        option.setAttribute("aria-pressed", String(entry.shape === shape));
+        palette.append(option);
+      }
+      const related = button(t("Add connected node", "افزودن گره متصل"), () => addNode(entry.id));
+      related.disabled = atLimit(2);
+      properties.append(palette, related);
     } else {
       const nodes = draft.model.nodes.map(({ id, label }) => [id, label]);
       properties.append(
@@ -497,6 +542,12 @@ export function openDiagramEditor(view, { model, source, renderer, trigger, appl
       changed();
     });
     remove.classList.add("cm-diagram-delete");
+    if (
+      kind === "nodes" &&
+      draft.model.edges.some(({ from, to }) => from === entry.id || to === entry.id)
+    ) {
+      remove.title = t("Delete node and its connections", "حذف گره و اتصال‌های آن");
+    }
     row.append(
       duplicate,
       remove,
@@ -510,7 +561,19 @@ export function openDiagramEditor(view, { model, source, renderer, trigger, appl
     properties.append(row);
   }
 
-  function resize(center = false) {
+  function viewAnchor(px = viewport.clientWidth / 2, py = viewport.clientHeight / 2) {
+    const svg = rendered?.getBoundingClientRect();
+    if (!svg?.width || !svg.height) return null;
+    const frame = viewport.getBoundingClientRect();
+    return {
+      px,
+      py,
+      x: (frame.left + px - svg.left) / svg.width,
+      y: (frame.top + py - svg.top) / svg.height,
+    };
+  }
+
+  function resize(center = false, anchor = viewAnchor()) {
     if (!rendered || !viewport.clientWidth || !viewport.clientHeight) return;
     const [, , width, height] = rendered.viewBox.baseVal
       ? [
@@ -521,11 +584,7 @@ export function openDiagramEditor(view, { model, source, renderer, trigger, appl
         ]
       : [0, 0, 640, 400];
     if (!width || !height) return;
-    const previousWidth = world.scrollWidth || 1;
-    const previousHeight = world.scrollHeight || 1;
-    const x = (viewport.scrollLeft + viewport.clientWidth / 2) / previousWidth;
-    const y = (viewport.scrollTop + viewport.clientHeight / 2) / previousHeight;
-    if (fit)
+    if (fit && center)
       zoom = Math.min(
         1.25,
         (viewport.clientWidth - 48) / width,
@@ -536,15 +595,39 @@ export function openDiagramEditor(view, { model, source, renderer, trigger, appl
     zoomValue.value = Math.round(zoom * 100) + "%";
     zoomOut.disabled = zoom <= 0.1;
     zoomIn.disabled = zoom >= 4;
-    viewport.scrollLeft = (center ? 0.5 : x) * world.scrollWidth - viewport.clientWidth / 2;
-    viewport.scrollTop = (center ? 0.5 : y) * world.scrollHeight - viewport.clientHeight / 2;
+    if (center) {
+      viewport.scrollLeft = (world.scrollWidth - viewport.clientWidth) / 2;
+      viewport.scrollTop = (world.scrollHeight - viewport.clientHeight) / 2;
+    } else if (anchor) {
+      const svg = rendered.getBoundingClientRect();
+      const frame = viewport.getBoundingClientRect();
+      viewport.scrollLeft += svg.left + anchor.x * svg.width - frame.left - anchor.px;
+      viewport.scrollTop += svg.top + anchor.y * svg.height - frame.top - anchor.py;
+    }
+    positionLabel();
   }
 
-  function setZoom(value) {
+  function setZoom(value, anchor = viewAnchor()) {
     if (!rendered) return;
     fit = false;
     zoom = Math.min(4, Math.max(0.1, value));
-    resize();
+    resize(false, anchor);
+  }
+
+  function zoomSelection(value) {
+    const target = selection && getPick(selection.kind, selection.key)?.getBoundingClientRect();
+    const frame = viewport.getBoundingClientRect();
+    const anchor =
+      target &&
+      viewAnchor(
+        target.left + target.width / 2 - frame.left,
+        target.top + target.height / 2 - frame.top,
+      );
+    if (anchor) {
+      anchor.px = viewport.clientWidth / 2;
+      anchor.py = viewport.clientHeight / 2;
+    }
+    setZoom(value, anchor ?? undefined);
   }
 
   function paint(svg, source) {
@@ -552,6 +635,7 @@ export function openDiagramEditor(view, { model, source, renderer, trigger, appl
     const key = previous?.dataset.diagramKey;
     const kind = previous?.dataset.diagramPick;
     const first = !rendered;
+    const anchor = viewAnchor();
     rendered = svg;
     painted = source;
     for (const [type, selector] of [
@@ -584,7 +668,8 @@ export function openDiagramEditor(view, { model, source, renderer, trigger, appl
     svg.setAttribute("role", "group");
     world.replaceChildren(svg);
     reflect();
-    resize(first);
+    resize(first || fitImported, anchor);
+    fitImported = false;
     revealSelection();
     if (kind) (getPick(kind, key) || viewport).focus({ preventScroll: true });
   }
@@ -595,7 +680,7 @@ export function openDiagramEditor(view, { model, source, renderer, trigger, appl
       if (version !== revision || !modal.dialog.open) return;
       if (!svg) throw new Error("Preview unavailable");
       paint(svg, source);
-      modal.apply.disabled = false;
+      modal.apply.disabled = Boolean(labelEdit);
       modal.message.textContent = "";
     } catch {
       if (version !== revision || !modal.dialog.open) return;
@@ -626,7 +711,7 @@ export function openDiagramEditor(view, { model, source, renderer, trigger, appl
       draft.model.nodes.length + " گره · " + draft.model.edges.length + " اتصال",
     );
     modal.dirty.hidden = next === source;
-    if (!sourceDirty) sourceInput.value = next;
+    currentSource.value = next;
     modal.apply.disabled = true;
     modal.message.textContent = modal.progress.textContent = "";
     viewport.removeAttribute("aria-busy");
@@ -655,6 +740,7 @@ export function openDiagramEditor(view, { model, source, renderer, trigger, appl
   }
 
   function travel(forward) {
+    if (labelEdit) finishLabel(true, false);
     const next = history.step(forward);
     if (!next) return;
     draft = next;
@@ -694,7 +780,9 @@ export function openDiagramEditor(view, { model, source, renderer, trigger, appl
       return;
     }
     draft = { model: candidate, imported: input, canonical: diagramSource(candidate) };
+    fitImported = fit;
     sourceDirty = false;
+    sourceInput.value = "";
     selection = activeWorkspace = null;
     setConnection(false);
     drawProperties();
@@ -762,13 +850,86 @@ export function openDiagramEditor(view, { model, source, renderer, trigger, appl
     pick(kind, kind === "nodes" ? key : Number(key), focus);
   }
 
+  function positionLabel() {
+    if (!labelEdit || floating.hidden) return;
+    const target = getPick(labelEdit.kind, labelEdit.key);
+    if (!target) return;
+    const frame = surface.getBoundingClientRect();
+    const visible = viewport.getBoundingClientRect();
+    const bounds = target.getBoundingClientRect();
+    const x = bounds.left + bounds.width / 2 - frame.left - floating.offsetWidth / 2;
+    const below = bounds.bottom + 8 - frame.top;
+    const y =
+      below + floating.offsetHeight < visible.height
+        ? below
+        : bounds.top - floating.offsetHeight - 8 - frame.top;
+    floating.style.left = Math.max(8, Math.min(x, visible.width - floating.offsetWidth - 8)) + "px";
+    floating.style.top =
+      Math.max(8, Math.min(y, visible.height - floating.offsetHeight - 8)) + "px";
+  }
+
+  function finishLabel(save, restoreFocus = true) {
+    if (!labelEdit) return;
+    const { kind, key, entry } = labelEdit;
+    labelEdit = null;
+    floating.hidden = true;
+    modal.apply.disabled = painted !== code();
+    if (save && entry.label !== labelField.value) {
+      entry.label = labelField.value;
+      drawProperties();
+      changed();
+    }
+    if (restoreFocus) (getPick(kind, key) || viewport).focus({ preventScroll: true });
+  }
+
+  function openLabel() {
+    const entry = selected();
+    if (!entry || (selection.kind === "edges" && entry.kind === "---")) return;
+    if (labelEdit) finishLabel(true, false);
+    labelEdit = { ...selection, entry };
+    inlineLabel.firstElementChild.textContent =
+      selection.kind === "nodes"
+        ? t("Edit node label", "ویرایش نام گره")
+        : t("Edit connection label", "ویرایش برچسب اتصال");
+    labelField.value = entry.label;
+    floating.hidden = false;
+    modal.apply.disabled = true;
+    positionLabel();
+    labelField.focus({ preventScroll: true });
+    labelField.select();
+  }
+
+  labelField.addEventListener("keydown", (event) => {
+    if (!["Escape", "Enter"].includes(event.key) || event.isComposing) return;
+    event.preventDefault();
+    event.stopPropagation();
+    finishLabel(event.key === "Enter");
+  });
+  viewport.addEventListener("scroll", positionLabel, { passive: true });
+  viewport.addEventListener(
+    "wheel",
+    (event) => {
+      if (!(event.ctrlKey || event.metaKey) || !event.deltaY || !rendered) return;
+      event.preventDefault();
+      const frame = viewport.getBoundingClientRect();
+      setZoom(
+        zoom * (event.deltaY < 0 ? 1.15 : 1 / 1.15),
+        viewAnchor(event.clientX - frame.left, event.clientY - frame.top),
+      );
+    },
+    { passive: false },
+  );
   viewport.addEventListener("click", (event) => {
     if (suppressClick) return;
-    pickTarget(event.target.closest("[data-diagram-pick]"), false);
+    const target = event.target.closest("[data-diagram-pick]");
+    if (labelEdit && target !== getPick(labelEdit.kind, labelEdit.key)) finishLabel(true, false);
+    pickTarget(target, false);
   });
   viewport.addEventListener("dblclick", (event) => {
-    if (!connecting && !suppressClick)
-      pickTarget(event.target.closest("[data-diagram-pick]"), true);
+    const target = event.target.closest("[data-diagram-pick]");
+    if (!target || connecting || suppressClick || painted !== code()) return;
+    pickTarget(target, false);
+    openLabel();
   });
   viewport.addEventListener("keydown", (event) => {
     const current = event.target.closest("[data-diagram-pick]");
@@ -808,6 +969,7 @@ export function openDiagramEditor(view, { model, source, renderer, trigger, appl
     if (!suppressClick && Math.abs(x) + Math.abs(y) < 5) return;
     if (!suppressClick) viewport.setPointerCapture(event.pointerId);
     suppressClick = true;
+    fit = false;
     viewport.scrollLeft = pan.left - x;
     viewport.scrollTop = pan.top - y;
   });
@@ -821,12 +983,19 @@ export function openDiagramEditor(view, { model, source, renderer, trigger, appl
   observer.observe(viewport);
 
   modal.dialog.addEventListener("keydown", (event) => {
+    if (event.defaultPrevented) return;
+    if (event.key === "Escape" && labelEdit) {
+      event.preventDefault();
+      finishLabel(false);
+      return;
+    }
     if (event.key === "Escape" && connecting && sourcePane.hidden) {
       event.preventDefault();
       setConnection(false);
       return;
     }
-    if ([sourceInput, search].includes(event.target) || !draft.model) return;
+    if ([sourceInput, currentSource, search, labelField].includes(event.target) || !draft.model)
+      return;
     const shortcut = draftHistoryShortcut(event);
     if (!shortcut) return;
     event.preventDefault();
@@ -853,7 +1022,7 @@ export function openDiagramEditor(view, { model, source, renderer, trigger, appl
     drawProperties();
     setConnection(false);
     changed(undefined, 0);
-    (model.nodes.length ? search : add).focus();
-  } else sourceInput.focus();
+    (model.nodes.length ? viewport : add).focus();
+  } else currentSource.focus();
   return true;
 }
