@@ -550,6 +550,8 @@ The renderer normalizes them into the same PDF page-break element.
 
 # MathJax
 
+In the visual writing view, open an equation to edit its parts. Use the tool categories or search, then insert a structure into the focused field. For example, insert a fraction, move to its denominator and insert a square root there. Undo and Redo act on the equation draft. Expand **Import or view TeX** to load a formula or copy the current source. If an imported expression is outside the visual grammar, the editor preserves its TeX and displays a notice.
+
 Inline math should match the surrounding line height: $E = mc^2$, $T = 500$, and $\Sigma = I \cdot \epsilon$ should sit naturally inside a paragraph.
 
 Display math receives more visual space:
@@ -666,6 +668,8 @@ def greet(name):
 ```
 
 # Mermaid Flowcharts
+
+In the visual writing view, choose **Mermaid diagram** from the insert tools to start with a blank flowchart, a pair of connected nodes or a decision with branches. Open **Edit diagram** to change the direction, add or duplicate nodes and edit connections. Select a node or connection in the preview to open its properties. **Import or view Mermaid** provides source import and copy for supported flowcharts. Undo and Redo work on the draft before **Apply diagram changes**. Existing fences that use unsupported features retain their source.
 
 Mermaid-style flowchart fences are rendered as SVG diagrams during HTML post-processing. The renderer currently focuses on the common project-documentation subset: `flowchart` / `graph`, `TD`, `TB`, `BT`, `LR`, `RL`, rectangle nodes, rounded nodes, circles, diamonds, solid edges, dotted edges, thick edges, and labelled arrows.
 
