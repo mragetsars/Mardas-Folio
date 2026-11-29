@@ -117,7 +117,7 @@ def test_document_header(component_browser, frontend_url, tmp_path: Path, monkey
         page.locator("#document-zoom-in").click()
         assert page.locator("#writing-zoom").input_value() != "100"
         page.locator("#writing-appearance-reset").click()
-        expect(width).to_have_value("45")
+        expect(width).to_have_value("75")
         expect(page.locator("#writing-zoom")).to_have_value("100")
         page.keyboard.press("Escape")
         expect(view).to_be_focused()
@@ -169,9 +169,22 @@ def test_document_header(component_browser, frontend_url, tmp_path: Path, monkey
             expect(save).to_be_visible()
             expect(export).to_be_visible()
         assert strip.evaluate("(el) => el.scrollWidth > el.clientWidth")
+        # Move a selected tab partway across the scrolling edge before snapping.
+        active = tabs.last.locator("..")
+        strip.evaluate("""el => {
+          el.style.scrollSnapType = 'none';
+          const sign = getComputedStyle(el).direction === 'rtl' ? -1 : 1;
+          el.scrollLeft = sign * (el.scrollWidth - el.clientWidth - 70);
+        }""")
+        expect(active).to_have_attribute("data-tab-edge", tr("right", "left"))
+        expect(active).to_have_css("opacity", "1")
+        expect(active).to_have_css("mask-image", "none")
+        strip.evaluate("el => el.style.removeProperty('scroll-snap-type')")
         names = [tab.get_attribute("aria-label") for tab in tabs.all()[2:]]
         assert len(names) == len(set(names))
-        expect(tabs.last.locator(".tab-name-text")).to_have_text(tr("New report 48", "گزارش جدید 48"))
+        expect(tabs.last.locator(".tab-name-text")).to_have_text(
+            tr("New report 48", "گزارش جدید 48")
+        )
         assert page.locator(".author-toolbar").evaluate(
             "(el) => el.scrollWidth <= el.clientWidth + 2"
         )

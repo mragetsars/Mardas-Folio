@@ -683,9 +683,40 @@
 .cm-table-actions-menu button:is(:hover, :focus-visible) {
   background: var(--ui-control-hover);
 }
-.cm-table-actions-menu button:last-of-type {
+.cm-table-actions-menu:not(.cm-code-options) button:last-of-type {
   color: var(--ui-danger);
 }
 .cm-table-actions-menu [role="status"]:not(:empty) {
   padding-inline: 8px;
+}
+
+.cm-md-heading .cm-section-toggle {
+  opacity: 0;
+}
+.cm-md-heading:is(:hover, :focus-within) .cm-section-toggle,
+.cm-section-toggle:is(.cm-block-hover, [aria-expanded="false"]) {
+  opacity: 1;
+}
+.cm-document-disclosure .cm-visual-fields {
+  grid-column: 1 / -1;
+}
+.cm-metadata-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cm-metadata-header .cm-md-frontmatter {
+  min-inline-size: 0;
+  flex: 1;
+}
+.cm-edit-yaml {
+  flex: none;
+  font-size: var(--ui-text-xs);
+}
+
+.cm-document-disclosure .cm-disclosure-edit {
+  opacity: 0;
+}
+.cm-document-disclosure:is(:hover, :focus-within, .cm-block-hover) .cm-disclosure-edit {
+  opacity: 1;
 }

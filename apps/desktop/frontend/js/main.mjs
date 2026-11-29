@@ -10,6 +10,7 @@ import { createBookOperations } from "./features/books/operations.mjs";
 import { createBookCreation } from "./features/books/creation.mjs";
 import { createExportController } from "./features/export/controller.mjs";
 import { createPreviewSanitizer } from "./preview/sanitize.mjs";
+import { prepareEditorDiagram } from "./features/workspace/editor-diagram.mjs";
 import { createNotifications } from "./ui/notifications.mjs";
 import { spriteIcon } from "./ui/icons.mjs";
 import { createUpdater } from "./features/settings/updater.mjs";
@@ -79,6 +80,7 @@ import { createConfirmationQueue } from "./core/confirmation-queue.mjs";
 import { createSingleFlight } from "./core/single-flight.mjs";
 import { diagnosticLines, inlineDiagnosticsForDocument } from "./core/diagnostics.mjs";
 import {
+  DEFAULT_PREFERENCES,
   DOCUMENT_ZOOM_MIN,
   DOCUMENT_ZOOM_MAX,
   applyPreferences,
@@ -4442,7 +4444,7 @@ function bindEvents() {
       documentZoom: 100,
       writingDensity: "comfortable",
       writingFont: "document",
-      writingWidth: 45,
+      writingWidth: DEFAULT_PREFERENCES.writingWidth,
     }),
   );
   $("#writing-appearance")?.addEventListener("keydown", (event) => {
@@ -5290,7 +5292,7 @@ async function boot() {
       await diagramCache.get(source),
       "editor-diagram-" + ++diagramSequence + "-",
     );
-    return fragment.querySelector(".md2pdf-mermaid-svg");
+    return prepareEditorDiagram(fragment.querySelector(".md2pdf-mermaid-svg"));
   }
   const editorOptions = {
     locale: state.locale,

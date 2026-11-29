@@ -6,7 +6,7 @@ export const DEFAULT_PREFERENCES = Object.freeze({
   theme: "system",
   accent: "monochrome",
   contentScale: "comfortable",
-  writingWidth: 45,
+  writingWidth: 75,
   documentZoom: 100,
   writingDensity: "comfortable",
   writingFont: "document",

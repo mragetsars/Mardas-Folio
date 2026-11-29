@@ -45,23 +45,25 @@ export class DiagramWidget extends WidgetType {
     const widget = document.createElement("section");
     widget.className = "cm-diagram";
     widget.dataset.diagramFrom = this.spec.from;
-    const header = document.createElement("header");
-    const caption = document.createElement("span");
-    caption.textContent = fa ? "نمودار Mermaid" : "Mermaid diagram";
-    header.append(caption);
     const canvas = document.createElement("div");
     canvas.className = "cm-diagram-canvas";
     canvas.textContent = fa ? "در حال نمایش نمودار…" : "Rendering diagram…";
-    widget.append(header, canvas);
+    widget.append(canvas);
 
     if (!this.readOnly) {
       const edit = document.createElement("button");
       edit.type = "button";
-      edit.className = "button secondary cm-diagram-edit";
-      edit.append(
-        spriteIcon(this.model ? "pencil" : "code"),
-        this.model ? (fa ? "ویرایش نمودار" : "Edit diagram") : fa ? "مشاهدهٔ کد" : "View source",
-      );
+      edit.className = "cm-diagram-edit cm-component-edit";
+      const caption = document.createElement("span");
+      caption.textContent = this.model
+        ? fa
+          ? "ویرایش نمودار"
+          : "Edit Diagram"
+        : fa
+          ? "مشاهدهٔ کد"
+          : "View source";
+      edit.ariaLabel = edit.title = caption.textContent;
+      edit.append(spriteIcon(this.model ? "pencil" : "code"), caption);
       edit.addEventListener("click", () => {
         if (view.state.readOnly || codeBodyText(view.state, this.spec) !== this.source) return;
         const base = view.state.doc;
@@ -91,7 +93,7 @@ export class DiagramWidget extends WidgetType {
           },
         });
       });
-      header.append(edit);
+      widget.prepend(edit);
       if (this.model) {
         canvas.addEventListener("dblclick", () => edit.click());
       }
@@ -109,8 +111,15 @@ export class DiagramWidget extends WidgetType {
       try {
         const svg = await this.renderer?.(this.source);
         if (!widget.isConnected) return;
-        if (svg) canvas.replaceChildren(svg);
-        else canvas.textContent = unavailable;
+        if (svg) {
+          const width = svg.viewBox.baseVal.width;
+          if (Number.isFinite(width) && width > 0) {
+            svg.style.setProperty("--diagram-natural-width", width + "px");
+            canvas.tabIndex = 0;
+            canvas.setAttribute("aria-label", fa ? "پیش‌نمایش نمودار" : "Diagram preview");
+          }
+          canvas.replaceChildren(svg);
+        } else canvas.textContent = unavailable;
       } catch {
         if (widget.isConnected) canvas.textContent = unavailable;
       }

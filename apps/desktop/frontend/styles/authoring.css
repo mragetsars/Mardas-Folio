@@ -71,32 +71,62 @@ body[data-view="workspace"] .codemirror-mount .cm-editor[data-editor-mode="live"
 .cm-md-math-preview:has(.cm-math-edit) {
   cursor: pointer;
 }
-.cm-math-edit {
+.cm-component-edit {
   position: absolute;
-  inset-block-start: -8px;
-  inset-inline-end: -12px;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  inline-size: 23px;
-  block-size: 23px;
-  padding: 0;
+  inset-block-start: 5px;
+  inset-inline-end: 5px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+  box-sizing: border-box;
+  inline-size: max-content;
+  max-inline-size: 28px;
+  block-size: 28px;
+  padding: 0 6px;
+  overflow: hidden;
   border: 1px solid var(--ui-border);
-  border-radius: 5px;
+  border-radius: var(--ui-radius-sm);
   background: var(--ui-panel);
   color: var(--ui-text-soft);
+  font: var(--ui-text-xs)/1 var(--app-font);
   opacity: 0;
+  cursor: pointer;
+  transition: max-inline-size 120ms ease;
 }
-.cm-md-math-block-preview > .cm-math-edit {
-  inset-block-start: 4px;
-  inset-inline-end: 4px;
+.cm-component-edit :is(.ui-icon, span) {
+  flex: none;
 }
-.cm-md-math-preview:is(:hover, :focus-within) > .cm-math-edit {
+.cm-component-edit .ui-icon {
+  inline-size: 14px;
+  block-size: 14px;
+}
+.cm-component-edit span {
+  white-space: nowrap;
+}
+.cm-component-edit:is(:hover, :focus-visible) {
+  max-inline-size: 190px;
+  color: var(--ui-text);
+  background: var(--ui-panel-active);
+}
+:is(.cm-md-math-preview, .cm-diagram):is(:hover, :focus-within, .cm-block-hover)
+  > .cm-component-edit,
+.cm-component-edit:focus-visible {
   opacity: 1;
 }
-.cm-math-edit .ui-icon {
-  inline-size: 13px;
-  block-size: 13px;
+.cm-math-edit {
+  inset-block-start: -8px;
+  inset-inline-end: -12px;
+}
+.cm-md-math-block-preview > .cm-math-edit {
+  inset-block-start: 5px;
+  inset-inline-end: 5px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cm-component-edit {
+    transition: none;
+  }
 }
 .cm-md-math-preview .math {
   direction: ltr;
@@ -328,10 +358,10 @@ html[data-focus-mode="true"] body[data-view="workspace"] .reading-document {
   font-display: swap;
 }
 
-.cm-editor-workspace footer[data-confirming] > :not(.cm-editor-confirmation) {
+.cm-editor-dialog footer[data-confirming] > :not(.cm-editor-confirmation) {
   display: none;
 }
-.cm-editor-confirmation {
+.cm-editor-confirmation:not([hidden]) {
   display: flex;
   flex: 1;
   flex-wrap: wrap;
@@ -791,45 +821,35 @@ html[data-focus-mode="true"] body[data-view="workspace"] .reading-document {
 }
 
 .cm-diagram {
+  position: relative;
   margin-block: 8px;
-  border: 1px solid var(--ui-border);
-  border-radius: 8px;
-  background: var(--ui-panel);
   color: var(--ui-text);
 }
-.cm-diagram > header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 12px;
-  font: var(--ui-text-xs)/1.4 var(--app-font);
-  color: var(--ui-muted);
-}
-.cm-diagram > header .cm-diagram-edit {
-  display: inline-flex;
-  gap: 5px;
-  align-items: center;
-  padding: 3px 8px;
-  min-block-size: 27px;
-}
-.cm-diagram-edit .ui-icon {
-  inline-size: 14px;
-  block-size: 14px;
-}
 .cm-diagram-canvas {
-  display: grid;
   min-block-size: 56px;
-  padding: 8px 12px 12px;
-  place-items: center;
+  padding-block: 8px;
   overflow: auto;
   font: var(--ui-text-sm)/1.5 var(--app-font);
   direction: ltr;
 }
-.cm-diagram-canvas svg {
-  inline-size: auto;
-  max-inline-size: min(100%, 720px);
-  max-block-size: 540px;
+.cm-diagram-canvas .md2pdf-mermaid-svg {
+  display: block;
+  width: var(--diagram-natural-width, auto);
+  max-width: none;
+  height: auto;
+  margin-inline: auto;
+}
+.cm-diagram-canvas .md2pdf-mermaid-bg,
+.cm-diagram-world .md2pdf-mermaid-bg {
+  fill: none;
+  stroke: none;
+}
+.cm-diagram-canvas .md2pdf-mermaid-node-label {
+  font-size: var(--ui-text-sm);
+  font-weight: 600;
+}
+.cm-diagram-canvas .md2pdf-mermaid-edge-label {
+  font-size: var(--ui-text-xs);
 }
 .cm-diagram-dialog {
   inline-size: min(1240px, calc(100vw - 32px));
@@ -1156,4 +1176,12 @@ html[data-focus-mode="true"] body[data-view="workspace"] .reading-document {
 .cm-formula-grid-row > .cm-formula-slot[data-last-divider] {
   border-inline-end: 1px solid currentColor;
   padding-inline-end: 0.14em;
+}
+
+/* Native text selection begins at the rendered text run, not in the writing gutter. */
+.codemirror-mount .cm-editor[data-editor-mode="live"] :is(.cm-content, .cm-line) {
+  cursor: default;
+}
+.codemirror-mount .cm-editor[data-editor-mode="live"] .cm-document-text-run {
+  cursor: text;
 }

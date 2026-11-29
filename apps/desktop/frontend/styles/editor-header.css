@@ -53,11 +53,11 @@ body[data-view="workspace"] .author-toolbar .document-tab {
   block-size: var(--document-tab-height);
   padding: 0;
   gap: 0;
-  border: 1px solid color-mix(in srgb, var(--ui-document-header), var(--ui-border) 45%);
+  border: 1px solid transparent;
   border-block-end: 0;
   border-radius: var(--document-tab-radius) var(--document-tab-radius) 0 0;
   color: var(--ui-text-soft);
-  background: color-mix(in srgb, var(--ui-document-header), var(--ui-panel-active) 60%);
+  background: transparent;
   scroll-snap-align: start;
 }
 body[data-view="workspace"] .author-toolbar .document-tab:is([data-wide], [data-location]) {
@@ -83,8 +83,15 @@ body[data-view="workspace"] .author-toolbar .document-tab:is(:hover, :focus-with
     transparent var(--tab-visible)
   );
 }
-body[data-view="workspace"] .author-toolbar .document-tab.active[data-tab-edge] {
-  opacity: 0;
+body[data-view="workspace"]
+  .author-toolbar
+  .document-tab:not(.active)
+  + .document-tab:not(.active)::before {
+  content: "";
+  position: absolute;
+  inset-block: 11px;
+  inset-inline-start: -2px;
+  border-inline-start: 1px solid var(--document-tab-edge);
   pointer-events: none;
 }
 body[data-view="workspace"] .author-toolbar .document-tab.active {

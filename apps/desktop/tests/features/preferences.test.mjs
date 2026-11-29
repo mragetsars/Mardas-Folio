@@ -73,7 +73,7 @@ test("accent settings migrate, validate and survive a restart", () => {
 });
 
 test("existing width presets migrate and arbitrary width values persist", () => {
-  assert.equal(normalizePreferences().writingWidth, 45);
+  assert.equal(normalizePreferences().writingWidth, 75);
   for (const [writingWidth, percent] of Object.entries({
     comfortable: 100,
     full: 100,

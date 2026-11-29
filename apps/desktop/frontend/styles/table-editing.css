@@ -214,7 +214,7 @@ body:has(.cm-block-drag-ghost:not([hidden])) .cm-selection-toolbar,
   font: var(--ui-text-xs)/1 var(--app-font);
   opacity: 0;
 }
-.cm-table-extend:is(:hover, :active, :focus-visible) {
+.cm-table-extend:is(:hover, :active, :focus-visible, [data-near]) {
   opacity: 1;
 }
 .cm-table-extend:hover,
@@ -323,18 +323,58 @@ body:has(.cm-block-drag-ghost:not([hidden])) .cm-selection-toolbar,
 }
 .cm-visual-fields:not([hidden]) {
   display: grid;
-  gap: 8px;
-  padding: 10px 12px;
-  margin-block-start: 4px;
+  gap: 12px;
+  padding: 14px;
+  margin-block-start: 6px;
   border: 1px solid var(--ui-border);
-  border-radius: 8px;
+  border-radius: var(--ui-radius);
   background: var(--ui-panel);
+  color: var(--ui-text);
+  font: var(--ui-text-sm)/1.5 var(--app-font);
+  min-inline-size: 0;
 }
-.cm-visual-fields :is(input, textarea) {
-  inline-size: min(100%, 30rem);
+.cm-visual-fields [hidden] {
+  display: none;
 }
-.cm-visual-fields button {
-  cursor: pointer;
+.cm-visual-fields .cm-visual-field {
+  display: grid;
+  gap: 5px;
+  min-inline-size: 0;
+}
+.cm-visual-field > span {
+  color: var(--ui-text-soft);
+  overflow-wrap: anywhere;
+}
+.cm-visual-fields :is(input, textarea):not([type="checkbox"]) {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-page);
+  color: var(--ui-text);
+  font: inherit;
+}
+.cm-visual-fields textarea {
+  min-block-size: 105px;
+  resize: vertical;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cm-visual-fields .cm-disclosure-source {
+  font-family: var(--app-mono);
+}
+.cm-visual-field-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  align-items: center;
+}
+.cm-visual-field-footer [role="alert"] {
+  margin-inline-end: auto;
+  color: var(--ui-danger);
 }
 .cm-md-frontmatter-block .cm-visual-fields {
   max-block-size: min(64vh, 36rem);
@@ -343,19 +383,34 @@ body:has(.cm-block-drag-ghost:not([hidden])) .cm-selection-toolbar,
 }
 .cm-visual-fields details {
   border: 1px solid var(--ui-border);
-  border-radius: 6px;
-  padding: 6px 8px;
+  border-radius: var(--ui-radius-sm);
+  padding: 8px;
 }
 .cm-visual-fields details > summary {
   color: var(--ui-text);
   cursor: pointer;
 }
 .cm-visual-fields details > label {
-  padding-block: 4px;
+  margin-block-start: 10px;
 }
 .cm-visual-fields input[type="checkbox"] {
   inline-size: 16px;
   block-size: 16px;
   margin: 3px 0;
   accent-color: var(--ui-accent);
+}
+.cm-editor-dialog.cm-metadata-yaml {
+  inline-size: min(760px, calc(100% - 32px));
+}
+
+.cm-yaml-source {
+  min-inline-size: 0;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-sm);
+  direction: ltr;
+}
+.cm-yaml-source .cm-scroller {
+  min-block-size: 15rem;
+  max-block-size: min(60vh, 35rem);
+  overflow: auto;
 }

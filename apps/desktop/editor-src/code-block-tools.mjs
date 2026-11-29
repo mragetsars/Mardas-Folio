@@ -1,11 +1,11 @@
 /** Fenced code stays in CodeMirror; only its Markdown scaffolding is a widget. */
 import { EditorSelection, MapMode, StateEffect, StateField, Transaction } from "@codemirror/state";
 import { isolateHistory } from "@codemirror/commands";
-import { WidgetType } from "@codemirror/view";
+import { Decoration, EditorView, WidgetType } from "@codemirror/view";
 import { createCopyButton } from "../frontend/js/ui/copy-button.mjs";
 import { createCodeWrapButton } from "../frontend/js/ui/code-wrap.mjs";
 import { spriteIcon } from "../frontend/js/ui/icons.mjs";
-import { editorDialog } from "./editor-dialog.mjs";
+import { positionHeaderPopup } from "../frontend/js/features/workspace/header-popup.mjs";
 
 export const setCodeWrap = StateEffect.define();
 export const codeWrapState = StateField.define({
@@ -26,6 +26,21 @@ export const codeWrapState = StateField.define({
   },
 });
 
+const setCodePick = StateEffect.define();
+const pickableCodeLine = Decoration.line({ attributes: { "data-code-pick": "" } });
+const pickedCodeLine = Decoration.line({
+  attributes: { "data-code-pick": "", "data-code-picked": "" },
+});
+
+export const codePickState = StateField.define({
+  create: () => Decoration.none,
+  update(value, transaction) {
+    if (transaction.docChanged) return Decoration.none;
+    return transaction.effects.find((effect) => effect.is(setCodePick))?.value ?? value;
+  },
+  provide: (field) => EditorView.decorations.from(field),
+});
+
 export function wrapsCode(state, position) {
   return !state.field(codeWrapState, false)?.has(position);
 }
@@ -43,7 +58,11 @@ const TEXT = {
     highlight: "Highlighted lines",
     added: "Added lines",
     removed: "Removed lines",
-    rangeHelp: "Enter line numbers or ranges, for example 2, 5–7.",
+    numbers: "Show line numbers",
+    pick: "Click or drag across lines. Apply to save, or Esc to cancel.",
+    input: "Line numbers or ranges",
+    apply: "Apply",
+    cancel: "Cancel",
   },
   fa: {
     block: "بلوک کد",
@@ -57,7 +76,11 @@ const TEXT = {
     highlight: "خط‌های برجسته",
     added: "خط‌های افزوده‌شده",
     removed: "خط‌های حذف‌شده",
-    rangeHelp: "شماره یا بازهٔ خط‌ها را وارد کن، مثلاً 2, 5–7.",
+    numbers: "نمایش شمارهٔ خط‌ها",
+    pick: "خط‌ها را با کلیک یا کشیدن انتخاب کنید. اعمال برای ثبت و Esc برای لغو.",
+    input: "شماره یا بازهٔ خط‌ها",
+    apply: "اعمال",
+    cancel: "لغو",
   },
 };
 const LANGUAGES = [
@@ -306,7 +329,10 @@ export function codeLineOptionsChange(state, spec, values) {
   // is preserved. Numeric braces are an alternate spelling of highlights.
   const tokens = new RegExp(fenceOption.source + "|\\{[0-9,;\\s-]+\\}", "gi");
   const remaining = info.replace(tokens, (text, key) =>
-    !key || Object.keys(values).some((kind) => rangeKeys[kind].test(key.toLowerCase())) ? "" : text,
+    (!key && "ranges" in values) ||
+    (key && Object.keys(values).some((kind) => rangeKeys[kind].test(key.toLowerCase())))
+      ? ""
+      : text,
   );
   const clean = remaining.trimEnd();
   const attributes = [
@@ -314,7 +340,7 @@ export function codeLineOptionsChange(state, spec, values) {
     ["added", values.added],
     ["removed", values.removed],
   ]
-    .filter(([, ranges]) => ranges.length)
+    .filter(([, ranges]) => ranges?.length)
     .map(([key, ranges]) => key + '="' + formatRanges(ranges) + '"');
   const insert = attributes.length
     ? (clean.trim() ? clean : "text") + " " + attributes.join(" ")
@@ -322,57 +348,258 @@ export function codeLineOptionsChange(state, spec, values) {
   return insert === info ? null : { from: spec.infoFrom, to: spec.openerTo, insert };
 }
 
-function openLineOptions(view, spec, labels) {
-  const panel = editorDialog(view, labels.settings);
-  panel.dialog.classList.add("cm-code-settings-dialog");
-  const help = document.createElement("p");
-  help.textContent = labels.rangeHelp;
-  panel.body.append(help);
-  const inputs = Object.fromEntries(
-    [
-      ["ranges", labels.highlight],
-      ["added", labels.added],
-      ["removed", labels.removed],
-    ].map(([kind, label]) => {
-      const field = document.createElement("label");
-      field.textContent = label;
-      const input = document.createElement("input");
-      input.dir = "ltr";
-      input.value = formatRanges(spec.presentation[kind]);
-      input.pattern = "[0-9,;\\s\\-–۰-۹٠-٩]*";
-      field.append(input);
-      panel.body.append(field);
-      return [kind, input];
-    }),
+function codeNumberingChange(state, spec) {
+  const info = state.sliceDoc(spec.infoFrom, spec.openerTo);
+  const tokens = new RegExp(
+    fenceOption.source +
+      "|(^|[\\s{])\\.?(?:linenos|line-?numbers|numberlines|numbered)(?=$|[\\s}])",
+    "gi",
   );
-  panel.open(() => {
-    if (view.state.readOnly || !currentSpec(view, spec)) return false;
-    const values = {};
-    for (const [kind, input] of Object.entries(inputs)) {
-      const value = input.value
-        .replace(/[۰-۹٠-٩]/g, (digit) => digit.charCodeAt(0) % 16)
-        .replaceAll("–", "-");
-      if (value.split(/[,;\s]+/).some((part) => part && !lineRanges(part).length)) {
-        input.focus();
-        panel.message.textContent = labels.rangeHelp;
-        return false;
-      }
-      values[kind] = lineRanges(value);
-    }
-    if (
-      Object.keys(values).every(
-        (kind) => formatRanges(values[kind]) === formatRanges(spec.presentation[kind]),
-      )
+  const clean = info
+    .replace(tokens, (token, key, _double, _single, _plain, prefix) =>
+      key ? (lineNumber.test(key) ? "" : token) : prefix,
     )
-      return true;
-    const change = codeLineOptionsChange(view.state, spec, values);
-    if (change)
-      view.dispatch({
-        changes: change,
-        annotations: [isolateHistory.of("full"), Transaction.userEvent.of("input.code-settings")],
-      });
-    return true;
+    .trimEnd();
+  const insert = spec.presentation.numbered ? clean : (clean.trim() ? clean : "text") + " linenos";
+  return insert === info ? null : { from: spec.infoFrom, to: spec.openerTo, insert };
+}
+
+function applyLineChange(view, change) {
+  if (!change) return;
+  view.dispatch({
+    changes: change,
+    annotations: [isolateHistory.of("full"), Transaction.userEvent.of("input.code-settings")],
   });
+}
+
+function groupedRanges(numbers) {
+  const ranges = [];
+  for (const number of [...numbers].sort((a, b) => a - b)) {
+    const last = ranges.at(-1);
+    if (last && last[1] === number - 1) last[1] = number;
+    else ranges.push([number, number]);
+  }
+  return ranges;
+}
+
+const codeMenus = new WeakMap();
+const codeMenuCleanup = new WeakMap();
+
+function codeSettings(view, spec, labels, trigger, root) {
+  const popup = document.createElement("div");
+  popup.className = "cm-table-actions-menu cm-code-options";
+  popup.popover = "auto";
+  popup.setAttribute("role", "group");
+  popup.setAttribute("aria-label", labels.settings);
+  const bar = document.createElement("span");
+  bar.className = "cm-code-pick-bar";
+  bar.hidden = true;
+  const status = document.createElement("span");
+  status.className = "cm-code-pick-status";
+  status.setAttribute("role", "status");
+  function action(text, run) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = text;
+    button.addEventListener("click", run);
+    return button;
+  }
+  let stop = () => {};
+  const cancel = action(labels.cancel, () => stop(true));
+  let commit = () => {};
+  const apply = action(labels.apply, () => commit());
+  const input = document.createElement("input");
+  input.dir = "ltr";
+  input.ariaLabel = input.placeholder = labels.input;
+  bar.append(status, input, cancel, apply);
+  root.append(popup, bar);
+
+  const numbering = action(labels.numbers, () => {
+    popup.hidePopover();
+    if (!view.state.readOnly && currentSpec(view, spec)) {
+      applyLineChange(view, codeNumberingChange(view.state, spec));
+      view.focus();
+    }
+  });
+  numbering.setAttribute("aria-pressed", String(spec.presentation.numbered));
+  popup.append(numbering);
+
+  function pick(kind) {
+    popup.hidePopover();
+    codeMenus.get(view)?.(false);
+    if (view.state.readOnly || !currentSpec(view, spec)) return;
+    const base = view.state.doc;
+    const controller = new AbortController();
+    const options = { capture: true, signal: controller.signal };
+    const opener = base.lineAt(spec.openerFrom).number;
+    const from = opener + 1;
+    const last = base.lineAt(Math.max(spec.bodyFrom, spec.bodyTo - 1)).number;
+    const start = spec.presentation.start;
+    const current = spec.presentation[kind];
+    const relative = start > 1 && current.some(([number]) => number < start);
+    const selected = new Set();
+    const numberFor = (line) => line - opener + (relative ? 0 : start - 1);
+    for (let line = from; line <= last && spec.bodyFrom < spec.bodyTo; line++) {
+      const number = numberFor(line);
+      if (current.some(([a, b]) => number >= a && number <= b)) selected.add(number);
+    }
+    const original = new Set(selected);
+    function lineFor(row) {
+      const position = view.posAtDOM(row);
+      return position >= spec.bodyFrom && position < spec.bodyTo
+        ? base.lineAt(position).number
+        : null;
+    }
+    function refresh() {
+      if (view.state.doc !== base) return stop(false);
+      const lines = [];
+      for (let line = from; line <= last && spec.bodyFrom < spec.bodyTo; line++) {
+        const decoration = selected.has(numberFor(line)) ? pickedCodeLine : pickableCodeLine;
+        lines.push(decoration.range(base.line(line).from));
+      }
+      view.dispatch({ effects: setCodePick.of(Decoration.set(lines)) });
+    }
+    let drag = null;
+    function pointer(event) {
+      const row = event.target.closest?.(".cm-code-line");
+      if (!row || event.button > 0 || view.state.doc !== base) return;
+      const line = lineFor(row);
+      if (line == null) return;
+      const number = numberFor(line);
+      if (event.type === "pointerdown")
+        drag = { from: line, adds: !selected.has(number), previous: new Set(selected) };
+      if (!drag || (event.type === "pointermove" && !(event.buttons & 1))) return;
+      event.stopImmediatePropagation();
+      event.preventDefault();
+      selected.clear();
+      for (const initial of drag.previous) selected.add(initial);
+      for (let row = Math.min(line, drag.from); row <= Math.max(line, drag.from); row++) {
+        if (drag.adds) selected.add(numberFor(row));
+        else selected.delete(numberFor(row));
+      }
+      input.value = formatRanges(groupedRanges(selected));
+      refresh();
+    }
+    input.value = formatRanges(groupedRanges(selected));
+    input.setCustomValidity("");
+    input.addEventListener(
+      "input",
+      () => {
+        const raw = input.value
+          .replace(/[۰-۹٠-٩]/g, (digit) => digit.charCodeAt(0) % 16)
+          .replaceAll("–", "-");
+        const ranges = lineRanges(raw);
+        input.setCustomValidity(
+          raw.split(/[,;\s]+/).some((part) => part && !lineRanges(part).length) ? labels.input : "",
+        );
+        selected.clear();
+        for (let line = from; line <= last && spec.bodyFrom < spec.bodyTo; line++) {
+          const number = numberFor(line);
+          if (ranges.some(([a, b]) => a <= number && number <= b)) selected.add(number);
+        }
+        refresh();
+      },
+      options,
+    );
+    input.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.key === "Enter" && !event.isComposing) {
+          event.preventDefault();
+          event.stopPropagation();
+          commit();
+        }
+      },
+      options,
+    );
+    stop = (restore) => {
+      if (controller.signal.aborted) return;
+      controller.abort();
+      if (codeMenus.get(view) === stop) codeMenus.delete(view);
+      bar.hidden = true;
+      const decorations = view.state.field(codePickState);
+      if (decorations !== Decoration.none) {
+        // Widget destruction can run during a CodeMirror update.
+        queueMicrotask(() => {
+          if (!codeMenus.has(view) && view.state.field(codePickState, false) === decorations)
+            view.dispatch({ effects: setCodePick.of(Decoration.none) });
+        });
+      }
+      if (restore) (trigger.isConnected ? trigger : view.contentDOM).focus({ preventScroll: true });
+      view.requestMeasure();
+    };
+    codeMenus.set(view, stop);
+    commit = () => {
+      if (!input.reportValidity()) return;
+      stop(false);
+      if (view.state.doc !== base || view.state.readOnly) return;
+      if (
+        original.size === selected.size &&
+        [...original].every((number) => selected.has(number))
+      ) {
+        view.focus();
+        return;
+      }
+      const numbers = relative ? [...selected].map((number) => number + start - 1) : selected;
+      applyLineChange(
+        view,
+        codeLineOptionsChange(view.state, spec, { [kind]: groupedRanges(numbers) }),
+      );
+      view.focus();
+    };
+    view.dom.addEventListener("pointerdown", pointer, options);
+    view.dom.addEventListener("pointermove", pointer, options);
+    view.dom.ownerDocument.addEventListener(
+      "pointerup",
+      () => {
+        drag = null;
+      },
+      options,
+    );
+    view.dom.ownerDocument.addEventListener(
+      "pointercancel",
+      () => {
+        drag = null;
+      },
+      options,
+    );
+    view.dom.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        stop(true);
+      },
+      options,
+    );
+    status.textContent = labels.pick;
+    bar.hidden = false;
+    cancel.focus({ preventScroll: true });
+    refresh();
+    view.requestMeasure();
+  }
+  for (const [kind, text] of [
+    ["ranges", labels.highlight],
+    ["added", labels.added],
+    ["removed", labels.removed],
+  ])
+    popup.append(action(text, () => pick(kind)));
+
+  trigger.setAttribute("aria-expanded", "false");
+  trigger.addEventListener("click", () => {
+    if (!currentSpec(view, spec)) return;
+    if (popup.matches(":popover-open")) popup.hidePopover();
+    else {
+      popup.showPopover();
+      positionHeaderPopup(popup, trigger);
+      numbering.focus({ preventScroll: true });
+    }
+  });
+  popup.addEventListener("toggle", () =>
+    trigger.setAttribute("aria-expanded", String(popup.matches(":popover-open"))),
+  );
+  return () => stop(false);
 }
 
 export class CodeBlockHeaderWidget extends WidgetType {
@@ -395,6 +622,9 @@ export class CodeBlockHeaderWidget extends WidgetType {
   }
   ignoreEvent() {
     return true;
+  }
+  destroy(dom) {
+    codeMenuCleanup.get(dom)?.();
   }
   toDOM(view) {
     const spec = this.spec;
@@ -484,11 +714,8 @@ export class CodeBlockHeaderWidget extends WidgetType {
       options.type = "button";
       options.className = "cm-code-settings";
       options.ariaLabel = options.title = labels.settings;
-      options.setAttribute("aria-haspopup", "dialog");
       options.append(spriteIcon("settings"));
-      options.addEventListener("click", () => {
-        if (currentSpec(view, spec)) openLineOptions(view, spec, labels);
-      });
+      codeMenuCleanup.set(root, codeSettings(view, spec, labels, options, root));
       actions.append(options);
     }
     actions.append(wrap, copy);
@@ -502,7 +729,7 @@ export class CodeBlockHeaderWidget extends WidgetType {
       identity.append(title);
     }
     identity.append(language);
-    root.append(identity, actions);
+    root.prepend(identity, actions);
     return root;
   }
 }

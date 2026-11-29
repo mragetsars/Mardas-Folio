@@ -662,7 +662,7 @@ def convert(markdown: str) -> bytes:
 
 ### Added and removed code lines
 
-In Document, open **Code block settings** and enter the lines to add, remove, or highlight. In Source, use `added` and `removed` on a fenced block. Each option accepts individual line numbers and ranges. In this example, the numbers match the displayed lines starting at 10. The Document editor, preview, and PDF all preserve Python syntax highlighting and mark the changes.
+In Document, open **Code block settings** to toggle **Show line numbers** or choose **Highlighted lines**, **Added lines**, or **Removed lines**. Click or drag across the code rows, or type line numbers in the selection bar. Choose **Apply** to save or press **Esc** to cancel. In Source, use `added` and `removed` on a fenced block. Each option accepts individual line numbers and ranges. In this example, the numbers match the displayed lines starting at 10. The Document editor, preview, and PDF all preserve Python syntax highlighting and mark the changes.
 
 ```python title="greeting.py" linenos linenostart=10 removed="11" added="12-13" hl_lines="14"
 def greet(name):

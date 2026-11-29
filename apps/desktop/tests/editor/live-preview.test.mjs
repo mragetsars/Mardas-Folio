@@ -178,7 +178,7 @@ test("front matter uses a visual summary and native field controls", () => {
   );
   assert.match(widgets, /class FrontMatterWidget/);
   assert.match(widgets, /node\.name === "Frontmatter"/);
-  assert.match(widgets, /editVisualFields\(view, this\.markup/);
+  assert.match(widgets, /editVisualFields\(\s*view,\s*this\.markup/);
   // The document is never rewritten to match what is drawn.
   assert.doesNotMatch(widgets, /FrontMatterWidget[\s\S]{0,600}dispatch\(/);
 });

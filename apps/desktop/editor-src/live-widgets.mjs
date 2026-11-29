@@ -28,12 +28,25 @@ import { visualMetadataFields, updateVisualMetadata } from "./markdown-frontmatt
  * Painting never rewrites the document. Explicit controls such as table-cell
  * editing and task checkboxes dispatch bounded source edits through CodeMirror.
  */
-import { RangeSetBuilder, StateField, Transaction } from "@codemirror/state";
-import { isolateHistory } from "@codemirror/commands";
-import { Decoration, EditorView, WidgetType } from "@codemirror/view";
+import { EditorState, Facet, RangeSetBuilder, StateField, Transaction } from "@codemirror/state";
+import { defaultKeymap, history, historyKeymap, isolateHistory } from "@codemirror/commands";
+import { Decoration, EditorView, keymap, lineNumbers, WidgetType } from "@codemirror/view";
 import { onlineImageControl } from "../frontend/js/preview/online-images.mjs";
 import { spriteIcon } from "../frontend/js/ui/icons.mjs";
-import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
+import {
+  bracketMatching,
+  ensureSyntaxTree,
+  foldGutter,
+  foldKeymap,
+  HighlightStyle,
+  indentOnInput,
+  syntaxHighlighting,
+  syntaxTree,
+} from "@codemirror/language";
+import { yaml, yamlLanguage } from "@codemirror/lang-yaml";
+import { tags } from "@lezer/highlight";
+import { editorDialog } from "./editor-dialog.mjs";
+import { mardasEditorAppearance } from "./editor-theme.mjs";
 import { markdownLanguage } from "@codemirror/lang-markdown";
 import { appendTableInline } from "./table-inline.mjs";
 import {
@@ -147,11 +160,13 @@ export class MathWidget extends WidgetType {
     if (!this.readOnly) {
       const edit = document.createElement("button");
       edit.type = "button";
-      edit.className = "cm-math-edit";
+      edit.className = "cm-math-edit cm-component-edit";
       edit.ariaLabel = edit.title = document.documentElement.lang.startsWith("fa")
         ? "ویرایش فرمول"
         : "Edit equation";
-      edit.append(spriteIcon("pencil"));
+      const caption = document.createElement("span");
+      caption.textContent = edit.ariaLabel;
+      edit.append(spriteIcon("pencil"), caption);
       wrapper.append(edit);
       const open = (event) => {
         event.preventDefault();
@@ -780,58 +795,208 @@ export class TaskWidget extends WidgetType {
  * title, language, whether a cover is on. The chip opens native fields for
  * common scalar metadata.
  */
-function editVisualFields(view, source, from, fields, onApply) {
-  const fa = document.documentElement.lang.startsWith("fa");
+function editVisualFields(view, source, from, fields, onApply, { fa, searchable = false }) {
   const form = document.createElement("form");
   form.className = "cm-visual-fields";
   const groups = new Map();
-  const values = fields.map(({ name, value, multiline, kind, group, key }) => {
+  const entries = fields.map(({ name, value, multiline, kind, group, key }) => {
     const label = document.createElement("label");
-    label.textContent = name;
+    label.className = "cm-visual-field";
+    const title = document.createElement("span");
+    title.textContent = name;
+    title.title = key || name;
     const input = document.createElement(multiline ? "textarea" : "input");
-    input.dir = "auto";
-    if (kind && kind !== "multiline") input.type = kind;
+    input.dir = kind === "yaml" ? "ltr" : "auto";
+    if (multiline) input.rows = 5;
+    if (kind === "markup") input.className = "cm-disclosure-source";
+    if (!multiline && kind) input.type = kind;
     if (kind === "number") input.step = "any";
     if (kind === "checkbox") input.checked = value;
     else input.value = value;
     if (key) input.dataset.metadataKey = key;
-    label.append(input);
+    label.append(title, input);
     if (!group) form.append(label);
     else {
       if (!groups.has(group)) {
         const section = document.createElement("details");
-        const title = document.createElement("summary");
-        title.textContent = group;
-        section.append(title);
+        const heading = document.createElement("summary");
+        heading.textContent = group;
+        section.append(heading);
         form.append(section);
         groups.set(group, section);
         section.addEventListener("toggle", () => view.requestMeasure());
       }
       groups.get(group).append(label);
     }
-    return input;
+    return {
+      label,
+      input,
+      searchable: [name, key, group].filter(Boolean).join(" ").toLocaleLowerCase(),
+    };
   });
+  if (searchable && entries.length > 5) {
+    const search = document.createElement("input");
+    search.type = "search";
+    search.className = "cm-visual-field-search";
+    search.placeholder = search.ariaLabel = fa ? "جست‌وجوی فیلدها" : "Find metadata fields";
+    let previous;
+    search.addEventListener("input", () => {
+      const value = search.value.trim().toLocaleLowerCase();
+      if (value && !previous)
+        previous = new Map([...groups.values()].map((group) => [group, group.open]));
+      for (const entry of entries) entry.label.hidden = !entry.searchable.includes(value);
+      for (const group of groups.values()) {
+        group.hidden = !group.querySelector(".cm-visual-field:not([hidden])");
+        if (value) group.open = !group.hidden;
+        else if (previous) group.open = previous.get(group);
+      }
+      if (!value) previous = undefined;
+      view.requestMeasure();
+    });
+    form.prepend(search);
+  }
+  const footer = document.createElement("div");
+  footer.className = "cm-visual-field-footer";
+  const message = document.createElement("span");
+  message.setAttribute("role", "alert");
+  const cancel = document.createElement("button");
+  cancel.type = "button";
+  cancel.className = "button secondary";
+  cancel.textContent = fa ? "لغو" : "Cancel";
   const button = document.createElement("button");
   button.type = "submit";
+  button.className = "button primary";
   button.textContent = fa ? "اعمال" : "Apply";
   button.disabled = view.state.readOnly || !fields.length;
-  form.append(button);
+  function close(reset = false) {
+    if (reset) {
+      entries.forEach(({ input }, i) => {
+        if (input.type === "checkbox") input.checked = fields[i].value;
+        else input.value = fields[i].value;
+      });
+    }
+    message.textContent = "";
+    form.hidden = true;
+    form.dispatchEvent(new Event("field-close"));
+    view.requestMeasure();
+  }
+  cancel.addEventListener("click", () => close(true));
+  form.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !event.isComposing) {
+      event.preventDefault();
+      event.stopPropagation();
+      close(true);
+    }
+  });
+  footer.append(message, cancel, button);
+  form.append(footer);
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    const to = from + source.length;
-    if (view.state.readOnly || view.state.doc.sliceString(from, to) !== source) return;
+    if (view.state.readOnly || view.state.doc.sliceString(from, from + source.length) !== source)
+      return;
     const insert = onApply(
-      values.map((input) => (input.type === "checkbox" ? input.checked : input.value)),
+      entries.map(({ input }) => (input.type === "checkbox" ? input.checked : input.value)),
     );
-    if (insert !== source)
-      view.dispatch({
-        changes: { from, to, insert },
-        annotations: [Transaction.userEvent.of("input.fields"), isolateHistory.of("full")],
-      });
-    else form.hidden = true;
-    view.requestMeasure();
+    if (insert == null) {
+      message.textContent = fa ? "ساختار بخش معتبر نیست." : "The disclosure markup is invalid.";
+      return;
+    }
+    if (insert === source) {
+      close();
+      return;
+    }
+    view.dispatch({
+      changes: { from, to: from + source.length, insert },
+      annotations: [Transaction.userEvent.of("input.fields"), isolateHistory.of("full")],
+    });
+    view.focus();
   });
   return form;
+}
+
+const yamlHighlights = syntaxHighlighting(
+  HighlightStyle.define(
+    [
+      { tag: tags.definition(tags.propertyName), color: "var(--cm-function)" },
+      { tag: tags.labelName, color: "var(--cm-type)" },
+      { tag: tags.special(tags.string), color: "var(--cm-string)" },
+    ],
+    { scope: yamlLanguage },
+  ),
+);
+
+function openMetadataYaml(view, markup, from, trigger, fa) {
+  const head = /^---[ \t]*\n/.exec(markup);
+  const foot = /\n---[ \t]*$/.exec(markup);
+  if (!head || !foot || view.state.readOnly) return;
+  const source = markup.slice(head[0].length, foot.index);
+  let editor;
+  const panel = editorDialog(view, fa ? "ویرایش YAML سند" : "Edit document YAML", {
+    returnFocus: trigger,
+    hasDraft: () => editor.state.doc.toString() !== source,
+  });
+  panel.dialog.classList.add("cm-metadata-yaml");
+  const host = document.createElement("div");
+  host.className = "cm-yaml-source";
+  panel.body.append(host);
+  editor = new EditorView({
+    parent: host,
+    state: EditorState.create({
+      doc: source,
+      extensions: [
+        yaml(),
+        yamlHighlights,
+        history(),
+        bracketMatching(),
+        indentOnInput(),
+        foldGutter(),
+        lineNumbers(),
+        keymap.of([...historyKeymap, ...foldKeymap, ...defaultKeymap]),
+        EditorView.updateListener.of((update) => {
+          if (update.docChanged) {
+            panel.dirty.hidden = update.state.doc.toString() === source;
+            panel.message.textContent = "";
+          }
+        }),
+        EditorView.lineWrapping,
+        EditorView.contentAttributes.of({ "aria-label": fa ? "متن YAML" : "YAML source" }),
+        mardasEditorAppearance(document.documentElement.dataset.theme === "dark"),
+      ],
+    }),
+  });
+  panel.dialog.addEventListener("close", () => editor.destroy());
+  panel.open(() => {
+    if (view.state.readOnly || view.state.doc.sliceString(from, from + markup.length) !== markup)
+      return false;
+    const value = editor.state.doc.toString();
+    if (value === source) return true;
+    let error;
+    yamlLanguage.parser.parse(value).iterate({
+      enter(node) {
+        if (node.type.isError && error === undefined) error = node.from;
+      },
+    });
+    if (error !== undefined || /^---[ \t]*$/m.test(value)) {
+      panel.message.textContent =
+        error !== undefined
+          ? fa
+            ? "ساختار YAML را بررسی کنید."
+            : "Check the YAML syntax."
+          : fa
+            ? "YAML سند باید یک بخش باشد."
+            : "Front matter must contain one YAML document.";
+      if (error !== undefined)
+        editor.dispatch({ selection: { anchor: error }, scrollIntoView: true });
+      editor.focus();
+      return false;
+    }
+    view.dispatch({
+      changes: { from: from + head[0].length, to: from + foot.index, insert: value },
+      annotations: [Transaction.userEvent.of("input.fields"), isolateHistory.of("full")],
+    });
+    return true;
+  });
+  editor.focus();
 }
 
 const simpleMetadataFields = {
@@ -844,16 +1009,20 @@ const simpleMetadataFields = {
 };
 
 class FrontMatterWidget extends WidgetType {
-  constructor(markup, from, readOnly) {
+  constructor(markup, from, readOnly, fa) {
     super();
     this.markup = markup;
     this.from = from;
     this.readOnly = readOnly;
+    this.fa = fa;
   }
 
   eq(other) {
     return (
-      other.markup === this.markup && other.from === this.from && other.readOnly === this.readOnly
+      other.markup === this.markup &&
+      other.from === this.from &&
+      other.readOnly === this.readOnly &&
+      other.fa === this.fa
     );
   }
 
@@ -884,7 +1053,7 @@ class FrontMatterWidget extends WidgetType {
     block.className = "cm-md-frontmatter-block";
     const wrapper = document.createElement("button");
     wrapper.type = "button";
-    const fa = document.documentElement.lang.startsWith("fa");
+    const fa = this.fa;
     const metadata = visualMetadataFields(this.markup);
     const labels = {
       ...simpleMetadataFields,
@@ -914,8 +1083,13 @@ class FrontMatterWidget extends WidgetType {
       group: field.path.length > 1 ? labelFor(field.path[0]) : null,
       multiline: field.kind === "multiline",
     }));
-    const form = editVisualFields(view, this.markup, this.from, fields, (values) =>
-      updateVisualMetadata(this.markup, metadata, values),
+    const form = editVisualFields(
+      view,
+      this.markup,
+      this.from,
+      fields,
+      (values) => updateVisualMetadata(this.markup, metadata, values),
+      { fa, searchable: true },
     );
     form.hidden = true;
     wrapper.disabled = this.readOnly || !fields.length;
@@ -927,10 +1101,27 @@ class FrontMatterWidget extends WidgetType {
       view.requestMeasure();
     });
     wrapper.className = "cm-md-frontmatter";
-    block.append(wrapper, form);
+    const header = document.createElement("div");
+    header.className = "cm-metadata-header";
+    header.append(wrapper);
+    if (!this.readOnly) {
+      const yamlButton = document.createElement("button");
+      yamlButton.type = "button";
+      yamlButton.className = "button secondary cm-edit-yaml";
+      yamlButton.textContent = fa ? "ویرایش YAML" : "Edit YAML";
+      yamlButton.addEventListener("click", () =>
+        openMetadataYaml(view, this.markup, this.from, yamlButton, fa),
+      );
+      header.append(yamlButton);
+    }
+    form.addEventListener("field-close", () => {
+      wrapper.setAttribute("aria-expanded", "false");
+      wrapper.focus({ preventScroll: true });
+    });
+    block.append(header, form);
     const label = document.createElement("span");
     label.className = "cm-md-frontmatter-label";
-    label.textContent = document.documentElement.lang.startsWith("fa") ? "مشخصات سند" : "Metadata";
+    label.textContent = fa ? "مشخصات سند" : "Metadata";
     wrapper.append(label);
     for (const entry of this.summary()) {
       const chip = document.createElement("span");
@@ -1005,16 +1196,20 @@ function disclosureContent(markup) {
 }
 
 class DisclosureWidget extends WidgetType {
-  constructor(markup, details, from, readOnly) {
+  constructor(markup, details, from, readOnly, fa) {
     super();
     this.markup = markup;
     this.details = details;
     this.from = from;
     this.readOnly = readOnly;
+    this.fa = fa;
   }
   eq(other) {
     return (
-      other.markup === this.markup && other.from === this.from && other.readOnly === this.readOnly
+      other.markup === this.markup &&
+      other.from === this.from &&
+      other.readOnly === this.readOnly &&
+      other.fa === this.fa
     );
   }
   toDOM(view) {
@@ -1027,8 +1222,8 @@ class DisclosureWidget extends WidgetType {
       /^(<details(?:\s[^>]*)?>\s*<summary>)([^<]*)(<\/summary>\s*<p>)([^<]*)(<\/p>\s*<\/details>\s*)$/i.exec(
         this.markup,
       );
-    if (!this.readOnly && editable) {
-      const fa = document.documentElement.lang.startsWith("fa");
+    if (!this.readOnly) {
+      const fa = this.fa;
       const escape = (text) =>
         text.replace(
           /[&<>]/g,
@@ -1039,29 +1234,50 @@ class DisclosureWidget extends WidgetType {
         view,
         this.markup,
         this.from,
-        [
-          {
-            name: fa ? "عنوان بخش" : "Section title",
-            value: details.querySelector("summary").textContent,
-          },
-          { name: fa ? "متن بخش" : "Section text", value: paragraph.textContent, multiline: true },
-        ],
-        ([title, body]) => editable[1] + escape(title) + editable[3] + escape(body) + editable[5],
+        editable
+          ? [
+              {
+                name: fa ? "عنوان بخش" : "Section title",
+                value: details.querySelector("summary").textContent,
+              },
+              {
+                name: fa ? "متن بخش" : "Section text",
+                value: paragraph.textContent,
+                multiline: true,
+              },
+            ]
+          : [
+              {
+                name: fa ? "کد HTML بخش" : "Disclosure HTML",
+                value: this.markup,
+                multiline: true,
+                kind: "markup",
+              },
+            ],
+        ([title, body]) =>
+          editable
+            ? editable[1] + escape(title) + editable[3] + escape(body) + editable[5]
+            : disclosureContent(title)
+              ? title
+              : null,
+        { fa },
       );
       form.hidden = true;
       const edit = document.createElement("button");
       edit.type = "button";
       edit.className = "icon-button cm-disclosure-edit";
-      edit.title = document.documentElement.lang.startsWith("fa")
-        ? "ویرایش متن بخش"
-        : "Edit disclosure";
+      edit.title = fa ? "ویرایش متن بخش" : "Edit disclosure";
       edit.setAttribute("aria-label", edit.title);
       edit.append(spriteIcon("pencil"));
       edit.addEventListener("click", () => {
         form.hidden = !form.hidden;
         edit.setAttribute("aria-expanded", String(!form.hidden));
-        if (!form.hidden) form.querySelector("input")?.focus();
+        if (!form.hidden) form.querySelector("input, textarea")?.focus();
         view.requestMeasure();
+      });
+      form.addEventListener("field-close", () => {
+        edit.setAttribute("aria-expanded", "false");
+        edit.focus({ preventScroll: true });
       });
       edit.setAttribute("aria-expanded", "false");
       group.append(edit, form);
@@ -1107,7 +1323,10 @@ const SETEXT_HEADINGS = new Set(["SetextHeading1", "SetextHeading2"]);
 const PARSE_BUDGET_MS = 100;
 const proseSpacerLine = Decoration.line({ class: "cm-md-prose-spacer" });
 
+export const visualFieldsLocale = Facet.define({ combine: (values) => values[0] === "fa" });
+
 function buildBlockDecorations(state) {
+  const fa = state.facet(visualFieldsLocale);
   const active = activeLines(state);
   const items = [];
   const layout = new Map();
@@ -1143,6 +1362,7 @@ function buildBlockDecorations(state) {
               state.doc.sliceString(node.from, node.to),
               node.from,
               state.readOnly,
+              fa,
             ),
             block: true,
           }),
@@ -1157,7 +1377,7 @@ function buildBlockDecorations(state) {
             node.from,
             node.to,
             Decoration.replace({
-              widget: new DisclosureWidget(markup, details, node.from, state.readOnly),
+              widget: new DisclosureWidget(markup, details, node.from, state.readOnly, fa),
               block: true,
             }),
           ]);
@@ -1294,6 +1514,7 @@ const blockWidgetField = StateField.define({
       syntaxTree(before) === syntaxTree(after) &&
       activeLineKey(before) === activeLineKey(after) &&
       before.readOnly === after.readOnly &&
+      before.facet(visualFieldsLocale) === after.facet(visualFieldsLocale) &&
       before.field(codeWrapState, false) === after.field(codeWrapState, false) &&
       before.facet(mathRenderer) === after.facet(mathRenderer) &&
       before.facet(diagramRenderer) === after.facet(diagramRenderer)

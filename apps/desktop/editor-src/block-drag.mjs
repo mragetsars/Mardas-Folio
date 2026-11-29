@@ -4,7 +4,6 @@ import { ViewPlugin } from "@codemirror/view";
 import { isolateHistory } from "@codemirror/commands";
 import { spriteIcon } from "../frontend/js/ui/icons.mjs";
 
-const gripGrace = 36;
 const gripLeaveDelay = 140;
 const blockWidgets =
   "[data-table-from], [data-diagram-from], .cm-md-rule, .cm-md-math-block-preview, .cm-document-disclosure";
@@ -141,13 +140,30 @@ export const blockDragExtension = ViewPlugin.fromClass(
         clearTimeout(this.hoverTimer);
         this.hoverTimer = undefined;
       };
+      const updateTableEdges = (table, x, y) => {
+        const near = [...(table?.querySelectorAll(".cm-table-extend") || [])].filter((control) => {
+          const area = control.getBoundingClientRect();
+          return (
+            x >= area.left - 18 &&
+            x <= area.right + 18 &&
+            y >= area.top - 18 &&
+            y <= area.bottom + 18
+          );
+        });
+        for (const control of this.nearControls || [])
+          if (!near.includes(control)) control.removeAttribute("data-near");
+        for (const control of near) control.dataset.near = "";
+        this.nearControls = near;
+        return Boolean(near.length);
+      };
       const hide = () => {
         cancelHide();
         this.grip.hidden = true;
         this.band = null;
         this.source = null;
-        this.targetTable?.classList.remove("cm-block-hover");
-        this.targetTable = null;
+        this.hoverBlock?.classList.remove("cm-block-hover");
+        this.hoverBlock = null;
+        updateTableEdges(null);
       };
       const hideAfterGrace = (y) => {
         if (this.grip.hidden || document.activeElement === this.grip) return;
@@ -173,12 +189,7 @@ export const blockDragExtension = ViewPlugin.fromClass(
         const right = column.right - parseFloat(padding.paddingRight);
         if (!this.grab) {
           const viewport = view.scrollDOM.getBoundingClientRect();
-          if (
-            y < viewport.top ||
-            y >= viewport.bottom ||
-            x < left - gripGrace ||
-            x > right + gripGrace
-          ) {
+          if (y < viewport.top || y >= viewport.bottom || x < viewport.left || x > viewport.right) {
             hideAfterGrace(y);
             return;
           }
@@ -194,6 +205,13 @@ export const blockDragExtension = ViewPlugin.fromClass(
         const widget = target?.closest?.(blockWidgets);
         const targetLine = target?.closest?.(".cm-line");
         if (!this.grab && !widget && !targetLine?.textContent.trim()) {
+          if (
+            this.hoverBlock?.matches("[data-table-from]") &&
+            updateTableEdges(this.hoverBlock, x, y)
+          ) {
+            cancelHide();
+            return;
+          }
           hideAfterGrace(y);
           return;
         }
@@ -243,7 +261,7 @@ export const blockDragExtension = ViewPlugin.fromClass(
                 };
           const at = view.domAtPos(Math.min(view.state.doc.length, block.from + 1)).node;
           const firstLine = (at.nodeType === 1 ? at : at.parentElement)?.closest(".cm-line");
-          const fold = firstLine?.querySelector(".cm-section-toggle");
+          const fold = targetLine?.querySelector(".cm-section-toggle");
           const table = widget?.matches("[data-table-from]") ? widget : null;
           const actualBlock =
             table?.querySelector("table") || widget?.querySelector("header") || widget || firstLine;
@@ -257,11 +275,13 @@ export const blockDragExtension = ViewPlugin.fromClass(
             hide();
             return;
           }
-          if (this.targetTable !== table) {
-            this.targetTable?.classList.remove("cm-block-hover");
-            this.targetTable = table;
-            table?.classList.add("cm-block-hover");
+          const hoverBlock = widget || fold;
+          if (this.hoverBlock !== hoverBlock) {
+            this.hoverBlock?.classList.remove("cm-block-hover");
+            this.hoverBlock = hoverBlock;
+            hoverBlock?.classList.add("cm-block-hover");
           }
+          updateTableEdges(table, x, y);
           this.grip.style.top = anchorY - bounds.top + "px";
           const directionAnchor = table || firstLine || widget;
           const rtl = directionAnchor && getComputedStyle(directionAnchor).direction === "rtl";
@@ -305,6 +325,7 @@ export const blockDragExtension = ViewPlugin.fromClass(
       this.grip.addEventListener("pointerdown", (event) => {
         if (event.button !== 0 || !this.source || view.state.readOnly) return;
         event.preventDefault();
+        cancelHide();
         this.grab = this.source;
         this.start = { x: event.clientX, y: event.clientY };
         this.pointer = event.pointerId;
@@ -346,7 +367,8 @@ export const blockDragExtension = ViewPlugin.fromClass(
           const left = this.grip.dir === "rtl" ? event.clientX - width - 14 : event.clientX + 14;
           this.ghost.style.left = Math.max(8, Math.min(left, innerWidth - width - 8)) + "px";
           this.ghost.style.top =
-            Math.max(8, Math.min(event.clientY + 12, innerHeight - height - 8)) + "px";
+            Math.max(8, Math.min(event.clientY - this.dragOffsetY, innerHeight - height - 8)) +
+            "px";
           this.point = event;
           find({
             clientX: event.clientX,
@@ -465,11 +487,14 @@ export const blockDragExtension = ViewPlugin.fromClass(
       this.ghost.replaceChildren(material);
       this.ghost.hidden = false;
       const height = material.offsetHeight;
-      material.style.zoom = Math.min(
+      const scale = Math.min(
         1,
         (innerWidth - 36) / Math.max(1, width),
         (innerHeight * 0.62) / Math.max(1, height),
       );
+      material.style.zoom = scale;
+      const originTop = [...this.origin][0]?.getBoundingClientRect().top ?? this.start.y;
+      this.dragOffsetY = Math.max(0, (this.start.y - originTop) * scale);
       const scrollable = ".cm-table-scroll, .cm-code-nowrap";
       const scrolls = [...this.origin].flatMap((element) => [
         ...(element.matches(scrollable) ? [element] : []),

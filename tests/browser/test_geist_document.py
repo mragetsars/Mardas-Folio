@@ -7,6 +7,7 @@ import pytest
 from playwright.sync_api import expect
 
 from mardas_folio.application import EngineService
+from mardas_folio.mermaid import render_mermaid_to_svg
 from tests._paths import ROOT
 
 GUIDE = (ROOT / "docs" / "guides" / "GUIDE.en.md").read_text(encoding="utf-8")
@@ -31,6 +32,32 @@ SOURCE = (
         "### Nested topic\n\nNested content.\n"
     )
 )
+
+
+def test_editor_diagram_separates_repeated_connections(component_browser, frontend_url):
+    for direction, axis in [("TD", 0), ("LR", 1)]:
+        svg = render_mermaid_to_svg(f"flowchart {direction}\nA -->|validate| B\nB -->|retry| A")
+        assert svg
+        with component_browser.new_page() as page:
+            page.goto(f"{frontend_url}/styles/authoring.css")
+            groups = page.evaluate(
+                """async (markup) => {
+                  const { prepareEditorDiagram } =
+                    await import('/js/features/workspace/editor-diagram.mjs');
+                  const doc = new DOMParser().parseFromString(markup, 'image/svg+xml');
+                  const svg = prepareEditorDiagram(doc.documentElement);
+                  return [...svg.querySelectorAll('.md2pdf-mermaid-edge')].map(edge => ({
+                    path: edge.querySelector('path').getAttribute('d'),
+                    shift: edge.querySelector('g').getAttribute('transform').match(/-?[0-9.]+/g)
+                      .map(Number)
+                  }));
+                }""",
+                svg,
+            )
+        first, second = groups
+        assert first["path"] != second["path"]
+        assert first["shift"][axis] < 0 < second["shift"][axis]
+        assert first["shift"][1 - axis] == second["shift"][1 - axis] == 0
 
 
 @pytest.mark.parametrize("locale", ["en", "fa"])
@@ -298,6 +325,11 @@ def test_geist_document_controls(
         table.locator("th").first.hover()
         grip = editor.locator(".cm-block-grip")
         table_actions = table.locator(".cm-table-actions-trigger")
+        viewport = editor.locator(".cm-scroller").bounding_box()
+        cell = table.locator("th").first.bounding_box()
+        assert viewport and cell
+        page.mouse.move(viewport["x"] + 6, cell["y"] + cell["height"] / 2)
+        expect(table_actions).to_have_css("opacity", "1")
         expect(grip).to_be_visible()
         a, b = grip.bounding_box(), table_actions.bounding_box()
         assert a and b and abs(a["x"] - b["x"]) <= 2 and b["y"] > a["y"]
@@ -315,24 +347,38 @@ def test_geist_document_controls(
         filename = editor.locator(".cm-code-filename")
         expect(filename).to_have_text("main.py")
         assert filename.evaluate("element => element.scrollWidth <= element.clientWidth")
-        expect(code_line.locator("span", has_text='"test"')).to_have_css(
-            "color", "rgb(21, 128, 61)"
-        )
+        expect(code_line.get_by_text('"test"', exact=True)).to_have_css("color", "rgb(21, 128, 61)")
         expect(editor.locator(".cm-code-highlighted")).to_have_attribute("data-code-line", "11")
         expect(editor.locator(".cm-code-removed")).to_have_text("-old")
         expect(editor.locator(".cm-code-added")).to_have_text("+new")
         # Keep this brief, styled row out of CodeMirror's default font sample.
         expect(editor.locator(".cm-code-added .cm-document-text-run")).to_have_text("+new")
-        editor.locator(".cm-code-settings").first.click()
-        code_settings = page.locator(".cm-code-settings-dialog")
-        fields = code_settings.locator("input")
-        fields.nth(1).fill("12")
-        fields.nth(2).fill("10")
-        code_settings.locator('button[type="submit"]').click()
-        expect(code_settings).to_have_count(0)
-        expect(editor.locator('[data-code-line="10"]')).to_have_class(re.compile("cm-code-removed"))
+        settings_trigger = editor.locator(".cm-code-settings").first
+        code_settings = page.locator(".cm-code-options:popover-open")
+        settings_trigger.click()
+        expect(code_settings).to_be_visible()
+        code_settings.locator("button").first.click()
+        expect(editor.locator(".cm-code-added")).not_to_have_class(re.compile("cm-code-numbered"))
+        page.keyboard.press("Control+z")
+        expect(source_text).to_have_value(SOURCE)
+        settings_trigger.click()
+        code_settings.locator("button").nth(2).click()
+        line_picker = editor.locator(".cm-code-pick-bar:visible")
+        expect(line_picker).to_be_visible()
+        expect(editor.locator('[data-code-line="12"]')).to_have_css("cursor", "cell")
+        # Clear the previous number before picking a different row directly.
+        line_picker.locator("input").fill("")
+        editor.locator('[data-code-line="12"]').click()
+        expect(editor.locator('[data-code-line="12"]')).to_have_attribute("data-code-picked", "")
+        line_picker.locator("button").last.click()
         expect(editor.locator('[data-code-line="12"]')).to_have_class(re.compile("cm-code-added"))
+        settings_trigger.click()
+        code_settings.locator("button").last.click()
+        line_picker.locator("input").fill("10")
+        line_picker.locator("button").last.click()
+        expect(editor.locator('[data-code-line="10"]')).to_have_class(re.compile("cm-code-removed"))
         expect(source_text).to_have_value(re.compile('added="12" removed="10"'))
+        page.keyboard.press("Control+z")
         page.keyboard.press("Control+z")
         expect(source_text).to_have_value(SOURCE)
         task = editor.locator(".cm-md-task")
@@ -369,7 +415,14 @@ def test_geist_document_controls(
         live_disclosure.locator("summary").click()
         expect(live_disclosure.locator("p")).to_be_hidden()
         editor.locator(".cm-disclosure-edit").click()
-        expect(editor.locator(".cm-document-disclosure .cm-visual-fields")).to_be_visible()
+        disclosure_form = editor.locator(".cm-document-disclosure .cm-visual-fields")
+        expect(disclosure_form).to_be_visible()
+        expect(mirror).to_have_value(SOURCE)
+        disclosure_form.locator("textarea").fill("Updated disclosure")
+        disclosure_form.locator('button[type="submit"]').click()
+        expect(mirror).to_have_value(SOURCE.replace("Additional text", "Updated disclosure", 1))
+        expect(editor.locator(".cm-content")).to_be_focused()
+        page.keyboard.press("Control+z")
         expect(mirror).to_have_value(SOURCE)
         metadata = editor.locator("button.cm-md-frontmatter")
         metadata.press("Enter")
@@ -394,6 +447,33 @@ def test_geist_document_controls(
         editor.locator(".cm-content").focus()
         page.keyboard.press("Control+z")
         expect(mirror).to_have_value(SOURCE)
+        editor.locator(".cm-edit-yaml").click()
+        yaml_dialog = page.locator(".cm-metadata-yaml")
+        expect(yaml_dialog).to_be_visible()
+        yaml_editor = yaml_dialog.locator(".cm-content")
+        expect(yaml_editor).to_be_focused()
+        expect(yaml_dialog.locator(".cm-editor-confirmation")).to_be_hidden()
+        yaml_editor.press("Tab")
+        expect(yaml_dialog.locator("button:focus")).to_be_visible()
+        yaml_editor.press("Control+End")
+        page.keyboard.insert_text("\ncustom: {alias: value, enabled: true}")
+        yaml_dialog.locator('button[type="submit"]').click()
+        expect(yaml_dialog).to_be_hidden()
+        expect(mirror).to_have_value(re.compile(r"custom: \{alias: value, enabled: true\}"))
+        editor.locator(".cm-content").focus()
+        page.keyboard.press("Control+z")
+        expect(mirror).to_have_value(SOURCE)
+        yaml_button = editor.locator(".cm-edit-yaml")
+        expect(yaml_button).to_have_text("ویرایش YAML" if locale == "fa" else "Edit YAML")
+        other_locale = "en" if locale == "fa" else "fa"
+        for target in (other_locale, locale):
+            page.locator("#settings-button").click()
+            page.locator('button[aria-controls="settings-language"]').click()
+            page.locator("#setting-locale").select_option(target)
+            page.locator("#settings-form button[type='submit']").click()
+            expect(yaml_button).to_have_text("ویرایش YAML" if target == "fa" else "Edit YAML")
+            expect(mirror).to_have_value(SOURCE)
+
         editor.locator(".cm-line", has_text="Example document").click(button="right")
         context_menu = page.locator("#editor-context-menu")
         expect(context_menu).to_be_visible()
@@ -813,9 +893,17 @@ def test_geist_document_controls(
             page.mouse.move(x, y)
             expect(grip).to_be_visible()
             assert grip.bounding_box() == initial_grip
-        away = left - 48 if left > 48 else right + 48
-        page.mouse.move(away, y)
-        assert grip.is_visible()
+        surface = editor.bounding_box()
+        assert surface
+        gutter = surface["x"] + 3
+        page.mouse.move(gutter, y)
+        expect(grip).to_be_visible()
+        assert grip.bounding_box() == initial_grip
+        assert page.evaluate(
+            "([x, y]) => getComputedStyle(document.elementFromPoint(x, y)).cursor", [gutter, y]
+        ) in ("default", "auto")
+        expect(paragraph.locator(".cm-document-text-run").first).to_have_css("cursor", "text")
+        page.mouse.move(2, y)
         expect(grip).to_be_hidden()
         page.mouse.move(left - 10, y)
         expect(grip).to_be_visible()
@@ -823,6 +911,7 @@ def test_geist_document_controls(
         sibling = nested.bounding_box()
         assert sibling
         page.mouse.move(left - 10, sibling["y"] + sibling["height"] / 2)
+        expect(nested.locator(".cm-section-toggle")).to_have_css("opacity", "1")
         assert grip.bounding_box() != initial_grip
         page.mouse.move(left - 10, y)
         expect(grip).to_be_visible()

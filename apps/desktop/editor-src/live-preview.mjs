@@ -41,6 +41,7 @@ import {
   createBlockWidgetField,
   parseImage,
   tableContentDirection,
+  visualFieldsLocale,
 } from "./live-widgets.mjs";
 
 /**
@@ -696,13 +697,10 @@ function buildDecorations(view) {
         const end = Math.min(line.to, selection.to);
         if (start < end) marks.push([start, end, selectedDocumentText]);
       }
-      // CodeMirror uses short, plain ASCII lines as samples of the default
-      // font. Document has larger headings and smaller code rows, so sample
-      // the editor's default styling instead of resetting the height map
-      // whenever a differently sized line scrolls into view.
-      if (/^[ -~]{1,20}$/.test(line.text)) {
-        marks.push([line.from, line.to, documentTextRun]);
-      }
+      // Keep the text cursor on the glyphs, including wrapped and mixed-direction
+      // lines. The inline mark also keeps CodeMirror from sampling short lines
+      // with heading or code styling as the default line height.
+      if (line.from < line.to) marks.push([line.from, line.to, documentTextRun]);
       pos = line.to + 1;
     }
   }
@@ -914,12 +912,13 @@ export function normalizeEditorMode(value) {
  */
 export function editorModeExtension(
   mode,
-  { resolveAsset, requestOnlineImage, strings, renderMath, renderDiagram } = {},
+  { resolveAsset, requestOnlineImage, strings, renderMath, renderDiagram, locale } = {},
 ) {
   const perLineDirection = EditorView.perLineTextDirection.of(true);
   return normalizeEditorMode(mode) === "live"
     ? [
         createBlockWidgetField(),
+        visualFieldsLocale.of(locale),
         assetResolver.of(resolveAsset || (() => null)),
         onlineImageRequest.of(requestOnlineImage || null),
         editorStrings.of(strings || {}),

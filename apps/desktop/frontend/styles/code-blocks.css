@@ -74,13 +74,13 @@
 }
 .codemirror-mount .cm-editor[data-editor-mode="live"] .cm-code-line.cm-code-numbered {
   position: relative;
-  padding-left: calc(40px + 4ch);
+  padding-left: calc(22px + 4ch);
 }
 .cm-code-numbered::before {
   content: attr(data-code-line);
   position: absolute;
-  left: 12px;
-  width: calc(20px + 4ch);
+  left: 6px;
+  width: calc(8px + 4ch);
   text-align: right;
   color: var(--ui-muted);
   font-variant-numeric: tabular-nums;
@@ -198,4 +198,46 @@
   .cm-code-header button {
     padding-inline: 6px;
   }
+}
+
+.cm-code-options {
+  margin: 0;
+  inline-size: max-content;
+}
+.cm-code-options button[aria-pressed="true"]::after {
+  content: "✓";
+  margin-inline-start: 12px;
+}
+.cm-code-pick-bar:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.cm-code-header:has(.cm-code-pick-bar:not([hidden])) {
+  flex-wrap: wrap;
+}
+.cm-code-pick-status {
+  color: var(--ui-text-soft);
+}
+.codemirror-mount .cm-editor[data-editor-mode="live"] .cm-code-line[data-code-pick],
+.codemirror-mount .cm-editor[data-editor-mode="live"] .cm-code-line[data-code-pick] * {
+  cursor: cell;
+}
+.codemirror-mount .cm-editor[data-editor-mode="live"] .cm-code-line[data-code-picked] {
+  box-shadow: inset 0 0 0 1px var(--ui-accent);
+  background: var(--ui-selected-bg);
+}
+
+.cm-code-pick-bar input {
+  inline-size: min(100%, 13rem);
+  box-sizing: border-box;
+  height: 28px;
+  padding-inline: 6px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-page);
+  color: var(--ui-text);
+  font: var(--ui-text-xs)/1.4 var(--app-mono);
 }

@@ -103,7 +103,11 @@ export function documentLineLayout(state, node, add) {
         at,
         layout(lists, depth + ":" + kind + ":" + head, {
           class: "cm-md-list-line" + (head ? " cm-md-list-head cm-md-list-" + kind : ""),
-          attributes: { "data-list-depth": String(depth), style: "--list-depth:" + depth },
+          attributes: {
+            "data-list-depth": String(depth),
+            "data-list-kind": kind,
+            style: "--list-depth:" + depth,
+          },
         }),
       );
     });
