@@ -73,6 +73,9 @@
   <symbol id="icon-list-task" viewBox="0 0 24 24"><rect x="3.6" y="5.2" width="5.4" height="5.4" rx="1.3"/><path d="m5 7.9 1.2 1.3 2.3-2.6"/><rect x="3.6" y="13.4" width="5.4" height="5.4" rx="1.3"/><path d="M12.2 7.9h7.8M12.2 16.1h7.8"/></symbol>
   <symbol id="icon-table" viewBox="0 0 24 24"><rect x="3.6" y="5" width="16.8" height="14" rx="1.8"/><path d="M3.6 9.7h16.8M3.6 14.3h16.8M9.4 5v14M15 5v14"/></symbol>
   <symbol id="icon-code-block" viewBox="0 0 24 24"><rect x="3.4" y="4.8" width="17.2" height="14.4" rx="2"/><path d="m9.5 9.7-2.3 2.3 2.3 2.3M14.5 9.7l2.3 2.3-2.3 2.3"/></symbol>
+  <symbol id="icon-format-text" viewBox="0 0 24 24"><path d="m3.5 18 4.7-12 4.7 12M5.2 14h6M16 8h4.5M16 12h4.5M16 16h4.5"/></symbol>
+  <symbol id="icon-format-heading" viewBox="0 0 24 24"><path d="M6 5v14M18 5v14M6 12h12"/></symbol>
+  <symbol id="icon-format-strike" viewBox="0 0 24 24"><path d="M17.6 7.8C17 6 15.1 5 12.5 5 9.6 5 8 6.4 8 8.3c0 1.2.8 2 2.3 2.6m4.1 2.2c1.6.6 2.6 1.4 2.6 2.8 0 2-1.9 3.1-4.6 3.1-2.8 0-4.8-1.2-5.4-3M4 12h16"/></symbol>
   <symbol id="icon-format-bold" viewBox="0 0 24 24"><path d="M7 5h5.5a3.5 3.5 0 0 1 0 7H7m0 0h6.5a3.5 3.5 0 0 1 0 7H7V5"/></symbol>
   <symbol id="icon-format-italic" viewBox="0 0 24 24"><path d="M11 5h7M6 19h7m-3.5 0 5-14"/></symbol>
   <symbol id="icon-format-code" viewBox="0 0 24 24"><path d="m7.5 8-4 4 4 4m9-8 4 4-4 4m-3-11-3 14"/></symbol>
@@ -106,7 +109,7 @@
   <symbol id="icon-footnote" viewBox="0 0 24 24"><path d="M4.6 6.4h9.4M4.6 11h9.4M4.6 15.6h6"/><path d="M16.4 5.4h3.4l-3.4 4.2h3.4"/></symbol>
   <symbol id="icon-maths-block" viewBox="0 0 24 24"><rect x="3.6" y="4.8" width="16.8" height="14.4" rx="2"/><path d="M15.6 9H9.4l3.6 3-3.6 3h6.2"/></symbol>
   <symbol id="icon-diagram" viewBox="0 0 24 24"><rect x="8.6" y="3.4" width="6.8" height="4.4" rx="1"/><rect x="3.4" y="16.2" width="6.8" height="4.4" rx="1"/><rect x="13.8" y="16.2" width="6.8" height="4.4" rx="1"/><path d="M12 7.8v4.4M6.8 16.2v-4h10.4v4"/></symbol>
-  <symbol id="icon-highlight" viewBox="0 0 24 24"><path d="M4.6 19.4h14.8"/><path d="m7.4 15.8 8-8a1.9 1.9 0 0 1 2.7 0l.7.7a1.9 1.9 0 0 1 0 2.7l-8 8H7.4z"/></symbol>
+  <symbol id="icon-highlight" viewBox="0 0 24 24"><path d="M4 20h16M6 16v-3l8.8-8.8a1.5 1.5 0 0 1 2.1 0l2.9 2.9a1.5 1.5 0 0 1 0 2.1L11 18H8zM6 13l5 5M8.8 18H5l1-2"/></symbol>
   <symbol id="icon-more" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18.5" cy="12" r="1.4"/></symbol>
   <symbol id="icon-panel-left" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M9 4v16M6.2 8h.1M6.2 12h.1M6.2 16h.1"/></symbol>
   <symbol id="icon-panel-right" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M15 4v16M17.8 8h.1M17.8 12h.1M17.8 16h.1"/></symbol>
@@ -381,42 +384,43 @@
         <div class="document-toolbar">
           <div class="document-activity-controls">
           <div class="view-modes" role="radiogroup" data-i18n-aria-label="viewMode" aria-label="حالت نمایش">
-            <button type="button" class="view-mode" data-view-mode="write" role="radio" aria-checked="true" data-i18n="viewWrite" data-i18n-title="writeModeHelp" title="نوشتن با نمایش قالب‌بندی در همان متن">نوشتن</button>
-            <button type="button" class="view-mode" data-view-mode="source" role="radio" aria-checked="false" data-i18n="viewSource" data-i18n-title="sourceModeHelp" title="ویرایش مستقیم Markdown">سورس</button>
+            <button type="button" class="view-mode" data-view-mode="write" role="radio" aria-checked="true" data-i18n="viewWrite" data-i18n-aria-label="viewWrite" aria-label="سند" data-i18n-title="writeModeHelp" title="نوشتن با نمایش قالب‌بندی در همان متن">نوشتن</button>
+            <button type="button" class="view-mode" data-view-mode="source" role="radio" aria-checked="false" data-i18n="viewSource" data-i18n-aria-label="viewSource" aria-label="سورس" data-i18n-title="sourceModeHelp" title="ویرایش مستقیم Markdown">سورس</button>
           </div>
             <button type="button" class="toolbar-icon-button" id="document-mode-help" aria-haspopup="dialog" data-i18n-title="viewGuide" data-i18n-aria-label="viewGuide" title="راهنمای نماها"><svg class="ui-icon" aria-hidden="true"><use href="#icon-help"></use></svg></button>
-            <button class="toolbar-icon-button formatting-toggle" id="workspace-toggle-formatting" type="button" aria-controls="format-bar" aria-expanded="false" aria-pressed="false" data-i18n-title="format" data-i18n-aria-label="format" title="نمایش ابزارهای قالب‌بندی" aria-label="نمایش ابزارهای قالب‌بندی"><svg class="ui-icon" aria-hidden="true"><use href="#icon-pencil"></use></svg><span class="toolbar-action-label" data-i18n="format">قالب‌بندی</span></button>
+            <button class="toolbar-icon-button formatting-toggle" id="workspace-toggle-formatting" type="button" aria-controls="format-bar" aria-expanded="false" aria-pressed="false" data-i18n-title="format" data-i18n-aria-label="format" title="نمایش ابزارهای قالب‌بندی" aria-label="نمایش ابزارهای قالب‌بندی"><svg class="ui-icon" aria-hidden="true"><use href="#icon-format-text"></use></svg><span class="toolbar-action-label" data-i18n="format">قالب‌بندی</span></button>
           </div>
             <div class="reading-toolbar-controls content-view-header" role="group" data-i18n-aria-label="previewControls" aria-label="کنترل‌های پیش‌نمایش"><div><strong data-i18n="documentContentView">نمایش سند</strong><small data-content-status role="status"></small></div><div class="preview-actions"><label class="toggle compact-toggle"><input id="reading-auto-preview" data-content-auto data-i18n-aria-label="liveUpdates" aria-label="به‌روزرسانی خودکار" type="checkbox" checked><i></i><span data-i18n="liveUpdates">به‌روزرسانی خودکار</span></label><button class="icon-button" id="refresh-reading" type="button" data-i18n-title="refreshContent" data-i18n-aria-label="refreshContent" title="به‌روزرسانی نمایش"><svg class="ui-icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button></div></div>
         <div class="format-bar" id="format-bar" role="toolbar" data-i18n-aria-label="formattingTools" aria-label="ابزارهای قالب‌بندی">
               <div class="format-group">
-                <button type="button" id="heading-menu-button" class="format-menu-button" aria-haspopup="menu" aria-expanded="false" aria-controls="heading-menu" data-i18n-title="heading" title="عنوان">H<svg class="ui-icon format-caret" aria-hidden="true"><use href="#icon-chevron-down"></use></svg></button>
+                <button type="button" id="heading-menu-button" class="format-menu-button" aria-haspopup="menu" aria-expanded="false" aria-controls="heading-menu" data-i18n-title="heading" data-i18n-aria-label="heading" title="عنوان" aria-label="عنوان"><svg class="ui-icon" aria-hidden="true"><use href="#icon-format-heading"></use></svg><svg class="ui-icon format-caret" aria-hidden="true"><use href="#icon-chevron-down"></use></svg></button>
               </div>
               <span class="formatting-divider" aria-hidden="true"></span>
               <div class="format-group">
-                <button type="button" data-editor-command="bold" data-i18n-title="bold" title="پررنگ"><b>B</b></button>
-                <button type="button" data-editor-command="italic" data-i18n-title="italic" title="مورب"><i>I</i></button>
+                <button type="button" data-editor-command="bold" data-i18n-title="bold" data-i18n-aria-label="bold" title="پررنگ" aria-label="پررنگ"><svg class="ui-icon" aria-hidden="true"><use href="#icon-format-bold"></use></svg></button>
+                <button type="button" data-editor-command="italic" data-i18n-title="italic" data-i18n-aria-label="italic" title="مورب" aria-label="مورب"><svg class="ui-icon" aria-hidden="true"><use href="#icon-format-italic"></use></svg></button>
               </div>
               <div class="format-group" data-format-movable>
-                <button type="button" data-editor-command="strike" data-i18n-title="strikethrough" title="خط‌خورده"><s>S</s></button>
-                <button type="button" data-editor-command="code" data-i18n-title="code" title="کد">&lt;/&gt;</button>
-              </div>
-              <span class="formatting-divider" aria-hidden="true" data-format-movable></span>
-              <div class="format-group" data-format-movable>
-                <button type="button" data-editor-command="link" data-i18n-title="link" title="پیوند"><svg class="ui-icon" aria-hidden="true"><use href="#icon-link"></use></svg></button>
-                <button type="button" id="workspace-import-asset" data-i18n-title="importAsset" title="افزودن فایل"><svg class="ui-icon" aria-hidden="true"><use href="#icon-image"></use></svg></button>
-                <button type="button" data-editor-command="citation" data-i18n-title="insertCitation" title="درج ارجاع"><svg class="ui-icon" aria-hidden="true"><use href="#icon-citation"></use></svg></button>
+                <button type="button" data-editor-command="strike" data-i18n-title="strikethrough" data-i18n-aria-label="strikethrough" title="خط‌خورده" aria-label="خط‌خورده"><svg class="ui-icon" aria-hidden="true"><use href="#icon-format-strike"></use></svg></button>
+                <button type="button" data-editor-command="code" data-i18n-title="code" data-i18n-aria-label="code" title="کد" aria-label="کد"><svg class="ui-icon" aria-hidden="true"><use href="#icon-format-code"></use></svg></button>
+                <button type="button" data-editor-command="highlight" data-i18n-title="insertHighlight" data-i18n-aria-label="insertHighlight" title="هایلایت" aria-label="هایلایت"><svg class="ui-icon" aria-hidden="true"><use href="#icon-highlight"></use></svg></button>
               </div>
               <span class="formatting-divider" aria-hidden="true" data-format-movable></span>
               <div class="format-group" data-format-movable>
-                <button type="button" data-editor-command="bullet-list" data-i18n-title="bulletList" title="فهرست نقطه‌ای"><svg class="ui-icon" aria-hidden="true"><use href="#icon-contents"></use></svg></button>
-                <button type="button" data-editor-command="ordered-list" data-i18n-title="orderedList" title="فهرست شماره‌دار"><svg class="ui-icon" aria-hidden="true"><use href="#icon-list-ordered"></use></svg></button>
-                <button type="button" data-editor-command="task-list" data-i18n-title="taskList" title="فهرست کارها"><svg class="ui-icon" aria-hidden="true"><use href="#icon-list-task"></use></svg></button>
+                <button type="button" data-editor-command="link" data-i18n-title="link" data-i18n-aria-label="link" title="پیوند" aria-label="پیوند"><svg class="ui-icon" aria-hidden="true"><use href="#icon-link"></use></svg></button>
+                <button type="button" id="workspace-import-asset" data-i18n-title="importAsset" data-i18n-aria-label="importAsset" title="افزودن فایل" aria-label="افزودن فایل"><svg class="ui-icon" aria-hidden="true"><use href="#icon-image"></use></svg></button>
+                <button type="button" data-editor-command="citation" data-i18n-title="insertCitation" data-i18n-aria-label="insertCitation" title="درج ارجاع" aria-label="درج ارجاع"><svg class="ui-icon" aria-hidden="true"><use href="#icon-citation"></use></svg></button>
               </div>
               <span class="formatting-divider" aria-hidden="true" data-format-movable></span>
               <div class="format-group" data-format-movable>
-                <button type="button" data-editor-command="undo" data-i18n-title="undo" title="واگرد"><svg class="ui-icon" aria-hidden="true"><use href="#icon-undo"></use></svg></button>
-                <button type="button" data-editor-command="redo" data-i18n-title="redo" title="ازنو"><svg class="ui-icon" aria-hidden="true"><use href="#icon-redo"></use></svg></button>
+                <button type="button" data-editor-command="bullet-list" data-i18n-title="bulletList" data-i18n-aria-label="bulletList" title="فهرست نقطه‌ای" aria-label="فهرست نقطه‌ای"><svg class="ui-icon" aria-hidden="true"><use href="#icon-contents"></use></svg></button>
+                <button type="button" data-editor-command="ordered-list" data-i18n-title="orderedList" data-i18n-aria-label="orderedList" title="فهرست شماره‌دار" aria-label="فهرست شماره‌دار"><svg class="ui-icon" aria-hidden="true"><use href="#icon-list-ordered"></use></svg></button>
+                <button type="button" data-editor-command="task-list" data-i18n-title="taskList" data-i18n-aria-label="taskList" title="فهرست کارها" aria-label="فهرست کارها"><svg class="ui-icon" aria-hidden="true"><use href="#icon-list-task"></use></svg></button>
+              </div>
+              <span class="formatting-divider" aria-hidden="true" data-format-movable></span>
+              <div class="format-group" data-format-movable>
+                <button type="button" data-editor-command="undo" data-i18n-title="undo" data-i18n-aria-label="undo" title="واگرد" aria-label="واگرد"><svg class="ui-icon" aria-hidden="true"><use href="#icon-undo"></use></svg></button>
+                <button type="button" data-editor-command="redo" data-i18n-title="redo" data-i18n-aria-label="redo" title="ازنو" aria-label="ازنو"><svg class="ui-icon" aria-hidden="true"><use href="#icon-redo"></use></svg></button>
               </div>
               <div class="format-group format-group-overflow hidden" id="format-overflow-group">
                 <button type="button" id="format-overflow-button" aria-haspopup="true" aria-expanded="false" aria-controls="format-overflow-menu" data-i18n-title="moreEditingTools" title="ابزارهای بیشتر" data-i18n-aria-label="moreEditingTools" aria-label="ابزارهای بیشتر"><svg class="ui-icon" aria-hidden="true"><use href="#icon-more"></use></svg></button>
@@ -501,10 +505,6 @@
           <button type="button" role="menuitem" data-editor-command="math-inline" class="insert-choice"><svg class="ui-icon" aria-hidden="true"><use href="#icon-maths"></use></svg><span data-i18n="insertMathInline">فرمول در متن</span><code>$…$</code></button>
           <button type="button" role="menuitem" data-editor-command="math-block" class="insert-choice"><svg class="ui-icon" aria-hidden="true"><use href="#icon-maths-block"></use></svg><span data-i18n="insertMathBlock">فرمول مستقل</span><code>$$…$$</code></button>
           <button type="button" role="menuitem" data-editor-command="mermaid" class="insert-choice"><svg class="ui-icon" aria-hidden="true"><use href="#icon-diagram"></use></svg><span data-i18n="insertDiagram">نمودار Mermaid</span><code>mermaid</code></button>
-          </div>
-          <div class="insert-section" role="group" aria-labelledby="insert-group-3">
-            <span class="insert-section-label" id="insert-group-3" data-i18n="format">قالب‌بندی</span>
-          <button type="button" role="menuitem" data-editor-command="highlight" class="insert-choice"><svg class="ui-icon" aria-hidden="true"><use href="#icon-highlight"></use></svg><span data-i18n="insertHighlight">هایلایت</span><code>==…==</code></button>
           </div>
         </div>
         <div class="popover-menu hidden" id="heading-menu" role="menu" aria-labelledby="heading-menu-button">

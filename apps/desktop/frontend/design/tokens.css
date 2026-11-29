@@ -58,6 +58,7 @@
 
   --ui-control-hover: var(--ui-panel-muted);
   --ui-surface-navigation: var(--ui-panel-soft);
+  --ui-document-header: var(--ui-panel-muted);
   --ui-accent-monochrome: var(--geist-foreground);
   --ui-accent-blue: #006efe;
   --ui-accent-red: #cf2f36;
@@ -183,6 +184,7 @@ html[data-theme="dark"] {
   --geist-purple-900: #c472fb;
 
   --ui-panel-soft: var(--geist-background-100);
+  --ui-document-header: #111111;
   --ui-surface-floating: var(--geist-gray-100);
   --ui-desk: var(--geist-background-100);
   --ui-library-surface: #171717;

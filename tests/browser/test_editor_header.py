@@ -294,7 +294,7 @@ def test_header_formatting_and_insert(component_browser, frontend_url, tmp_path,
         page.add_init_script(
             """localStorage.setItem('mardas.desktop.locale', 'en');
             localStorage.setItem('mardas.desktop.preferences.v1', JSON.stringify({
-              onboardingComplete:true, autoPreview:false, viewMode:'write'}));
+              onboardingComplete:true, autoPreview:false, viewMode:'write', theme:'dark'}));
             globalThis.__TAURI__={core:{invoke:async(c,a={})=>{
               const result = await nativeInvoke(c,a);
               if (c === 'pick_document_asset') window.assetPickerReturned = true;
@@ -306,8 +306,24 @@ def test_header_formatting_and_insert(component_browser, frontend_url, tmp_path,
         editor = page.locator(".cm-content")
         expect(mirror).to_have_value("Alpha")
         format_bar = page.locator(".document-toolbar")
+        modes = format_bar.locator(".view-modes")
+        write = modes.get_by_role("radio", name="Document")
+        source_mode = modes.get_by_role("radio", name="Source")
+        expect(page.locator(".editor-header")).to_have_css("background-color", "rgb(17, 17, 17)")
+        expect(modes).to_have_css("border-inline-end-width", "1px")
+        expect(modes).to_have_css("border-inline-start-width", "0px")
+        expect(write).to_have_css("background-color", "rgb(41, 41, 41)")
+        expect(source_mode).to_have_css("background-color", "rgba(0, 0, 0, 0)")
+        write.press("ArrowRight")
+        expect(source_mode).to_have_attribute("aria-checked", "true")
+        expect(source_mode).to_be_focused()
+        expect(source_mode).to_have_css("background-color", "rgb(41, 41, 41)")
+        source_mode.press("Home")
+        expect(write).to_have_attribute("aria-checked", "true")
+        expect(mirror).to_have_value("Alpha")
         for command, expected in (
             ("bold", "**Alpha**"),
+            ("highlight", "==Alpha=="),
             ("link", "[Alpha](https://)"),
             ("bullet-list", "- Alpha"),
         ):
@@ -318,6 +334,8 @@ def test_header_formatting_and_insert(component_browser, frontend_url, tmp_path,
             editor.press("Control+z")
             expect(mirror).to_have_value("Alpha")
 
+        expect(format_bar.get_by_role("button", name="Highlight")).to_be_visible()
+        expect(page.locator('#insert-menu [data-editor-command="highlight"]')).to_have_count(0)
         insert = page.locator("#insert-menu-button")
         for command, pattern in (("table", r"\|.+\|.+\|"), ("footnote", r"\[\^1\]:")):
             editor.press("Control+End")

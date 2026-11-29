@@ -11,7 +11,7 @@ body[data-view="workspace"] #workspace-view > .editor-header {
   block-size: 46px;
   padding-block: 0;
   border-block-end: 0;
-  background: var(--ui-panel-muted);
+  background: var(--ui-document-header);
   box-shadow: inset 0 -1px var(--document-tab-edge);
 }
 body[data-view="workspace"] .author-toolbar .workspace-navigation {
@@ -304,6 +304,49 @@ body[data-view="workspace"]
   body[data-view="workspace"] .author-toolbar .document-save-button > span {
     display: none;
   }
+}
+.document-toolbar .view-modes {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-block-size: 0;
+  padding: 0;
+  padding-inline-end: 7px;
+  border: 0;
+  border-inline-end: 1px solid var(--ui-border-strong);
+  border-radius: 0;
+  background: transparent;
+}
+.document-toolbar .view-mode {
+  min-block-size: 30px;
+  padding-inline: 12px;
+  border-radius: var(--ui-radius-sm);
+  color: var(--ui-muted);
+  font: 550 var(--ui-text-sm)/1 var(--app-font);
+}
+.document-toolbar .view-mode[aria-checked="false"]:hover:not(:disabled) {
+  background: var(--ui-control-hover);
+  color: var(--ui-text);
+}
+.document-toolbar .view-mode[aria-checked="true"] {
+  background: var(--geist-gray-300);
+  color: var(--ui-text);
+}
+:is(#format-bar, #format-overflow-menu, #insert-menu) button .ui-icon,
+.document-toolbar
+  :is(#workspace-toggle-formatting, #insert-menu-button, #format-find, #writing-appearance-button)
+  > .ui-icon {
+  inline-size: 16px;
+  block-size: 16px;
+  flex: none;
+}
+#format-bar .format-menu-button {
+  gap: 1px;
+}
+#format-bar .format-menu-button .format-caret,
+.document-toolbar #writing-appearance-button > .disclosure-icon {
+  inline-size: 10px;
+  block-size: 10px;
 }
 body[data-view="workspace"] .document-toolbar #workspace-toggle-formatting {
   display: inline-flex;

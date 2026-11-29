@@ -896,14 +896,15 @@ function commandDefinitions() {
   const canEdit = hasDocument && documentEditable() && isMarkdownModel(activeDocument());
   return [
     ...[
-      ["bold", "bold", "pencil"],
-      ["italic", "italic", "pencil"],
-      ["strike", "strikethrough", "pencil"],
+      ["bold", "bold", "format-bold"],
+      ["italic", "italic", "format-italic"],
+      ["strike", "strikethrough", "format-strike"],
       ["link", "link", "link"],
-      ["code", "code", "source"],
-      ["bullet-list", "bulletList", "outline"],
-      ["ordered-list", "orderedList", "outline"],
-      ["task-list", "taskList", "quality"],
+      ["code", "code", "format-code"],
+      ["highlight", "insertHighlight", "highlight"],
+      ["bullet-list", "bulletList", "contents"],
+      ["ordered-list", "orderedList", "list-ordered"],
+      ["task-list", "taskList", "list-task"],
       ["quote", "blockQuote", "quote"],
       ["table", "insertTable", "table"],
       ["code-block", "codeBlock", "source"],
@@ -920,7 +921,7 @@ function commandDefinitions() {
     })),
     ...[1, 2, 3, 4, 5, 6].map((level) => ({
       id: `format-heading-${level}`,
-      symbol: "outline",
+      symbol: "format-heading",
       label: `${t("heading")} ${level}`,
       keywords: `heading h${level} عنوان`,
       priority: 43,
@@ -1144,15 +1145,6 @@ function commandDefinitions() {
       priority: 43,
       enabled: canEdit,
       run: () => editorCommand("mermaid"),
-    },
-    {
-      id: "insert-highlight",
-      symbol: "highlight",
-      label: t("insertHighlight"),
-      keywords: "highlight mark هایلایت",
-      priority: 43,
-      enabled: canEdit,
-      run: () => editorCommand("highlight"),
     },
     {
       id: "view-write",
