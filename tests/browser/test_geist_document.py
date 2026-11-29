@@ -796,6 +796,37 @@ def test_geist_document_controls(
         paragraph.hover()
         grip = editor.locator(".cm-block-grip")
         expect(grip).to_be_visible()
+        initial_grip = grip.bounding_box()
+        line = paragraph.bounding_box()
+        assert initial_grip and line
+        content_edges = editor.locator(".cm-content").evaluate(
+            """el => {
+              const box = el.getBoundingClientRect();
+              const style = getComputedStyle(el);
+              return [box.left + parseFloat(style.paddingLeft),
+                      box.right - parseFloat(style.paddingRight)];
+            }"""
+        )
+        y = line["y"] + line["height"] / 2
+        left, right = content_edges
+        for x in (left - 10, right + 10):
+            page.mouse.move(x, y)
+            expect(grip).to_be_visible()
+            assert grip.bounding_box() == initial_grip
+        away = left - 48 if left > 48 else right + 48
+        page.mouse.move(away, y)
+        assert grip.is_visible()
+        expect(grip).to_be_hidden()
+        page.mouse.move(left - 10, y)
+        expect(grip).to_be_visible()
+        assert grip.bounding_box() == initial_grip
+        sibling = nested.bounding_box()
+        assert sibling
+        page.mouse.move(left - 10, sibling["y"] + sibling["height"] / 2)
+        assert grip.bounding_box() != initial_grip
+        page.mouse.move(left - 10, y)
+        expect(grip).to_be_visible()
+
         box = grip.bounding_box()
         target = nested.bounding_box()
         assert box and target

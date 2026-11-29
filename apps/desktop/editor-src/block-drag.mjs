@@ -4,6 +4,11 @@ import { ViewPlugin } from "@codemirror/view";
 import { isolateHistory } from "@codemirror/commands";
 import { spriteIcon } from "../frontend/js/ui/icons.mjs";
 
+const gripGrace = 36;
+const gripLeaveDelay = 140;
+const blockWidgets =
+  "[data-table-from], [data-diagram-from], .cm-md-rule, .cm-md-math-block-preview, .cm-document-disclosure";
+
 const headingLevel = (node) => Number(/^(?:ATX|Setext)Heading([1-6])$/.exec(node.name)?.[1]);
 
 export function movableBlock(state, position, listItem = true, includeSection = true) {
@@ -132,40 +137,67 @@ export const blockDragExtension = ViewPlugin.fromClass(
       this.origin = new Set();
       this.grip.hidden = this.indicator.hidden = this.ghost.hidden = true;
       view.dom.append(this.grip, this.indicator, this.ghost);
+      const cancelHide = () => {
+        clearTimeout(this.hoverTimer);
+        this.hoverTimer = undefined;
+      };
       const hide = () => {
+        cancelHide();
         this.grip.hidden = true;
+        this.band = null;
+        this.source = null;
         this.targetTable?.classList.remove("cm-block-hover");
         this.targetTable = null;
       };
+      const hideAfterGrace = (y) => {
+        if (this.grip.hidden || document.activeElement === this.grip) return;
+        if (!this.band || y < this.band.top || y >= this.band.bottom) {
+          hide();
+          return;
+        }
+        this.hoverTimer ??= setTimeout(hide, gripLeaveDelay);
+      };
       this.hide = hide;
       const find = (event) => {
-        if (event.target?.closest?.(".cm-block-grip, .cm-table-actions")) return;
-        this.hoverPoint = { clientX: event.clientX, clientY: event.clientY };
+        const { clientX: x, clientY: y } = event;
+        let target = event.target;
+        this.hoverPoint = { clientX: x, clientY: y };
+        if (target?.closest?.(".cm-block-grip, .cm-table-actions")) {
+          cancelHide();
+          return;
+        }
         const bounds = view.dom.getBoundingClientRect();
         const column = view.contentDOM.getBoundingClientRect();
         const padding = getComputedStyle(view.contentDOM);
         const left = column.left + parseFloat(padding.paddingLeft);
         const right = column.right - parseFloat(padding.paddingRight);
-        const widget = event.target?.closest?.(
-          "[data-table-from], [data-diagram-from], .cm-md-rule, .cm-md-math-block-preview, .cm-document-disclosure",
-        );
-        const targetLine = event.target?.closest?.(".cm-line");
-        if (!this.grab && !widget && (!targetLine || !targetLine.textContent.trim())) {
-          if (!this.grip.hidden) {
-            const anchor = this.grip.getBoundingClientRect();
-            const x = event.clientX,
-              y = event.clientY;
-            if (
-              x >= anchor.left - 6 &&
-              x <= anchor.right + 6 &&
-              y >= anchor.top &&
-              y <= anchor.bottom + (this.targetTable ? 26 : 3)
-            )
-              return;
+        if (!this.grab) {
+          const viewport = view.scrollDOM.getBoundingClientRect();
+          if (
+            y < viewport.top ||
+            y >= viewport.bottom ||
+            x < left - gripGrace ||
+            x > right + gripGrace
+          ) {
+            hideAfterGrace(y);
+            return;
           }
-          hide();
+          if (!target?.closest?.(".cm-line, " + blockWidgets)) {
+            const sampleX = Math.max(left + 3, Math.min(x, right - 3));
+            target = view.dom.ownerDocument.elementFromPoint(sampleX, y);
+          }
+          if (!view.contentDOM.contains(target)) {
+            hideAfterGrace(y);
+            return;
+          }
+        }
+        const widget = target?.closest?.(blockWidgets);
+        const targetLine = target?.closest?.(".cm-line");
+        if (!this.grab && !widget && !targetLine?.textContent.trim()) {
+          hideAfterGrace(y);
           return;
         }
+        cancelHide();
         const position = widget
           ? Number(widget.dataset.tableFrom ?? widget.dataset.diagramFrom ?? view.posAtDOM(widget))
           : targetLine
@@ -198,6 +230,17 @@ export const blockDragExtension = ViewPlugin.fromClass(
         } else if (block && !view.state.readOnly) {
           this.source = block;
           const first = view.lineBlockAt(block.from);
+          const hit = (widget || targetLine).getBoundingClientRect();
+          this.band =
+            widget || block.section
+              ? hit
+              : {
+                  top: Math.min(hit.top, view.documentTop + first.top),
+                  bottom: Math.max(
+                    hit.bottom,
+                    view.documentTop + view.lineBlockAt(block.to).bottom,
+                  ),
+                };
           const at = view.domAtPos(Math.min(view.state.doc.length, block.from + 1)).node;
           const firstLine = (at.nodeType === 1 ? at : at.parentElement)?.closest(".cm-line");
           const fold = firstLine?.querySelector(".cm-section-toggle");
@@ -231,19 +274,23 @@ export const blockDragExtension = ViewPlugin.fromClass(
         } else hide();
       };
       this.hover = find;
-      this.leave = () => {
+      this.leave = (event) => {
         if (!this.grab) {
           this.hoverPoint = null;
-          if (document.activeElement !== this.grip) hide();
+          hideAfterGrace(event.clientY);
         }
       };
       this.reposition = () => {
-        if (this.grab) return;
-        hide();
+        if (this.grab || document.activeElement === this.grip) return;
         const point = this.hoverPoint;
-        if (!point) return;
+        if (!point) {
+          hide();
+          return;
+        }
         const target = document.elementFromPoint(point.clientX, point.clientY);
-        if (view.contentDOM.contains(target)) find({ ...point, target });
+        if (view.dom.contains(target))
+          find({ ...point, target: this.grip.contains(target) ? null : target });
+        else hide();
       };
       this.onScroll = () => {
         if (this.scrollFrame) return;

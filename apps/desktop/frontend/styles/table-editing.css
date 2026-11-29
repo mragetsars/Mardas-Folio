@@ -233,12 +233,22 @@ body:has(.cm-block-drag-ghost:not([hidden])) .cm-selection-toolbar,
   position: absolute;
   z-index: 12;
   left: 4px;
-  inline-size: 21px;
+  inline-size: 23px;
   block-size: 23px;
   display: grid;
   place-items: center;
   border-color: transparent;
   background: transparent;
+}
+.cm-block-grip:is(:hover, :focus-visible) {
+  border-color: var(--ui-border);
+}
+.cm-block-grip:focus-visible {
+  outline: var(--ui-focus-ring);
+  outline-offset: 1px;
+}
+.cm-block-grip:active {
+  cursor: grabbing;
 }
 .cm-block-grip .ui-icon {
   inline-size: 17px;

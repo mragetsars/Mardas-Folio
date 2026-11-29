@@ -56,6 +56,7 @@ export function createDocumentTabs({
   }
   let anchor;
   let lastRevealed;
+  let scrollFrame;
   let pendingTab;
 
   function orderedTabs() {
@@ -304,12 +305,15 @@ export function createDocumentTabs({
   function reveal(tab) {
     const strip = $("#document-tabs");
     if (!tab || !strip?.clientWidth) return;
+    strip.removeAttribute("data-free-scroll");
     const bounds = strip.getBoundingClientRect();
     const rect = tab.getBoundingClientRect();
     const edge = Number.parseFloat(getComputedStyle(strip).paddingInlineStart);
-    if (rect.left < bounds.left + edge) strip.scrollBy({ left: rect.left - bounds.left - edge });
-    else if (rect.right > bounds.right - edge)
-      strip.scrollBy({ left: rect.right - bounds.right + edge });
+    if (rect.left >= bounds.left + edge - 1 && rect.right <= bounds.right - edge + 1) return;
+    const rtl = document.documentElement.dir === "rtl";
+    const offset = rtl ? rect.right - bounds.right + edge : rect.left - bounds.left - edge;
+    strip.scrollBy({ left: offset, behavior: "instant" });
+    syncScroll();
   }
 
   function revealActiveTab(force = false) {
@@ -455,10 +459,29 @@ export function createDocumentTabs({
   function syncScroll() {
     const strip = $("#document-tabs");
     if (!strip?.clientWidth) return;
-    strip.parentElement.toggleAttribute(
-      "data-tabs-overflow",
-      strip.scrollWidth > strip.clientWidth + 1,
-    );
+    const bounds = strip.getBoundingClientRect();
+    const inset = Number.parseFloat(getComputedStyle(strip).paddingInlineStart);
+    const overflow = strip.scrollWidth > strip.clientWidth + 1;
+    strip.parentElement.toggleAttribute("data-tabs-overflow", overflow);
+    const tabs = Array.from(strip.children, (tab) => [tab, tab.getBoundingClientRect()]);
+    for (const [tab, rect] of tabs) {
+      const edge = !overflow
+        ? ""
+        : rect.left < bounds.left + inset - 1
+          ? "left"
+          : rect.right > bounds.right - inset + 1
+            ? "right"
+            : "";
+      if (edge) {
+        const visible =
+          edge === "left" ? rect.right - bounds.left - inset : bounds.right - inset - rect.left;
+        tab.style.setProperty("--tab-visible", Math.max(0, visible) + "px");
+        tab.dataset.tabEdge = edge;
+      } else if (tab.dataset.tabEdge) {
+        tab.style.removeProperty("--tab-visible");
+        delete tab.dataset.tabEdge;
+      }
+    }
   }
 
   function bind() {
@@ -539,21 +562,33 @@ export function createDocumentTabs({
     strip.addEventListener(
       "wheel",
       (event) => {
-        if (
-          event.ctrlKey ||
-          event.metaKey ||
-          event.deltaX ||
-          !event.deltaY ||
-          strip.scrollWidth <= strip.clientWidth
-        )
+        if (event.ctrlKey || event.metaKey || strip.scrollWidth <= strip.clientWidth) return;
+        if (event.deltaX) {
+          strip.removeAttribute("data-free-scroll");
           return;
+        }
+        if (!event.deltaY) return;
+        // A translated wheel event is one increment in a gesture. Snapping each
+        // increment would swallow small wheel movements before they accumulate.
+        strip.setAttribute("data-free-scroll", "");
         const rtl = document.documentElement.dir === "rtl";
         strip.scrollLeft += event.deltaY * (event.deltaMode === 1 ? 24 : 1) * (rtl ? -1 : 1);
         event.preventDefault();
       },
       { passive: false },
     );
+    strip.addEventListener(
+      "scroll",
+      () => {
+        scrollFrame ??= requestAnimationFrame(() => {
+          scrollFrame = undefined;
+          syncScroll();
+        });
+      },
+      { passive: true },
+    );
     new ResizeObserver(() => {
+      revealActiveTab(true);
       syncScroll();
       if (anchor) {
         const popup = picker.hidden ? actions : picker;

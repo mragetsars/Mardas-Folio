@@ -4,6 +4,7 @@ body[data-view="workspace"] #workspace-view > .editor-header {
   --document-tab-surface: var(--ui-panel-soft);
   --document-tab-radius: var(--ui-radius);
   --document-tab-foot: 7px;
+  --document-tab-gutter: 11px;
   --document-tab-height: 38px;
   --document-tab-width: 164px;
   --document-tab-wide-width: 224px;
@@ -19,7 +20,7 @@ body[data-view="workspace"] .author-toolbar .workspace-navigation {
   border-inline-end: 1px solid var(--ui-border-strong);
 }
 body[data-view="workspace"] .author-toolbar .tab-bar {
-  gap: 4px;
+  gap: 6px;
   height: 100%;
   min-inline-size: 124px;
   align-items: center;
@@ -28,13 +29,18 @@ body[data-view="workspace"] .author-toolbar .document-tabs {
   flex: 0 1 auto;
   inline-size: max-content;
   height: 100%;
-  padding: 0 var(--document-tab-foot);
-  gap: 2px;
+  padding: 0 var(--document-tab-gutter);
+  gap: 3px;
   align-items: end;
   border: 0;
   background: transparent;
   scrollbar-width: none;
+  scroll-padding-inline: var(--document-tab-gutter);
+  scroll-snap-type: x proximity;
   overscroll-behavior-inline: contain;
+}
+body[data-view="workspace"] .author-toolbar .document-tabs[data-free-scroll] {
+  scroll-snap-type: none;
 }
 body[data-view="workspace"] .author-toolbar .document-tab {
   position: relative;
@@ -47,11 +53,12 @@ body[data-view="workspace"] .author-toolbar .document-tab {
   block-size: var(--document-tab-height);
   padding: 0;
   gap: 0;
-  border: 1px solid transparent;
+  border: 1px solid color-mix(in srgb, var(--ui-document-header), var(--ui-border) 45%);
   border-block-end: 0;
   border-radius: var(--document-tab-radius) var(--document-tab-radius) 0 0;
   color: var(--ui-text-soft);
-  background: transparent;
+  background: color-mix(in srgb, var(--ui-document-header), var(--ui-panel-active) 60%);
+  scroll-snap-align: start;
 }
 body[data-view="workspace"] .author-toolbar .document-tab:is([data-wide], [data-location]) {
   inline-size: var(--document-tab-wide-width);
@@ -61,15 +68,23 @@ body[data-view="workspace"] .author-toolbar .document-tab:is(:hover, :focus-with
   color: var(--ui-text);
   box-shadow: inset 0 -1px var(--document-tab-edge);
 }
-body[data-view="workspace"]
-  .author-toolbar
-  .document-tab:not(.active)
-  + .document-tab:not(.active)::before {
-  content: "";
-  position: absolute;
-  inset-block: 11px;
-  inset-inline-start: -2px;
-  border-inline-start: 1px solid var(--document-tab-edge);
+/* An edge preview hints at more tabs without exposing a cut-off control. */
+.document-tab[data-tab-edge="left"]:not(.active) {
+  mask-image: linear-gradient(
+    to left,
+    black max(0px, var(--tab-visible) - 24px),
+    transparent var(--tab-visible)
+  );
+}
+.document-tab[data-tab-edge="right"]:not(.active) {
+  mask-image: linear-gradient(
+    to right,
+    black max(0px, var(--tab-visible) - 24px),
+    transparent var(--tab-visible)
+  );
+}
+body[data-view="workspace"] .author-toolbar .document-tab.active[data-tab-edge] {
+  opacity: 0;
   pointer-events: none;
 }
 body[data-view="workspace"] .author-toolbar .document-tab.active {
@@ -177,13 +192,20 @@ body[data-view="workspace"] .author-toolbar .document-tab .tab-activate:focus-vi
 body[data-view="workspace"] .author-toolbar .document-tab .tab-close {
   display: grid;
   place-items: center;
-  flex: 0 0 24px;
-  inline-size: 24px;
-  block-size: 24px;
-  margin-inline-end: 5px;
+  flex: 0 0 27px;
+  inline-size: 27px;
+  block-size: 28px;
+  margin-inline-end: 4px;
   opacity: 1;
   visibility: visible;
   border-radius: var(--ui-radius-sm);
+}
+body[data-view="workspace"] .author-toolbar .document-tab[data-tab-edge] .tab-close {
+  visibility: hidden;
+}
+body[data-view="workspace"] .author-toolbar .document-tab .tab-close:hover {
+  background: var(--ui-control-hover);
+  color: var(--ui-text);
 }
 .document-tab .tab-close :is(svg, .dirty-dot) {
   grid-area: 1 / 1;
@@ -208,9 +230,14 @@ body[data-view="workspace"] .author-toolbar .tab-new-document {
 .tab-strip-tools {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
   flex: none;
   margin-inline-start: auto;
+}
+body[data-view="workspace"] .author-toolbar .toolbar-publish-actions {
+  gap: 4px;
+  padding-inline-start: 7px;
+  border-inline-start: 1px solid var(--ui-border);
 }
 .tab-bar[data-tabs-overflow] #open-tabs-button {
   background: var(--ui-panel-active);
@@ -225,6 +252,23 @@ body[data-view="workspace"] .author-toolbar .tab-new-document {
     border-color: ButtonText;
     border-block-end: 2px solid Highlight;
   }
+}
+:is(
+  #open-tabs-popup,
+  #tab-actions-popup,
+  #workspace-layout-menu,
+  #workspace-export-menu,
+  #heading-menu,
+  #insert-menu,
+  #format-overflow-menu,
+  #workspace-view-menu,
+  #writing-appearance,
+  .editor-header .document-actions-popover
+) {
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface-floating);
+  box-shadow: var(--ui-shadow);
 }
 #open-tabs-popup,
 #tab-actions-popup {
@@ -348,6 +392,9 @@ body[data-view="workspace"]
   inline-size: 10px;
   block-size: 10px;
 }
+.document-toolbar .document-activity-controls {
+  gap: 5px;
+}
 body[data-view="workspace"] .document-toolbar #workspace-toggle-formatting {
   display: inline-flex;
   justify-content: center;
@@ -373,9 +420,10 @@ body[data-view="workspace"] .document-toolbar #format-bar {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  margin-inline-start: 3px;
+  margin-inline-start: 5px;
 }
 .document-toolbar .document-toolbar-actions {
+  gap: 4px;
   margin-inline-start: auto;
 }
 .document-toolbar #writing-appearance-button,

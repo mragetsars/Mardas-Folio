@@ -99,6 +99,14 @@ def test_attached_tabs_preserve_names_and_header_geometry(
         for _ in range(25):
             page.keyboard.press("Control+n")
         expect(tabs).to_have_count(30)
+        strip.hover()
+        scroll_before = strip.evaluate("strip => strip.scrollLeft")
+        page.mouse.wheel(0, -40)
+        page.wait_for_function(
+            "before => document.querySelector('#document-tabs').scrollLeft < before",
+            arg=scroll_before,
+            timeout=2000,
+        )
         order = [tab.get_attribute("id") for tab in tabs.all()]
         page.locator("#open-tabs-button").click()
         search = page.locator("#open-tabs-search")
@@ -119,5 +127,14 @@ def test_attached_tabs_preserve_names_and_header_geometry(
         search.fill("GUIDE.fa.md")
         search.press("Enter")
         expect(selected.locator(".tab-name-text")).to_have_text("GUIDE.fa.md")
+        expect(selected.locator("xpath=..")).not_to_have_attribute("data-tab-edge", re.compile("."))
+        assert strip.evaluate(
+            """strip => Array.from(strip.children).some(tab => {
+                 if (tab.classList.contains('active') || !tab.dataset.tabEdge) return false;
+                 const visible = parseFloat(tab.style.getPropertyValue('--tab-visible'));
+                 return visible > 0 && getComputedStyle(tab).maskImage !== 'none' &&
+                   getComputedStyle(tab.querySelector('.tab-close')).visibility === 'hidden';
+               })"""
+        )
         assert page.locator(".editor-header").evaluate("el => el.scrollWidth <= el.clientWidth")
         assert max(geometry()["seam"]) - min(geometry()["seam"]) < 0.5
