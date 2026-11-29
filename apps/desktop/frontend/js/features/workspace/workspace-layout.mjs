@@ -7,7 +7,7 @@ export const DEFAULT_WORKSPACE_LAYOUT = Object.freeze({
   filesWidth: 248,
   sidebarOpen: false,
   previewOpen: false,
-  formattingOpen: false,
+  formattingOpen: true,
   navigatorTab: "files",
   sidebarWidth: 296,
   previewWidth: 500,

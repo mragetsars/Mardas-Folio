@@ -1,5 +1,13 @@
 import { autocompletion, completionKeymap, snippetCompletion } from "@codemirror/autocomplete";
-import { indentLess, indentMore, redo, undo } from "@codemirror/commands";
+import {
+  indentLess,
+  indentMore,
+  isolateHistory,
+  redo,
+  redoDepth,
+  undo,
+  undoDepth,
+} from "@codemirror/commands";
 import { css } from "@codemirror/lang-css";
 import { jsonLanguage } from "@codemirror/lang-json";
 import { pythonLanguage } from "@codemirror/lang-python";
@@ -22,7 +30,7 @@ import {
   markdownLanguage,
   pasteURLAsLink,
 } from "@codemirror/lang-markdown";
-import { StreamLanguage } from "@codemirror/language";
+import { ensureSyntaxTree, StreamLanguage } from "@codemirror/language";
 import { setDiagnostics } from "@codemirror/lint";
 import { Compartment, EditorSelection, EditorState, Prec, Transaction } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
@@ -582,6 +590,33 @@ export function createCodeMirrorEditorAdapter(
     getFormattingState() {
       return markdownDocument ? markdownFormattingState(view.state) : {};
     },
+    getHistoryAvailability() {
+      return { undo: undoDepth(view.state) > 0, redo: redoDepth(view.state) > 0 };
+    },
+    canReplaceVisualRange(from, to) {
+      if (!markdownDocument) return true;
+      const tree = ensureSyntaxTree(view.state, to, 5);
+      if (!tree) return false;
+      let allowed = true;
+      tree.iterate({
+        from,
+        to,
+        enter(node) {
+          if (!allowed || node.to <= from || node.from >= to) return false;
+          if (/Math|Frontmatter|Code|Mark$|Autolink|URL|HTML|Delimiter|Footnote/i.test(node.name)) {
+            allowed = false;
+            return false;
+          }
+        },
+      });
+      return allowed;
+    },
+    selectSearchMatch(from, to) {
+      view.dispatch({
+        effects: EditorView.scrollIntoView(to, { y: "center" }),
+        selection: EditorSelection.single(from, to),
+      });
+    },
     refreshAssets() {
       // Newly referenced files are granted asynchronously by the native host.
       // Rebuild image decorations after that grant without editing the buffer
@@ -697,7 +732,14 @@ export function createCodeMirrorEditorAdapter(
       const line = view.state.doc.lineAt(safeOffset);
       return { line: line.number, column: safeOffset - line.from + 1 };
     },
-    replaceRange(start, end, value, selectionStart, selectionEnd) {
+    replaceRange(
+      start,
+      end,
+      value,
+      selectionStart,
+      selectionEnd,
+      { focus = true, isolate = false } = {},
+    ) {
       if (disabled || readerMode) return false;
       const documentLength = view.state.doc.length;
       const from = clampOffset(start, documentLength);
@@ -709,8 +751,9 @@ export function createCodeMirrorEditorAdapter(
       view.dispatch({
         changes: { from, to, insert: replacement },
         selection: EditorSelection.single(selectionFrom, selectionTo),
+        annotations: isolate ? isolateHistory.of("full") : undefined,
       });
-      view.focus();
+      if (focus) view.focus();
       return true;
     },
     setAriaLabel(value) {

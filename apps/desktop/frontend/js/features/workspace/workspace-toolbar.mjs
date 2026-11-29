@@ -1,12 +1,14 @@
+import { positionHeaderPopup } from "./header-popup.mjs";
+
 /** Move existing controls into one overflow surface, preserving their state,
  * handlers and DOM identity. No duplicate command can drift out of sync. */
 export function createWorkspaceToolbar({ toolbar, menu, trigger, onLayout }) {
   if (!toolbar || !menu || !trigger) return null;
   const selectors = [
-    ".document-view-controls",
     "#document-mode-help",
+    "#workspace-toggle-formatting",
+    ".document-view-controls",
     ".document-edit-controls",
-    "#format-find",
   ];
   const controls = selectors
     .map((selector) => {
@@ -25,17 +27,7 @@ export function createWorkspaceToolbar({ toolbar, menu, trigger, onLayout }) {
     if (focus) trigger.focus({ preventScroll: true });
   }
   function position() {
-    const box = trigger.getBoundingClientRect();
-    menu.style.position = "fixed";
-    menu.style.top = `${box.bottom + 6}px`;
-    // Clear logical offsets first: a later inset-inline:auto would override
-    // physical left in LTR (and RTL), detaching the menu from its trigger.
-    menu.style.removeProperty("inset-inline-start");
-    menu.style.removeProperty("inset-inline-end");
-    menu.style.right = "auto";
-    menu.style.left = `${Math.max(8, Math.min(box.right - menu.offsetWidth, innerWidth - menu.offsetWidth - 8))}px`;
-    menu.style.maxHeight = `${Math.max(100, innerHeight - box.bottom - 14)}px`;
-    menu.style.overflowY = "auto";
+    positionHeaderPopup(menu, trigger, { end: true });
   }
   function sync() {
     if (disposed || !toolbar.offsetWidth) return;

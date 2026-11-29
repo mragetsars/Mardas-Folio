@@ -26,6 +26,7 @@
   <link rel="stylesheet" href="./styles/library.css">
   <link rel="stylesheet" href="./styles/areas.css">
   <link rel="stylesheet" href="./styles/document-geist.css">
+  <link rel="stylesheet" href="./styles/editor-header.css">
 </head>
 <body data-view="library">
 <a class="skip-link" href="#app-main" data-i18n="skipToContent">رفتن به محتوای اصلی</a>
@@ -323,12 +324,16 @@
           <button class="toolbar-icon-button layout-toggle" id="workspace-layout-button" type="button" aria-controls="workspace-layout-menu" aria-expanded="false" data-i18n-title="workspaceLayout" data-i18n-aria-label="workspaceLayout" aria-label="چیدمان"><svg class="ui-icon" aria-hidden="true"><use href="#icon-layout"></use></svg><span data-i18n="workspaceLayout">چیدمان</span></button>
         </div>
         <div class="tab-bar">
-          <div class="document-tabs" id="document-tabs" role="tablist" data-i18n-aria-label="openDocuments" aria-label="باز کردن چند سند"></div>
+          <div class="document-tabs" id="document-tabs" role="tablist" data-i18n-aria-label="openTabs" aria-label="سندهای باز"></div>
+          <div class="tab-strip-tools">
+            <button class="toolbar-icon-button" type="button" id="open-tabs-button" aria-haspopup="dialog" aria-expanded="false" aria-controls="open-tabs-popup" data-i18n-title="openTabs" data-i18n-aria-label="openTabs"><svg class="ui-icon" aria-hidden="true"><use href="#icon-chevron-down"></use></svg></button>
+            <button class="toolbar-icon-button" type="button" id="tab-actions-button" aria-haspopup="menu" aria-expanded="false" aria-controls="tab-actions-popup" data-i18n-title="tabActions" data-i18n-aria-label="tabActions"><svg class="ui-icon" aria-hidden="true"><use href="#icon-more"></use></svg></button>
+          </div>
           <button class="toolbar-icon-button tab-new-document" id="tab-new-document" type="button" data-i18n-title="newDocument" data-i18n-aria-label="newDocument" title="تب جدید" aria-label="تب جدید"><svg class="ui-icon" aria-hidden="true"><use href="#icon-plus"></use></svg></button>
         </div>
-        <div class="document-identity"><strong id="editor-title" data-i18n="untitled">بدون عنوان</strong><small id="editor-path" dir="auto"></small><span id="save-state" data-state="saved" data-i18n="saved">ذخیره‌شده</span></div>
+        <div class="document-identity"><strong id="editor-title" data-i18n="untitled">بدون عنوان</strong><small id="editor-path" dir="auto"></small></div><span id="save-state" class="sr-only" role="status" data-state="saved" data-i18n="saved">ذخیره‌شده</span>
         <div class="toolbar-group toolbar-publish-actions">
-          <button class="button secondary compact document-save-button" id="workspace-save" type="button" data-i18n-aria-label="save" aria-label="ذخیره"><svg class="ui-icon" aria-hidden="true"><use href="#icon-save"></use></svg><span data-i18n="save">ذخیره</span></button>
+          <button class="button secondary compact document-save-button" id="workspace-save" type="button" aria-describedby="save-state" data-i18n-aria-label="save" aria-label="ذخیره"><svg class="ui-icon" aria-hidden="true"><use href="#icon-save"></use></svg><span data-i18n="save">ذخیره</span></button>
           <div class="export-split" role="group" data-i18n-aria-label="commandExport" aria-label="Export">
             <button class="button secondary document-export-button" id="workspace-export" type="button" data-i18n-title="exportAsPdf" data-i18n-aria-label="exportAsPdf" aria-label="Export as PDF"><svg class="ui-icon" aria-hidden="true"><use href="#icon-export"></use></svg><span data-i18n="commandExport">خروجی</span></button>
             <button class="button secondary export-split-trigger" id="workspace-export-formats" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="workspace-export-menu" data-i18n-title="exportFormats" data-i18n-aria-label="exportFormats" aria-label="More export formats"><svg class="ui-icon" aria-hidden="true"><use href="#icon-chevron-down"></use></svg></button>
@@ -372,7 +377,7 @@
           <footer class="navigator-footer"><button class="button secondary compact" id="navigator-open-project" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#icon-folder"></use></svg><span data-i18n="openProject">باز کردن پروژه</span></button></footer>
         </aside>
         <div class="pane-resizer file-resizer" id="file-resizer" role="separator" aria-orientation="vertical" aria-controls="file-navigator" aria-valuemin="208" aria-valuemax="360" aria-valuenow="248" data-i18n-aria-label="resizeFiles" aria-label="عرض فایل‌ها" tabindex="0"></div>
-        <section class="editor-pane">
+        <section class="editor-pane" id="document-tab-panel" role="tabpanel">
         <div class="document-toolbar">
           <div class="document-activity-controls">
           <div class="view-modes" role="radiogroup" data-i18n-aria-label="viewMode" aria-label="حالت نمایش">
@@ -380,16 +385,19 @@
             <button type="button" class="view-mode" data-view-mode="source" role="radio" aria-checked="false" data-i18n="viewSource" data-i18n-title="sourceModeHelp" title="ویرایش مستقیم Markdown">سورس</button>
           </div>
             <button type="button" class="toolbar-icon-button" id="document-mode-help" aria-haspopup="dialog" data-i18n-title="viewGuide" data-i18n-aria-label="viewGuide" title="راهنمای نماها"><svg class="ui-icon" aria-hidden="true"><use href="#icon-help"></use></svg></button>
+            <button class="toolbar-icon-button formatting-toggle" id="workspace-toggle-formatting" type="button" aria-controls="format-bar" aria-expanded="false" aria-pressed="false" data-i18n-title="format" data-i18n-aria-label="format" title="نمایش ابزارهای قالب‌بندی" aria-label="نمایش ابزارهای قالب‌بندی"><svg class="ui-icon" aria-hidden="true"><use href="#icon-pencil"></use></svg><span class="toolbar-action-label" data-i18n="format">قالب‌بندی</span></button>
           </div>
             <div class="reading-toolbar-controls content-view-header" role="group" data-i18n-aria-label="previewControls" aria-label="کنترل‌های پیش‌نمایش"><div><strong data-i18n="documentContentView">نمایش سند</strong><small data-content-status role="status"></small></div><div class="preview-actions"><label class="toggle compact-toggle"><input id="reading-auto-preview" data-content-auto data-i18n-aria-label="liveUpdates" aria-label="به‌روزرسانی خودکار" type="checkbox" checked><i></i><span data-i18n="liveUpdates">به‌روزرسانی خودکار</span></label><button class="icon-button" id="refresh-reading" type="button" data-i18n-title="refreshContent" data-i18n-aria-label="refreshContent" title="به‌روزرسانی نمایش"><svg class="ui-icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button></div></div>
         <div class="format-bar" id="format-bar" role="toolbar" data-i18n-aria-label="formattingTools" aria-label="ابزارهای قالب‌بندی">
               <div class="format-group">
                 <button type="button" id="heading-menu-button" class="format-menu-button" aria-haspopup="menu" aria-expanded="false" aria-controls="heading-menu" data-i18n-title="heading" title="عنوان">H<svg class="ui-icon format-caret" aria-hidden="true"><use href="#icon-chevron-down"></use></svg></button>
               </div>
-              <span class="formatting-divider" aria-hidden="true" data-format-movable></span>
-              <div class="format-group" data-format-movable>
+              <span class="formatting-divider" aria-hidden="true"></span>
+              <div class="format-group">
                 <button type="button" data-editor-command="bold" data-i18n-title="bold" title="پررنگ"><b>B</b></button>
                 <button type="button" data-editor-command="italic" data-i18n-title="italic" title="مورب"><i>I</i></button>
+              </div>
+              <div class="format-group" data-format-movable>
                 <button type="button" data-editor-command="strike" data-i18n-title="strikethrough" title="خط‌خورده"><s>S</s></button>
                 <button type="button" data-editor-command="code" data-i18n-title="code" title="کد">&lt;/&gt;</button>
               </div>
@@ -411,24 +419,18 @@
                 <button type="button" data-editor-command="redo" data-i18n-title="redo" title="ازنو"><svg class="ui-icon" aria-hidden="true"><use href="#icon-redo"></use></svg></button>
               </div>
               <div class="format-group format-group-overflow hidden" id="format-overflow-group">
-                <button type="button" id="format-overflow-button" aria-haspopup="true" aria-expanded="false" aria-controls="format-overflow-menu" data-i18n-title="moreTools" title="ابزارهای بیشتر" data-i18n-aria-label="moreTools" aria-label="ابزارهای بیشتر"><svg class="ui-icon" aria-hidden="true"><use href="#icon-more"></use></svg></button>
+                <button type="button" id="format-overflow-button" aria-haspopup="true" aria-expanded="false" aria-controls="format-overflow-menu" data-i18n-title="moreEditingTools" title="ابزارهای بیشتر" data-i18n-aria-label="moreEditingTools" aria-label="ابزارهای بیشتر"><svg class="ui-icon" aria-hidden="true"><use href="#icon-more"></use></svg></button>
               </div>
               </div>
-          <div class="document-toolbar-actions">
-            <div class="document-edit-controls" role="group" data-i18n-aria-label="formattingTools" aria-label="ابزارهای قالب‌بندی">
-              <button class="toolbar-icon-button formatting-toggle" id="workspace-toggle-formatting" type="button" aria-controls="format-bar" aria-expanded="false" aria-pressed="false" data-i18n-title="toggleFormattingTools" data-i18n-aria-label="toggleFormattingTools" title="نمایش ابزارهای قالب‌بندی" aria-label="نمایش ابزارهای قالب‌بندی"><svg class="ui-icon" aria-hidden="true"><use href="#icon-pencil"></use></svg><span class="toolbar-action-label" data-i18n="format">قالب‌بندی</span></button>
+          <div class="document-edit-controls" role="group" data-i18n-aria-label="formattingTools" aria-label="ابزارهای قالب‌بندی">
+
               <button type="button" id="insert-menu-button" class="toolbar-icon-button insert-menu-button" aria-haspopup="menu" aria-expanded="false" aria-controls="insert-menu" data-i18n-title="insertMenu" title="درج" data-i18n-aria-label="insertMenu" aria-label="درج"><svg class="ui-icon" aria-hidden="true"><use href="#icon-insert"></use></svg><span class="toolbar-action-label" data-i18n="insertMenu">درج</span></button>
-            </div>
+          </div>
+          <div class="document-toolbar-actions">
             <div class="document-view-controls" role="group" data-i18n-aria-label="documentView" aria-label="نمای سند">
-              <button type="button" class="document-width-button" id="document-toggle-width" aria-haspopup="dialog"><svg class="ui-icon" aria-hidden="true"><use href="#icon-settings"></use></svg><span id="document-width-label" dir="ltr">45%</span></button>
-              <div class="document-text-zoom" role="group" data-i18n-aria-label="documentTextSize" aria-label="اندازه متن سند">
-                <button type="button" id="document-zoom-out" data-i18n-title="decreaseDocumentText" title="کوچک‌تر کردن متن (Ctrl+-)" aria-keyshortcuts="Control+- Meta+-"><span aria-hidden="true">A-</span></button>
-                <button type="button" id="document-zoom-reset" title="اندازه پیش‌فرض متن (Ctrl+0)" aria-keyshortcuts="Control+0 Meta+0">100%</button>
-                <button type="button" id="document-zoom-in" data-i18n-title="increaseDocumentText" title="بزرگ‌تر کردن متن (Ctrl++)" aria-keyshortcuts="Control+Plus Meta+Plus"><span aria-hidden="true">A+</span></button>
-              </div>
-              <button type="button" id="writing-appearance-button" class="toolbar-icon-button" aria-expanded="false" aria-controls="writing-appearance" data-i18n-title="writingAppearance" data-i18n-aria-label="writingAppearance" aria-label="ظاهر متن"><span aria-hidden="true">Aa</span></button>
+              <button type="button" id="writing-appearance-button" class="toolbar-icon-button view-settings-button" aria-expanded="false" aria-controls="writing-appearance" data-i18n-title="editorViewSettings" data-i18n-aria-label="editorViewSettings"><svg class="ui-icon" aria-hidden="true"><use href="#icon-settings"></use></svg><span data-i18n="viewShort">نمایش</span><svg class="ui-icon disclosure-icon" aria-hidden="true"><use href="#icon-chevron-down"></use></svg></button>
             </div>
-            <button class="toolbar-icon-button" type="button" id="format-find" data-i18n-title="find" title="جست‌وجو" aria-label="جست‌وجو"><svg class="ui-icon" aria-hidden="true"><use href="#icon-search"></use></svg></button>
+            <button class="toolbar-icon-button" type="button" id="format-find" data-i18n-title="findInDocument" aria-controls="find-bar" aria-expanded="false" aria-keyshortcuts="Control+F Control+H" title="جست‌وجو" aria-label="جست‌وجو"><svg class="ui-icon" aria-hidden="true"><use href="#icon-search"></use></svg></button>
             <button type="button" class="toolbar-icon-button" id="workspace-view-menu-button" aria-expanded="false" aria-controls="workspace-view-menu" data-i18n-title="workspaceOptions" data-i18n-aria-label="workspaceOptions" aria-label="ابزارهای بیشتر"><svg class="ui-icon" aria-hidden="true"><use href="#icon-settings"></use></svg></button>
           </div>
         </div>
@@ -454,13 +456,22 @@
           </button>
         </section>
         <button class="button secondary compact focus-exit" id="exit-focus-mode" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#icon-focus"></use></svg><span data-i18n="exitFocusMode">خروج از تمرکز</span><kbd>Esc</kbd></button>
-        <section class="popover-menu writing-appearance hidden" id="writing-appearance" role="group" data-i18n-aria-label="writingAppearance" aria-label="ظاهر متن">
-          <header><strong data-i18n="writingAppearance">ظاهر متن</strong><button id="writing-appearance-close" type="button" class="toolbar-icon-button" data-i18n-aria-label="close" aria-label="بستن"><svg class="ui-icon" aria-hidden="true"><use href="#icon-close"></use></svg></button></header>
+        <section class="popover-menu writing-appearance hidden" id="writing-appearance" role="group" data-i18n-aria-label="editorViewSettings" aria-label="ظاهر متن">
+          <header><strong data-i18n="editorViewSettings">تنظیمات نمایش</strong><button id="writing-appearance-close" type="button" class="toolbar-icon-button" data-i18n-aria-label="close" aria-label="بستن"><svg class="ui-icon" aria-hidden="true"><use href="#icon-close"></use></svg></button></header>
+          <label id="document-toggle-width" class="view-slider"><span data-i18n="writingWidth">عرض نوشتن</span><output id="document-width-label" dir="ltr" for="writing-width">45%</output><input id="writing-width" type="range" min="25" max="100" step="1"></label>
+          <div class="view-divider" aria-hidden="true"></div>
           <label><span data-i18n="writingFont">قلم متن</span><select id="writing-font"><option value="document" data-i18n="fontDocument">قلم برنامه</option><option value="system" data-i18n="fontSystem">قلم سیستم</option><option value="serif" data-i18n="fontSerif">قلم کتابی</option></select></label>
           <label><span data-i18n="writingDensity">فاصلهٔ متن</span><select id="writing-density"><option value="compact" data-i18n="densityCompact">فشرده</option><option value="comfortable" data-i18n="densityComfortable">معمولی</option><option value="relaxed" data-i18n="densityRelaxed">بازتر</option></select></label>
-          <label><span data-i18n="documentTextSize">اندازه متن سند</span><input id="writing-zoom" type="range" min="60" max="200" step="10"><output id="writing-zoom-label" for="writing-zoom">100%</output></label>
-          <p data-i18n="writingAppearanceHelp">این تنظیم فقط ظاهر متن در محیط کار را تغییر می‌دهد.</p>
-          <button id="writing-appearance-reset" type="button" class="text-button" data-i18n="resetWritingAppearance">بازنشانی ظاهر متن</button>
+          <div class="view-text-size"><label for="writing-zoom" data-i18n="documentTextSize">اندازه متن سند</label>
+              <div class="document-text-zoom" role="group" data-i18n-aria-label="documentTextSize" aria-label="اندازه متن سند">
+                <button type="button" id="document-zoom-out" data-i18n-title="decreaseDocumentText" title="کوچک‌تر کردن متن (Ctrl+-)" aria-keyshortcuts="Control+- Meta+-"><span aria-hidden="true">A-</span></button>
+                <button type="button" id="document-zoom-reset" title="اندازه پیش‌فرض متن (Ctrl+0)" aria-keyshortcuts="Control+0 Meta+0">100%</button>
+                <button type="button" id="document-zoom-in" data-i18n-title="increaseDocumentText" title="بزرگ‌تر کردن متن (Ctrl++)" aria-keyshortcuts="Control+Plus Meta+Plus"><span aria-hidden="true">A+</span></button>
+              </div>
+            <input id="writing-zoom" type="range" min="60" max="200" step="5"><output id="writing-zoom-label" class="sr-only" for="writing-zoom">100%</output>
+          </div>
+          <p data-i18n="editorViewSettingsHelp">این تنظیم فقط ظاهر متن در محیط کار را تغییر می‌دهد.</p>
+          <button id="writing-appearance-reset" type="button" class="text-button" data-i18n="resetEditorView">بازنشانی نمایش</button>
         </section>
         <div class="popover-menu format-overflow-menu hidden" id="format-overflow-menu" role="group" data-i18n-aria-label="moreTools" aria-label="ابزارهای بیشتر"></div>
         <!-- Every block construct the engine publishes, in one menu.
@@ -472,20 +483,29 @@
              added. Every one of them also keeps its keyboard shortcut and its
              command-palette entry. -->
         <div class="popover-menu insert-menu hidden" id="insert-menu" role="menu" aria-labelledby="insert-menu-button">
+          <div class="insert-section" role="group" aria-labelledby="insert-group-0">
+            <span class="insert-section-label" id="insert-group-0" data-i18n="insertStructure">ساختار</span>
           <button type="button" role="menuitem" data-editor-command="table" class="insert-choice"><svg class="ui-icon" aria-hidden="true"><use href="#icon-table"></use></svg><span data-i18n="insertTable">جدول</span><code>| … |</code></button>
           <button type="button" role="menuitem" data-editor-command="code-block" class="insert-choice"><svg class="ui-icon" aria-hidden="true"><use href="#icon-code-block"></use></svg><span data-i18n="codeBlock">بلوک کد</span><code>```</code></button>
           <button type="button" role="menuitem" data-editor-command="quote" class="insert-choice"><svg class="ui-icon" aria-hidden="true"><use href="#icon-quote"></use></svg><span data-i18n="blockQuote">نقل‌قول</span><code>&gt; …</code></button>
           <button type="button" role="menuitem" data-editor-command="callout" class="insert-choice"><svg class="ui-icon" aria-hidden="true"><use href="#icon-callout"></use></svg><span data-i18n="insertCallout">کادر یادداشت</span><code>&gt; [!NOTE]</code></button>
           <button type="button" role="menuitem" data-editor-command="rule" class="insert-choice"><svg class="ui-icon" aria-hidden="true"><use href="#icon-rule"></use></svg><span data-i18n="horizontalRule">خط جداکننده</span><code>---</code></button>
-          <span class="popover-divider" role="separator"></span>
+          </div>
+          <div class="insert-section" role="group" aria-labelledby="insert-group-1">
+            <span class="insert-section-label" id="insert-group-1" data-i18n="insertMediaReferences">رسانه و ارجاع</span>
           <button type="button" role="menuitem" id="insert-image" class="insert-choice"><svg class="ui-icon" aria-hidden="true"><use href="#icon-image"></use></svg><span data-i18n="insertImage">تصویر</span><code>![]()</code></button>
           <button type="button" role="menuitem" data-editor-command="footnote" class="insert-choice"><svg class="ui-icon" aria-hidden="true"><use href="#icon-footnote"></use></svg><span data-i18n="insertFootnote">پانویس</span><code>[^1]</code></button>
-          <span class="popover-divider" role="separator"></span>
+          </div>
+          <div class="insert-section" role="group" aria-labelledby="insert-group-2">
+            <span class="insert-section-label" id="insert-group-2" data-i18n="insertMathDiagrams">ریاضی و نمودار</span>
           <button type="button" role="menuitem" data-editor-command="math-inline" class="insert-choice"><svg class="ui-icon" aria-hidden="true"><use href="#icon-maths"></use></svg><span data-i18n="insertMathInline">فرمول در متن</span><code>$…$</code></button>
           <button type="button" role="menuitem" data-editor-command="math-block" class="insert-choice"><svg class="ui-icon" aria-hidden="true"><use href="#icon-maths-block"></use></svg><span data-i18n="insertMathBlock">فرمول مستقل</span><code>$$…$$</code></button>
           <button type="button" role="menuitem" data-editor-command="mermaid" class="insert-choice"><svg class="ui-icon" aria-hidden="true"><use href="#icon-diagram"></use></svg><span data-i18n="insertDiagram">نمودار Mermaid</span><code>mermaid</code></button>
-          <span class="popover-divider" role="separator"></span>
+          </div>
+          <div class="insert-section" role="group" aria-labelledby="insert-group-3">
+            <span class="insert-section-label" id="insert-group-3" data-i18n="format">قالب‌بندی</span>
           <button type="button" role="menuitem" data-editor-command="highlight" class="insert-choice"><svg class="ui-icon" aria-hidden="true"><use href="#icon-highlight"></use></svg><span data-i18n="insertHighlight">هایلایت</span><code>==…==</code></button>
+          </div>
         </div>
         <div class="popover-menu hidden" id="heading-menu" role="menu" aria-labelledby="heading-menu-button">
           <button type="button" role="menuitem" data-editor-command="heading-1" class="heading-choice heading-choice-1">H1</button>
@@ -511,6 +531,7 @@
               <input id="replace-query" type="text" dir="auto" data-i18n-placeholder="replaceWith" data-i18n-aria-label="replaceWith" aria-label="جایگزین" placeholder="جایگزین">
               <button type="button" id="replace-one" data-i18n="replace">جایگزینی</button>
               <button type="button" id="replace-all" data-i18n="replaceAll">جایگزینی همه</button>
+              <small class="find-scope" id="find-scope"></small>
             </div>
           </div>
           <div class="editor-surface"><section id="json-document" class="json-document" hidden data-i18n-aria-label="jsonFields" aria-label="Document fields"></section>
@@ -939,13 +960,19 @@
     <div class="modal-actions"><button class="button secondary" id="cancel-chapter" type="button" data-i18n="cancel">انصراف</button><button class="button primary" type="submit" data-i18n="save">ذخیره</button></div>
   </form>
 </div>
-<div class="modal hidden" id="confirm-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="confirm-title" aria-describedby="confirm-message"><div class="modal-card confirm-card"><h2 id="confirm-title"></h2><p id="confirm-message"></p><div class="modal-actions"><button class="button secondary" id="confirm-cancel" type="button" data-i18n="cancel">انصراف</button><button class="button primary" id="confirm-accept" type="button" data-i18n="confirm">تأیید</button></div></div></div>
+<div class="modal hidden" id="confirm-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="confirm-title" aria-describedby="confirm-message"><div class="modal-card confirm-card"><h2 id="confirm-title"></h2><p id="confirm-message"></p><div class="modal-actions"><button class="button secondary" id="confirm-cancel" type="button" data-i18n="cancel">انصراف</button><button class="button primary" id="confirm-alternate" type="button" data-i18n="save" hidden>ذخیره</button><button class="button primary" id="confirm-accept" type="button" data-i18n="confirm">تأیید</button></div></div></div>
 <div class="modal hidden" id="recovery-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="recovery-title"><div class="modal-card"><h2 id="recovery-title" data-i18n="recoveryFound">نسخه بازیابی‌شده پیدا شد</h2><p id="recovery-message"></p><div class="modal-actions"><button class="button danger" id="discard-recovery" type="button" data-i18n="discardRecovery">نادیده‌گرفتن</button><button class="button primary" id="restore-recovery" type="button" data-i18n="restoreRecovery">بازیابی</button></div></div></div>
 <div class="popover-menu context-menu export-split-menu hidden" id="workspace-export-menu" role="menu" aria-labelledby="workspace-export-formats">
   <button type="button" class="context-menu-item" role="menuitem" data-export-format="pdf" tabindex="-1"><svg class="ui-icon" aria-hidden="true"><use href="#icon-export"></use></svg><span data-i18n="exportAsPdf">خروجی PDF</span></button>
   <button type="button" class="context-menu-item" role="menuitem" data-export-format="html" tabindex="-1"><svg class="ui-icon" aria-hidden="true"><use href="#icon-source"></use></svg><span data-i18n="exportAsHtml">خروجی HTML</span></button>
   <button type="button" class="context-menu-item" role="menuitem" data-export-format="markdown" tabindex="-1"><svg class="ui-icon" aria-hidden="true"><use href="#icon-file"></use></svg><span data-i18n="exportAsMarkdown">خروجی Markdown</span></button>
 </div>
+<section class="popover-menu open-tabs-popup" id="open-tabs-popup" role="dialog" aria-labelledby="open-tabs-button" hidden>
+  <label class="sr-only" for="open-tabs-search" data-i18n="openTabsSearch">جست‌وجوی سندهای باز</label>
+  <input id="open-tabs-search" type="search" dir="auto" autocomplete="off" data-i18n-placeholder="openTabsSearch">
+  <div id="open-tabs-results"></div>
+</section>
+<div class="popover-menu tab-actions-popup" id="tab-actions-popup" role="menu" data-i18n-aria-label="tabActions" hidden></div>
 <div class="context-menu hidden" id="editor-context-menu" role="menu" aria-hidden="true" data-i18n-aria-label="documentActions" aria-label="عملیات سند"></div>
 <div class="toasts" id="toast-region" aria-live="polite" aria-atomic="false"></div>
 <script type="module" src="./js/main.mjs"></script>

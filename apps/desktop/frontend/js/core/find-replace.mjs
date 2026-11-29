@@ -36,7 +36,7 @@ export function findLiteralMatches(text, query, { limit = 10_000 } = {}) {
   return matches;
 }
 
-export function replaceAllLiteral(text, query, replacement) {
+export function replaceAllLiteral(text, query, replacement, allowsRange = () => true) {
   const source = String(text ?? "");
   const needle = String(query ?? "");
   if (!needle) return { text: source, count: 0 };
@@ -50,6 +50,8 @@ export function replaceAllLiteral(text, query, replacement) {
   const parts = [];
   for (const match of foldPersianLetters(source).matchAll(expression)) {
     const start = match.index ?? 0;
+    if (!allowsRange(start, start + match[0].length))
+      return { text: source, count: 0, blocked: true };
     parts.push(source.slice(cursor, start), value);
     cursor = start + match[0].length;
     count += 1;

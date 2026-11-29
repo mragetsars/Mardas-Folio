@@ -1,0 +1,339 @@
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from shutil import copyfile
+
+import pytest
+from playwright.sync_api import expect
+
+from mardas_folio.application import EngineService
+
+SOURCE = "# Heading\n\nneedle needle کار‌بر كار‌بر\n\nFormula $q^2$.\n"
+
+
+@pytest.mark.parametrize("locale", ["en", "fa"])
+def test_document_header(component_browser, frontend_url, tmp_path: Path, monkeypatch, locale):
+    monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "library"))
+    first = tmp_path / "first" / "notes.md"
+    second = tmp_path / "second" / "notes.md"
+    for path, text in [(first, SOURCE), (second, "# Other\n\nsecond document\n")]:
+        path.parent.mkdir()
+        path.write_text(text, encoding="utf-8")
+    engine = EngineService()
+    output = tmp_path / "saved-report.md"
+    fault = False
+
+    def native(command, args):
+        if command == "sidecar_request":
+            if fault and args["method"] == "document.save":
+                raise RuntimeError("test save failure")
+            return engine.dispatch(args["method"], args.get("params", {}))
+        if command == "take_launch_files":
+            return [str(first)]
+        if command == "pick_markdown_files":
+            return [str(first), str(second)]
+        if command == "pick_markdown_output":
+            return str(output)
+        return None
+
+    def tr(en, fa):
+        return fa if locale == "fa" else en
+
+    with component_browser.new_context(viewport={"width": 1280, "height": 800}) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.expose_function("nativeInvoke", native)
+        page.add_init_script(
+            f"localStorage.setItem('mardas.desktop.locale', '{locale}');"
+            """localStorage.setItem('mardas.desktop.preferences.v1', JSON.stringify({
+              onboardingComplete:true, autoPreview:false, viewMode:'write'}));
+            globalThis.__TAURI__={core:{invoke:async(c,a={})=>{
+              if ((c === 'sidecar_request' && a.method === 'document.save' && window.holdSave) ||
+                  (c === 'pick_markdown_output' && window.holdExport)) {
+                await new Promise(resolve => {window.releaseOperation = resolve;});
+                delete window.releaseOperation;
+              }
+              const result = await nativeInvoke(c,a);
+              if (c === 'sidecar_request' && a.method === 'document.save') window.saveFinished = true;
+              return result;
+            }}, event:{listen:async()=>()=>{}}};"""
+        )
+        page.goto(frontend_url)
+        expect(page.locator("body")).to_have_attribute("data-view", "workspace")
+        strip = page.locator("#document-tabs")
+        tabs = strip.get_by_role("tab")
+        expect(tabs).to_have_count(1)
+        first_id = tabs.first.get_attribute("id")
+        tab_a = page.locator("#" + first_id)
+        mirror = page.locator("#markdown-editor")
+        expect(mirror).to_have_value(SOURCE)
+        expect(page.locator("#document-tab-panel")).to_have_attribute("aria-labelledby", first_id)
+
+        page.keyboard.press("Control+o")
+        expect(tabs).to_have_count(2)
+        expect(tabs.last).to_have_attribute("aria-selected", "true")
+        expect(tabs.first).to_have_attribute("aria-description", str(first))
+        expect(tabs.last).to_have_attribute("aria-description", str(second))
+        source_mode = page.locator('.view-mode[data-view-mode="source"]')
+        source_mode.click()
+        expect(source_mode).to_have_attribute("aria-checked", "true")
+        page.keyboard.press("Control+Tab")
+        expect(tab_a).to_have_attribute("aria-selected", "true")
+        expect(source_mode).to_have_attribute("aria-checked", "false")
+
+        surface = page.locator(".editor-surface")
+        position = surface.bounding_box()
+        assert position
+        page.keyboard.press("Control+h")
+        search = page.locator("#find-query")
+        expect(search).to_be_focused()
+        assert surface.bounding_box() == position
+        search.fill("کار‌بر")
+        expect(page.locator("#find-count")).to_have_text(tr("1 of 2", "۱ از ۲"))
+        search.press("Enter")
+        expect(page.locator("#find-count")).to_have_text(tr("2 of 2", "۲ از ۲"))
+        search.fill("q^2")
+        expect(page.locator("#replace-one")).to_be_disabled()
+        original = mirror.input_value()
+        page.locator("#replace-query").fill("different")
+        page.locator("#replace-all").click()
+        expect(mirror).to_have_value(original)
+        search.fill("needle")
+        page.locator("#replace-query").fill("pin")
+        page.locator("#replace-all").click()
+        expect(mirror).to_have_value(SOURCE.replace("needle", "pin"))
+        page.keyboard.press("Escape")
+        page.keyboard.press("Control+z")
+        expect(mirror).to_have_value(SOURCE)
+
+        before = mirror.input_value()
+        view = page.locator("#writing-appearance-button")
+        view.click()
+        width = page.locator("#writing-width")
+        width.fill("80")
+        expect(page.locator("#document-width-label")).to_have_text("80%")
+        page.locator("#document-zoom-in").click()
+        assert page.locator("#writing-zoom").input_value() != "100"
+        page.locator("#writing-appearance-reset").click()
+        expect(width).to_have_value("45")
+        expect(page.locator("#writing-zoom")).to_have_value("100")
+        page.keyboard.press("Escape")
+        expect(view).to_be_focused()
+        expect(mirror).to_have_value(before)
+
+        content = page.locator(".cm-content")
+        content.press("Control+End")
+        page.keyboard.insert_text("first snapshot")
+        page.evaluate("window.holdSave = true")
+        page.locator("#workspace-save").click()
+        page.wait_for_function("window.releaseOperation !== undefined")
+        expect(page.locator("#workspace-save")).to_have_attribute("aria-busy", "true")
+        content.press("Control+End")
+        page.keyboard.insert_text(" later edit")
+        tabs.nth(1).click()
+        expect(mirror).to_have_value("# Other\n\nsecond document\n")
+        page.evaluate("window.holdSave = false; window.releaseOperation()")
+        page.wait_for_function("window.saveFinished === true")
+        assert first.read_text(encoding="utf-8") == SOURCE + "first snapshot"
+        expect(mirror).to_have_value("# Other\n\nsecond document\n")
+        tab_a.click()
+        expect(mirror).to_have_value(SOURCE + "first snapshot later edit")
+        page.keyboard.press("Control+s")
+        expect(page.locator("#workspace-save")).to_have_attribute("data-state", "saved")
+
+        page.evaluate("window.holdExport = true")
+        page.locator("#workspace-export-formats").click()
+        page.locator('[data-export-format="markdown"]').click()
+        page.wait_for_function("window.releaseOperation !== undefined")
+        tabs.nth(1).click()
+        expect(mirror).to_have_value("# Other\n\nsecond document\n")
+        page.evaluate("window.holdExport = false; window.releaseOperation()")
+        expect(page.locator("#toast-region")).to_contain_text(
+            tr(
+                "Export canceled because the active document changed.",
+                "با تغییر سند فعال، خروجی متوقف شد.",
+            )
+        )
+        assert not output.exists()
+
+        new = page.locator("#tab-new-document")
+        save = page.locator("#workspace-save")
+        export = page.locator("#workspace-export")
+        for count in [4, 10, 20, 50]:
+            for _ in range(count - tabs.count()):
+                page.keyboard.press("Control+n")
+            expect(tabs).to_have_count(count)
+            expect(new).to_be_visible()
+            expect(save).to_be_visible()
+            expect(export).to_be_visible()
+        assert strip.evaluate("(el) => el.scrollWidth > el.clientWidth")
+        names = [tab.get_attribute("aria-label") for tab in tabs.all()[2:]]
+        assert len(names) == len(set(names))
+        expect(tabs.last.locator(".tab-extension")).to_have_text("48")
+        assert page.locator(".author-toolbar").evaluate(
+            "(el) => el.scrollWidth <= el.clientWidth + 2"
+        )
+        page.locator("#open-tabs-button").click()
+        finder = page.locator("#open-tabs-search")
+        expect(finder).to_be_focused()
+        finder.fill("first")
+        expect(page.locator("#open-tabs-results button")).to_have_count(1)
+        finder.press("Enter")
+        expect(tab_a).to_be_focused()
+        assert tab_a.evaluate("""el => {
+            const strip = el.closest('#document-tabs').getBoundingClientRect();
+            const tab = el.getBoundingClientRect();
+            return tab.left >= strip.left - 1 && tab.right <= strip.right + 1;
+        }""")
+        tab_a.press(tr("ArrowRight", "ArrowLeft"))
+        expect(tabs.nth(1)).to_be_focused()
+        expect(tab_a).to_have_attribute("aria-selected", "true")
+        tabs.nth(1).press("Enter")
+        expect(source_mode).to_have_attribute("aria-checked", "true")
+        page.locator("#tab-actions-button").click()
+        page.get_by_role("menuitem", name=tr("Move tab earlier", "انتقال تب به قبل")).click()
+        expect(tabs.nth(1)).to_have_attribute("id", first_id)
+        active_before_drag = tabs.first.get_attribute("id")
+        tab_a.locator("..").drag_to(tabs.first.locator(".."))
+        expect(tabs.first).to_have_attribute("id", first_id)
+        expect(page.locator("#" + active_before_drag)).to_have_attribute("aria-selected", "true")
+        tabs.nth(2).click(button="middle")
+        expect(tabs).to_have_count(49)
+        expect(page.locator("#" + active_before_drag)).to_have_attribute("aria-selected", "true")
+
+        for width_px in [840, 1024, 1280, 1440, 1920]:
+            page.set_viewport_size({"width": width_px, "height": 800})
+            page.locator("#open-tabs-button").click()
+            popup = page.locator("#open-tabs-popup")
+            expect(popup).to_be_visible()
+            rect = popup.bounding_box()
+            assert rect and rect["x"] >= 0 and rect["x"] + rect["width"] <= width_px
+            finder.press("Escape")
+            expect(page.locator("#open-tabs-button")).to_be_focused()
+
+        page.locator("#tab-actions-button").click()
+        page.get_by_role("menuitem", name=tr("Close other tabs", "بستن سایر تب‌ها")).click()
+        expect(tabs).to_have_count(1)
+
+        page.keyboard.press("Control+n")
+        page.locator(".cm-content").press_sequentially("unsaved alpha")
+        page.keyboard.press("Control+n")
+        page.locator(".cm-content").press_sequentially("unsaved beta")
+        expect(tabs).to_have_count(3)
+        page.locator("#tab-actions-button").click()
+        page.get_by_role("menuitem", name=tr("Close all tabs", "بستن همهٔ تب‌ها")).click()
+        confirm = page.locator("#confirm-modal")
+        expect(confirm).to_be_visible()
+        page.locator("#confirm-accept").click()
+        expect(confirm).to_be_visible()
+        page.locator("#confirm-cancel").click()
+        expect(tabs).to_have_count(3)
+        expect(mirror).to_have_value("unsaved beta")
+
+        fault = True
+        page.keyboard.press("Control+w")
+        expect(confirm).to_be_visible()
+        page.locator("#confirm-alternate").click()
+        expect(page.locator("#workspace-save")).to_have_attribute("data-state", "error")
+        expect(tabs).to_have_count(3)
+        expect(mirror).to_have_value("unsaved beta")
+        fault = False
+        page.keyboard.press("Control+w")
+        expect(confirm).to_be_visible()
+        page.locator("#confirm-alternate").click()
+        expect(tabs).to_have_count(2)
+        assert output.read_text(encoding="utf-8") == "unsaved beta"
+        page.keyboard.press("Control+w")
+        expect(confirm).to_be_visible()
+        page.locator("#confirm-accept").click()
+        expect(tabs).to_have_count(1)
+        page.keyboard.press("Control+w")
+        expect(tabs).to_have_count(0)
+        expect(page.locator("#editor-create")).to_be_visible()
+        for expected_count, trigger in ((1, "#editor-create"), (2, "#tab-new-document")):
+            page.locator(trigger).click()
+            choice = page.locator('#shelf-type-list button:has([data-type="document"])')
+            expect(choice).to_be_visible()
+            choice.click()
+            report = page.locator('#shelf-grid [data-type="document"] .library-open:focus')
+            expect(report).to_be_focused()
+            page.keyboard.press("Enter")
+            expect(tabs).to_have_count(expected_count)
+            expect(tabs.last).to_have_attribute("aria-selected", "true")
+        first_new, second_new = [tab.get_attribute("aria-label") for tab in tabs.all()]
+        assert first_new != second_new
+        assert all(tr("New report", "گزارش تازه") in name for name in [first_new, second_new])
+        assert not errors
+
+
+def test_header_formatting_and_insert(component_browser, frontend_url, tmp_path, monkeypatch):
+    monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "library"))
+    source = tmp_path / "document.md"
+    source.write_text("Alpha", encoding="utf-8")
+    image_source = tmp_path / "incoming" / "folio.png"
+    image_source.parent.mkdir()
+    guides = Path(__file__).resolve().parents[2] / "docs" / "guides"
+    copyfile(guides / "images" / "logo.png", image_source)
+    engine = EngineService()
+    image_result = None
+
+    def native(command, args):
+        if command == "sidecar_request":
+            return engine.dispatch(args["method"], args.get("params", {}))
+        if command == "take_launch_files":
+            return [str(source)]
+        if command == "pick_document_asset":
+            return image_result
+        return None
+
+    with component_browser.new_context(viewport={"width": 1440, "height": 800}) as context:
+        page = context.new_page()
+        page.expose_function("nativeInvoke", native)
+        page.add_init_script(
+            """localStorage.setItem('mardas.desktop.locale', 'en');
+            localStorage.setItem('mardas.desktop.preferences.v1', JSON.stringify({
+              onboardingComplete:true, autoPreview:false, viewMode:'write'}));
+            globalThis.__TAURI__={core:{invoke:async(c,a={})=>{
+              const result = await nativeInvoke(c,a);
+              if (c === 'pick_document_asset') window.assetPickerReturned = true;
+              return result;
+            }}, event:{listen:async()=>()=>{}}};"""
+        )
+        page.goto(frontend_url)
+        mirror = page.locator("#markdown-editor")
+        editor = page.locator(".cm-content")
+        expect(mirror).to_have_value("Alpha")
+        format_bar = page.locator(".document-toolbar")
+        for command, expected in (
+            ("bold", "**Alpha**"),
+            ("link", "[Alpha](https://)"),
+            ("bullet-list", "- Alpha"),
+        ):
+            editor.press("Control+a")
+            format_bar.locator(f'[data-editor-command="{command}"]:visible').click()
+            expect(editor).to_be_focused()
+            expect(mirror).to_have_value(expected)
+            editor.press("Control+z")
+            expect(mirror).to_have_value("Alpha")
+
+        insert = page.locator("#insert-menu-button")
+        for command, pattern in (("table", r"\|.+\|.+\|"), ("footnote", r"\[\^1\]:")):
+            editor.press("Control+End")
+            insert.click()
+            page.locator(f'#insert-menu [data-editor-command="{command}"]').click()
+            expect(mirror).to_have_value(re.compile(pattern))
+            expect(editor).to_be_focused()
+            editor.press("Control+z")
+            expect(mirror).to_have_value("Alpha")
+
+        insert.click()
+        page.locator("#insert-image").click()
+        page.wait_for_function("window.assetPickerReturned === true")
+        expect(mirror).to_have_value("Alpha")
+        image_result = str(image_source)
+        insert.click()
+        page.locator("#insert-image").click()
+        expect(mirror).to_have_value(re.compile(r"!\[folio\.png\]\([^\n]*folio\.png\)"))
+        assert source.read_text(encoding="utf-8") == "Alpha"
