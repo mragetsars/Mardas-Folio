@@ -171,7 +171,7 @@ def test_document_header(component_browser, frontend_url, tmp_path: Path, monkey
         assert strip.evaluate("(el) => el.scrollWidth > el.clientWidth")
         names = [tab.get_attribute("aria-label") for tab in tabs.all()[2:]]
         assert len(names) == len(set(names))
-        expect(tabs.last.locator(".tab-extension")).to_have_text("48")
+        expect(tabs.last.locator(".tab-name-text")).to_have_text(tr("New report 48", "گزارش جدید 48"))
         assert page.locator(".author-toolbar").evaluate(
             "(el) => el.scrollWidth <= el.clientWidth + 2"
         )

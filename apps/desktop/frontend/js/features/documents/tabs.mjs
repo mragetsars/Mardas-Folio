@@ -2,6 +2,7 @@ import { documentDirty } from "../../core/documents.mjs";
 import { compactDocumentLocation } from "../../core/path-display.mjs";
 import { spriteIcon } from "../../ui/icons.mjs";
 import { normalizedTabOrder, moveTab } from "./tab-order.mjs";
+import { compactTabTitle, tabLocations } from "./tab-label.mjs";
 import { positionHeaderPopup } from "../workspace/header-popup.mjs";
 
 export function createDocumentTabs({
@@ -19,6 +20,40 @@ export function createDocumentTabs({
   let pickerKey;
   const draftNumbers = new Map();
   let dragged;
+  let dropTarget;
+  let labelObserver;
+  let labelMeasure;
+  let labelsFrame;
+  const pendingLabels = new Set();
+
+  function drawLabel(name) {
+    const width = name.clientWidth;
+    if (!width || !labelMeasure) return;
+    const style = getComputedStyle(name);
+    labelMeasure.font = style.fontWeight + " " + style.fontSize + " " + style.fontFamily;
+    labelMeasure.direction = style.direction;
+    const visible = compactTabTitle(
+      name.dataset.fullTitle,
+      width,
+      (value) => labelMeasure.measureText(value).width,
+    );
+    if (name.firstElementChild.textContent !== visible)
+      name.firstElementChild.textContent = visible;
+  }
+
+  function scheduleLabel(name) {
+    pendingLabels.add(name);
+    labelsFrame ??= requestAnimationFrame(() => {
+      labelsFrame = undefined;
+      for (const pending of pendingLabels) drawLabel(pending);
+      pendingLabels.clear();
+    });
+  }
+
+  function clearDropTarget() {
+    if (dropTarget) delete dropTarget.dataset.drop;
+    dropTarget = null;
+  }
   let anchor;
   let lastRevealed;
   let pendingTab;
@@ -43,7 +78,13 @@ export function createDocumentTabs({
   }
 
   function described(model) {
-    return [title(model), model.path || t("unsavedDocument")].join("\n");
+    return [
+      title(model),
+      model.path,
+      !model.path ? t("unsavedDocument") : documentDirty(model) && t("unsaved"),
+    ]
+      .filter(Boolean)
+      .join("\n");
   }
 
   async function select(id, focus = "editor") {
@@ -92,10 +133,13 @@ export function createDocumentTabs({
     button.setAttribute("aria-controls", "document-tab-panel");
     button.setAttribute("aria-keyshortcuts", "Delete Shift+F10");
     const name = node("bdi", "tab-name");
-    const stem = node("span", "tab-stem");
-    const extension = node("span", "tab-extension");
-    name.append(stem, extension);
-    button.append(name);
+    name.setAttribute("aria-hidden", "true");
+    name.append(node("span", "tab-name-text"));
+    const location = node("bdi", "tab-location");
+    location.setAttribute("aria-hidden", "true");
+    location.hidden = true;
+    button.append(spriteIcon("file"), name, location);
+    labelObserver?.observe(name);
     const close = node("button", "tab-close");
     close.append(spriteIcon("close"), node("i", "dirty-dot"));
     close.tabIndex = -1;
@@ -141,6 +185,7 @@ export function createDocumentTabs({
     });
     tab.addEventListener("dragstart", (event) => {
       dragged = id;
+      tab.dataset.dragging = "";
       event.dataTransfer.effectAllowed = "move";
       event.dataTransfer.setData("application/x-folio-document-tab", id);
     });
@@ -148,16 +193,27 @@ export function createDocumentTabs({
       if (!dragged || dragged === id) return;
       event.preventDefault();
       event.dataTransfer.dropEffect = "move";
-      tab.dataset.drop = "";
+      if (dropTarget === tab) return;
+      clearDropTarget();
+      dropTarget = tab;
+      const source = elements.get(dragged);
+      const follows = source?.compareDocumentPosition(tab) & Node.DOCUMENT_POSITION_FOLLOWING;
+      tab.dataset.drop = follows ? "after" : "before";
     });
-    tab.addEventListener("dragleave", () => delete tab.dataset.drop);
+    tab.addEventListener("dragleave", (event) => {
+      if (dropTarget === tab && !tab.contains(event.relatedTarget)) clearDropTarget();
+    });
     tab.addEventListener("dragend", () => {
+      clearDropTarget();
+      delete tab.dataset.dragging;
       dragged = null;
     });
     tab.addEventListener("drop", (event) => {
-      delete tab.dataset.drop;
+      clearDropTarget();
       if (!dragged || dragged === id) return;
       event.preventDefault();
+      const source = elements.get(dragged);
+      if (source) delete source.dataset.dragging;
       reorder(
         dragged,
         orderedTabs().findIndex((model) => model.id === id),
@@ -172,8 +228,10 @@ export function createDocumentTabs({
     if (!strip) return;
     const tabs = orderedTabs();
     const ids = new Set(tabs.map((model) => model.id));
+    const locations = tabLocations(tabs);
     for (const [id, tab] of elements) {
       if (ids.has(id)) continue;
+      labelObserver?.unobserve(tab.querySelector(".tab-name"));
       tab.remove();
       elements.delete(id);
     }
@@ -190,22 +248,28 @@ export function createDocumentTabs({
       tab.classList.toggle("active", active);
       tab.classList.toggle("dirty", dirty);
       const [button, close] = tab.children;
+      const [, name, location] = button.children;
       const label = title(model);
-      const suffix = model.path
-        ? (label.match(/\.[\p{L}\p{N}]{1,9}$/u)?.[0] ?? "")
-        : model.tabDraftNumber > 1
-          ? " " + model.tabDraftNumber
-          : "";
-      tab.querySelector(".tab-stem").textContent = suffix ? label.slice(0, -suffix.length) : label;
-      tab.querySelector(".tab-extension").textContent = suffix;
+      if (label !== name.dataset.fullTitle) {
+        tab.toggleAttribute("data-wide", Boolean(model.path && label.length > 21));
+        name.dataset.fullTitle = label;
+        name.firstElementChild.textContent = label;
+        scheduleLabel(name);
+      }
+      if (button.getAttribute("aria-selected") !== String(active)) scheduleLabel(name);
+      const parent = locations.get(model.id);
+      tab.toggleAttribute("data-location", Boolean(parent));
+      if (parent && location.textContent !== parent) location.textContent = parent;
+      location.hidden = !parent;
       button.title = described(model);
       button.tabIndex = active ? 0 : -1;
       button.setAttribute("aria-selected", String(active));
       button.setAttribute("aria-label", label + (dirty ? " · " + t("unsaved") : ""));
       if (model.path) button.setAttribute("aria-description", model.path);
       else button.removeAttribute("aria-description");
-      close.title = t("close") + " · " + label;
-      close.setAttribute("aria-label", close.title);
+      const closeLabel = t("close") + " · " + label;
+      close.title = closeLabel + (dirty ? "\n" + t("unsaved") : "");
+      close.setAttribute("aria-label", closeLabel);
       if (tab.previousElementSibling !== previous || tab.parentElement !== strip)
         strip.insertBefore(tab, previous ? previous.nextElementSibling : strip.firstElementChild);
       previous = tab;
@@ -242,8 +306,10 @@ export function createDocumentTabs({
     if (!tab || !strip?.clientWidth) return;
     const bounds = strip.getBoundingClientRect();
     const rect = tab.getBoundingClientRect();
-    if (rect.left < bounds.left) strip.scrollBy({ left: rect.left - bounds.left - 2 });
-    else if (rect.right > bounds.right) strip.scrollBy({ left: rect.right - bounds.right + 2 });
+    const edge = Number.parseFloat(getComputedStyle(strip).paddingInlineStart);
+    if (rect.left < bounds.left + edge) strip.scrollBy({ left: rect.left - bounds.left - edge });
+    else if (rect.right > bounds.right - edge)
+      strip.scrollBy({ left: rect.right - bounds.right + edge });
   }
 
   function revealActiveTab(force = false) {
@@ -400,6 +466,14 @@ export function createDocumentTabs({
     const picker = $("#open-tabs-popup");
     const search = $("#open-tabs-search");
     const actions = $("#tab-actions-popup");
+    labelMeasure = document.createElement("canvas").getContext("2d");
+    labelObserver = new ResizeObserver((entries) => {
+      for (const { target } of entries) drawLabel(target);
+    });
+    for (const tab of elements.values()) labelObserver.observe(tab.querySelector(".tab-name"));
+    void document.fonts.ready.then(() => {
+      for (const tab of elements.values()) scheduleLabel(tab.querySelector(".tab-name"));
+    });
     const listTrigger = $("#open-tabs-button");
     const actionTrigger = $("#tab-actions-button");
     listTrigger.addEventListener("click", () => {

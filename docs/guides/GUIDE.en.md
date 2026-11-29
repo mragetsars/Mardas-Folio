@@ -190,7 +190,7 @@ The former textarea editor has been replaced by CodeMirror 6 behind the tested e
 
 ### Editor header and tabs
 
-Use **Open tabs** to search open document names and full paths. **Tab actions** moves or closes the selected tab or a group of tabs. **Ctrl+Tab** and **Ctrl+Shift+Tab** follow the strip order. **Ctrl+W** closes the current tab. Each open document keeps its **Document** or **Source** view. Use **Formatting** to show or hide the editing toolbar. **View settings** groups writing width, font, spacing and text size for the workspace display. Use **Ctrl+F** to find text and **Ctrl+H** to show replacement. Search uses the Markdown buffer. Switch to **Source** to replace syntax, code or equations.
+Use **Open tabs** to search open document names and full paths. Tabs with the same file name show the folders that distinguish them. Hover a tab for its full name and path. **Tab actions** moves or closes the selected tab or a group of tabs. **Ctrl+Tab** and **Ctrl+Shift+Tab** follow the strip order. **Ctrl+W** closes the current tab. Each open document keeps its **Document** or **Source** view. Use **Formatting** to show or hide the editing toolbar. **View settings** groups writing width, font, spacing and text size for the workspace display. Use **Ctrl+F** to find text and **Ctrl+H** to show replacement. Search uses the Markdown buffer. Switch to **Source** to replace syntax, code or equations.
 
 
 
