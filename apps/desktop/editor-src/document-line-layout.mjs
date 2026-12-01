@@ -95,7 +95,7 @@ export function documentLineLayout(state, node, add) {
     const first = state.doc.lineAt(node.from).from;
     const marker = state.doc.sliceString(node.from, Math.min(node.to, node.from + 24));
     const unordered = node.node.parent?.name === "BulletList";
-    const task = /^[-+*]\s+\[[ xX]\]/.test(marker);
+    const task = /^(?:[-+*]|\d+[.)])\s+\[[ xX]\]/.test(marker);
     const kind = unordered && !task ? "bullet" : task ? "task" : "ordered";
     eachLine(state, node, (at) => {
       const head = at === first;

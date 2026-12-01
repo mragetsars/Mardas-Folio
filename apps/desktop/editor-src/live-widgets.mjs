@@ -795,7 +795,14 @@ export class TaskWidget extends WidgetType {
  * title, language, whether a cover is on. The chip opens native fields for
  * common scalar metadata.
  */
-function editVisualFields(view, source, from, fields, onApply, { fa, searchable = false }) {
+function editVisualFields(
+  view,
+  source,
+  from,
+  fields,
+  onApply,
+  { fa, searchable = false, afterApply },
+) {
   const form = document.createElement("form");
   form.className = "cm-visual-fields";
   const groups = new Map();
@@ -894,9 +901,14 @@ function editVisualFields(view, source, from, fields, onApply, { fa, searchable 
     event.preventDefault();
     if (view.state.readOnly || view.state.doc.sliceString(from, from + source.length) !== source)
       return;
-    const insert = onApply(
-      entries.map(({ input }) => (input.type === "checkbox" ? input.checked : input.value)),
+    const values = entries.map(({ input }) =>
+      input.type === "checkbox" ? input.checked : input.value,
     );
+    if (values.every((value, i) => value === fields[i].value)) {
+      close();
+      return;
+    }
+    const insert = onApply(values);
     if (insert == null) {
       message.textContent = fa ? "ساختار بخش معتبر نیست." : "The disclosure markup is invalid.";
       return;
@@ -909,6 +921,7 @@ function editVisualFields(view, source, from, fields, onApply, { fa, searchable 
       changes: { from, to: from + source.length, insert },
       annotations: [Transaction.userEvent.of("input.fields"), isolateHistory.of("full")],
     });
+    afterApply?.();
     view.focus();
   });
   return form;
@@ -971,22 +984,30 @@ function openMetadataYaml(view, markup, from, trigger, fa) {
     const value = editor.state.doc.toString();
     if (value === source) return true;
     let error;
-    yamlLanguage.parser.parse(value).iterate({
+    const tree = yamlLanguage.parser.parse(value);
+    tree.iterate({
       enter(node) {
         if (node.type.isError && error === undefined) error = node.from;
       },
     });
-    if (error !== undefined || /^---[ \t]*$/m.test(value)) {
+    const documents = tree.topNode.getChildren("Document");
+    const root = documents[0];
+    const multiple = documents.length > 1 || /^---[ \t]*$/m.test(value);
+    const invalidRoot = root && !root.getChild("BlockMapping") && !root.getChild("FlowMapping");
+    if (error !== undefined || multiple || invalidRoot) {
       panel.message.textContent =
         error !== undefined
           ? fa
             ? "ساختار YAML را بررسی کنید."
             : "Check the YAML syntax."
-          : fa
-            ? "YAML سند باید یک بخش باشد."
-            : "Front matter must contain one YAML document.";
-      if (error !== undefined)
-        editor.dispatch({ selection: { anchor: error }, scrollIntoView: true });
+          : multiple
+            ? fa
+              ? "YAML سند باید یک بخش باشد."
+              : "Front matter must contain one YAML document."
+            : fa
+              ? "مشخصات سند باید با فیلدهای کلید و مقدار آغاز شود."
+              : "Front matter must start with a mapping of keys and values.";
+      editor.dispatch({ selection: { anchor: error ?? root?.from ?? 0 }, scrollIntoView: true });
       editor.focus();
       return false;
     }
@@ -1215,6 +1236,7 @@ class DisclosureWidget extends WidgetType {
   toDOM(view) {
     const group = document.createElement("div");
     group.className = "cm-document-disclosure";
+    group.dataset.disclosureFrom = this.from;
     const details = this.details.cloneNode(true);
     details.addEventListener("toggle", () => view.requestMeasure());
     group.append(details);
@@ -1230,6 +1252,8 @@ class DisclosureWidget extends WidgetType {
           (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[character],
         );
       const paragraph = details.querySelector("p");
+      const originalTitle = details.querySelector("summary").textContent;
+      const originalBody = paragraph?.textContent;
       const form = editVisualFields(
         view,
         this.markup,
@@ -1238,11 +1262,11 @@ class DisclosureWidget extends WidgetType {
           ? [
               {
                 name: fa ? "عنوان بخش" : "Section title",
-                value: details.querySelector("summary").textContent,
+                value: originalTitle,
               },
               {
                 name: fa ? "متن بخش" : "Section text",
-                value: paragraph.textContent,
+                value: originalBody,
                 multiline: true,
               },
             ]
@@ -1256,11 +1280,25 @@ class DisclosureWidget extends WidgetType {
             ],
         ([title, body]) =>
           editable
-            ? editable[1] + escape(title) + editable[3] + escape(body) + editable[5]
+            ? editable[1] +
+              (title === originalTitle ? editable[2] : escape(title)) +
+              editable[3] +
+              (body === originalBody ? editable[4] : escape(body)) +
+              editable[5]
             : disclosureContent(title)
               ? title
               : null,
-        { fa },
+        {
+          fa,
+          afterApply: () => {
+            if (details.open) {
+              const replacement = view.contentDOM.querySelector(
+                `[data-disclosure-from="${this.from}"] > details`,
+              );
+              if (replacement) replacement.open = true;
+            }
+          },
+        },
       );
       form.hidden = true;
       const edit = document.createElement("button");

@@ -873,6 +873,7 @@ def test_geist_document_controls(
 
         paragraph = editor.locator(".cm-content .cm-line", has_text="Paragraph under other topic.")
         nested = editor.locator(".cm-line", has_text="Nested topic")
+        editor.locator(".cm-line", has_text="Nested content.").scroll_into_view_if_needed()
         paragraph.hover()
         grip = editor.locator(".cm-block-grip")
         expect(grip).to_be_visible()
@@ -946,6 +947,25 @@ def test_geist_document_controls(
         expect(ghost).to_be_hidden()
         expect(marker).to_be_hidden()
         page.keyboard.press("Control+z")
+        expect(mirror).to_have_value(SOURCE)
+
+        paragraph.hover()
+        grip_box = grip.bounding_box()
+        target_box = nested.bounding_box()
+        assert grip_box and target_box
+        page.mouse.move(
+            grip_box["x"] + grip_box["width"] / 2, grip_box["y"] + grip_box["height"] / 2
+        )
+        page.mouse.down()
+        page.mouse.move(
+            target_box["x"] + target_box["width"] / 2,
+            target_box["y"] + target_box["height"] * 0.8,
+            steps=8,
+        )
+        expect(marker).to_be_visible()
+        page.mouse.move(2, 20)
+        expect(marker).to_be_hidden()
+        page.mouse.up()
         expect(mirror).to_have_value(SOURCE)
 
         trigger = page.locator("#workspace-export-formats")
@@ -1030,3 +1050,114 @@ def test_geist_document_controls(
         form.locator('button[type="submit"]').click()
         expect(json_document.locator(".json-field", has_text="enabled")).to_contain_text("false")
         assert not errors, errors
+
+
+def test_document_block_controls_keep_working_at_edges(
+    component_browser, frontend_url, tmp_path, monkeypatch
+):
+    monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "profile"))
+    engine = EngineService()
+    source = tmp_path / "edges.md"
+    content = (
+        "---\ntitle: Edge interactions\n---\n\n"
+        "## Edges\n\n"
+        "- Bulleted item\n\n110. Numbered item\n\n- [ ] Checklist item\n\n"
+        "<details><summary>Original &#x26; title</summary><p>Body</p></details>\n\n"
+        "| Label | Detail |\n| --- | --- |\n| A | B |\n\n"
+        + "~~~text linenos linenostart=10 {2}\n"
+        + "".join(f"Row {number:03d}\n" for number in range(260))
+        + "~~~\n"
+    )
+    source.write_text(content, encoding="utf-8")
+
+    def native(command, args):
+        if command == "sidecar_request":
+            return engine.dispatch(args["method"], args.get("params", {}))
+        if command == "take_launch_files":
+            return [str(source)]
+        return None
+
+    with component_browser.new_context(viewport={"width": 1200, "height": 730}) as context:
+        page = context.new_page()
+        page.expose_function("nativeInvoke", native)
+        page.add_init_script(
+            """localStorage.setItem('mardas.desktop.locale', 'en');
+            localStorage.setItem('mardas.desktop.preferences.v1', JSON.stringify({
+              onboardingComplete:true, autoPreview:false, viewMode:'write'}));
+            globalThis.__TAURI__={core:{invoke:(c,a={})=>nativeInvoke(c,a)},
+              event:{listen:async()=>()=>{}}};"""
+        )
+        page.goto(frontend_url)
+        editor = page.locator('.cm-editor[data-editor-mode="live"]')
+        mirror = page.locator("#markdown-editor")
+        expect(mirror).to_have_value(content)
+
+        positions = [
+            editor.get_by_text(item, exact=True).bounding_box()["x"]
+            for item in ("Bulleted item", "Numbered item", "Checklist item")
+        ]
+        assert max(positions) - min(positions) <= 1
+
+        disclosure = editor.locator(".cm-document-disclosure")
+        disclosure.locator("summary").click()
+        edit = disclosure.locator(".cm-disclosure-edit")
+        edit.click()
+        form = disclosure.locator("form")
+        form.locator('button[type="submit"]').click()
+        expect(mirror).to_have_value(content)
+        expect(form).to_be_hidden()
+        edit.click()
+        form.locator("textarea").fill("Revised body")
+        form.locator('button[type="submit"]').click()
+        expect(disclosure.locator("details")).to_have_js_property("open", True)
+        expect(mirror).to_have_value(content.replace("<p>Body</p>", "<p>Revised body</p>"))
+        page.keyboard.press("Control+z")
+        expect(mirror).to_have_value(content)
+
+        yaml_button = editor.locator(".cm-edit-yaml")
+        yaml_button.click()
+        yaml_panel = page.locator(".cm-metadata-yaml")
+        yaml_source = yaml_panel.locator(".cm-content")
+        yaml_source.press("Control+a")
+        page.keyboard.insert_text("- entry")
+        yaml_panel.locator('button[type="submit"]').click()
+        expect(yaml_panel.get_by_role("alert").filter(has_text="mapping")).to_be_visible()
+        expect(mirror).to_have_value(content)
+        page.keyboard.press("Escape")
+        yaml_panel.locator(".cm-editor-discard").click()
+
+        row = editor.locator('[data-table-extend="row"]')
+        row.scroll_into_view_if_needed()
+        box = row.bounding_box()
+        assert box
+        page.mouse.move(2, 20)
+        page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] + 7)
+        expect(row).to_have_attribute("data-near", "")
+        expect(row).to_have_css("opacity", "1")
+
+        settings = editor.locator(".cm-code-settings")
+        settings.click()
+        page.locator(".cm-code-options:popover-open button").nth(1).click()
+        picker = editor.locator(".cm-code-pick-bar")
+        expect(picker.locator("input")).to_have_value("11")
+        picker.locator("input").fill("999")
+        picker.get_by_role("button", name="Apply").click()
+        expect(mirror).to_have_value(content)
+        expect(picker).to_be_visible()
+        scroll = editor.locator(".cm-scroller")
+        scroll.hover()
+        page.mouse.wheel(0, 10000)
+        expect(settings).not_to_be_in_viewport()
+        expect(picker).to_be_in_viewport()
+        last = editor.locator('[data-code-line="269"]')
+        # CodeMirror updates the estimated height after drawing the lower rows.
+        expect(editor.locator('[data-code-line="259"]')).to_have_count(1)
+        scroll.evaluate("el => el.scrollTop = el.scrollHeight")
+        expect(last).to_have_count(1, timeout=6000)
+        last.click()
+        expect(last).to_have_attribute("data-code-picked", "")
+        picker.get_by_role("button", name="Apply").click()
+        expect(mirror).to_have_value(content.replace(" {2}", ' hl_lines="11, 269"'))
+        expect(picker).to_have_count(0)
+        page.keyboard.press("Control+z")
+        expect(mirror).to_have_value(content)

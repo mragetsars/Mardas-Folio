@@ -1,7 +1,7 @@
 /** Fenced code stays in CodeMirror; only its Markdown scaffolding is a widget. */
 import { EditorSelection, MapMode, StateEffect, StateField, Transaction } from "@codemirror/state";
 import { isolateHistory } from "@codemirror/commands";
-import { Decoration, EditorView, WidgetType } from "@codemirror/view";
+import { Decoration, EditorView, ViewPlugin, WidgetType } from "@codemirror/view";
 import { createCopyButton } from "../frontend/js/ui/copy-button.mjs";
 import { createCodeWrapButton } from "../frontend/js/ui/code-wrap.mjs";
 import { spriteIcon } from "../frontend/js/ui/icons.mjs";
@@ -61,6 +61,7 @@ const TEXT = {
     numbers: "Show line numbers",
     pick: "Click or drag across lines. Apply to save, or Esc to cancel.",
     input: "Line numbers or ranges",
+    invalid: "Enter lines within this code block.",
     apply: "Apply",
     cancel: "Cancel",
   },
@@ -79,6 +80,7 @@ const TEXT = {
     numbers: "نمایش شمارهٔ خط‌ها",
     pick: "خط‌ها را با کلیک یا کشیدن انتخاب کنید. اعمال برای ثبت و Esc برای لغو.",
     input: "شماره یا بازهٔ خط‌ها",
+    invalid: "شماره یا بازه‌ای در همین بلوک کد وارد کنید.",
     apply: "اعمال",
     cancel: "لغو",
   },
@@ -383,7 +385,19 @@ function groupedRanges(numbers) {
 }
 
 const codeMenus = new WeakMap();
-const codeMenuCleanup = new WeakMap();
+export const codePickLifecycle = ViewPlugin.fromClass(
+  class {
+    constructor(view) {
+      this.view = view;
+    }
+    update(update) {
+      if (update.docChanged || update.state.readOnly) codeMenus.get(this.view)?.(false);
+    }
+    destroy() {
+      codeMenus.get(this.view)?.(false);
+    }
+  },
+);
 
 function codeSettings(view, spec, labels, trigger, root) {
   const popup = document.createElement("div");
@@ -408,11 +422,13 @@ function codeSettings(view, spec, labels, trigger, root) {
   const cancel = action(labels.cancel, () => stop(true));
   let commit = () => {};
   const apply = action(labels.apply, () => commit());
+  cancel.className = "button secondary";
+  apply.className = "button primary";
   const input = document.createElement("input");
   input.dir = "ltr";
   input.ariaLabel = input.placeholder = labels.input;
   bar.append(status, input, cancel, apply);
-  root.append(popup, bar);
+  root.append(popup);
 
   const numbering = action(labels.numbers, () => {
     popup.hidePopover();
@@ -438,10 +454,12 @@ function codeSettings(view, spec, labels, trigger, root) {
     const current = spec.presentation[kind];
     const relative = start > 1 && current.some(([number]) => number < start);
     const selected = new Set();
-    const numberFor = (line) => line - opener + (relative ? 0 : start - 1);
+    const numberFor = (line) => line - opener + start - 1;
     for (let line = from; line <= last && spec.bodyFrom < spec.bodyTo; line++) {
       const number = numberFor(line);
-      if (current.some(([a, b]) => number >= a && number <= b)) selected.add(number);
+      const originalNumber = relative ? line - opener : number;
+      if (current.some(([a, b]) => originalNumber >= a && originalNumber <= b))
+        selected.add(number);
     }
     const original = new Set(selected);
     function lineFor(row) {
@@ -468,7 +486,9 @@ function codeSettings(view, spec, labels, trigger, root) {
       const number = numberFor(line);
       if (event.type === "pointerdown")
         drag = { from: line, adds: !selected.has(number), previous: new Set(selected) };
-      if (!drag || (event.type === "pointermove" && !(event.buttons & 1))) return;
+      if (!drag || (event.type === "pointermove" && (!(event.buttons & 1) || drag.last === line)))
+        return;
+      drag.last = line;
       event.stopImmediatePropagation();
       event.preventDefault();
       selected.clear();
@@ -477,6 +497,7 @@ function codeSettings(view, spec, labels, trigger, root) {
         if (drag.adds) selected.add(numberFor(row));
         else selected.delete(numberFor(row));
       }
+      input.setCustomValidity("");
       input.value = formatRanges(groupedRanges(selected));
       refresh();
     }
@@ -489,9 +510,11 @@ function codeSettings(view, spec, labels, trigger, root) {
           .replace(/[۰-۹٠-٩]/g, (digit) => digit.charCodeAt(0) % 16)
           .replaceAll("–", "-");
         const ranges = lineRanges(raw);
-        input.setCustomValidity(
-          raw.split(/[,;\s]+/).some((part) => part && !lineRanges(part).length) ? labels.input : "",
-        );
+        const invalid =
+          raw.split(/[,;\s]+/).some((part) => part && !lineRanges(part).length) ||
+          ranges.some(([first, end]) => first < start || end > numberFor(last));
+        input.setCustomValidity(invalid ? labels.invalid : "");
+        if (invalid) return;
         selected.clear();
         for (let line = from; line <= last && spec.bodyFrom < spec.bodyTo; line++) {
           const number = numberFor(line);
@@ -516,17 +539,20 @@ function codeSettings(view, spec, labels, trigger, root) {
       if (controller.signal.aborted) return;
       controller.abort();
       if (codeMenus.get(view) === stop) codeMenus.delete(view);
-      bar.hidden = true;
-      const decorations = view.state.field(codePickState);
-      if (decorations !== Decoration.none) {
+      bar.remove();
+      const decorations = view.state.field(codePickState, false);
+      if (decorations && decorations !== Decoration.none) {
         // Widget destruction can run during a CodeMirror update.
         queueMicrotask(() => {
-          if (!codeMenus.has(view) && view.state.field(codePickState, false) === decorations)
+          if (
+            view.dom.isConnected &&
+            !codeMenus.has(view) &&
+            view.state.field(codePickState, false) === decorations
+          )
             view.dispatch({ effects: setCodePick.of(Decoration.none) });
         });
       }
       if (restore) (trigger.isConnected ? trigger : view.contentDOM).focus({ preventScroll: true });
-      view.requestMeasure();
     };
     codeMenus.set(view, stop);
     commit = () => {
@@ -540,10 +566,9 @@ function codeSettings(view, spec, labels, trigger, root) {
         view.focus();
         return;
       }
-      const numbers = relative ? [...selected].map((number) => number + start - 1) : selected;
       applyLineChange(
         view,
-        codeLineOptionsChange(view.state, spec, { [kind]: groupedRanges(numbers) }),
+        codeLineOptionsChange(view.state, spec, { [kind]: groupedRanges(selected) }),
       );
       view.focus();
     };
@@ -566,15 +591,16 @@ function codeSettings(view, spec, labels, trigger, root) {
     view.dom.addEventListener(
       "keydown",
       (event) => {
-        if (event.key !== "Escape") return;
+        if (event.key !== "Escape" || event.isComposing) return;
         event.preventDefault();
         event.stopImmediatePropagation();
         stop(true);
       },
       options,
     );
-    status.textContent = labels.pick;
+    status.textContent = labels[kind === "ranges" ? "highlight" : kind] + " · " + labels.pick;
     bar.hidden = false;
+    view.scrollDOM.before(bar);
     cancel.focus({ preventScroll: true });
     refresh();
     view.requestMeasure();
@@ -583,8 +609,11 @@ function codeSettings(view, spec, labels, trigger, root) {
     ["ranges", labels.highlight],
     ["added", labels.added],
     ["removed", labels.removed],
-  ])
-    popup.append(action(text, () => pick(kind)));
+  ]) {
+    const button = action(text, () => pick(kind));
+    button.disabled = spec.bodyFrom === spec.bodyTo;
+    popup.append(button);
+  }
 
   trigger.setAttribute("aria-expanded", "false");
   trigger.addEventListener("click", () => {
@@ -599,7 +628,6 @@ function codeSettings(view, spec, labels, trigger, root) {
   popup.addEventListener("toggle", () =>
     trigger.setAttribute("aria-expanded", String(popup.matches(":popover-open"))),
   );
-  return () => stop(false);
 }
 
 export class CodeBlockHeaderWidget extends WidgetType {
@@ -622,9 +650,6 @@ export class CodeBlockHeaderWidget extends WidgetType {
   }
   ignoreEvent() {
     return true;
-  }
-  destroy(dom) {
-    codeMenuCleanup.get(dom)?.();
   }
   toDOM(view) {
     const spec = this.spec;
@@ -715,7 +740,7 @@ export class CodeBlockHeaderWidget extends WidgetType {
       options.className = "cm-code-settings";
       options.ariaLabel = options.title = labels.settings;
       options.append(spriteIcon("settings"));
-      codeMenuCleanup.set(root, codeSettings(view, spec, labels, options, root));
+      codeSettings(view, spec, labels, options, root);
       actions.append(options);
     }
     actions.append(wrap, copy);

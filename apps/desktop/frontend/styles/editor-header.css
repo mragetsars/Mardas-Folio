@@ -207,7 +207,11 @@ body[data-view="workspace"] .author-toolbar .document-tab .tab-close {
   visibility: visible;
   border-radius: var(--ui-radius-sm);
 }
-body[data-view="workspace"] .author-toolbar .document-tab[data-tab-edge] .tab-close {
+body[data-view="workspace"] .author-toolbar .document-tab[data-tab-edge]:not(.active) .tab-close,
+body[data-view="workspace"]
+  .author-toolbar
+  .document-tab.active[data-tab-close-clipped]
+  .tab-close {
   visibility: hidden;
 }
 body[data-view="workspace"] .author-toolbar .document-tab .tab-close:hover {

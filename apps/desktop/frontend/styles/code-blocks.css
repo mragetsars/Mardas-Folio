@@ -213,10 +213,16 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
+  flex: 0 0 auto;
   gap: 6px;
+  padding: 8px 12px;
+  border-block-end: 1px solid var(--ui-border);
+  background: var(--ui-panel);
+  color: var(--ui-text);
+  font: var(--ui-text-xs)/1.4 var(--app-font);
 }
-.cm-code-header:has(.cm-code-pick-bar:not([hidden])) {
-  flex-wrap: wrap;
+.cm-editor:has(> .cm-code-pick-bar) > .cm-scroller {
+  min-block-size: 0;
 }
 .cm-code-pick-status {
   color: var(--ui-text-soft);

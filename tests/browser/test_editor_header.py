@@ -200,6 +200,18 @@ def test_document_header(component_browser, frontend_url, tmp_path: Path, monkey
             const tab = el.getBoundingClientRect();
             return tab.left >= strip.left - 1 && tab.right <= strip.right + 1;
         }""")
+        # The far end of the selected tab stays interactive if only its leading edge is clipped.
+        strip.evaluate("""el => {
+          el.style.scrollSnapType = 'none';
+          el.scrollLeft = getComputedStyle(el).direction === 'rtl' ? -40 : 40;
+        }""")
+        active_tab = tab_a.locator("..")
+        expect(active_tab).to_have_attribute("data-tab-edge", tr("left", "right"))
+        expect(active_tab.locator(".tab-close")).to_have_css("visibility", "visible")
+        strip.evaluate("""el => {
+          el.scrollLeft = 0;
+          el.style.removeProperty('scroll-snap-type');
+        }""")
         tab_a.press(tr("ArrowRight", "ArrowLeft"))
         expect(tabs.nth(1)).to_be_focused()
         expect(tab_a).to_have_attribute("aria-selected", "true")

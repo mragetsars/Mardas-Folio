@@ -21,6 +21,7 @@ import { Decoration, Direction, EditorView, ViewPlugin, WidgetType } from "@code
 import {
   CodeBlockHeaderWidget,
   codeBodyPrefixRanges,
+  codePickLifecycle,
   fencedCodeSpec,
   setCodeWrap,
   wrapsCode,
@@ -543,7 +544,7 @@ function buildDecorations(view) {
           const text = state.doc.sliceString(node.from, node.to);
           marks.push([
             node.from,
-            node.to,
+            swallowSpace(state, node.to),
             Decoration.replace({ widget: new TaskWidget(/x/i.test(text), node.from, node.to) }),
           ]);
           return false;
@@ -625,6 +626,7 @@ function buildDecorations(view) {
             return;
           }
           marks.push([node.from, node.to, listMark]);
+          marks.push([node.to, swallowSpace(state, node.to)]);
           return;
         }
         // Only the backticks of an inline span; a fence keeps its marker.
@@ -700,7 +702,9 @@ function buildDecorations(view) {
       // Keep the text cursor on the glyphs, including wrapped and mixed-direction
       // lines. The inline mark also keeps CodeMirror from sampling short lines
       // with heading or code styling as the default line height.
-      if (line.from < line.to) marks.push([line.from, line.to, documentTextRun]);
+      const textFrom = line.to - line.text.trimStart().length;
+      const textTo = line.from + line.text.trimEnd().length;
+      if (textFrom < textTo) marks.push([textFrom, textTo, documentTextRun]);
       pos = line.to + 1;
     }
   }
@@ -924,6 +928,7 @@ export function editorModeExtension(
         editorStrings.of(strings || {}),
         mathRenderer.of(typeof renderMath === "function" ? renderMath : null),
         livePreviewPlugin,
+        codePickLifecycle,
         tableEditingExtension(),
         diagramRenderer.of(renderDiagram || null),
         blockDragExtension,

@@ -1405,18 +1405,22 @@ body {
 }
 
 .codemirror-mount .cm-editor[data-editor-mode="live"] .cm-md-list-line {
-  --list-indent: calc(1.45em + var(--list-depth, 0) * 1.15em + var(--list-leading, 1.5em));
+  --list-indent: calc(2.95em + var(--list-depth, 0) * 1.15em);
   position: relative;
   padding-inline-start: var(--list-indent);
   text-indent: 0;
 }
 
-.codemirror-mount .cm-editor[data-editor-mode="live"] .cm-md-list-line[data-list-kind="task"] {
-  --list-leading: 0em;
-}
-
-.codemirror-mount .cm-editor[data-editor-mode="live"] .cm-md-list-ordered {
-  text-indent: -1.05em;
+.codemirror-mount
+  .cm-editor[data-editor-mode="live"]
+  .cm-md-list-head
+  :is(.cm-md-list-mark, .cm-md-task) {
+  position: absolute;
+  inset-inline-end: calc(100% - var(--list-indent) + 0.6em);
+  inset-block-start: 0.5lh;
+  transform: translateY(-50%);
+  margin: 0;
+  white-space: nowrap;
 }
 
 .codemirror-mount .cm-editor[data-editor-mode="live"] .cm-md-list-mark {

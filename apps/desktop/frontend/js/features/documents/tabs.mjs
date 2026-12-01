@@ -310,8 +310,10 @@ export function createDocumentTabs({
     const rect = tab.getBoundingClientRect();
     const edge = Number.parseFloat(getComputedStyle(strip).paddingInlineStart);
     if (rect.left >= bounds.left + edge - 1 && rect.right <= bounds.right - edge + 1) return;
-    const rtl = document.documentElement.dir === "rtl";
-    const offset = rtl ? rect.right - bounds.right + edge : rect.left - bounds.left - edge;
+    const offset =
+      rect.left < bounds.left + edge
+        ? rect.left - bounds.left - edge
+        : rect.right - bounds.right + edge;
     strip.scrollBy({ left: offset, behavior: "instant" });
     syncScroll();
   }
@@ -477,7 +479,15 @@ export function createDocumentTabs({
           edge === "left" ? rect.right - bounds.left - inset : bounds.right - inset - rect.left;
         tab.style.setProperty("--tab-visible", Math.max(0, visible) + "px");
         tab.dataset.tabEdge = edge;
+        if (tab.classList.contains("active")) {
+          const close = tab.querySelector(".tab-close")?.getBoundingClientRect();
+          tab.toggleAttribute(
+            "data-tab-close-clipped",
+            !close || close.left < bounds.left + inset || close.right > bounds.right - inset,
+          );
+        }
       } else if (tab.dataset.tabEdge) {
+        tab.removeAttribute("data-tab-close-clipped");
         tab.style.removeProperty("--tab-visible");
         delete tab.dataset.tabEdge;
       }
