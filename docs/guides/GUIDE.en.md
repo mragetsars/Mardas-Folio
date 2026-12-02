@@ -1382,6 +1382,21 @@ xelatex -no-shell-escape document.tex
 xelatex -no-shell-escape document.tex
 ```
 
+## Article publication profiles
+
+An Article is plain Markdown; its front matter, cover and contents are optional. The Publishing Studio's **Preset** list seeds the settings panel with one of eight starting points. A profile only chooses defaults: any control you change afterwards wins, and a document that never picks one keeps its usual output.
+
+| Profile | What it chooses |
+|---|---|
+| General document | Modern style, blue accent and a contents page. The default. |
+| Plain | No cover and no contents, in a quiet neutral style. |
+| Technical report | Emerald accent, contents and strict publication checks, for code, tables and diagrams. |
+| Report | A cover, contents on its own page and a new page for every chapter. |
+| Academic paper | Academic style, references and citations, strict publication checks. |
+| Research paper | Academic style with a cover, numbered references, lists of figures, tables and equations, numbering per chapter, a serif body and strict checks. |
+| Editorial | Textbook style, a 11.5 pt serif body, wide margins, no cover and no contents. |
+| Magazine | Rose accent, a sans body, tight margins and a cover, with no contents page. |
+
 ## Résumé templates and page fit
 
 A résumé stores facts, not layout. Its `publication` object chooses how the same facts are arranged, so changing a template never edits your data. Edit it in **Document actions → Résumé details** or in the JSON source:

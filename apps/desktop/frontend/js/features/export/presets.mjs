@@ -21,6 +21,11 @@ function createPreset(id, titleKey, descriptionKey, options) {
   });
 }
 
+/**
+ * Publication profiles for an Article (and a Book's chapters). A profile only chooses defaults:
+ * a document that never picks one keeps the "general" output it always had, and any value a person
+ * sets afterwards wins over the profile. Option names are the engine's own (see render-options.mjs).
+ */
 export const PRESETS = Object.freeze({
   general: createPreset("general", "presetGeneral", "presetGeneralHelp", {
     style: "modern",
@@ -28,6 +33,42 @@ export const PRESETS = Object.freeze({
     mode: "light",
     page_size: "A4",
     toc: true,
+    quality_profile: "standard",
+    document_language: "auto",
+  }),
+  // The id stays "minimal" so a stored choice keeps working; the person-facing name is "Plain".
+  minimal: createPreset("minimal", "presetMinimal", "presetMinimalHelp", {
+    // The quiet preset is a neutral, no-TOC variant of the canonical modern
+    // style; "minimal" is a preset name, not a renderer style enum.
+    style: "modern",
+    palette: "neutral",
+    mode: "light",
+    page_size: "A4",
+    cover: false,
+    toc: false,
+    quality_profile: "standard",
+    document_language: "auto",
+  }),
+  technical: createPreset("technical", "presetTechnical", "presetTechnicalHelp", {
+    style: "modern",
+    palette: "emerald",
+    mode: "light",
+    page_size: "A4",
+    toc: true,
+    quality_profile: "strict-publication",
+    document_language: "auto",
+  }),
+  report: createPreset("report", "presetReport", "presetReportHelp", {
+    style: "modern",
+    palette: "blue",
+    mode: "light",
+    page_size: "A4",
+    cover: true,
+    toc: true,
+    toc_depth: 3,
+    toc_page_break: true,
+    h1_page_break: true,
+    paragraph_align: "justify",
     quality_profile: "standard",
     document_language: "auto",
   }),
@@ -42,23 +83,57 @@ export const PRESETS = Object.freeze({
     references_enabled: true,
     citations_enabled: true,
   }),
-  technical: createPreset("technical", "presetTechnical", "presetTechnicalHelp", {
-    style: "modern",
-    palette: "emerald",
+  research: createPreset("research", "presetResearch", "presetResearchHelp", {
+    style: "academic",
+    palette: "slate",
     mode: "light",
     page_size: "A4",
+    cover: true,
     toc: true,
+    toc_depth: 3,
+    body_font: "serif",
+    body_size_pt: 11,
+    body_leading: 1.5,
+    paragraph_align: "justify",
+    numbering_scope: "chapter",
+    list_of_figures: true,
+    list_of_tables: true,
+    list_of_equations: true,
+    references_enabled: true,
+    citations_enabled: true,
+    citation_style: "numeric",
     quality_profile: "strict-publication",
     document_language: "auto",
   }),
-  minimal: createPreset("minimal", "presetMinimal", "presetMinimalHelp", {
-    // The quiet preset is a neutral, no-TOC variant of the canonical modern
-    // style; "minimal" is a preset name, not a renderer style enum.
-    style: "modern",
+  editorial: createPreset("editorial", "presetEditorial", "presetEditorialHelp", {
+    style: "textbook",
     palette: "neutral",
     mode: "light",
     page_size: "A4",
+    cover: false,
     toc: false,
+    body_font: "serif",
+    body_size_pt: 11.5,
+    body_leading: 1.7,
+    paragraph_align: "justify",
+    margin_x: "26mm",
+    quality_profile: "standard",
+    document_language: "auto",
+  }),
+  magazine: createPreset("magazine", "presetMagazine", "presetMagazineHelp", {
+    style: "modern",
+    palette: "rose",
+    mode: "light",
+    page_size: "A4",
+    cover: true,
+    toc: false,
+    body_font: "sans",
+    body_size_pt: 10.5,
+    body_leading: 1.5,
+    paragraph_align: "start",
+    margin_top: "14mm",
+    margin_bottom: "16mm",
+    margin_x: "16mm",
     quality_profile: "standard",
     document_language: "auto",
   }),
