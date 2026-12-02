@@ -12,6 +12,11 @@ release. When reporting an issue, include the Mardas Folio version, Python
 version, operating system, and the command or Studio settings used to render the
 PDF.
 
+Packaged desktop runtimes use Python 3.12 and Soup Sieve 4.x. Source installs on
+Python 3.10 through 3.11.4 can still use Soup Sieve 2.10, which remains affected
+by advisories fixed in the 4.x series. Use Python 3.11.5 or later for the patched
+dependency. [Soup Sieve advisory](https://github.com/facelessuser/soupsieve/security/advisories/GHSA-mmhr-3c5m-f64f)
+
 ## Threat model
 
 The project protects against accidental local-file disclosure, unexpected network
