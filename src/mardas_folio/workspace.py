@@ -312,6 +312,7 @@ def export_workspace_book_pdf(
     progress: Callable[[str, float], None] | None = None,
     cancelled: CancellationCallback | None = None,
     create_only: bool = False,
+    replace_existing: bool = False,
 ) -> tuple[Path, str, ProjectWorkspace]:
     refreshed, manifest, bundle = _validated_book_workspace(
         workspace,
@@ -328,6 +329,7 @@ def export_workspace_book_pdf(
         ),
         cancelled=cancelled,
         create_only=create_only,
+        replace_existing=replace_existing,
     )
     if built is None or has_errors(diagnostics):
         raise WorkspaceError(

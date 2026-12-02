@@ -5,7 +5,9 @@ import os
 import re
 import shutil
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Barrier
 
 import pytest
 from bs4 import BeautifulSoup
@@ -15,6 +17,7 @@ from mardas_folio import renderer
 from mardas_folio.application import EngineService, render_document
 from mardas_folio.engine_errors import EngineError
 from mardas_folio.publishing import latex_text as text
+from mardas_folio.publishing import publication
 from mardas_folio.publishing.latex import asset_directory
 from mardas_folio.publishing.latex_math import extract_formula
 from mardas_folio.render_contracts import PdfOptions, RenderCancelledError
@@ -39,6 +42,22 @@ def test_note_preserves_literal_unicode_and_markup(tmp_path: Path) -> None:
     assert r"**literal** <b>HTML</b> \textbackslash{}LaTeX" in content
     assert "\\begin{persian}\n\\noindent سلام جهان\\par" in content
     assert source.read_bytes().startswith(b"\xef\xbb\xbf")
+
+
+def test_note_title_and_direction_are_publication_settings(tmp_path: Path) -> None:
+    source = tmp_path / "note.txt"
+    source.write_text("Body\n", encoding="utf-8")
+    output = tmp_path / "note.html"
+    render_document(PdfOptions(source, output, title="Selected <title>", document_direction="rtl"))
+    document = BeautifulSoup(output.read_text(encoding="utf-8"), "html.parser")
+    assert document.select_one("h1.folio-note-title").get_text() == "Selected <title>"
+    assert document.select_one("pre")["dir"] == "rtl"
+    tex = output.with_suffix(".tex")
+    render_document(PdfOptions(source, tex, title="Selected title"))
+    rendered = tex.read_text(encoding="utf-8")
+    assert rendered.count(r"\texorpdfstring{Selected title}{Selected title}") == 1
+    assert r"\maketitle" not in rendered
+    assert source.read_text(encoding="utf-8") == "Body\n"
 
 
 def test_article_writes_semantic_html_and_tex(tmp_path: Path) -> None:
@@ -159,6 +178,7 @@ def test_latex_math_allowlist_rejects_command_injection() -> None:
     assert extract_formula("$$E = mc^2$$") == "E = mc^2"
     assert extract_formula(r"\(\frac{a}{b}\)") == r"\frac{a}{b}"
     assert extract_formula(r"$$\begin{aligned}a&=b\\c&=d\end{aligned}$$") is not None
+    assert extract_formula(r"$$A=\begin{bmatrix}1&2\\3&4\end{bmatrix},\det(A)=-2$$") is not None
     for hostile in (
         r"$$\input{/etc/passwd}$$",
         r"$$\write18{id}$$",
@@ -215,11 +235,11 @@ def test_latex_switches_paragraph_direction_for_the_opposite_script(tmp_path: Pa
     render_document(PdfOptions(source, tex, cover=False))
     document = tex.read_text(encoding="utf-8")
     assert r"\setmainlanguage{english}" in document
-    assert r"\setotherlanguage{persian}" in document
+    assert r"\setotherlanguage[numerals=western]{persian}" in document
     assert "\\begin{persian}\nاین یک بند فارسی است.\n\\end{persian}" in document
 
 
-def test_latex_images_become_companion_files_that_are_replaced_atomically(
+def test_latex_reuses_published_images_and_preserves_prior_artifacts(
     tmp_path: Path,
 ) -> None:
     _png(tmp_path / "figure.png")
@@ -235,11 +255,97 @@ def test_latex_images_become_companion_files_that_are_replaced_atomically(
     assert rf"\includegraphics{{gallery-assets/{files[0]}}}" in document
     assert "data:image" not in document
 
+    render_document(PdfOptions(source, tex, cover=False))
+    assert sorted(path.name for path in assets.iterdir()) == files
+
     (assets / "mine.txt").write_text("a user's own file", encoding="utf-8")
     source.write_text("# Gallery\n\nNo picture any more.\n", encoding="utf-8")
     render_document(PdfOptions(source, tex, cover=False))
-    assert sorted(path.name for path in assets.iterdir()) == ["mine.txt"]
+    assert sorted(path.name for path in assets.iterdir()) == sorted([*files, "mine.txt"])
     assert "includegraphics" not in tex.read_text(encoding="utf-8")
+
+
+def test_cancelling_after_staging_latex_assets_preserves_previous_files(tmp_path: Path) -> None:
+    image = _png(tmp_path / "figure.png")
+    source = tmp_path / "note.md"
+    source.write_text("![Figure](figure.png)", encoding="utf-8")
+    tex = tmp_path / "note.tex"
+    render_document(PdfOptions(source, tex, cover=False))
+    original = tex.read_bytes()
+    folder = tmp_path / "note-assets"
+    prior = list(folder.iterdir())
+    assert len(prior) == 1
+    _png(image, "#ff3d00")
+
+    def cancelled() -> bool:
+        return any(path.suffix == ".png" and path not in prior for path in folder.iterdir())
+
+    with pytest.raises(RenderCancelledError):
+        render_document(PdfOptions(source, tex, cover=False, cancelled=cancelled))
+    assert tex.read_bytes() == original
+    assert list(folder.iterdir()) == prior
+    assert not list(tmp_path.glob(".*.tmp"))
+
+
+def test_failed_latex_source_write_removes_new_companion_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = tmp_path / "article.md"
+    _png(tmp_path / "figure.png")
+    source.write_text("![Figure](figure.png)", encoding="utf-8")
+    tex = tmp_path / "output.tex"
+    assets = tmp_path / "output-assets"
+    atomic_write = publication.atomic_write_bytes
+
+    def write(path: Path, payload: bytes, **flags):
+        if path == tex:
+            assert list(assets.glob("*.png"))
+            raise PermissionError("Destination write refused")
+        return atomic_write(path, payload, **flags)
+
+    monkeypatch.setattr(publication, "atomic_write_bytes", write)
+    with pytest.raises(EngineError) as failed:
+        render_document(PdfOptions(source, tex, cover=False))
+    assert failed.value.code == "MARDAS-OUTPUT-WRITE"
+    assert not tex.exists()
+    assert not assets.exists()
+
+
+def test_concurrent_latex_create_only_failure_cannot_remove_the_winners_asset(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tex = tmp_path / "report.tex"
+    for stem, color in [("one", "#2563eb"), ("two", "#ff3d00")]:
+        _png(tmp_path / f"{stem}.png", color)
+        (tmp_path / f"{stem}.md").write_text(f"![Figure]({stem}.png)", encoding="utf-8")
+
+    atomic_write = publication.atomic_write_bytes
+    ready = Barrier(2)
+
+    def write(path: Path, payload: bytes, **flags):
+        if path == tex:
+            ready.wait(timeout=10)
+        return atomic_write(path, payload, **flags)
+
+    monkeypatch.setattr(publication, "atomic_write_bytes", write)
+
+    def export(stem: str) -> str:
+        try:
+            render_document(
+                PdfOptions(tmp_path / f"{stem}.md", tex, cover=False, output_create_only=True)
+            )
+        except EngineError as exc:
+            return exc.code
+        return stem
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(export, ["one", "two"]))
+    assert results.count("MARDAS-OUTPUT-EXISTS") == 1
+    winner = next(stem for stem in results if stem != "MARDAS-OUTPUT-EXISTS")
+    assets = list((tmp_path / "report-assets").iterdir())
+    assert len(assets) == 1
+    assert assets[0].read_bytes() == (tmp_path / f"{winner}.png").read_bytes()
+    assert rf"\includegraphics{{report-assets/{assets[0].name}}}" in tex.read_text(encoding="utf-8")
 
 
 def test_latex_refuses_a_companion_path_that_is_not_a_directory(tmp_path: Path) -> None:
@@ -278,6 +384,9 @@ def test_rich_latex_document_compiles_with_companion_files(tmp_path: Path) -> No
     source.write_text(
         "# Rich export\n\nمتن فارسی و English together.[^n] $\\frac{1}{2}$\n\n"
         "![A figure](figure.png)\n\n"
+        "4. Fourth item\n5. مورد بعد\n\n"
+        "- Outer item\n\n  7. Nested ordered item\n\n"
+        "جدول ۱۲. عنوان فارسی جدول.\n\n"
         "| نام | Value |\n|:--|--:|\n| الف | 1 |\n\n"
         "```python\nprint('hi')  # سلام\n```\n\n> [!TIP]\n> A tip.\n\n[^n]: A note.\n",
         encoding="utf-8",
@@ -296,6 +405,8 @@ def test_rich_latex_document_compiles_with_companion_files(tmp_path: Path) -> No
         )
         assert run.returncode == 0, run.stdout[-2400:]
     assert tex.with_suffix(".pdf").read_bytes().startswith(b"%PDF-")
+    assert "Missing character:" not in tex.with_suffix(".log").read_text(encoding="utf-8")
+    assert r"\begin{enumerate}[start=7]" in tex.read_text(encoding="utf-8")
 
 
 def test_latex_never_lets_document_text_become_commands(tmp_path: Path) -> None:

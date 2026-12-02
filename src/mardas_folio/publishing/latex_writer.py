@@ -171,9 +171,10 @@ class LatexWriter:
         classes = caption.get_attribute_list("class")
         if label is None and "md2pdf-caption--diagram" in classes:
             return ""
-        number = self.inline(label.get_text(" ", strip=True)) if isinstance(label, Tag) else ""
         anchor = self.anchor(owner, inline=True) if owner is not None else ""
-        title = self.flat(caption).strip()
+        with self.explicit():
+            number = self.inline(label.get_text(" ", strip=True)) if isinstance(label, Tag) else ""
+            title = self.flat(caption).strip()
         return rf"\foliocaption{{{self.flush()}{anchor}{number}}}{{{title}}}" + "\n"
 
     # -- dispatch --------------------------------------------------------------------------
@@ -270,7 +271,9 @@ class LatexWriter:
         return render_code(self, node)
 
     def _t_code(self, node: Tag) -> str:
-        value = _SPACE.sub(" ", node.get_text())
+        return self._inline_code(_SPACE.sub(" ", node.get_text()))
+
+    def _inline_code(self, value: str) -> str:
         body = r"\foliocode{" + text.inline(text.breakable(value), "ltr") + "}"
         isolate = self.rtl_text and (self._ambient == "rtl" or self._explicit > 0)
         return rf"\textenglish{{{body}}}" if isolate else body
@@ -352,15 +355,12 @@ class LatexWriter:
             finally:
                 self._lists -= 1
         environment = "enumerate" if ordered else "itemize"
-        options = "[label={},leftmargin=*]" if tasks else ""
+        options = ["label={}", "leftmargin=*"] if tasks else []
         start = str(node.get("start") or "")
-        counter = ("enumi", "enumii", "enumiii", "enumiv")[min(self._lists, 3)]
-        setup = (
-            rf"\setcounter{{{counter}}}{{{int(start) - 1}}}"
-            if ordered and start.isdigit() and int(start) > 1
-            else ""
-        )
-        block = f"\\begin{{{environment}}}{options}\n{setup}{body}\\end{{{environment}}}"
+        if ordered and re.fullmatch(r"-?[0-9]{1,9}", start):
+            options.append(f"start={int(start)}")
+        arguments = f"[{','.join(options)}]" if options else ""
+        block = f"\\begin{{{environment}}}{arguments}\n{body}\\end{{{environment}}}"
         return "\n" + self.wrap(block, direction, outer) + "\n"
 
     def _item(self, item: Tag) -> str:
@@ -488,7 +488,7 @@ class LatexWriter:
                 "Some equations use TeX syntax outside the supported math vocabulary. "
                 "Their source is printed literally."
             )
-            literal = r"\foliocode{" + text.inline(text.breakable(source), "ltr") + "}"
+            literal = self._inline_code(source)
             return "\n\n" + literal + "\n\n" if display else literal
         if display:
             return f"\n\n\\[\n{self.flush()}{expression}\n\\]\n\n"
@@ -502,7 +502,8 @@ class LatexWriter:
             return self._math(formula, display=True) if isinstance(formula, Tag) else ""
         tag = ""
         if isinstance(number, Tag) and number.get_text(strip=True):
-            tag = rf"\tag*{{{self.inline(number.get_text(' ', strip=True))}}}"
+            with self.explicit():
+                tag = rf"\tag*{{{self.inline(number.get_text(' ', strip=True))}}}"
         anchor = self.anchor(node, inline=True)
         body = f"{anchor}{tag}{expression}"
         return f"\n\n\\begin{{equation*}}\n{self.flush()}{body}\n\\end{{equation*}}\n\n"

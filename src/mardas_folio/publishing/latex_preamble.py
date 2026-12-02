@@ -19,7 +19,7 @@ PREAMBLE_MACROS = r"""
 \setlist{itemsep=0.2em,topsep=0.3em,parsep=0.3em}
 % Western digits for counters: a language may localise \arabic, which then needs its own font.
 \renewcommand{\thepage}{\number\value{page}}\renewcommand{\thefootnote}{\number\value{footnote}}
-\setlist[enumerate,1]{label=\number\value*.}
+\setlist[enumerate,1]{label=\arabic*.}
 \renewcommand{\theFancyVerbLine}{\small\number\value{FancyVerbLine}}
 \definecolor{foliocalloutnote}{HTML}{2563EB}\definecolor{foliocalloutimportant}{HTML}{7C3AED}
 \definecolor{foliocalloutwarning}{HTML}{B45309}\definecolor{foliocalloutcaution}{HTML}{DC2626}
@@ -88,14 +88,14 @@ def font_setup(options: PdfOptions, *, base: Direction, rtl_text: bool) -> list[
     arabic = "[Script=Arabic,Scale=MatchUppercase]"
     lines = [r"\usepackage{polyglossia}"]
     if base == "ltr":
-        lines += [r"\setmainlanguage{english}", r"\setotherlanguage{persian}"]
+        lines += [r"\setmainlanguage{english}", r"\setotherlanguage[numerals=western]{persian}"]
         if latin:
             lines.append(_first_available((latin,), r"\setmainfont{NAME}"))
         lines.append(
             _first_available(_RTL_FONTS, r"\newfontfamily\persianfont" + arabic + "{NAME}")
         )
     else:
-        lines += [r"\setmainlanguage{persian}", r"\setotherlanguage{english}"]
+        lines += [r"\setmainlanguage[numerals=western]{persian}", r"\setotherlanguage{english}"]
         lines.append(_first_available(_RTL_FONTS, r"\setmainfont" + arabic + "{NAME}"))
         lines.append(
             _first_available((latin or "Latin Modern Roman",), r"\newfontfamily\englishfont{NAME}")

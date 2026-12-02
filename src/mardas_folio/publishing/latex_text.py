@@ -56,11 +56,12 @@ _CONTROL = re.compile(
 _ARABIC_SCRIPT = re.compile(r"[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff\ufb50-\ufdff\ufe70-\ufeff]")
 _PERSIAN_DIGITS = "\u06f0-\u06f9"
 _NEUTRAL_BREAK = re.compile(r"\s+")
+_JOIN_CONTROLS = "\u200c\u200d"
 
 
 def _strong(char: str) -> str:
     """Classify a character as strong right-to-left, strong left-to-right, or neutral."""
-    if char in "\u200c\u200d":
+    if char in _JOIN_CONTROLS:
         return "N"
     kind = unicodedata.bidirectional(char)
     if kind in {"R", "AL", "AN"} or char in _PERSIAN_DIGITS_SET or _ARABIC_SCRIPT.match(char):
@@ -97,8 +98,13 @@ def escape_highlight(text: str) -> str:
 def runs(text: str) -> list[tuple[str, str]]:
     """Split text into strong-direction runs; neutrals between equal runs join them."""
     pieces: list[list[str]] = []
-    for char in text:
+    for index, char in enumerate(text):
         kind = _strong(char)
+        if char in _JOIN_CONTROLS:
+            left = text[index - 1] if index else ""
+            right = text[index + 1] if index + 1 < len(text) else ""
+            if (left and _strong(left) == "R") or (right and _strong(right) == "R"):
+                kind = "R"
         if pieces and pieces[-1][0] == kind:
             pieces[-1][1] += char
         else:

@@ -983,12 +983,21 @@ class EngineService:
             project["path"] = str(refreshed.root)
             return {"html": html, "project": project}
         if method == "book.export":
-            _validate_params(params, {"project_path", "output_path", "create_only"})
+            _validate_params(
+                params, {"project_path", "output_path", "create_only", "replace_existing"}
+            )
+            output_path = Path(_required_string(params, "output_path")).expanduser()
+            create_only = _optional_bool(params, "create_only", default=False)
+            replace_existing = _optional_bool(params, "replace_existing", default=False)
+            if create_only and replace_existing:
+                raise EngineError(
+                    "Replacing a publication cannot use the create-only flag.",
+                    code="MARDAS-INVALID-PARAMS",
+                )
             workspace = _load_workspace_request(
                 _required_string(params, "project_path"),
                 cancelled=cancelled,
             )
-            output_path = Path(_required_string(params, "output_path")).expanduser()
             try:
                 built, suggested_name, refreshed = export_workspace_book_pdf(
                     workspace,
@@ -996,7 +1005,8 @@ class EngineService:
                     session=self._render_session(),
                     progress=progress,
                     cancelled=cancelled,
-                    create_only=_optional_bool(params, "create_only", default=False),
+                    create_only=create_only,
+                    replace_existing=replace_existing,
                 )
             except WorkspaceError as exc:
                 raise _workspace_error(exc) from exc
@@ -1006,6 +1016,8 @@ class EngineService:
                 raise EngineError(str(exc), code="MARDAS-OUTPUT-SIDECAR-UNSUPPORTED") from exc
             except OutputPathError as exc:
                 raise EngineError(str(exc), code="MARDAS-OUTPUT-PATH-COLLISION") from exc
+            except OSError as exc:
+                raise EngineError(str(exc), code="MARDAS-OUTPUT-WRITE") from exc
             project = workspace_payload(refreshed)
             project["path"] = str(refreshed.root)
             return {

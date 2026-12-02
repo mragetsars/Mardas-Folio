@@ -104,7 +104,7 @@ The native desktop workflow creates and manages multi-file books without asking 
 
 The chapter lifecycle is deliberately non-destructive. `book.remove_chapter` removes a source from the ordered book manifest but keeps its Markdown file in the project. `book.reorder_chapters` requires every configured chapter exactly once. `book.duplicate_chapter` creates a new project-local source and updates the manifest atomically.
 
-`book.validate`, `book.preview`, and `book.export` provide the graphical full-book workflow. Preview and export operations remain cancellable through `job.cancel`.
+`book.validate`, `book.preview`, and `book.export` provide the graphical full-book workflow. `book.export` accepts PDF, HTML and LaTeX destinations and the same mutually exclusive write flags as `render.document`. Preview and export operations remain cancellable through `job.cancel`.
 
 ## Privacy-safe support bundle
 
@@ -122,7 +122,9 @@ The archive contains bounded product/runtime metadata and explicitly excludes do
 {"jsonrpc":"2.0","id":"render-1","method":"render.document","params":{"input_path":"C:/work/doc.md","output_path":"C:/work/doc.pdf","discover_config":true,"options":{"toc":true,"quality_profile":"strict-publication"}}}
 ```
 
-The desktop uses `create_only: true` for a new output. After the user confirms replacement, it sends `replace_existing: true` with the explicit PDF path. These flags are mutually exclusive. Both protect auxiliary output paths, and replacement commits the completed PDF at the selected path.
+`publication.inspect_output` reports whether a selected PDF, HTML or LaTeX destination exists. The desktop uses `create_only: true` for a new output. After the user confirms replacement, it sends `replace_existing: true` with the explicit destination. Both modes commit the completed publication at the selected path and disallow PDF debug and quality report side outputs on the same request.
+
+LaTeX output may reference files in an adjacent companion directory. The engine stages new files before committing the source and rolls back those files on cancellation or write failure. References from earlier successful exports remain available. When distributing the current revision, include the companion paths referenced by its `\includegraphics` commands.
 
 Desktop runtimes with PDFium advertise `preview.pdf` and `preview.pdf_page`. The first method prints the saved Markdown with the supplied export options into a private temporary PDF and returns its `pdf_id`, `page_count`, and geometry. The second returns `png_base64` for a one-based `page_number` and the matching `pdf_id`. The engine retains the latest successful preview for its session. Preview requests never write the requested publication or auxiliary outputs.
 

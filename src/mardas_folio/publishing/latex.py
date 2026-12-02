@@ -183,6 +183,8 @@ def build_latex(
     body = re.sub(r"\n{3,}", "\n\n", body)
     appearance = resolve_appearance(style=options.style, mode=options.mode)
     metadata = result.metadata
+    if options.author is not None:
+        metadata = {**metadata, "authors": [], "author": options.author}
     resume = result.layout.startswith("resume:")
     template = result.layout.partition(":")[2]
     body_size = options.body_size_pt * (latex_resume.size_factor(template) if resume else 1)
@@ -253,7 +255,7 @@ def build_latex(
     if sheet is None:
         if options.cover:
             front.append(_title_page(metadata, title, base))
-        elif options.title:
+        elif options.title and body_soup.select_one(".folio-note-title") is None:
             front.append(_simple_title(metadata, title, base))
         toc_title = BeautifulSoup(result.toc_html, "html.parser").find("h2")
         if result.toc_html and result.toc_entries:

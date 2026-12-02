@@ -678,6 +678,7 @@ def convert_book(
     session: RenderSession | None = None,
     bundle: BookRenderBundle | None = None,
     create_only: bool = False,
+    replace_existing: bool = False,
 ) -> tuple[Path | None, BookRenderBundle | None, tuple[Diagnostic, ...]]:
     diagnostics: tuple[Diagnostic, ...] = ()
     output_format = publication_format(output_path or manifest.output_path)
@@ -703,6 +704,7 @@ def convert_book(
         cancelled=cancelled,
     )
     options.output_create_only = create_only
+    options.output_pdf_only = replace_existing
     protected = [
         manifest.config.path,
         *(chapter.path for chapter in manifest.chapters),

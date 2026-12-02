@@ -18,6 +18,7 @@ from .page_geometry import page_geometry
 from .publishing.quality import _check_cancel
 from .render_contracts import BODY_TYPOGRAPHY_FIELDS, PdfOptions
 from .renderer import RenderSession, convert
+from .source_documents import document_options
 
 # PDFium calls across independent EngineService instances must also serialize.
 _PDFIUM_LOCK = Lock()
@@ -59,6 +60,7 @@ class PdfPreview:
     def render(self, options: PdfOptions, *, session: RenderSession) -> dict[str, Any]:
         import pypdfium2
 
+        options = document_options(options)
         directory = TemporaryDirectory(prefix="folio-pdf-preview-")
         path = Path(directory.name) / "preview.pdf"
         options.output_path = path
@@ -86,6 +88,7 @@ class PdfPreview:
                 **page_geometry(options),
                 "width_mm": width * 25.4 / 72,
                 "height_mm": height * 25.4 / 72,
+                "orientation": "landscape" if width > height else "portrait",
             },
             "typography": {
                 key: {

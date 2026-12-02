@@ -91,10 +91,10 @@ export function startBookPreview(projectPath) {
   return request("book.preview", { project_path: projectPath });
 }
 
-export function startBookExport({ projectPath, outputPath }) {
+export function startBookExport({ projectPath, outputPath, replaceExisting = false }) {
   return request("book.export", {
     project_path: projectPath,
     output_path: outputPath,
-    create_only: true,
+    ...(replaceExisting ? { replace_existing: true } : { create_only: true }),
   });
 }

@@ -293,6 +293,30 @@ def test_sidecar_allows_new_book_methods() -> None:
     assert expected <= methods
 
 
+def test_book_export_replacement_requires_exclusive_flags(tmp_path: Path) -> None:
+    workspace = _create(tmp_path)
+    output = tmp_path / "book.html"
+    output.write_text("previous edition", encoding="utf-8")
+    params = {"project_path": str(workspace.root), "output_path": str(output)}
+    service = EngineService()
+    try:
+        with pytest.raises(EngineError) as conflicting:
+            service.dispatch(
+                "book.export", {**params, "create_only": True, "replace_existing": True}
+            )
+        assert conflicting.value.code == "MARDAS-INVALID-PARAMS"
+        with pytest.raises(EngineError) as exists:
+            service.dispatch("book.export", {**params, "create_only": True})
+        assert exists.value.code == "MARDAS-OUTPUT-EXISTS"
+        assert output.read_text(encoding="utf-8") == "previous edition"
+
+        exported = service.dispatch("book.export", {**params, "replace_existing": True})
+        assert Path(exported["output_path"]) == output
+        assert "مقدمه" in output.read_text(encoding="utf-8")
+    finally:
+        service.close()
+
+
 def test_engine_service_rejects_unknown_book_parameters(tmp_path: Path) -> None:
     service = EngineService()
     with pytest.raises(EngineError) as exc_info:

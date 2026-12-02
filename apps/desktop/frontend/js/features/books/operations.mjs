@@ -6,12 +6,12 @@ import {
   startBookValidation,
 } from "../../adapters/book-api.mjs";
 import { documentDirty, pathKey } from "../../core/documents.mjs";
-import { basename } from "../../core/path-names.mjs";
+import { basename, extension } from "../../core/path-names.mjs";
 import { prepareBookFiles } from "../../core/book-preparation.mjs";
 import { bookTaskBlocked, claimBookTask } from "../../core/book-task-state.mjs";
 import { beginCancellationHandoff } from "../../core/task-handoff.mjs";
 import { typesetPreviewMath } from "../../preview/math.mjs";
-import { outputPicker } from "../export/export-request.mjs";
+import { FORMATS, outputPicker } from "../export/export-request.mjs";
 
 export function createBookOperations({
   state,
@@ -125,7 +125,7 @@ export function createBookOperations({
           sequence === state.bookRequestSequence &&
           pathKey(state.project?.path) === projectIdentity;
         if (!projectIdentity || !isCurrent()) return null;
-        if (beforePrepare && !(await beforePrepare())) return null;
+        if (beforePrepare && !(await beforePrepare(isCurrent))) return null;
         const prepared = await prepareBookFiles({
           projectPath,
           getDocuments: () => state.documents,
@@ -315,20 +315,43 @@ export function createBookOperations({
     const book = bookProject();
     if (!project?.path || !book) return;
     let outputPath;
+    let replaceExisting = false;
     await runBookTask(
       () =>
         startBookExport({
           projectPath: project.path,
           outputPath,
+          replaceExisting,
         }),
       {
-        beforePrepare: async () => {
+        beforePrepare: async (isCurrent) => {
           const configured = `${project.path}/${book.output || "dist/book.pdf"}`;
-          const extension = { pdf: "pdf", html: "html", latex: "tex" }[format];
+          const suffix = FORMATS[format];
           outputPath = await invoke(outputPicker(format), {
-            suggested_path: configured.replace(/\.pdf$/i, `.${extension}`),
+            suggested_path: configured.replace(/\.pdf$/i, `.${suffix}`),
           });
-          return Boolean(outputPath);
+          if (!outputPath || !isCurrent()) return false;
+          const picked = extension(outputPath);
+          if (picked !== suffix && !(format === "html" && picked === "htm")) {
+            throw new Error(t("output_format"));
+          }
+          const inspection = await invoke("sidecar_request", {
+            request_id: requestId("book-output-check"),
+            method: "publication.inspect_output",
+            params: { output_path: outputPath },
+          });
+          if (!isCurrent()) return false;
+          if (!inspection?.exists) return true;
+          replaceExisting = await askConfirmation({
+            title: t("replacePublicationTitle"),
+            message: t("replacePublicationMessage").replace(
+              "%s",
+              () => `\u2068${outputPath}\u2069`,
+            ),
+            confirmLabel: t("replacePublicationAction"),
+            danger: true,
+          });
+          return replaceExisting && isCurrent();
         },
         successMessage: t("bookExported"),
         onSuccess: (result) => {

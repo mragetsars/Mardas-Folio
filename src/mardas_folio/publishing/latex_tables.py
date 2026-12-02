@@ -145,6 +145,10 @@ def _table_lines(writer: "LatexWriter", table: Tag) -> tuple[str, list[str]]:
                 content = rf"\multirow{{{cell.rowspan}}}{{=}}{{{content}}}"
             if cell.colspan > 1 or cell.align != defaults[column]:
                 column_spec = spec(column, cell.colspan, cell.align)
+                if column == 0:
+                    column_spec = "@{}" + column_spec
+                if column + cell.colspan == columns:
+                    column_spec += "@{}"
                 content = rf"\multicolumn{{{cell.colspan}}}{{{column_spec}}}{{{content}}}"
             out.append(content)
             column += cell.colspan

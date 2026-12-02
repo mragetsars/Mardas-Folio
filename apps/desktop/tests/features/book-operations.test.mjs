@@ -90,6 +90,7 @@ function setup(t, { invoke, confirm = async () => true, save } = {}) {
     refreshAuthoring: () => {},
     renderProblems: () => events.push("renderProblems"),
     activateSidebar: (name) => events.push("sidebar:" + name),
+    requestId: (prefix) => prefix,
     t: (key) => key,
     toast: (...notice) => notices.push(notice),
     errorText: (error) => error.message || String(error),
@@ -240,6 +241,7 @@ test("export keeps create-only output and exposes the engine's actual output pat
     invoke: async (command, args, state) => {
       if (command === "pick_pdf_output") return "/exports/requested.pdf";
       if (command === "open_path" || command === "reveal_path") return;
+      if (args.method === "publication.inspect_output") return { exists: false };
       if (args.method === "project.refresh") return state.project;
       return { output_path: "/exports/actual.pdf", pages: 2 };
     },
@@ -259,6 +261,39 @@ test("export keeps create-only output and exposes the engine's actual output pat
     { command: "open_path", args: { path: "/exports/actual.pdf" } },
     { command: "reveal_path", args: { path: "/exports/actual.pdf" } },
   ]);
+});
+
+test("Book HTML replacement requires confirmation and only authorizes the selected output", async (t) => {
+  let confirmed = false;
+  const fixture = setup(t, {
+    confirm: async () => confirmed,
+    invoke: async (command, args, state) => {
+      if (command === "pick_html_output") {
+        assert.equal(args.suggested_path, "/book/dist/book.html");
+        return "/exports/کتاب.htm";
+      }
+      if (args.method === "publication.inspect_output") {
+        assert.deepEqual(args.params, { output_path: "/exports/کتاب.htm" });
+        return { exists: true };
+      }
+      if (args.method === "project.refresh") return state.project;
+      assert.equal(args.method, "book.export");
+      assert.deepEqual(args.params, {
+        project_path: "/book",
+        output_path: "/exports/کتاب.htm",
+        replace_existing: true,
+      });
+      return { output_path: args.params.output_path };
+    },
+  });
+  await fixture.exportActiveBook("html");
+  assert.deepEqual(fixture.events, ["pick_html_output", "publication.inspect_output", "confirm"]);
+  assert.equal(fixture.state.bookOutputPath, undefined);
+
+  confirmed = true;
+  await fixture.exportActiveBook("html");
+  assert.equal(fixture.state.bookOutputPath, "/exports/کتاب.htm");
+  assert.deepEqual(fixture.events.slice(-3), ["confirm", "project.refresh", "book.export"]);
 });
 
 test("task errors retain diagnostic details and release the guard; cancellation stays quiet", async (t) => {

@@ -46,12 +46,24 @@ def compose_source(options: PdfOptions, content: str | None = None) -> MarkdownR
         if content is None:
             content = read_text_document(options.input_path)["content"]
         if kind == "note":
+            title = options.title or ""
+            heading = f'<h1 class="folio-note-title">{html.escape(title)}</h1>' if title else ""
+            direction = options.document_direction
+            if direction not in {"ltr", "rtl"}:
+                direction = "auto"
+            alignment = options.paragraph_align
+            if alignment not in {"start", "end", "left", "right", "center", "justify"}:
+                alignment = "start"
             return MarkdownRenderResult(
-                body_html=f'<pre class="folio-note" dir="auto"><span>{html.escape(content)}</span></pre>',
-                title=options.input_path.stem,
+                body_html=(
+                    f'{heading}<pre class="folio-note" dir="{direction}">'
+                    f"<span>{html.escape(content)}</span></pre>"
+                ),
+                title=title or Path(options.input_path).stem,
                 publication_css=(
-                    ".folio-note { white-space: pre-wrap; overflow-wrap: anywhere; unicode-bidi: plaintext; "
-                    "font: inherit; text-align: start; margin: 0; border: 0; padding: 0; "
+                    ".folio-note[dir=auto] { unicode-bidi: plaintext; }"
+                    ".folio-note { white-space: pre-wrap; overflow-wrap: anywhere; "
+                    f"font: inherit; text-align: {alignment}; margin: 0; border: 0; padding: 0; "
                     "background: transparent; color: inherit; break-inside: auto; }"
                 ),
             )

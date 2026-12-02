@@ -23,7 +23,7 @@ _COMMANDS = frozenset(
     r"""alpha beta gamma delta epsilon varepsilon zeta eta theta vartheta iota kappa lambda mu nu xi
     pi varpi rho varrho sigma varsigma tau upsilon phi varphi chi psi omega Gamma Delta Theta Lambda
     Xi Pi Sigma Upsilon Phi Psi Omega frac dfrac tfrac sqrt sum prod coprod int iint iiint oint lim
-    inf sup min max log ln exp sin cos tan cot arcsin arccos arctan sec csc sinh cosh tanh mod pmod
+    inf sup min max det log ln exp sin cos tan cot arcsin arccos arctan sec csc sinh cosh tanh mod pmod
     left right middle big Big bigg Bigg bigl bigr Bigl Bigr cdot times div pm mp neq ne le ge leq geq
     approx sim simeq equiv propto in notin ni subset supset subseteq supseteq cup cap varnothing
     emptyset forall exists not nabla partial infty to gets mapsto longmapsto rightarrow leftarrow

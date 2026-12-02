@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import os
 import re
+import secrets
+import stat
 from collections.abc import Callable
+from contextlib import ExitStack, suppress
 from dataclasses import replace
 from pathlib import Path
 from typing import Literal
@@ -24,7 +27,10 @@ from .latex import asset_directory, build_latex
 from .pdf_output import _paths_refer_to_same_file
 
 PublicationFormat = Literal["pdf", "html", "latex"]
-_OWN_ASSET = re.compile(r"(?:img|dgm)-[0-9a-f]{16}\.(?:png|jpg|pdf)\Z")
+_ASSET_NAME = (
+    r"(?P<stem>(?:img|dgm)-[0-9a-f]{16})(?:-[0-9a-f]{16})?(?P<extension>\.(?:png|jpg|pdf))"
+)
+_TEX_REUSE_LIMIT = 16 * 1024 * 1024
 _FORMATS: dict[str, PublicationFormat] = {
     ".pdf": "pdf",
     ".html": "html",
@@ -64,36 +70,101 @@ def _check_destination(target: Path, inputs: tuple[Path, ...]) -> None:
             continue
 
 
-def _write_assets(
-    folder: Path,
+def _asset_references(directory: str) -> re.Pattern[str]:
+    return re.compile(rf"(?P<command>\\includegraphics\{{{re.escape(directory)}/){_ASSET_NAME}\}}")
+
+
+def _published_assets(target: Path, pattern: re.Pattern[str]) -> dict[str, str]:
+    """Use only references from an already committed source as reuse candidates."""
+    try:
+        with target.open("rb") as handle:
+            data = handle.read(_TEX_REUSE_LIMIT + 1)
+    except OSError:
+        return {}
+    if len(data) > _TEX_REUSE_LIMIT:
+        return {}
+    return {
+        f"{match['stem']}{match['extension']}": match[0][len(match["command"]) : -1]
+        for match in pattern.finditer(data.decode("utf-8", errors="replace"))
+    }
+
+
+def _asset_folder_identity(folder: Path) -> tuple[int, int]:
+    info = folder.lstat()
+    if not stat.S_ISDIR(info.st_mode) or (
+        getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    ):
+        raise OutputPathError("The companion asset folder must be a regular directory.")
+    return info.st_dev, info.st_ino
+
+
+def _stage_assets(
+    target: Path,
+    directory: str,
+    rendered: str,
     assets: dict[str, bytes],
     inputs: tuple[Path, ...],
     before_commit: Callable[[], None],
-) -> None:
-    """Write content-addressed companion files; identical files are left untouched."""
-    if folder.is_symlink() or (folder.exists() and not folder.is_dir()):
-        raise OutputPathError("The companion asset folder must be a regular directory.")
-    folder.mkdir(exist_ok=True)
-    for name, data in assets.items():
-        path = folder / name
-        _check_destination(path, inputs)
-        if path.is_file() and path.stat().st_size == len(data) and path.read_bytes() == data:
-            continue
-        atomic_write_bytes(path, data, before_replace=before_commit, preserve_leaf=True)
-
-
-def _prune_assets(folder: Path, keep: set[str]) -> None:
-    """Remove earlier exports' files by this writer's own naming, never anything else."""
+    rollback: ExitStack,
+) -> tuple[str, Callable[[], None]]:
+    """Stage private files while keeping assets of previously committed sources immutable."""
+    pattern = _asset_references(directory)
+    published = _published_assets(target, pattern)
+    folder = target.parent / directory
     try:
-        entries = list(folder.iterdir())
-    except OSError:
-        return
-    for entry in entries:
-        if entry.name not in keep and _OWN_ASSET.fullmatch(entry.name) and entry.is_file():
-            try:
-                entry.unlink()
-            except OSError:
+        folder.mkdir(parents=True)
+        created = True
+    except FileExistsError:
+        created = False
+    identity = _asset_folder_identity(folder)
+
+    def check_folder() -> None:
+        if _asset_folder_identity(folder) != identity:
+            raise OutputPathError("The companion asset folder changed during publication.")
+
+    def remove_private(path: Path) -> None:
+        with suppress(OSError, OutputPathError):
+            check_folder()
+            if path == folder:
+                path.rmdir()
+            else:
+                path.unlink()
+
+    if created:
+        rollback.callback(remove_private, folder)
+    transaction = secrets.token_hex(8)
+    replacements: dict[str, str] = {}
+    for name, data in assets.items():
+        before_commit()
+        check_folder()
+        if existing := published.get(name):
+            prior = folder / existing
+            with suppress(OSError):
+                if not prior.is_symlink() and prior.is_file() and prior.stat().st_size == len(data):
+                    with prior.open("rb") as handle:
+                        if handle.read(len(data) + 1) == data:
+                            replacements[name] = prior.name
+            if name in replacements:
                 continue
+        stem, suffix = name.rsplit(".", 1)
+        path = folder / f"{stem}-{transaction}.{suffix}"
+        _check_destination(path, inputs)
+
+        def before_asset_commit() -> None:
+            before_commit()
+            check_folder()
+
+        atomic_write_bytes(
+            path, data, before_replace=before_asset_commit, create_only=True, preserve_leaf=True
+        )
+        rollback.callback(remove_private, path)
+        replacements[name] = path.name
+
+    def use_staged_name(match: re.Match[str]) -> str:
+        name = f"{match['stem']}{match['extension']}"
+        return f"{match['command']}{replacements.get(name, name)}}}"
+
+    return pattern.sub(use_staged_name, rendered), check_folder
 
 
 def publish_text(
@@ -146,22 +217,30 @@ def publish_text(
         latex = build_latex(result, options, book=book, directory=directory)
         rendered, warnings, assets = latex.source, latex.warnings, latex.assets
 
-    before_commit()
-    try:
+    with ExitStack() as rollback:
+        check_assets = None
         if assets:
-            _write_assets(target.parent / directory, assets, inputs, before_commit)
-        atomic_write_bytes(
-            target,
-            rendered.encode("utf-8"),
-            before_replace=before_commit,
-            create_only=options.output_create_only,
-            preserve_leaf=True,
-        )
-    except FileExistsError as exc:
-        if not options.output_create_only:
-            raise
-        raise OutputExistsError("The publication destination already exists.") from exc
-    if directory:
-        _prune_assets(target.parent / directory, set(assets))
+            rendered, check_assets = _stage_assets(
+                target, directory, rendered, assets, inputs, before_commit, rollback
+            )
+
+        def before_source_commit() -> None:
+            before_commit()
+            if check_assets is not None:
+                check_assets()
+
+        try:
+            atomic_write_bytes(
+                target,
+                rendered.encode("utf-8"),
+                before_replace=before_source_commit,
+                create_only=options.output_create_only,
+                preserve_leaf=True,
+            )
+        except FileExistsError as exc:
+            if not options.output_create_only:
+                raise
+            raise OutputExistsError("The publication destination already exists.") from exc
+        rollback.pop_all()
     diagnostics = tuple(Diagnostic("MARDAS-W610", "warning", message) for message in warnings)
     return target, diagnostics
