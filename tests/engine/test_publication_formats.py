@@ -19,6 +19,8 @@ from mardas_folio.publishing.latex import asset_directory
 from mardas_folio.publishing.latex_math import extract_formula
 from mardas_folio.render_contracts import PdfOptions, RenderCancelledError
 
+from .test_sheet import _crowded
+
 
 def test_note_preserves_literal_unicode_and_markup(tmp_path: Path) -> None:
     source = tmp_path / "یادداشت.txt"
@@ -427,3 +429,46 @@ def test_latex_drops_text_free_permalinks_and_labels_code_in_place(tmp_path: Pat
     assert r"\foliocodelabel{PYTHON}" in body
     assert r"\foliocodelabel{app.py}" in body
     assert r"\foliocaption{}{PYTHON}" not in body
+
+
+def _compile(tmp_path: Path, tex: Path) -> tuple[str, str]:
+    compiler = shutil.which("xelatex")
+    if not compiler:
+        pytest.skip("XeLaTeX is unavailable")
+    for _ in range(2):
+        run = subprocess.run(
+            [compiler, "-no-shell-escape", "-halt-on-error", "-interaction=nonstopmode", tex.name],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=90,
+        )
+        assert run.returncode == 0, run.stdout[-2400:]
+    return run.stdout, tex.with_suffix(".log").read_text(encoding="utf-8", errors="replace")
+
+
+@pytest.mark.skipif(
+    os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires the XeLaTeX environment"
+)
+@pytest.mark.parametrize("fit", ["shrink", "none"])
+def test_sheet_latex_shrinks_to_fit_or_flows_without_dropping_content(
+    tmp_path: Path, fit: str
+) -> None:
+    path = tmp_path / "crowded.sheet.json"
+    path.write_text(json.dumps(_crowded(fit)), encoding="utf-8")
+    tex = tmp_path / "crowded.tex"
+    render_document(PdfOptions(path, tex, cover=False))
+    stdout, log = _compile(tmp_path, tex)
+    reader = PdfReader(tex.with_suffix(".pdf"))
+    text = "".join(page.extract_text() for page in reader.pages)
+    assert "word0" in text and "word259" in text
+    if fit == "shrink":
+        assert len(reader.pages) == 1
+        assert re.search(r"Sheet cell 1 shrunk to (7|8|9|10|11)\.\d+pt", log)
+        assert "exceeds its grid" not in stdout
+    else:
+        # An opted-out cell never shrinks and never clips: the page falls back to reading order.
+        assert len(reader.pages) > 1
+        assert "exceeds its grid" in stdout

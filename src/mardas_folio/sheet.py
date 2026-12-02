@@ -18,6 +18,7 @@ SHEET_EXTENSION = ".sheet.json"
 MAX_SHEET_PAGES = 128
 MAX_SHEET_CELLS = 1024
 MAX_SHEET_TRACKS = 24
+DEFAULT_MIN_FONT_PT = 7.0  # smallest size the fit policy shrinks to unless a Sheet allows less
 _IDENTIFIER = re.compile(r"[A-Za-z0-9_-]{1,64}")
 _LANGUAGE = re.compile(r"[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8}){0,7}")
 
@@ -61,6 +62,8 @@ class SheetAppearance:
     align: str | None = None
     vertical_align: str | None = None
     border: bool | None = None
+    fit: str | None = None
+    min_font_size_pt: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,6 +83,7 @@ class SheetPage:
     cells: tuple[SheetCell, ...] = ()
     title: str = ""
     layout: SheetLayoutOverrides = SheetLayoutOverrides()
+    appearance: SheetAppearance = SheetAppearance()
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,8 +98,12 @@ class Sheet:
     def layout_for(self, page: SheetPage) -> SheetLayout:
         return replace(self.layout, **_overrides(page.layout))
 
-    def appearance_for(self, cell: SheetCell) -> SheetAppearance:
-        return replace(self.appearance, **_overrides(cell.appearance))
+    def appearance_for(self, cell: SheetCell, page: SheetPage | None = None) -> SheetAppearance:
+        """Sheet values, then the page's, then the cell's own; an explicit value always wins."""
+        inherited = self.appearance
+        if page is not None:
+            inherited = replace(inherited, **_overrides(page.appearance))
+        return replace(inherited, **_overrides(cell.appearance))
 
     def to_json(self) -> str:
         """Serialize UTF-8 JSON with stable page order, cell order, and identities."""
@@ -115,6 +123,8 @@ class Sheet:
             page_data: dict[str, Any] = {"id": page.id, "title": page.title, "cells": []}
             if layout := _overrides(page.layout):
                 page_data["layout"] = layout
+            if appearance := _overrides(page.appearance):
+                page_data["appearance"] = appearance
             for cell in page.cells:
                 cell_data = asdict(cell)
                 if appearance := _overrides(cell.appearance):
@@ -226,6 +236,7 @@ def _parse_appearance(value: Any, path: str) -> SheetAppearance:
         "font_size_pt": (7, 36),
         "line_height": (1, 2.5),
         "padding_mm": (0, 25),
+        "min_font_size_pt": (5, 36),
     }.items():
         if name in appearance:
             values[name] = _number(appearance[name], f"{path}.{name}", *bounds)
@@ -233,6 +244,7 @@ def _parse_appearance(value: Any, path: str) -> SheetAppearance:
         "direction": ("auto", "ltr", "rtl"),
         "align": ("start", "center", "end", "justify"),
         "vertical_align": ("start", "center", "end"),
+        "fit": ("shrink", "none"),
     }.items():
         if name in appearance:
             values[name] = _choice(appearance[name], f"{path}.{name}", choices)
@@ -260,11 +272,12 @@ def _parse_cell(value: Any, path: str) -> SheetCell:
 
 
 def _parse_page(value: Any, path: str) -> SheetPage:
-    page = _object(value, path, {"id", "title", "layout", "cells"})
+    page = _object(value, path, {"id", "title", "layout", "appearance", "cells"})
     return SheetPage(
         id=_identifier(page.get("id"), f"{path}.id"),
         title=_text(page.get("title", ""), f"{path}.title", 256),
         layout=_parse_layout(page.get("layout", {}), f"{path}.layout"),
+        appearance=_parse_appearance(page.get("appearance", {}), f"{path}.appearance"),
         cells=tuple(
             _parse_cell(cell, f"{path}.cells[{index}]")
             for index, cell in enumerate(

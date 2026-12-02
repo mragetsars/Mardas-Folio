@@ -302,8 +302,9 @@ class LatexWriter:
             return ""
         level = int(node.name[1]) - 1
         if not self.sectioning:
-            sizes = (r"\Large", r"\large", r"\normalsize")
-            size = sizes[min(level, 2)]
+            # Sheet cells scale headings from the cell's own size, as the HTML grid does.
+            scale = (1.55, 1.35, 1.15)[min(level, 2)]
+            size = rf"\fontsize{{{scale:g}\FolioSheetSize}}{{{scale * 1.2:g}\FolioSheetSize}}\selectfont"
             body = rf"{self.flush()}{{\bfseries{size} {title}}}\par"
             return "\n\n" + self.wrap(body, direction, outer) + "\n\n"
         command = "chapter" if self.book and level == 0 else _SECTIONS[max(0, level - self.book)]

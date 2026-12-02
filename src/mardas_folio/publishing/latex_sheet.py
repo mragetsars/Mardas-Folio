@@ -7,20 +7,49 @@ from typing import Callable
 from bs4 import BeautifulSoup, Tag
 
 from ..render_contracts import PdfOptions
-from ..sheet import Sheet, SheetAppearance
+from ..sheet import DEFAULT_MIN_FONT_PT, Sheet, SheetAppearance
 
 SHEET_PREAMBLE = r"""
 \setlength{\unitlength}{1mm}\pagestyle{empty}
-\newif\ifFolioSheetFits
-\newcommand{\FolioSheetMeasure}[3]{%
+\newif\ifFolioSheetFits \newif\ifFolioSheetCell \newif\ifFolioSheetAgain
+\newdimen\FolioSheetSize \newdimen\FolioSheetLeading
+% Typeset cell #1 at \FolioSheetSize in a #2 mm column; the cell fits when it is at most #3 mm tall.
+\newcommand{\FolioSheetTry}[4]{%
+  \FolioSheetLeading=#4\FolioSheetSize
   \ifcsname FolioSheetBox#1\endcsname\else
     \expandafter\newsavebox\csname FolioSheetBox#1\endcsname
   \fi
   \expandafter\sbox\csname FolioSheetBox#1\endcsname{%
     \begin{minipage}{#2mm}\sloppy\csname FolioSheetContent#1\endcsname\end{minipage}}%
+  \FolioSheetCelltrue
   \ifdim\dimexpr\ht\csname FolioSheetBox#1\endcsname+\dp\csname FolioSheetBox#1\endcsname\relax>#3mm
-    \FolioSheetFitsfalse
+    \FolioSheetCellfalse
   \fi}
+% Fixed size: #4 bp, leading ratio #5.
+\newcommand{\FolioSheetMeasure}[5]{%
+  \FolioSheetSize=#4bp\relax \FolioSheetTry{#1}{#2}{#3}{#5}%
+  \ifFolioSheetCell\else\FolioSheetFitsfalse\fi}
+% Shrink by 4% steps from #4 bp down to the readable floor #5 bp; the leading ratio is #6.
+\makeatletter
+\newcommand{\FolioSheetFit}[6]{%
+  \FolioSheetSize=#4bp\relax \FolioSheetAgaintrue
+  \@whilesw\ifFolioSheetAgain\fi{%
+    \FolioSheetTry{#1}{#2}{#3}{#6}%
+    \ifFolioSheetCell
+      \FolioSheetAgainfalse
+    \else
+      \ifdim\FolioSheetSize>#5bp\relax
+        \FolioSheetSize=0.96\FolioSheetSize
+        \ifdim\FolioSheetSize<#5bp\FolioSheetSize=#5bp\fi
+      \else
+        \FolioSheetAgainfalse
+      \fi
+    \fi}%
+  \ifFolioSheetCell\else\FolioSheetFitsfalse\fi
+  \ifdim\FolioSheetSize<#4bp\relax
+    \PackageInfo{mardas-folio}{Sheet cell #1 shrunk to \the\FolioSheetSize}%
+  \fi}
+\makeatother
 \newcommand{\FolioSheetBox}[1]{\expandafter\usebox\csname FolioSheetBox#1\endcsname}
 """.strip()
 
@@ -40,8 +69,6 @@ def _position(index: int, span: int, lengths: tuple[float, ...], gap: float) -> 
 
 
 def _style(appearance: SheetAppearance, options: PdfOptions) -> str:
-    size = appearance.font_size_pt or options.body_size_pt
-    leading = appearance.line_height or options.body_leading
     align = appearance.align or options.paragraph_align
     rtl = appearance.direction == "rtl" or (
         appearance.direction in (None, "auto") and options.document_direction == "rtl"
@@ -52,7 +79,7 @@ def _style(appearance: SheetAppearance, options: PdfOptions) -> str:
         "center": r"\centering",
         "justify": "",
     }
-    return rf"\fontsize{{{size:g}bp}}{{{size * leading:g}bp}}\selectfont{commands[align]}"
+    return rf"\fontsize{{\FolioSheetSize}}{{\FolioSheetLeading}}\selectfont{commands[align]}"
 
 
 def build_sheet_pages(
@@ -92,6 +119,9 @@ def build_sheet_pages(
             text: str,
             *,
             style: str,
+            size: float,
+            ratio: float,
+            floor: float | None,
             left: float,
             top: float,
             width: float,
@@ -106,14 +136,20 @@ def build_sheet_pages(
                 + text.strip()
                 + "\n\\par\\endgroup}"
             )
-            fallback.append(name + r"\par\medskip")
+            fallback.append(
+                rf"\FolioSheetSize={size:g}bp\FolioSheetLeading={size * ratio:g}bp"
+                + name
+                + r"\par\medskip"
+            )
             text_width, text_height = width - 2 * padding, height - 2 * padding
             if text_width <= 0.5 or text_height <= 0.5:
                 lines.append(r"\FolioSheetFitsfalse")
                 return
-            lines.append(
-                rf"\FolioSheetMeasure{{{slot}}}{{{_mm(text_width)}}}{{{_mm(text_height)}}}"
-            )
+            geometry = f"{{{slot}}}{{{_mm(text_width)}}}{{{_mm(text_height)}}}{{{size:g}}}"
+            if floor is None:
+                lines.append(rf"\FolioSheetMeasure{geometry}{{{ratio:g}}}")
+            else:
+                lines.append(rf"\FolioSheetFit{geometry}{{{min(floor, size):g}}}{{{ratio:g}}}")
             offset, alignment = {
                 "start": (padding, "lt"),
                 "center": (height / 2, "l"),
@@ -128,6 +164,9 @@ def build_sheet_pages(
                 0,
                 render_node(title),
                 style="",
+                size=options.body_size_pt,
+                ratio=options.body_leading,
+                floor=None,
                 left=0,
                 top=0,
                 width=content_width,
@@ -142,7 +181,7 @@ def build_sheet_pages(
             left, width = _position(cell.column, cell.column_span, columns, layout.gap_mm)
             top, height = _position(cell.row, cell.row_span, rows, layout.gap_mm)
             top += title_height
-            appearance = sheet.appearance_for(cell)
+            appearance = sheet.appearance_for(cell, page)
             lines.append(
                 f"% Cell {cell.id} at row {cell.row}, column {cell.column}, spans {cell.row_span} x {cell.column_span}"
             )
@@ -151,6 +190,13 @@ def build_sheet_pages(
                 slot,
                 render_node(cell_content),
                 style=_style(appearance, options),
+                size=appearance.font_size_pt or options.body_size_pt,
+                ratio=appearance.line_height or options.body_leading,
+                floor=(
+                    None
+                    if appearance.fit == "none"
+                    else appearance.min_font_size_pt or DEFAULT_MIN_FONT_PT
+                ),
                 left=left,
                 top=top,
                 width=width,

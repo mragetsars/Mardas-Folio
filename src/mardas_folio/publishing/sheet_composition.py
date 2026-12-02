@@ -10,7 +10,13 @@ from ..diagnostics import Diagnostic
 from ..markdown import MarkdownInputError, MarkdownRenderResult, render_markdown_text
 from ..markup.fragments import namespace_fragment_ids
 from ..render_contracts import PdfOptions, RenderCancelledError
-from ..sheet import SHEET_EXTENSION, Sheet, SheetAppearance, SheetSourceError
+from ..sheet import (
+    DEFAULT_MIN_FONT_PT,
+    SHEET_EXTENSION,
+    Sheet,
+    SheetAppearance,
+    SheetSourceError,
+)
 
 if TYPE_CHECKING:
     from playwright.sync_api import Page
@@ -72,6 +78,12 @@ body .md2pdf-document .md2pdf-article .folio-sheet-cell :is(p, li) {
   .folio-sheet-cell + .folio-sheet-cell { margin-block-start: var(--sheet-gap); }
 }
 @media print {
+  .folio-sheet-cell { container-type: size; }
+  .folio-sheet-cell-content :is(img, svg) {
+    max-inline-size: 100%;
+    max-block-size: calc(100cqh * var(--sheet-visual-scale, 1));
+    object-fit: contain;
+  }
   .folio-sheet-page {
     display: flex;
     flex-direction: column;
@@ -82,6 +94,45 @@ body .md2pdf-document .md2pdf-article .folio-sheet-cell :is(p, li) {
   .folio-sheet-page + .folio-sheet-page { break-before: page; }
   .folio-sheet-page-title { flex: none; }
   .folio-sheet-grid { flex: 1 1 0; grid-template-rows: var(--sheet-rows); }
+}
+"""
+
+_SHEET_FIT = """
+() => {
+  const slop = 1;
+  const exceeds = cell => cell.scrollHeight > cell.clientHeight + slop ||
+    cell.scrollWidth > cell.clientWidth + slop ||
+    Array.from(cell.querySelectorAll('.table-wrap, .code-block, pre, mjx-container'))
+      .some(node => node.clientWidth > 0 && node.scrollWidth > node.clientWidth + slop);
+  const adjustments = [];
+  for (const [pageIndex, page] of Array.from(document.querySelectorAll('.folio-sheet-page')).entries()) {
+    for (const cell of page.querySelectorAll('.folio-sheet-cell')) {
+      if (cell.dataset.fit !== 'shrink' || !exceeds(cell)) continue;
+      const base = parseFloat(getComputedStyle(cell).fontSize) * 0.75;
+      const floor = Math.min(base, Number(cell.dataset.minFont) || base);
+      const apply = scale => {
+        cell.style.setProperty('--sheet-font-size', Math.max(floor, base * scale).toFixed(2) + 'pt');
+        cell.style.setProperty('--sheet-visual-scale', scale.toFixed(3));
+      };
+      let low = 0.3, high = 1;
+      apply(low);
+      if (exceeds(cell)) continue;
+      for (let step = 0; step < 9; step += 1) {
+        const middle = (low + high) / 2;
+        apply(middle);
+        if (exceeds(cell)) high = middle; else low = middle;
+      }
+      apply(low);
+      adjustments.push({
+        page: pageIndex,
+        cell: cell.dataset.sheetCell,
+        from: Number(base.toFixed(2)),
+        to: Number(Math.max(floor, base * low).toFixed(2)),
+        visuals: Number(low.toFixed(3)),
+      });
+    }
+  }
+  return adjustments;
 }
 """
 
@@ -227,7 +278,9 @@ def compose_sheet(sheet: Sheet, options: PdfOptions) -> MarkdownRenderResult:
                 )
                 for item in result.diagnostics
             )
-            appearance = sheet.appearance_for(cell)
+            appearance = sheet.appearance_for(cell, page)
+            fit = appearance.fit or "shrink"
+            minimum = appearance.min_font_size_pt or DEFAULT_MIN_FONT_PT
             position = (
                 f"grid-row:{cell.row + 1}/span {cell.row_span};"
                 f"grid-column:{cell.column + 1}/span {cell.column_span};"
@@ -236,6 +289,7 @@ def compose_sheet(sheet: Sheet, options: PdfOptions) -> MarkdownRenderResult:
                 f'<div class="folio-sheet-cell" data-sheet-cell="{cell.id}" '
                 f'data-row="{cell.row}" data-column="{cell.column}" '
                 f'data-row-span="{cell.row_span}" data-column-span="{cell.column_span}" '
+                f'data-fit="{fit}" data-min-font="{minimum:g}" '
                 f'dir="{appearance.direction or "auto"}" style="{position}{_cell_style(appearance)}">'
                 f'<div class="folio-sheet-cell-content">{fragment}</div></div>'
             )
@@ -259,6 +313,11 @@ def compose_sheet(sheet: Sheet, options: PdfOptions) -> MarkdownRenderResult:
         publication_css="\n".join(rules),
         sheet=sheet,
     )
+
+
+def fit_sheet_cells(page: Page) -> list[dict[str, float | int | str]]:
+    """Shrink overflowing cells that allow it, never below their readable minimum."""
+    return page.evaluate(_SHEET_FIT)
 
 
 def validate_sheet_fit(page: Page) -> None:

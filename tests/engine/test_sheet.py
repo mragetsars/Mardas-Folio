@@ -171,3 +171,103 @@ def test_sheet_pdf_rendered_overflow_preserves_the_previous_artifact(tmp_path):
     assert error.value.code == "MARDAS-SHEET-OVERFLOW"
     assert error.value.details["field"] == "Sheet.pages[0].cells[0]"
     assert options.output_path.read_bytes() == previous
+
+
+def test_sheet_appearance_inherits_from_sheet_then_page_then_cell_and_resets_by_omission():
+    source = _source()
+    source["appearance"] = {"font_size_pt": 10, "border": True, "fit": "shrink"}
+    source["pages"][0]["appearance"] = {"font_size_pt": 12, "min_font_size_pt": 8}
+    source["pages"][0]["cells"][1]["appearance"] = {"border": False, "fit": "none"}
+    sheet = parse_sheet(json.dumps(source))
+    first, second = sheet.pages
+    plain = sheet.appearance_for(first.cells[0], first)
+    assert (plain.font_size_pt, plain.min_font_size_pt, plain.fit, plain.border) == (
+        12,
+        8,
+        "shrink",
+        True,
+    )
+    own = sheet.appearance_for(first.cells[1], first)
+    assert (own.fit, own.border, own.font_size_pt) == ("none", False, 12)
+    # A page without its own values falls back to the shared ones; removing an override resets it.
+    assert sheet.appearance_for(second.cells[0], second).font_size_pt == 10
+    assert sheet.appearance_for(second.cells[0]).min_font_size_pt is None
+    encoded = sheet.to_json()
+    assert parse_sheet(encoded) == sheet
+    assert '"min_font_size_pt": 8' in encoded
+
+
+@pytest.mark.parametrize(
+    ("appearance", "message"),
+    [
+        ({"fit": "crop"}, "must be one of shrink, none"),
+        ({"min_font_size_pt": 4}, "must be a number from 5 to 36"),
+        ({"min_font_size_pt": "7"}, "must be a number from 5 to 36"),
+    ],
+)
+def test_sheet_rejects_invalid_fit_policy(appearance, message):
+    source = _source()
+    source["pages"][0]["cells"][0]["appearance"] = appearance
+    with pytest.raises(SheetSourceError, match=message):
+        parse_sheet(json.dumps(source))
+
+
+def _crowded(fit: str | None, words: int = 260) -> dict:
+    appearance: dict = {"font_size_pt": 12}
+    if fit is not None:
+        appearance["fit"] = fit
+    return {
+        "type": SHEET_TYPE,
+        "version": 1,
+        "id": "crowded",
+        "title": "Crowded",
+        "layout": {"page_size": "A5 landscape", "margin_mm": 8, "rows": [1], "columns": [1, 1]},
+        "appearance": appearance,
+        "pages": [
+            {
+                "id": "p",
+                "cells": [
+                    {"id": "text", "markdown": " ".join(f"word{index}" for index in range(words))},
+                    {"id": "calm", "column": 1, "markdown": "Short."},
+                ],
+            }
+        ],
+    }
+
+
+@pytest.mark.skipif(
+    os.environ.get("MARDAS_RENDER_SMOKE") != "1",
+    reason="set MARDAS_RENDER_SMOKE=1 to run Chromium PDF output smoke tests",
+)
+@pytest.mark.parametrize("fit", [None, "shrink"])
+def test_sheet_pdf_shrinks_a_crowded_cell_to_a_readable_size_and_reports_it(tmp_path, fit):
+    sheet = parse_sheet(json.dumps(_crowded(fit)))
+    options = _options(tmp_path)
+    options.input_path.write_text(sheet.to_json(), encoding="utf-8")
+    convert_render_result(compose_sheet(sheet, options), options)
+    rendered = PdfReader(options.output_path)
+    assert len(rendered.pages) == 1
+    text = rendered.pages[0].extract_text()
+    assert "word0" in text and "word259" in text
+    events = [event for event in options.quality_log.events if event["category"] == "sheet-fit"]
+    assert [event["details"]["cell"] for event in events] == ["text"]
+    assert events[0]["status"] == "warning"
+    assert 7 <= events[0]["details"]["to"] < events[0]["details"]["from"] == 12
+
+
+@pytest.mark.skipif(
+    os.environ.get("MARDAS_RENDER_SMOKE") != "1",
+    reason="set MARDAS_RENDER_SMOKE=1 to run Chromium PDF output smoke tests",
+)
+@pytest.mark.parametrize(
+    ("fit", "words"), [("none", 260), ("shrink", 4000)], ids=["opted-out", "beyond-the-minimum"]
+)
+def test_sheet_pdf_never_crops_when_content_cannot_fit(tmp_path, fit, words):
+    sheet = parse_sheet(json.dumps(_crowded(fit, words)))
+    options = _options(tmp_path)
+    options.input_path.write_text(sheet.to_json(), encoding="utf-8")
+    with pytest.raises(SheetSourceError) as error:
+        convert_render_result(compose_sheet(sheet, options), options)
+    assert error.value.code == "MARDAS-SHEET-OVERFLOW"
+    assert error.value.details["field"] == "Sheet.pages[0].cells[0]"
+    assert not options.output_path.exists()

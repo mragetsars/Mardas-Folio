@@ -20,7 +20,7 @@ from ..runtime import resolved_chromium_path
 from ..sheet import SheetSourceError
 from .html_document import FooterContext, _footer_template
 from .quality import _enforce_quality_issue, _font_directory_manifest, _resolve_quality_options
-from .sheet_composition import validate_sheet_fit
+from .sheet_composition import fit_sheet_cells, validate_sheet_fit
 
 LOGGER = logging.getLogger("mardas_folio.renderer")
 _FONT_REPORT_SCRIPT = r"""
@@ -213,6 +213,14 @@ def _render_pdf(
         _typeset_and_validate_mathjax(page, options, artifact=path)
     page.emulate_media(media="print")
     if fixed_sheet_pages:
+        for item in fit_sheet_cells(page):
+            options.quality_log.record(
+                "sheet-fit",
+                "warning",
+                f"Sheet cell {item['cell']} was reduced from {item['from']:g} pt to "
+                f"{item['to']:g} pt to fit its grid area.",
+                details=dict(item),
+            )
         validate_sheet_fit(page)
     pdf_kwargs: dict[str, Any] = {
         "path": str(path),

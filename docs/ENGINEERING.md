@@ -147,15 +147,25 @@ An example with two weighted columns and a cell spanning both is:
 - A page's optional `layout` overrides only supplied keys of the shared
   layout. An absent shared layout uses A4, 10 mm margins, one row, two equal
   columns, and 3 mm gaps. `page_size` uses the common named or two-length page
-  size contract. A cell's `appearance` inherits shared values for
+  size contract. `appearance` may appear on the Sheet, on a page and on a cell;
+  each level inherits the one above it and an explicit value always wins, so
+  removing a key resets that level to its inherited value. The keys are
   `font_size_pt` (7–36), `line_height` (1–2.5), `padding_mm` (0–25),
   `direction` (`auto`, `ltr`, `rtl`), `align` (`start`, `center`, `end`,
-  `justify`), `vertical_align` (`start`, `center`, `end`), and `border`
-  (`true` or `false`). An explicit `false` overrides an inherited `true`.
+  `justify`), `vertical_align` (`start`, `center`, `end`), `border`
+  (`true` or `false`; an explicit `false` overrides an inherited `true`),
+  `fit` (`shrink`, the default, or `none`) and `min_font_size_pt` (5–36, default 7).
 - Each cell stores independent Folio Markdown. Relative resource references
   resolve from the Sheet file's directory. The responsive HTML layout follows
-  reading order on narrow screens. PDF honors the physical grid and reports
-  rendered overflow without replacing an existing successful artifact.
+  reading order on narrow screens. PDF and LaTeX honor the physical grid.
+- Fit policy: content is never cropped, overlapped or dropped. A cell whose
+  `fit` is `shrink` is reduced in measured steps until it fits, never below its
+  `min_font_size_pt`; images and diagrams shrink with it (to 30 % at most) because
+  they are not text. PDF records each reduction as a `sheet-fit` warning in the
+  quality log, and LaTeX writes it to the compile log. When the content still does
+  not fit, or `fit` is `none`, PDF stops with `MARDAS-SHEET-OVERFLOW` without
+  replacing an existing successful artifact, and LaTeX falls back to the
+  document's reading order with a `mardas-folio` warning for that page.
 - Readers reject duplicate JSON fields and unknown versions without rewriting
   source. Keep future schema migrations explicit and preserve all recoverable
   document content.
