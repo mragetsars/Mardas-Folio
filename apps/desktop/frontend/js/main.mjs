@@ -1312,29 +1312,23 @@ function errorText(error) {
 // ---------------------------------------------------------------------------
 // Start Center and Quick Export
 // ---------------------------------------------------------------------------
-/** What the export badge draws, per state. */
+function publicationSourceType(path) {
+  const source = path.toLowerCase();
+  if (source.endsWith(".sheet.json")) return "sheet";
+  if (source.endsWith(".json")) return "resume";
+  return source.endsWith(".txt") ? "note" : "article";
+}
+
+function publicationPresetOptions() {
+  return publicationSourceType(state.sourcePath) === "article"
+    ? presetById(state.presetId).options
+    : {};
+}
+
 function exportOptionApplies(key, group) {
-  const source = state.sourcePath.toLowerCase();
-  const sheet = source.endsWith(".sheet.json");
-  const structured = sheet || /\.(?:txt|json)$/i.test(source);
-  if (state.outputFormat === "latex") {
-    return (
-      [
-        "title",
-        "page_size",
-        "margin_top",
-        "margin_bottom",
-        "margin_x",
-        "no_header_footer",
-      ].includes(key) && !(sheet && group === "page" && key !== "no_header_footer")
-    );
-  }
-  if (
-    state.outputFormat === "html" &&
-    (["quality", "engine"].includes(group) ||
-      ["no_header_footer", "unsafe_html", "math_error_policy", "brand_footer"].includes(key))
-  )
-    return false;
+  const type = publicationSourceType(state.sourcePath);
+  const sheet = type === "sheet";
+  const structured = type !== "article";
   if (
     structured &&
     (group === "contents" || group === "branding" || key === "cover" || key === "h1_page_break")
@@ -1342,13 +1336,26 @@ function exportOptionApplies(key, group) {
     return false;
   if (structured && !sheet && ["citations", "maths"].includes(group)) return false;
   if (sheet && group === "page" && key !== "no_header_footer") return false;
+  if (type === "resume" && group === "typography" && key !== "body_size_pt") return false;
+  if (state.outputFormat === "latex") {
+    if (group === "typography") return key !== "paragraph_align" || sheet;
+    if (group === "contents") return key !== "toc_page_break";
+    if (group === "page" || group === "citations") return true;
+    return ["author", "cover", "description", "document_direction", "title"].includes(key);
+  }
+  if (
+    state.outputFormat === "html" &&
+    (["quality", "engine"].includes(group) ||
+      ["no_header_footer", "unsafe_html", "math_error_policy", "brand_footer"].includes(key))
+  )
+    return false;
   return true;
 }
 
 const exportOptions = createExportOptionsPanel({
   root: $("#export-view"),
   t,
-  getPresetOptions: () => presetById(state.presetId).options,
+  getPresetOptions: publicationPresetOptions,
   optionApplies: exportOptionApplies,
   onChange() {
     invalidateExportStatus();
@@ -1757,16 +1764,30 @@ function renderSummary() {
   count.hidden = changed === 0;
   count.textContent = changed ? `${changed} ${t("changedCount")}` : "";
   const rows = [
-    [t("pageSize"), options.page_size ?? t("inherit")],
+    ["page", "page_size", t("pageSize"), options.page_size ?? t("inherit")],
     [
+      "typography",
+      "body_size_pt",
       t("pdfTypography"),
       options.body_size_pt !== undefined
         ? new Intl.NumberFormat(state.locale).format(options.body_size_pt) + " pt"
         : t("inherit"),
     ],
-    [t("opt.paragraph_align"), options.paragraph_align ? t(options.paragraph_align) : t("inherit")],
-    [t("toc"), options.toc === undefined ? t("inherit") : t(options.toc ? "enabled" : "disabled")],
     [
+      "typography",
+      "paragraph_align",
+      t("opt.paragraph_align"),
+      options.paragraph_align ? t(options.paragraph_align) : t("inherit"),
+    ],
+    [
+      "contents",
+      "toc",
+      t("toc"),
+      options.toc === undefined ? t("inherit") : t(options.toc ? "enabled" : "disabled"),
+    ],
+    [
+      "quality",
+      "quality_profile",
       t("quality"),
       options.quality_profile === undefined
         ? t("inherit")
@@ -1774,16 +1795,18 @@ function renderSummary() {
     ],
   ];
   container.replaceChildren(
-    ...rows.map(([label, value]) => {
-      const row = document.createElement("div");
-      row.className = "summary-row";
-      const caption = document.createElement("dt");
-      caption.textContent = label;
-      const detail = document.createElement("dd");
-      setTruncatableText(detail, value);
-      row.append(caption, detail);
-      return row;
-    }),
+    ...rows
+      .filter(([group, key]) => exportOptionApplies(key, group))
+      .map(([, , label, value]) => {
+        const row = document.createElement("div");
+        row.className = "summary-row";
+        const caption = document.createElement("dt");
+        caption.textContent = label;
+        const detail = document.createElement("dd");
+        setTruncatableText(detail, value);
+        row.append(caption, detail);
+        return row;
+      }),
   );
 }
 
@@ -1920,8 +1943,8 @@ function renderExportFiles() {
     state.outputFormat
   ];
   label.textContent = t(label.dataset.i18n);
-  $("#export-type-settings").hidden = state.outputFormat === "latex";
-  $("#export-preset").closest(".export-field").hidden = state.outputFormat === "latex";
+  $("#export-preset").closest(".export-field").hidden =
+    publicationSourceType(state.sourcePath) !== "article";
   for (const [kind, path] of [
     ["source", state.sourcePath],
     ["output", state.outputPath],
@@ -1952,10 +1975,12 @@ function openExportSource(path, format = state.outputFormat) {
     renderPreviewNote(null);
     pageDeck?.showMessage(t(path ? "previewUpdating" : "previewChooseSource"));
   }
+  const sourceTypeChanged = publicationSourceType(state.sourcePath) !== publicationSourceType(path);
   state.sourcePath = path;
   state.outputFormat = format;
   state.outputPath = defaultOutputPath(path, format);
-  exportOptions.render();
+  if (sourceTypeChanged) exportOptions.reset();
+  else exportOptions.render();
   renderSummary();
   renderExportFiles();
   setExportPreviewHasSource(Boolean(path));

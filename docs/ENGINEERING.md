@@ -291,6 +291,12 @@ same implementation in the expected result. Use deterministic coordination
 
 ## Local verification
 
+The Windows Trial uses the installed executable directory as its data root.
+It keeps the existing `.local-data` WebView2 profile, Library and temporary
+files. An explicit `WEBVIEW2_USER_DATA_FOLDER`, `MARDAS_FOLIO_LIBRARY_DIR`
+or `TMP` override must already point to a directory inside that installation.
+The Stable identifier continues to use the usual platform storage.
+
 Activate the project virtual environment first. Pyright receives that interpreter
 explicitly so the type check uses the same dependencies as the tests.
 

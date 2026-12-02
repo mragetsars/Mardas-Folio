@@ -483,7 +483,60 @@ async fn sidecar_cancel(app: AppHandle, request_id: String) -> Result<Value, Str
         .map_err(|error| format!("Cancellation task failed to join: {error}"))?
 }
 
+fn trial_data_directory(installation: &Path, fallback: &Path, variable: &str) -> PathBuf {
+    let root = installation
+        .canonicalize()
+        .expect("resolve Trial data root");
+    if let Some(override_path) = env::var_os(variable)
+        .and_then(|path| PathBuf::from(path).canonicalize().ok())
+        .filter(|path| path.is_dir() && path.starts_with(&root))
+    {
+        return override_path;
+    }
+    let parent = fallback
+        .parent()
+        .expect("resolve default Trial data parent");
+    if parent.exists() {
+        assert!(parent
+            .canonicalize()
+            .is_ok_and(|path| path.starts_with(&root)));
+    }
+    fs::create_dir_all(fallback).expect("create a local Trial data directory");
+    let resolved = fallback
+        .canonicalize()
+        .expect("resolve default Trial data directory");
+    assert!(resolved.starts_with(&root));
+    resolved
+}
+
 fn main() {
+    let context = tauri::generate_context!();
+    let trial_webview = if cfg!(target_os = "windows")
+        && context.config().identifier == "io.github.mragetsars.mardas-folio.trial"
+    {
+        let executable = env::current_exe().expect("resolve the Trial executable");
+        let installation = executable.parent().expect("resolve the Trial installation");
+        let data = installation.join(".local-data");
+        let webview = trial_data_directory(
+            installation,
+            &data.join("webview"),
+            "WEBVIEW2_USER_DATA_FOLDER",
+        );
+        let library = trial_data_directory(
+            installation,
+            &data.join("library"),
+            "MARDAS_FOLIO_LIBRARY_DIR",
+        );
+        let temporary = trial_data_directory(installation, &data.join("tmp"), "TMP");
+        env::set_var("WEBVIEW2_USER_DATA_FOLDER", &webview);
+        env::set_var("MARDAS_FOLIO_LIBRARY_DIR", &library);
+        for name in ["TEMP", "TMP", "TMPDIR"] {
+            env::set_var(name, &temporary);
+        }
+        Some(webview)
+    } else {
+        None
+    };
     let initial_files = authoring_paths(env::args_os().skip(1), env::current_dir().ok().as_deref());
     let single_instance = tauri_plugin_single_instance::init(|app, argv, cwd| {
         let files = authoring_paths(
@@ -493,10 +546,16 @@ fn main() {
         queue_launch_files(app, files);
     });
 
-    let app = tauri::Builder::default()
+    let builder = tauri::Builder::default()
         // Single-instance must be the first plugin so second launches are intercepted early.
-        .plugin(single_instance)
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(single_instance);
+    // The window-state plugin writes to the OS config folder.
+    let builder = if trial_webview.is_none() {
+        builder.plugin(tauri_plugin_window_state::Builder::default().build())
+    } else {
+        builder
+    };
+    let app = builder
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(LaunchFiles(Mutex::new(initial_files)))
         .manage(ManagedSidecar::default())
@@ -524,7 +583,16 @@ fn main() {
             updates::updater_check,
             updates::updater_install,
         ])
-        .setup(|app| {
+        .setup(move |app| {
+            if let Some(directory) = &trial_webview {
+                for window in &app.config().app.windows {
+                    if !window.create {
+                        tauri::WebviewWindowBuilder::from_config(app, window)?
+                            .data_directory(directory.clone())
+                            .build()?;
+                    }
+                }
+            }
             let queued = app
                 .state::<LaunchFiles>()
                 .0
@@ -539,7 +607,7 @@ fn main() {
             }
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("failed to build Mardas Folio");
 
     app.run(|app, event| match event {

@@ -435,7 +435,7 @@ export function createExportOptionsPanel({
 
   function renderOptionCategories() {
     const select = $("#option-category");
-    const counts = modifiedCountsByGroup(Object.fromEntries(advancedValues), getPresetOptions());
+    const counts = modifiedCountsByGroup(requestedValues(), getPresetOptions());
     const groups = visibleGroups();
     if (!groups.some((group) => group.id === activeOptionGroup)) activeOptionGroup = groups[0]?.id;
     const options = groups.map((group) => {
@@ -495,10 +495,7 @@ export function createExportOptionsPanel({
     heading.append(title, description);
     header.append(heading);
 
-    const groupModified = modifiedCountsByGroup(
-      Object.fromEntries(advancedValues),
-      getPresetOptions(),
-    )[group.id];
+    const groupModified = modifiedCountsByGroup(requestedValues(), getPresetOptions())[group.id];
     if (groupModified) {
       const reset = documentRef.createElement("button");
       reset.type = "button";
@@ -614,8 +611,7 @@ export function createExportOptionsPanel({
         ),
       ),
     overrides: () => collectRenderOptions(requestedValues()),
-    modifiedCount: () =>
-      modifiedKeys(Object.fromEntries(advancedValues), getPresetOptions()).length,
+    modifiedCount: () => modifiedKeys(requestedValues(), getPresetOptions()).length,
     destroy() {
       lifecycle.abort();
       $("#option-pane").replaceChildren();
