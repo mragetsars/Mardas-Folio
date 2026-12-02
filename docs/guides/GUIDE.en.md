@@ -46,9 +46,11 @@ citations:
 > [!NOTE]
 > This guide is the complete user manual and feature reference for Mardas Folio. It teaches each supported feature with runnable Markdown and keeps those same examples in the official PDF output.
 
-Mardas Folio is a Markdown-to-PDF publishing tool designed for documents that mix Persian and English content. It keeps the writing workflow simple while giving the final PDF a professional printed layout.
+Mardas Folio is a local authoring and publishing workspace for Persian, English, and mixed-language documents. The Library offers five document types. Use Article for Markdown reports, research papers, and technical guides, Note for literal plain text, Sheet for page-based Markdown grids, Résumé for structured career information, and Book for a multi-chapter project.
 
-The project is useful for reports, university documents, technical guides, educational notes, research drafts, project documentation, and any Markdown file that needs a clean PDF output.
+Open existing Markdown files as Articles. Creating a blank Article leaves publication metadata optional. Use the professional report or academic paper template when you want a ready-made structure.
+
+In a Sheet, use **Write** to select a page and edit its cells. Enter relative row and column weights separated by spaces. For example, column weights `1 2` make the second column wider than the first. Merging adjacent cells joins their Markdown in reading order with a blank line. Splitting a cell keeps its Markdown at the top left. **Source** opens the versioned `.sheet.json` file for direct editing. **Save As** uses the compound extension.
 
 ```text
 Markdown -> Structured HTML -> Chromium PDF
