@@ -4,6 +4,12 @@ All notable changes to Mardas Folio are tracked here.
 
 Pre-1.0 headings identify development milestones. Dates mark their first contributing commits.
 
+## 1.0.0-beta.9 - 2026-12-02
+
+### Added
+
+- Introduced Sheet and Résumé source documents and text publication formats.
+
 ## 1.0.0-beta.8 - 2026-11-25
 
 ### Added

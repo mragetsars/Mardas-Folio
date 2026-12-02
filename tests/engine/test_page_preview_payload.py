@@ -9,9 +9,11 @@ renderer actually hands to Chromium.
 
 from __future__ import annotations
 
+import base64
 from pathlib import Path
 
 import pytest
+from pypdf import PdfReader
 
 from mardas_folio import application, renderer
 from mardas_folio.application import EngineService
@@ -231,3 +233,42 @@ def test_typography_payload_identifies_inherited_and_explicit_values(tmp_path: P
         {"input_path": str(source), "content": DOCUMENT, "options": {}},
     )
     assert payload["typography"]["body_size_pt"] == {"value": 13, "from_project": True}
+
+
+def test_printed_preview_uses_export_page_count_and_never_writes_user_outputs(
+    tmp_path: Path, engine_service: EngineService
+) -> None:
+    pytest.importorskip("pypdfium2")
+    if renderer.resolved_chromium_path() is None:
+        pytest.skip("Chromium is required for PDF previews")
+    source = tmp_path / "doc.md"
+    source.write_text(DOCUMENT, encoding="utf-8")
+    output = source.with_suffix(".pdf")
+    report = tmp_path / "quality.json"
+    options = {"toc": True, "toc_page_break": True, "cover": True}
+    assert "preview.pdf" in engine_service.capabilities()["methods"]
+    preview = engine_service.dispatch(
+        "preview.pdf",
+        {"input_path": str(source), "options": {**options, "quality_report": str(report)}},
+    )
+    assert not output.exists()
+    assert not report.exists()
+    assert preview["has_cover"]
+    engine_service.dispatch(
+        "render.document",
+        {"input_path": str(source), "output_path": str(output), "options": options},
+    )
+    with output.open("rb") as stream:
+        pdf = PdfReader(stream)
+        assert preview["page_count"] == len(pdf.pages) >= 3
+        assert preview["page"]["height_mm"] == pytest.approx(
+            float(pdf.pages[0].mediabox.height) * 25.4 / 72
+        )
+    params = {"pdf_id": preview["pdf_id"], "page_number": preview["page_count"]}
+    image = engine_service.dispatch("preview.pdf_page", params)
+    assert base64.b64decode(image["png_base64"], validate=True).startswith(b"\x89PNG\r\n\x1a\n")
+
+    engine_service.close()
+    with pytest.raises(application.EngineError) as error:
+        engine_service.dispatch("preview.pdf_page", params)
+    assert error.value.code == "MARDAS-PREVIEW-EXPIRED"

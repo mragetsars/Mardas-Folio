@@ -18,7 +18,7 @@ MAX_INDEX_BYTES = 4 * 1024 * 1024
 THUMB = re.compile(r"data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}")
 HAND_FONT = re.compile(r"data:font/(?:woff2?|ttf|otf);base64,[A-Za-z0-9+/]+={0,2}")
 PREVIEW_FIELDS = {"author": 110, "detail": 110, "organization": 110, "summary": 240, "skills": 180}
-TYPES = {"book", "document", "note", "resume", "article"}
+TYPES = {"book", "document", "note", "resume", "article", "sheet"}
 CHOICES = {
     "variant": {"full", "band"},
     "texture": {"smooth", "linen", "paper", "leather", "twill"},

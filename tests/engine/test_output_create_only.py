@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Barrier
@@ -30,6 +31,20 @@ def test_existing_output_is_never_replaced(tmp_path: Path) -> None:
     assert sorted(path.name for path in tmp_path.iterdir()) == ["existing.pdf"]
 
 
+@pytest.mark.skipif(os.name != "nt", reason="Windows rename semantics")
+def test_windows_create_only_export_does_not_require_hard_links(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def unsupported_link(*args: object) -> None:
+        raise OSError("The output filesystem does not support hard links")
+
+    monkeypatch.setattr(os, "link", unsupported_link)
+    destination = tmp_path / "new.pdf"
+    _atomic_write_pdf(writer(), destination, create_only=True)
+    assert destination.read_bytes().startswith(b"%PDF-")
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["new.pdf"]
+
+
 def test_concurrent_create_only_exports_have_one_winner(tmp_path: Path) -> None:
     destination = tmp_path / "new.pdf"
     barrier = Barrier(2)
@@ -49,11 +64,14 @@ def test_concurrent_create_only_exports_have_one_winner(tmp_path: Path) -> None:
     assert sorted(path.name for path in tmp_path.iterdir()) == ["new.pdf"]
 
 
-def test_cancellation_before_commit_preserves_existing_output(tmp_path: Path) -> None:
+@pytest.mark.parametrize("create_only", [True, False])
+def test_cancellation_before_commit_preserves_existing_output(
+    tmp_path: Path, create_only: bool
+) -> None:
     destination = tmp_path / "existing.pdf"
     destination.write_bytes(b"previous output")
     with pytest.raises(RenderCancelledError):
-        _atomic_write_pdf(writer(), destination, create_only=True, cancelled=lambda: True)
+        _atomic_write_pdf(writer(), destination, create_only=create_only, cancelled=lambda: True)
     assert destination.read_bytes() == b"previous output"
 
 
@@ -87,7 +105,10 @@ def test_desktop_export_inspection_and_existing_output_are_fail_closed(tmp_path:
     assert destination.read_bytes() == b"prior bytes"
 
 
-def test_desktop_export_rejects_auxiliary_outputs_until_protected(tmp_path: Path) -> None:
+@pytest.mark.parametrize("mode", ["create_only", "replace_existing"])
+def test_desktop_export_rejects_auxiliary_outputs_until_protected(
+    tmp_path: Path, mode: str
+) -> None:
     source = tmp_path / "source.md"
     source.write_text("# A document\n", encoding="utf-8")
     destination = tmp_path / "source.pdf"
@@ -102,7 +123,7 @@ def test_desktop_export_rejects_auxiliary_outputs_until_protected(tmp_path: Path
                 "output_path": str(destination),
                 "discover_config": False,
                 "options": {"quality_report": str(report)},
-                "create_only": True,
+                mode: True,
             },
         )
     assert caught.value.code == "MARDAS-OUTPUT-SIDECAR-UNSUPPORTED"

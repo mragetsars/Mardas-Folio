@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mardas-folio"
-version = "1.0.0b8"
+version = "1.0.0b9"
 description = "Mardas Folio: Persian/English Markdown publishing with RTL/LTR typography, deterministic multi-file books, MathJax, diagrams, a desktop authoring workspace, and PDF navigation."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -41,7 +41,8 @@ dev = [
   "wheel==0.48.0"
 ]
 desktop = [
-  "pyinstaller>=6.11,<7"
+  "pyinstaller>=6.11,<7",
+  "pypdfium2>=5.15.2,<6",
 ]
 
 artwork = [

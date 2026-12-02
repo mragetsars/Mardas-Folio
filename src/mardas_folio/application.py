@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+from dataclasses import replace
 from pathlib import Path, PureWindowsPath
 from typing import Any, Callable, Mapping
 from urllib.parse import unquote, urlsplit
@@ -52,13 +53,11 @@ from .engine_errors import (
 )
 from .file_io import atomic_write_text as _atomic_write_text
 from .library import read_index, write_index
-from .markdown import (
-    MarkdownInputError,
-    MarkdownRenderResult,
-    render_markdown_file,
-    render_markdown_text,
-)
+from .markdown import MarkdownInputError, MarkdownRenderResult
+from .pdf_preview import PdfPreview, pdf_preview_available
 from .protocol import PROTOCOL_NAME, PROTOCOL_VERSION
+from .publishing.publication import publication_format, publish_text, requested_format
+from .quality import RenderQualityError
 from .render_requests import (
     OPTION_FIELDS as _OPTION_FIELDS,
 )
@@ -104,6 +103,7 @@ from .request_validation import (
     validate_params as _validate_params,
 )
 from .runtime import runtime_info
+from .source_documents import compose_source, document_options
 from .support import SupportBundleError, create_support_bundle
 from .workspace import (
     ProjectWorkspace,
@@ -126,10 +126,8 @@ from .workspace import (
 
 ProgressCallback = Callable[[str, float], None]
 CancellationCallback = Callable[[], bool]
-# 1.6.0 adds `page.background` to the `preview.document_page` result: the colour
-# the printed sheet itself is, which a client drawing paper cannot derive. It is
-# additive, so an older client keeps working against a newer engine.
-ENGINE_API_VERSION = "1.6.0"
+# 1.8.0 adds portable HTML and XeLaTeX publication.
+ENGINE_API_VERSION = "1.8.0"
 
 
 def _paths_refer_to_same_file(left: Path, right: Path) -> bool:
@@ -242,14 +240,33 @@ def resolve_markdown_link(
 def render_document(options: PdfOptions, *, session: RenderSession | None = None) -> dict[str, Any]:
     """Render one document through the common application API used by CLI/sidecar."""
 
+    diagnostics = ()
     try:
-        output = convert(options, session=session)
+        output_format = requested_format(options)
+        if output_format == "pdf":
+            output = convert(options, session=session)
+        else:
+            options = replace(document_options(options), unsafe_html=False)
+            composed = compose_source(options)
+            if has_errors(composed.diagnostics):
+                raise EngineValidationError("Document validation failed.", composed.diagnostics)
+            output, warnings = publish_text(composed, options)
+            diagnostics = composed.diagnostics + warnings
     except OutputExistsError as exc:
         raise EngineError(str(exc), code="MARDAS-OUTPUT-EXISTS") from exc
     except OutputSidecarUnsupportedError as exc:
         raise EngineError(str(exc), code="MARDAS-OUTPUT-SIDECAR-UNSUPPORTED") from exc
     except OutputPathError as exc:
         raise EngineError(str(exc), code="MARDAS-OUTPUT-PATH-COLLISION") from exc
+    except MarkdownInputError as exc:
+        raise EngineValidationError(
+            "Document validation failed.",
+            (Diagnostic("MARDAS-E203", "error", str(exc), path=options.input_path),),
+        ) from exc
+    except RenderQualityError as exc:
+        raise EngineError(str(exc), code="MARDAS-PUBLICATION-LAYOUT") from exc
+    except OSError as exc:
+        raise EngineError(str(exc), code="MARDAS-OUTPUT-WRITE") from exc
     result: dict[str, Any] = {
         "output_path": str(output),
         "size_bytes": output.stat().st_size,
@@ -259,32 +276,15 @@ def render_document(options: PdfOptions, *, session: RenderSession | None = None
         result["debug_html"] = str(options.debug_html)
     if options.quality_report is not None and Path(options.quality_report).is_file():
         result["quality_report"] = str(options.quality_report)
+    if diagnostics:
+        result["diagnostics"] = [item.to_dict() for item in diagnostics]
+    if output_format != "pdf":
+        result["format"] = output_format
     return result
 
 
 def _render_markdown_for_options(options: PdfOptions) -> MarkdownRenderResult:
-    result = render_markdown_file(
-        options.input_path,
-        toc=options.toc,
-        toc_depth=options.toc_depth,
-        appearance_style=options.style,
-        appearance_mode=options.mode,
-        language=options.document_language,
-        unsafe_html=options.unsafe_html,
-        allow_remote_images=options.allow_remote_assets,
-        references_enabled=options.references_enabled,
-        numbering_scope=options.numbering_scope,
-        list_of_figures=options.list_of_figures,
-        list_of_tables=options.list_of_tables,
-        list_of_equations=options.list_of_equations,
-        list_of_listings=options.list_of_listings,
-        citations_enabled=options.citations_enabled,
-        bibliography_sources=(options.bibliography_sources or None),
-        citation_style=options.citation_style,
-        bibliography_title=options.bibliography_title,
-        bibliography_include_uncited=options.bibliography_include_uncited,
-    )
-    return result
+    return compose_source(document_options(options))
 
 
 def _render_markdown_text_for_options(options: PdfOptions, content: str) -> MarkdownRenderResult:
@@ -294,28 +294,7 @@ def _render_markdown_text_for_options(options: PdfOptions, content: str) -> Mark
             code="MARDAS-INVALID-PARAMS",
             details={"parameter": "content"},
         )
-    return render_markdown_text(
-        content,
-        source_path=options.input_path,
-        toc=options.toc,
-        toc_depth=options.toc_depth,
-        appearance_style=options.style,
-        appearance_mode=options.mode,
-        language=options.document_language,
-        unsafe_html=options.unsafe_html,
-        allow_remote_images=options.allow_remote_assets,
-        references_enabled=options.references_enabled,
-        numbering_scope=options.numbering_scope,
-        list_of_figures=options.list_of_figures,
-        list_of_tables=options.list_of_tables,
-        list_of_equations=options.list_of_equations,
-        list_of_listings=options.list_of_listings,
-        citations_enabled=options.citations_enabled,
-        bibliography_sources=(options.bibliography_sources or None),
-        citation_style=options.citation_style,
-        bibliography_title=options.bibliography_title,
-        bibliography_include_uncited=options.bibliography_include_uncited,
-    )
+    return compose_source(document_options(options), content)
 
 
 def _json_safe(value: Any) -> Any:
@@ -414,7 +393,7 @@ def preview_page_document_text(options: PdfOptions, content: str) -> dict[str, A
     result = _render_markdown_text_for_options(options, content)
     if has_errors(result.diagnostics):
         raise EngineValidationError("Document validation failed.", result.diagnostics)
-    payload = preview_page_payload(result, options)
+    payload = preview_page_payload(result, document_options(options))
     payload["diagnostics"] = [item.to_dict() for item in result.diagnostics]
     payload["document"] = _document_summary(result)
     return payload
@@ -439,7 +418,7 @@ def preview_document(options: PdfOptions, *, output_path: Path) -> dict[str, Any
         raise EngineValidationError("Document validation failed.", result.diagnostics)
     html_text = build_html(
         result,
-        options,
+        document_options(options),
         include_cover=True,
         include_content=True,
         include_watermark=True,
@@ -523,6 +502,7 @@ class EngineService:
 
     def __init__(self) -> None:
         self._session: RenderSession | None = None
+        self._pdf_preview = PdfPreview()
 
     def _render_session(self) -> RenderSession:
         if self._session is None:
@@ -530,6 +510,7 @@ class EngineService:
         return self._session
 
     def close(self) -> None:
+        self._pdf_preview.close()
         if self._session is not None:
             self._session.close()
             self._session = None
@@ -591,11 +572,13 @@ class EngineService:
                 "preview.document",
                 "preview.document_text",
                 "preview.document_page",
+                *(("preview.pdf", "preview.pdf_page") if pdf_preview_available() else ()),
                 "validate.document",
                 "validate.document_text",
                 "validate.book",
             ],
             "render_options": sorted(_OPTION_FIELDS),
+            "output_formats": ["pdf", "html", "latex"],
             "quality_profiles": ["standard", "strict-publication"],
             "error_policies": ["error", "warn", "ignore"],
             "concurrency": {"render_jobs": 1, "cancellation": True},
@@ -1041,13 +1024,34 @@ class EngineService:
         progress: ProgressCallback | None = None,
         cancelled: CancellationCallback | None = None,
     ) -> dict[str, Any]:
+        if method in {"preview.pdf", "preview.pdf_page"}:
+            if not pdf_preview_available():
+                raise _unsupported_method(method)
+            if method == "preview.pdf_page":
+                _validate_params(params, {"pdf_id", "page_number"})
+                return self._pdf_preview.page_image(
+                    _required_string(params, "pdf_id"),
+                    _optional_int(params, "page_number", default=0, minimum=1, maximum=2**31 - 1),
+                )
+            _validate_params(params, {"input_path", "config_path", "discover_config", "options"})
+            options = pdf_options_from_request(
+                input_path=_required_string(params, "input_path"),
+                config_path=_optional_string(params, "config_path"),
+                discover_config=_optional_bool(params, "discover_config", default=True),
+                options=_mapping(params.get("options", {}), "options"),
+                cancelled=cancelled,
+            )
+            try:
+                return self._pdf_preview.render(options, session=self._render_session())
+            except (MarkdownInputError, OutputPathError, RenderQualityError, OSError) as exc:
+                raise EngineError(str(exc), code="MARDAS-PDF-PREVIEW-FAILED") from exc
         if method == "publication.inspect_output":
             _validate_params(params, {"output_path"})
             candidate = Path(_required_string(params, "output_path")).expanduser()
-            if candidate.suffix.casefold() != ".pdf":
-                raise EngineError(
-                    "Output must use the .pdf extension.", code="MARDAS-INVALID-PARAMS"
-                )
+            try:
+                publication_format(candidate)
+            except OutputPathError as exc:
+                raise EngineError(str(exc), code="MARDAS-INVALID-PARAMS") from exc
             return {"exists": os.path.lexists(candidate)}
         if method == "render.document":
             _validate_params(
@@ -1059,18 +1063,28 @@ class EngineService:
                     "discover_config",
                     "options",
                     "create_only",
+                    "replace_existing",
                 },
             )
+            output_path = _optional_string(params, "output_path")
+            create_only = _optional_bool(params, "create_only", default=False)
+            replace_existing = _optional_bool(params, "replace_existing", default=False)
+            if replace_existing and (create_only or not output_path):
+                raise EngineError(
+                    "Replacing a publication requires an explicit output path and no create-only flag.",
+                    code="MARDAS-INVALID-PARAMS",
+                )
             options = pdf_options_from_request(
                 input_path=_required_string(params, "input_path"),
-                output_path=_optional_string(params, "output_path"),
+                output_path=output_path,
                 config_path=_optional_string(params, "config_path"),
                 discover_config=_optional_bool(params, "discover_config", default=True),
                 options=_mapping(params.get("options", {}), "options"),
                 progress=progress,
                 cancelled=cancelled,
+                replace_existing=replace_existing,
             )
-            options.output_create_only = _optional_bool(params, "create_only", default=False)
+            options.output_create_only = create_only
             return render_document(options, session=self._render_session())
         if method == "validate.document":
             _validate_params(
@@ -1141,7 +1155,9 @@ class EngineService:
             return render_book_project(
                 config_path,
                 output_path=(
-                    _path_value(output_value, base_dir=base_dir) if output_value else None
+                    _path_value(output_value, base_dir=base_dir, resolve_leaf=False)
+                    if output_value
+                    else None
                 ),
                 debug_html=(_path_value(debug_value, base_dir=base_dir) if debug_value else None),
                 progress=progress,

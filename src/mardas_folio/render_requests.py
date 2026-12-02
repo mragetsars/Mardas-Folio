@@ -28,6 +28,7 @@ OPTION_FIELDS = {
         "protected_inputs",
         "project_typography",
         "output_create_only",
+        "output_pdf_only",
     }
 }
 _PATH_OPTIONS = {
@@ -56,7 +57,7 @@ if _OPTION_SPEC_FIELDS != OPTION_FIELDS:
     )
 
 
-def path_value(value: Any, *, base_dir: Path) -> Path | None:
+def path_value(value: Any, *, base_dir: Path, resolve_leaf: bool = True) -> Path | None:
     if value is None or value == "":
         return None
     if not isinstance(value, (str, os.PathLike)):
@@ -68,7 +69,9 @@ def path_value(value: Any, *, base_dir: Path) -> Path | None:
     candidate = Path(value).expanduser()
     if not candidate.is_absolute():
         candidate = base_dir / candidate
-    return candidate.resolve(strict=False)
+    if resolve_leaf:
+        return candidate.resolve(strict=False)
+    return candidate.parent.resolve(strict=False) / candidate.name
 
 
 def _config_option_values(config: LoadedProjectConfig) -> dict[str, Any]:
@@ -192,6 +195,7 @@ def pdf_options_from_request(
     options: Mapping[str, Any] | None = None,
     progress: ProgressCallback | None = None,
     cancelled: CancellationCallback | None = None,
+    replace_existing: bool = False,
 ) -> PdfOptions:
     """Create ``PdfOptions`` from a stable desktop/sidecar request contract."""
 
@@ -206,7 +210,13 @@ def pdf_options_from_request(
     )
     base_dir = config.root if config.discovered else source.parent
     target = (
-        path_value(output_path, base_dir=base_dir) if output_path else source.with_suffix(".pdf")
+        path_value(
+            output_path,
+            base_dir=base_dir,
+            resolve_leaf=not replace_existing and Path(output_path).suffix.casefold() == ".pdf",
+        )
+        if output_path
+        else source.with_suffix(".pdf")
     )
     assert target is not None
 
@@ -222,6 +232,7 @@ def pdf_options_from_request(
         output_path=target,
         progress=progress,
         cancelled=cancelled,
+        output_pdf_only=replace_existing,
         project_typography=project_typography,
         protected_inputs=(("project configuration", config.path),)
         if config.path is not None

@@ -5,7 +5,7 @@ import os
 import sys
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_all, copy_metadata
+from PyInstaller.utils.hooks import collect_all, collect_data_files, collect_dynamic_libs, copy_metadata
 
 project_root = Path(os.environ["MARDAS_PROJECT_ROOT"]).resolve()
 entrypoint = project_root / "packaging" / "pyinstaller" / "entrypoint.py"
@@ -27,6 +27,10 @@ playwright_datas, playwright_binaries, playwright_hiddenimports = collect_all("p
 datas += playwright_datas
 binaries = list(playwright_binaries)
 hiddenimports = list(playwright_hiddenimports)
+for package in ("pypdfium2", "pypdfium2_raw"):
+    datas += collect_data_files(package)
+    binaries += collect_dynamic_libs(package)
+datas += copy_metadata("pypdfium2")
 
 chromium_source = os.environ.get("MARDAS_CHROMIUM_SOURCE")
 if chromium_source:
@@ -59,12 +63,8 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    # Pillow is not a dependency of this engine and nothing here imports it.
-    # It arrives because pypdf offers optional image extraction, an API the
-    # engine never calls: it writes PDFs and reads them back only for outlines
-    # and links. The three modules that reach for Pillow all guard the import,
-    # and the one that raises is only loaded by `page.images`. Left in, Pillow
-    # and its bundled image libraries cost roughly 18 MB of every download.
+    # PDF preview encodes PDFium's RGB bitmap directly. Neither the PDF writer
+    # nor the preview needs the optional Pillow integration.
     #
     # The rest never had a caller; they are listed so a transitive import
     # cannot quietly pull a GUI toolkit or the standard library's test corpus

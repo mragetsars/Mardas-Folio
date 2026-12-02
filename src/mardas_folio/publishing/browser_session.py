@@ -17,8 +17,10 @@ from ..page_geometry import _playwright_page_size_kwargs
 from ..quality import FontValidationError, MathJaxRenderError
 from ..render_contracts import PdfOptions
 from ..runtime import resolved_chromium_path
+from ..sheet import SheetSourceError
 from .html_document import FooterContext, _footer_template
 from .quality import _enforce_quality_issue, _font_directory_manifest, _resolve_quality_options
+from .sheet_composition import validate_sheet_fit
 
 LOGGER = logging.getLogger("mardas_folio.renderer")
 _FONT_REPORT_SCRIPT = r"""
@@ -201,6 +203,7 @@ def _render_pdf(
     *,
     display_footer: bool,
     footer_context: FooterContext | str,
+    fixed_sheet_pages: int = 0,
 ) -> None:
     _resolve_quality_options(options)
     page.set_content(html_text, wait_until="load")
@@ -209,6 +212,8 @@ def _render_pdf(
     if not options.no_mathjax:
         _typeset_and_validate_mathjax(page, options, artifact=path)
     page.emulate_media(media="print")
+    if fixed_sheet_pages:
+        validate_sheet_fit(page)
     pdf_kwargs: dict[str, Any] = {
         "path": str(path),
         "print_background": True,
@@ -225,6 +230,15 @@ def _render_pdf(
             }
         )
     page.pdf(**pdf_kwargs)
+    if fixed_sheet_pages:
+        from pypdf import PdfReader
+
+        if len(PdfReader(path).pages) != fixed_sheet_pages:
+            raise SheetSourceError(
+                "Sheet.pages",
+                "print output could not fit the specified number of pages.",
+                code="MARDAS-SHEET-OVERFLOW",
+            )
 
 
 def _should_disable_chromium_sandbox(mode: str) -> bool:

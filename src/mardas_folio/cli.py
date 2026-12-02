@@ -14,6 +14,7 @@ from .appearance import (
     STYLE_DESCRIPTIONS,
     STYLES,
 )
+from .application import render_document
 from .config import (
     CONFIG_FILENAME,
     LoadedProjectConfig,
@@ -22,6 +23,7 @@ from .config import (
 )
 from .diagnostics import format_diagnostic, has_errors
 from .project_commands import PROJECT_COMMANDS, run_project_command
+from .publishing.publication import requested_format
 from .quality import ERROR_POLICIES, QUALITY_PROFILES
 from .renderer import (
     BRANDING_MODES,
@@ -87,8 +89,12 @@ def build_parser() -> argparse.ArgumentParser:
             "`folio input.md [options]`."
         ),
     )
-    parser.add_argument("input", nargs="?", type=Path, help="Input Markdown file")
-    parser.add_argument("-o", "--output", type=Path, help="Output PDF path")
+    parser.add_argument(
+        "input", nargs="?", type=Path, help="Input Markdown, Note, Sheet or Résumé file"
+    )
+    parser.add_argument(
+        "-o", "--output", type=Path, help="Output path ending in .pdf, .html or .tex"
+    )
     _add_config_arguments(parser)
     parser.add_argument("--title", help="Override document title")
     parser.add_argument("--author", help="Override author metadata")
@@ -639,13 +645,22 @@ def _conversion_main(argv: list[str]) -> int:
         progress=_progress_callback(args.progress),
     )
     try:
-        pdf_path = convert(options)
+        output_format = requested_format(options)
+        if output_format == "pdf":
+            output_path = convert(options)
+        else:
+            result = render_document(options)
+            output_path = Path(result["output_path"])
+            for diagnostic in result.get("diagnostics", ()):
+                print(f"{diagnostic['severity']}: {diagnostic['message']}", file=sys.stderr)
     except Exception as exc:
         if os.environ.get("MARDAS_DEBUG") == "1":
             raise
         print(f"Error: {exc}", file=sys.stderr)
         return 1
-    print(f"PDF created: {pdf_path}")
+    print(
+        f"{ {'pdf': 'PDF', 'html': 'HTML', 'latex': 'LaTeX'}[output_format] } created: {output_path}"
+    )
     return 0
 
 

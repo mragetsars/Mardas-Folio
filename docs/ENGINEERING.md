@@ -111,6 +111,55 @@ repository paths; do not derive the root from a test's directory depth. Node's
 `scripts/test.mjs` discovers suites recursively and works without shell globbing.
 Move an existing suite only after comparing collected test identities.
 
+### Sheet source contract
+
+Sheet v1 is UTF-8 JSON with the compound extension `.sheet.json`. The `type`
+and `version` fields identify its structure independently of the filename.
+An example with two weighted columns and a cell spanning both is:
+
+```json
+{
+  "type": "mardas-folio-sheet",
+  "version": 1,
+  "id": "reference",
+  "title": "Reference tables",
+  "language": "en",
+  "layout": {"page_size": "A4 landscape", "margin_mm": 10, "rows": [1], "columns": [1, 2], "gap_mm": 3},
+  "appearance": {"font_size_pt": 10, "border": true},
+  "pages": [{
+    "id": "reference-1",
+    "title": "Constants",
+    "cells": [{"id": "constants", "markdown": "**Planck constant**", "row": 0, "column": 0, "row_span": 1, "column_span": 2}]
+  }]
+}
+```
+
+- The ordered `pages` and `cells` arrays define reading order. An ID is one to
+  64 ASCII letters, digits, hyphens or underscores. Page IDs are unique among
+  pages and cell IDs are unique across the entire Sheet. Preserve IDs when
+  moving a page or cell. Assign fresh IDs when duplicating one.
+- Rows and columns start at zero and positions are physical, with column zero
+  at the left edge. Cell text direction is independent. Spans start at one.
+  The engine rejects collisions, out-of-bounds placements, and dimensions
+  consumed by margins and gaps. Each axis accepts one to 24 positive track
+  weights in the range 0.1 to 100. A Sheet may contain up to 128 pages and 1024
+  cells total.
+- A page's optional `layout` overrides only supplied keys of the shared
+  layout. An absent shared layout uses A4, 10 mm margins, one row, two equal
+  columns, and 3 mm gaps. `page_size` uses the common named or two-length page
+  size contract. A cell's `appearance` inherits shared values for
+  `font_size_pt` (7–36), `line_height` (1–2.5), `padding_mm` (0–25),
+  `direction` (`auto`, `ltr`, `rtl`), `align` (`start`, `center`, `end`,
+  `justify`), `vertical_align` (`start`, `center`, `end`), and `border`
+  (`true` or `false`). An explicit `false` overrides an inherited `true`.
+- Each cell stores independent Folio Markdown. Relative resource references
+  resolve from the Sheet file's directory. The responsive HTML layout follows
+  reading order on narrow screens. PDF honors the physical grid and reports
+  rendered overflow without replacing an existing successful artifact.
+- Readers reject duplicate JSON fields and unknown versions without rewriting
+  source. Keep future schema migrations explicit and preserve all recoverable
+  document content.
+
 ## Files, errors and asynchronous work
 
 - Validate untrusted parameters before scans, allocations, or writes. Reject a

@@ -77,6 +77,8 @@ def atomic_write_bytes(
     *,
     mode: int | None = None,
     before_replace: Callable[[], None] | None = None,
+    create_only: bool = False,
+    preserve_leaf: bool = False,
 ) -> os.stat_result:
     """Commit a complete file, preserving permissions and returning the written revision.
 
@@ -85,7 +87,8 @@ def atomic_write_bytes(
     Metadata is captured from that file, never by rereading a possibly changed
     destination. Failed writes, including cancellation, leave no temporary file.
     """
-    path = Path(path).expanduser().resolve(strict=False)
+    path = Path(path).expanduser()
+    path = path.parent.resolve() / path.name if preserve_leaf else path.resolve(strict=False)
     path.parent.mkdir(parents=True, exist_ok=True)
     descriptor, temporary = open_atomic_output(path, mode=mode)
     handle = None
@@ -98,7 +101,12 @@ def atomic_write_bytes(
             written_stat = os.fstat(handle.fileno())
         if before_replace is not None:
             before_replace()
-        os.replace(temporary, path)
+        if create_only and os.name == "nt":
+            os.rename(temporary, path)
+        elif create_only:
+            os.link(temporary, path)
+        else:
+            os.replace(temporary, path)
         sync_directory(path.parent)
         return written_stat
     finally:

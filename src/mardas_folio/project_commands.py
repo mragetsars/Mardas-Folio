@@ -747,7 +747,7 @@ def _audit_pdf_main(argv: list[str]) -> int:
 
 def _book_parser(command: str) -> argparse.ArgumentParser:
     descriptions = {
-        "build-book": "Build one deterministic PDF from the ordered chapters in mardas.toml.",
+        "build-book": "Publish the ordered chapters in mardas.toml as PDF, HTML or LaTeX.",
         "validate-book": "Validate the complete multi-file book without launching Chromium.",
         "explain-book": "Show the resolved chapter order, titles, output, and heading counts.",
     }
@@ -866,7 +866,7 @@ def _build_book_main(argv: list[str]) -> int:
         )
         return 1
 
-    output_override = args.output.expanduser().resolve() if args.output else None
+    output_override = args.output.expanduser() if args.output else None
     debug_html = args.debug_html.expanduser().resolve() if args.debug_html else None
     try:
         output, built_bundle, build_diagnostics = convert_book(

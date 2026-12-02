@@ -4,7 +4,7 @@
 
 > Desktop Markdown authoring and publishing for Persian, English, and mixed RTL/LTR technical documents
 
-![Language](https://img.shields.io/badge/Python-3.10%2B-9b4d00?style=flat-square&labelColor=292929) ![Renderer](https://img.shields.io/badge/Renderer-Playwright%20%2B%20Chromium-9b4d00?style=flat-square&labelColor=292929) ![Desktop](https://img.shields.io/badge/Desktop-Tauri-9b4d00?style=flat-square&labelColor=292929) ![Version](https://img.shields.io/badge/Version-v1.0.0--beta.8-9b4d00?style=flat-square&labelColor=292929) ![License](https://img.shields.io/badge/License-MIT-9b4d00?style=flat-square&labelColor=292929)
+![Language](https://img.shields.io/badge/Python-3.10%2B-9b4d00?style=flat-square&labelColor=292929) ![Renderer](https://img.shields.io/badge/Renderer-Playwright%20%2B%20Chromium-9b4d00?style=flat-square&labelColor=292929) ![Desktop](https://img.shields.io/badge/Desktop-Tauri-9b4d00?style=flat-square&labelColor=292929) ![Version](https://img.shields.io/badge/Version-v1.0.0--beta.9-9b4d00?style=flat-square&labelColor=292929) ![License](https://img.shields.io/badge/License-MIT-9b4d00?style=flat-square&labelColor=292929)
 
 ## Overview
 
@@ -190,7 +190,7 @@ python -m pip install -e '.[desktop]'
 python -m playwright install chromium --only-shell
 python scripts/build_standalone_runtime.py --clean
 python scripts/verify_standalone_runtime.py \
-  build/standalone-runtime/Mardas-Folio-1.0.0-beta.8-runtime-linux-x86_64 \
+  build/standalone-runtime/Mardas-Folio-1.0.0-beta.9-runtime-linux-x86_64 \
   --render
 ```
 

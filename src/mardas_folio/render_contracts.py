@@ -110,3 +110,4 @@ class PdfOptions:
     cancelled: CancellationCallback | None = None
     protected_inputs: tuple[tuple[str, Path], ...] = field(default_factory=tuple, repr=False)
     output_create_only: bool = False
+    output_pdf_only: bool = False

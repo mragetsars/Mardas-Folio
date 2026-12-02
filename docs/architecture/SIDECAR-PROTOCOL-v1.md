@@ -5,7 +5,7 @@ The sidecar implements JSON-RPC 2.0, reads one UTF-8 request per line from `stdi
 ## Lifecycle
 
 ```json
-{"jsonrpc":"2.0","method":"system.ready","params":{"protocol":"mardas-sidecar","protocol_version":1,"engine_version":"1.0.0-beta.8","pid":1234}}
+{"jsonrpc":"2.0","method":"system.ready","params":{"protocol":"mardas-sidecar","protocol_version":1,"engine_version":"1.0.0-beta.9","pid":1234}}
 ```
 
 Recommended startup sequence:
@@ -121,6 +121,10 @@ The archive contains bounded product/runtime metadata and explicitly excludes do
 ```json
 {"jsonrpc":"2.0","id":"render-1","method":"render.document","params":{"input_path":"C:/work/doc.md","output_path":"C:/work/doc.pdf","discover_config":true,"options":{"toc":true,"quality_profile":"strict-publication"}}}
 ```
+
+The desktop uses `create_only: true` for a new output. After the user confirms replacement, it sends `replace_existing: true` with the explicit PDF path. These flags are mutually exclusive. Both protect auxiliary output paths, and replacement commits the completed PDF at the selected path.
+
+Desktop runtimes with PDFium advertise `preview.pdf` and `preview.pdf_page`. The first method prints the saved Markdown with the supplied export options into a private temporary PDF and returns its `pdf_id`, `page_count`, and geometry. The second returns `png_base64` for a one-based `page_number` and the matching `pdf_id`. The engine retains the latest successful preview for its session. Preview requests never write the requested publication or auxiliary outputs.
 
 Progress notification:
 

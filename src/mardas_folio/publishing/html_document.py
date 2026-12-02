@@ -1022,7 +1022,7 @@ def compose_document(
         pygments_css=result.pygments_css,
         style_css=style_css,
         palette_css=appearance_css,
-        layout_css=css_variables,
+        layout_css=css_variables + (result.publication_css if include_content else ""),
         cover_html=cover,
         content_html=content,
         watermark_html=watermark,
@@ -1039,6 +1039,7 @@ def build_html(
     include_watermark: bool = True,
     cover_full_bleed: bool = False,
     include_mathjax: bool | None = None,
+    portable: bool = False,
 ) -> str:
     composed = compose_document(
         result,
@@ -1048,13 +1049,31 @@ def build_html(
         include_watermark=include_watermark,
         cover_full_bleed=cover_full_bleed,
         include_mathjax=include_mathjax,
+        embed_fonts=portable,
     )
+    policy = ""
+    if portable:
+        import hashlib
+
+        scripts = re.findall(r"<script>(.*?)</script>", composed.mathjax_block, flags=re.DOTALL)
+        digests = [
+            "'sha256-" + base64.b64encode(hashlib.sha256(script.encode()).digest()).decode() + "'"
+            for script in scripts
+        ]
+        script_sources = " ".join(digests) or "'none'"
+        image_sources = "data: https: http:" if options.allow_remote_assets else "data:"
+        policy = (
+            '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
+            f"script-src {script_sources}; style-src 'unsafe-inline'; "
+            f"img-src {image_sources}; font-src data:; base-uri 'none'; form-action 'none'\">"
+        )
 
     return f"""<!doctype html>
 <html lang="{html.escape(composed.lang)}" dir="{html.escape(composed.document_direction)}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  {policy}
   <title>{html.escape(composed.title)}</title>
   <style>{composed.font_faces_css}</style>
   <style>{composed.pygments_css}</style>

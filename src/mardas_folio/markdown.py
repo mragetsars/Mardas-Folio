@@ -272,6 +272,7 @@ from .markup.math import (
 
 if TYPE_CHECKING:
     from .citations import BibliographyLibrary
+    from .sheet import Sheet
 
 
 from bs4 import BeautifulSoup, Comment, NavigableString, Tag
@@ -420,6 +421,12 @@ class MarkdownRenderResult:
     diagnostics: tuple[Diagnostic, ...] = ()
     source_map: tuple[dict[str, object], ...] = ()
     source_assets: tuple[Path, ...] = ()
+    publication_css: str = ""
+    sheet: Sheet | None = None
+
+    @property
+    def fixed_sheet_pages(self) -> int:
+        return len(self.sheet.pages) if self.sheet is not None else 0
 
 
 @dataclass(slots=True)
@@ -491,6 +498,30 @@ CALLOUT_MARKER_RE = re.compile(
 )
 
 
+def _first_rendered_line(paragraph) -> tuple[str, list, tuple | None]:
+    """Return a paragraph's first line, the nodes it consumes, and the split text node.
+
+    Inline elements stay untouched unless they belong to the first line itself,
+    so callout markers can be replaced without flattening the formatting that follows.
+    """
+    text: list[str] = []
+    consumed: list = []
+    for child in list(paragraph.contents):
+        if isinstance(child, NavigableString) and not isinstance(child, Comment):
+            before, newline, after = str(child).partition("\n")
+            text.append(before)
+            if newline:
+                return "".join(text), consumed, (child, after)
+            consumed.append(child)
+        elif getattr(child, "name", None) == "br":
+            consumed.append(child)
+            return "".join(text), consumed, None
+        else:
+            text.append(child.get_text())
+            consumed.append(child)
+    return "".join(text), consumed, None
+
+
 def normalize_github_callouts(soup: BeautifulSoup, *, lang: str | None = None) -> None:
     """Convert GitHub/Obsidian blockquote callouts before bidi isolation.
 
@@ -510,8 +541,7 @@ def normalize_github_callouts(soup: BeautifulSoup, *, lang: str | None = None) -
         first_p = blockquote.find("p")
         if not first_p:
             continue
-        text = first_p.get_text("\n", strip=True)
-        first_line, _, remainder = text.partition("\n")
+        first_line, consumed, tail = _first_rendered_line(first_p)
         match = CALLOUT_MARKER_RE.match(first_line.strip())
         if not match:
             continue
@@ -528,10 +558,18 @@ def normalize_github_callouts(soup: BeautifulSoup, *, lang: str | None = None) -
         title_tag = soup.new_tag("strong")
         title_tag["class"] = "callout-title"
         title_tag.string = custom_title or callout_titles.get(canonical, canonical.title())
-        first_p.clear()
-        first_p.append(title_tag)
-        if remainder.strip():
-            first_p.append("\n" + remainder.strip())
+        # Keep the paragraph's inline markup: only the marker line is replaced by the title.
+        for node in consumed:
+            node.extract()
+        if tail is not None:
+            node, remainder = tail
+            if remainder.strip():
+                node.replace_with(remainder.lstrip())
+            else:
+                node.extract()
+        first_p.insert(0, title_tag)
+        if first_p.contents[1:]:
+            first_p.insert(1, "\n")
 
 
 CODE_FENCE_TITLE_RE = re.compile(
@@ -1398,6 +1436,7 @@ def embed_local_images(
     *,
     document_root: str | Path | None = None,
     allow_remote_images: bool = False,
+    max_embedded_image_chars: int | None = None,
 ) -> str:
     """Inline document-local images and block unsafe unresolved image reads.
 
@@ -1417,6 +1456,7 @@ def embed_local_images(
     soup = BeautifulSoup(body_html, "html.parser")
     root = Path(base_dir)
     image_cache: dict[Path, str | None] = {}
+    remaining = max_embedded_image_chars
     for img in soup.find_all("img"):
         src = str(img.get("src") or "").strip()
         if not src:
@@ -1432,6 +1472,10 @@ def embed_local_images(
             data_uri = image_cache[candidate]
             if not data_uri:
                 continue
+            if remaining is not None:
+                remaining -= len(data_uri)
+                if remaining < 0:
+                    raise MarkdownInputError("Embedded images exceed the publication size limit.")
             img["src"] = data_uri
             img["data-md2pdf-source"] = src
             _add_classes(img, "md2pdf-image")
@@ -2601,6 +2645,7 @@ def render_markdown_text(
     language: str | None = None,
     unsafe_html: bool = False,
     allow_remote_images: bool = False,
+    max_embedded_image_chars: int | None = None,
     document_root: str | Path | None = None,
     references_enabled: bool | None = None,
     numbering_scope: str | None = None,
@@ -2721,6 +2766,7 @@ def render_markdown_text(
         input_path.parent,
         document_root=document_root,
         allow_remote_images=allow_remote_images,
+        max_embedded_image_chars=max_embedded_image_chars,
     )
     return result
 

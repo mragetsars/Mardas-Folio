@@ -333,12 +333,16 @@ def _atomic_write_pdf(
             raise RenderCancelledError("PDF rendering was cancelled.")
         if create_only:
             try:
-                os.link(temporary_path, output_path)
+                if os.name == "nt":
+                    # Windows rename rejects an existing destination and works on exFAT.
+                    os.rename(temporary_path, output_path)
+                else:
+                    os.link(temporary_path, output_path)
+                    temporary_path.unlink()
             except FileExistsError as exc:
                 raise OutputExistsError(
                     f"The output PDF already exists. Choose a different output file: {output_path}"
                 ) from exc
-            temporary_path.unlink()
         else:
             os.replace(temporary_path, output_path)
     except Exception:

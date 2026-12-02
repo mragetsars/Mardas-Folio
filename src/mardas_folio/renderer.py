@@ -18,7 +18,8 @@ from .brand_assets import (
 )
 from .diagnostics import format_diagnostic, has_errors
 from .file_io import open_atomic_output as _open_atomic_output  # noqa: F401 - compatibility facade
-from .markdown import MarkdownInputError, MarkdownRenderResult, render_markdown_file
+from .markdown import MarkdownInputError, MarkdownRenderResult
+from .markdown import render_markdown_file as render_markdown_file  # compatibility facade
 from .page_geometry import (
     NAMED_PAGE_DIMENSIONS as NAMED_PAGE_DIMENSIONS,
 )
@@ -361,6 +362,7 @@ from .render_contracts import (
 from .runtime import (
     resolved_chromium_path as resolved_chromium_path,  # noqa: F401 - compatibility facade
 )
+from .source_documents import compose_source, document_options
 
 
 def _report_progress(callback: ProgressCallback | None, message: str, fraction: float) -> None:
@@ -392,16 +394,16 @@ def convert_render_result(
     )
     _resolve_quality_options(options)
     _validate_conversion_paths(options)
-    if options.output_create_only:
+    if options.output_create_only or options.output_pdf_only:
         if options.debug_html is not None or options.quality_report is not None:
             raise OutputSidecarUnsupportedError(
                 "Desktop export cannot safely write debug HTML or a quality report yet. "
                 "Clear those paths before exporting."
             )
-        if os.path.lexists(options.output_path):
-            raise OutputExistsError(
-                f"The output PDF already exists. Choose a different output file: {options.output_path}"
-            )
+    if options.output_create_only and os.path.lexists(options.output_path):
+        raise OutputExistsError(
+            f"The output PDF already exists. Choose a different output file: {options.output_path}"
+        )
     _apply_resolved_appearance(result.metadata, options)
     _check_cancel(options)
     _report_progress(progress, "Markdown parsed", 0.16)
@@ -472,6 +474,7 @@ def convert_render_result(
                     content_pdf,
                     display_footer=True,
                     footer_context=footer_context,
+                    fixed_sheet_pages=result.fixed_sheet_pages,
                 )
             else:
                 content_pdf = tmp / "content.pdf"
@@ -491,6 +494,7 @@ def convert_render_result(
                     content_pdf,
                     display_footer=True,
                     footer_context=footer_context,
+                    fixed_sheet_pages=result.fixed_sheet_pages,
                 )
 
         # Close the per-document browser context before PyPDF post-processing.
@@ -531,32 +535,13 @@ def convert_render_result(
 
 
 def convert(options: PdfOptions, *, session: RenderSession | None = None) -> Path:
+    options = document_options(options)
     progress = options.progress
     _check_cancel(options)
-    _report_progress(progress, "Reading Markdown", 0.03)
+    _report_progress(progress, "Reading document", 0.03)
 
     options.input_path = Path(options.input_path)
-    result = render_markdown_file(
-        options.input_path,
-        toc=options.toc,
-        toc_depth=options.toc_depth,
-        appearance_style=options.style,
-        appearance_mode=options.mode,
-        language=options.document_language,
-        unsafe_html=options.unsafe_html,
-        allow_remote_images=options.allow_remote_assets,
-        references_enabled=options.references_enabled,
-        numbering_scope=options.numbering_scope,
-        list_of_figures=options.list_of_figures,
-        list_of_tables=options.list_of_tables,
-        list_of_equations=options.list_of_equations,
-        list_of_listings=options.list_of_listings,
-        citations_enabled=options.citations_enabled,
-        bibliography_sources=(options.bibliography_sources or None),
-        citation_style=options.citation_style,
-        bibliography_title=options.bibliography_title,
-        bibliography_include_uncited=options.bibliography_include_uncited,
-    )
+    result = compose_source(options)
     _check_cancel(options)
     if has_errors(result.diagnostics):
         raise MarkdownInputError("\n".join(format_diagnostic(item) for item in result.diagnostics))

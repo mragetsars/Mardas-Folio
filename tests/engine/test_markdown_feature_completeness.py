@@ -1,3 +1,5 @@
+from bs4 import BeautifulSoup
+
 from mardas_folio.markdown import parse_code_fence_info, render_markdown
 from mardas_folio.mermaid import render_mermaid_to_svg
 
@@ -105,3 +107,21 @@ def test_extended_callout_aliases_render_as_pdf_callouts():
     assert "callout-foldable" in result.body_html
     assert '<strong class="callout-title">Build passed</strong>' in result.body_html
     assert '<strong class="callout-title">Why?</strong>' in result.body_html
+
+
+def test_callout_keeps_inline_markup_after_its_marker_line():
+    result = render_markdown(
+        "> [!NOTE]\n"
+        "> Uses **bold**, `code`, $x^2$ and [a link](https://example.org).\n"
+        ">\n"
+        "> Second paragraph with *emphasis*.\n"
+    )
+
+    body = BeautifulSoup(result.body_html, "html.parser")
+    first, second = body.select("blockquote.callout-note p")
+    assert first.select_one("strong.callout-title").get_text() == "Note"
+    assert first.select_one("strong:not(.callout-title)").get_text() == "bold"
+    assert first.select_one("code").get_text() == "code"
+    assert first.select_one(".math.inline")
+    assert first.select_one("a[href='https://example.org']").get_text() == "a link"
+    assert second.select_one("em").get_text() == "emphasis"

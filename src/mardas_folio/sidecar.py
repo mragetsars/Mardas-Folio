@@ -66,6 +66,8 @@ _HEAVY_METHODS = {
     "preview.document",
     "preview.document_text",
     "preview.document_page",
+    "preview.pdf",
+    "preview.pdf_page",
     "validate.document",
     "validate.document_text",
     "validate.book",

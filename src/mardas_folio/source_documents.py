@@ -1,0 +1,97 @@
+"""Load supported document sources and compose their publication content."""
+
+from __future__ import annotations
+
+import html
+import json
+from dataclasses import replace
+from pathlib import Path
+
+from .document_store import read_text_document
+from .markdown import (
+    MarkdownInputError,
+    MarkdownRenderResult,
+    render_markdown_file,
+    render_markdown_text,
+)
+from .render_contracts import PdfOptions
+
+
+def document_type(options: PdfOptions) -> str:
+    path = Path(options.input_path)
+    name = path.name.casefold()
+    if name.endswith(".sheet.json"):
+        return "sheet"
+    return {".txt": "note", ".json": "resume"}.get(path.suffix.casefold(), "article")
+
+
+def document_options(options: PdfOptions) -> PdfOptions:
+    kind = document_type(options)
+    if kind == "article":
+        return options
+    return replace(
+        options,
+        cover=False,
+        toc=False,
+        toc_page_break=False,
+        h1_page_break=False,
+        unsafe_html=False,
+        no_mathjax=options.no_mathjax or kind == "note",
+    )
+
+
+def compose_source(options: PdfOptions, content: str | None = None) -> MarkdownRenderResult:
+    kind = document_type(options)
+    if kind != "article":
+        if content is None:
+            content = read_text_document(options.input_path)["content"]
+        if kind == "note":
+            return MarkdownRenderResult(
+                body_html=f'<pre class="folio-note" dir="auto"><span>{html.escape(content)}</span></pre>',
+                title=options.input_path.stem,
+                publication_css=(
+                    ".folio-note { white-space: pre-wrap; overflow-wrap: anywhere; unicode-bidi: plaintext; "
+                    "font: inherit; text-align: start; margin: 0; border: 0; padding: 0; "
+                    "background: transparent; color: inherit; break-inside: auto; }"
+                ),
+            )
+        try:
+            if kind == "resume":
+                source = json.loads(content)
+                if isinstance(source, dict) and source.get("type") == "mardas-folio-sheet":
+                    kind = "sheet"
+            if kind == "sheet":
+                from .publishing.sheet_composition import compose_sheet
+                from .sheet import parse_sheet
+
+                return compose_sheet(parse_sheet(content), options)
+
+            from .resume import render_resume
+
+            return render_resume(content, source_path=options.input_path)
+        except (ValueError, RecursionError) as exc:
+            raise MarkdownInputError(str(exc)) from exc
+
+    settings = {
+        "toc": options.toc,
+        "toc_depth": options.toc_depth,
+        "appearance_style": options.style,
+        "appearance_mode": options.mode,
+        "language": options.document_language,
+        "unsafe_html": options.unsafe_html,
+        "allow_remote_images": options.allow_remote_assets,
+        "references_enabled": options.references_enabled,
+        "numbering_scope": options.numbering_scope,
+        "list_of_figures": options.list_of_figures,
+        "list_of_tables": options.list_of_tables,
+        "list_of_equations": options.list_of_equations,
+        "list_of_listings": options.list_of_listings,
+        "citations_enabled": options.citations_enabled,
+        "bibliography_sources": options.bibliography_sources or None,
+        "citation_style": options.citation_style,
+        "bibliography_title": options.bibliography_title,
+        "bibliography_include_uncited": options.bibliography_include_uncited,
+    }
+    if content is None:
+        return render_markdown_file(options.input_path, **settings)
+    return render_markdown_text(content, source_path=options.input_path, **settings)

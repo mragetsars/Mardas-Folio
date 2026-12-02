@@ -1,0 +1,57 @@
+.folio-resume {
+  overflow-wrap: anywhere;
+}
+
+.folio-resume h1 {
+  margin: 0 0 0.25em;
+  padding: 0;
+  border: 0;
+  font-size: 2em;
+}
+
+.folio-resume h2 {
+  margin-block: 1.15em 0.4em;
+  padding: 0;
+  border: 0;
+  font-size: 1.25em;
+}
+
+/* Chromium records a named print destination only when an anchor references it. */
+.folio-resume .folio-resume-anchor {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+}
+
+.folio-resume h3 {
+  margin-block: 0.7em 0.2em;
+  font-size: 1em;
+}
+
+.folio-resume p,
+.folio-resume ul {
+  margin-block: 0.2em 0.45em;
+}
+
+.folio-resume h1,
+.folio-resume h2,
+.folio-resume h3,
+.folio-resume-role,
+.folio-resume-detail {
+  break-after: avoid;
+}
+
+.folio-resume-entry p {
+  widows: 2;
+  orphans: 2;
+}
+
+.folio-resume-professional h2 {
+  padding-block-end: 0.2em;
+  border-block-end: 1px solid var(--line);
+  color: var(--accent);
+}
+
+.folio-resume-professional .folio-resume-role {
+  font-weight: 600;
+}

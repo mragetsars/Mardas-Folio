@@ -4,8 +4,8 @@ import html
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Iterable
-from urllib.parse import quote, unquote, urlsplit
+from typing import Callable, Iterable
+from urllib.parse import unquote, urlsplit
 
 from bs4 import BeautifulSoup
 
@@ -19,6 +19,8 @@ from .markdown import (
     normalize_language,
     render_markdown_file,
 )
+from .markup.fragments import namespace_fragment_ids
+from .publishing.publication import publication_format, publish_text
 from .references import ReferenceOptions, resolve_cross_references
 from .renderer import (
     CancellationCallback,
@@ -29,13 +31,6 @@ from .renderer import (
 )
 
 BOOK_MARKDOWN_SUFFIXES = frozenset({".md", ".markdown", ".mdown", ".mkd"})
-_BOOK_ID_REFERENCE_ATTRIBUTES = (
-    "aria-controls",
-    "aria-describedby",
-    "aria-labelledby",
-    "for",
-    "headers",
-)
 
 
 @dataclass(frozen=True, slots=True)
@@ -215,41 +210,11 @@ def load_book_manifest(
     return manifest, tuple(diagnostics)
 
 
-def _rewrite_id_reference(value: Any, mapping: dict[str, str]) -> Any:
-    if isinstance(value, list):
-        return [mapping.get(str(item), str(item)) for item in value]
-    tokens = str(value).split()
-    return " ".join(mapping.get(token, token) for token in tokens)
-
-
 def _namespace_chapter_html(
     result: MarkdownRenderResult,
     chapter: BookChapter,
 ) -> tuple[BeautifulSoup, list[tuple[int, str, str, str]], dict[str, str]]:
-    soup = BeautifulSoup(result.body_html, "html.parser")
-    mapping: dict[str, str] = {}
-    for tag in soup.find_all(attrs={"id": True}):
-        old_id = str(tag.get("id") or "").strip()
-        if not old_id:
-            continue
-        new_id = f"{chapter.prefix}{old_id}"
-        mapping[old_id] = new_id
-        tag["id"] = new_id
-
-    for tag in soup.find_all(True):
-        href = tag.get("href")
-        if isinstance(href, str) and href.startswith("#"):
-            target = unquote(href[1:])
-            if target in mapping:
-                tag["href"] = f"#{quote(mapping[target], safe='-._~')}"
-        xlink_href = tag.get("xlink:href")
-        if isinstance(xlink_href, str) and xlink_href.startswith("#"):
-            target = unquote(xlink_href[1:])
-            if target in mapping:
-                tag["xlink:href"] = f"#{quote(mapping[target], safe='-._~')}"
-        for attribute in _BOOK_ID_REFERENCE_ATTRIBUTES:
-            if tag.has_attr(attribute):
-                tag[attribute] = _rewrite_id_reference(tag.get(attribute), mapping)
+    soup, mapping = namespace_fragment_ids(result.body_html, chapter.prefix)
 
     entries: list[tuple[int, str, str, str]] = []
     for level, title, heading_id, title_html in result.toc_entries:
@@ -374,6 +339,7 @@ def render_book(
     *,
     progress: Callable[[str, float], None] | None = None,
     cancelled: CancellationCallback | None = None,
+    force_safe_html: bool = False,
 ) -> tuple[BookRenderBundle | None, tuple[Diagnostic, ...]]:
     diagnostics: list[Diagnostic] = []
     config_values = manifest.config.values
@@ -424,7 +390,7 @@ def render_book(
                 appearance_style=config_values.get("style"),
                 appearance_mode=config_values.get("mode"),
                 language=config_values.get("document_language"),
-                unsafe_html=bool(config_values.get("unsafe_html", False)),
+                unsafe_html=not force_safe_html and bool(config_values.get("unsafe_html", False)),
                 allow_remote_images=bool(config_values.get("allow_remote_assets", False)),
                 document_root=manifest.root,
                 references_enabled=bool(config_values.get("references_enabled", False)),
@@ -634,9 +600,11 @@ def book_pdf_options(
     cancelled: CancellationCallback | None = None,
 ) -> PdfOptions:
     values = manifest.config.values
+    requested = (output_path or manifest.output_path).expanduser()
+    target = requested.parent.resolve() / requested.name
     options = PdfOptions(
         input_path=manifest.config.path or manifest.root / "mardas.toml",
-        output_path=(output_path or manifest.output_path).expanduser().resolve(strict=False),
+        output_path=target,
         title=values.get("title"),
         author=values.get("author"),
         description=values.get("description"),
@@ -712,11 +680,18 @@ def convert_book(
     create_only: bool = False,
 ) -> tuple[Path | None, BookRenderBundle | None, tuple[Diagnostic, ...]]:
     diagnostics: tuple[Diagnostic, ...] = ()
+    output_format = publication_format(output_path or manifest.output_path)
+    force_safe_html = output_format != "pdf" and bool(
+        manifest.config.values.get("unsafe_html", False)
+    )
+    if force_safe_html:
+        bundle = None
     if bundle is None:
         bundle, diagnostics = render_book(
             manifest,
             progress=((lambda stage, value: progress(stage, value * 0.3)) if progress else None),
             cancelled=cancelled,
+            force_safe_html=force_safe_html,
         )
     if bundle is None or has_errors(diagnostics):
         return None, bundle, diagnostics
@@ -768,7 +743,15 @@ def convert_book(
                 ),
             ),
         )
-    if session is None:
+    if output_format != "pdf":
+        options.protected_inputs = tuple(
+            ("book chapter", chapter.path) for chapter in manifest.chapters
+        )
+        output, warnings = publish_text(bundle.result, options, book=True)
+        diagnostics += warnings
+        if progress:
+            progress("Book published", 1.0)
+    elif session is None:
         output = convert_render_result(bundle.result, options)
     else:
         output = convert_render_result(bundle.result, options, session=session)
