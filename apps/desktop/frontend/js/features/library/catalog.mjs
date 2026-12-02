@@ -2,7 +2,7 @@ import { basename, extension } from "../../core/path-names.mjs";
 import { pathIdentity } from "../../core/path-identity.mjs";
 import { parseFrontMatter, bodyStartOffset } from "../../core/markdown-analysis.mjs";
 import { newResumeSource, resumeData, resumeSkills } from "../documents/resume-source.mjs";
-import { newSheetSource, sheetData } from "../documents/sheet-source.mjs";
+import { newSheetSource, sheetData, sheetThumbnail } from "../documents/sheet-source.mjs";
 
 export { resumeData };
 export const TYPES = ["book", "sheet", "note", "resume", "article"];
@@ -59,6 +59,8 @@ export function describe(model, stored) {
   } else if (type === "sheet") {
     title = short(sheet?.title);
     detail = short(Array.isArray(sheet?.pages) ? sheet.pages[0]?.title : "", 110);
+    const picture = sheetThumbnail(sheet);
+    extra.grid = picture ? JSON.stringify(picture) : "";
   } else if (model.kind === "json") {
     title =
       String(model.path || model.title || "JSON")
@@ -100,7 +102,7 @@ export function describe(model, stored) {
   };
 }
 
-const previewFields = ["detail", "author", "organization", "summary", "skills"];
+const previewFields = ["detail", "author", "organization", "summary", "skills", "grid"];
 export function privatePreview() {
   return Object.fromEntries(["title", ...previewFields].map((key) => [key, ""]));
 }

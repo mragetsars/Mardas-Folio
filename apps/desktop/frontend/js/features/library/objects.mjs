@@ -1,5 +1,6 @@
 import { createTranslator } from "../../core/i18n.mjs";
 import { chartValues, defaults, handwritingSource, noteColor } from "./appearance-options.mjs";
+import { parseThumbnail } from "../documents/sheet-source.mjs";
 import { shelfTypeLabel } from "./catalog.mjs";
 import {
   avatarArt,
@@ -266,7 +267,23 @@ function sheet(shell, item) {
   const title = textPart("sheet-title", item.title);
   title.classList.add("folio-clamp");
   const grid = part("sheet-grid");
-  for (let i = 0; i < 4; i++) grid.append(element("i"));
+  // The card draws the Sheet's own first page: its proportions, tracks and cell placement.
+  const picture = parseThumbnail(item.grid);
+  if (picture) {
+    const fractions = (weights) => weights.map((weight) => `minmax(0, ${weight}fr)`).join(" ");
+    grid.style.gridTemplateRows = fractions(picture.rows);
+    grid.style.gridTemplateColumns = fractions(picture.columns);
+    grid.style.aspectRatio = String(picture.aspect);
+    grid.style.inlineSize = `${(Math.min(1, picture.aspect) * 100).toFixed(1)}%`;
+    for (const [row, column, rows, columns] of picture.cells) {
+      const cell = element("i");
+      cell.style.gridArea = `${row + 1} / ${column + 1} / span ${rows} / span ${columns}`;
+      grid.append(cell);
+    }
+    grid.dataset.drawn = "true";
+  } else {
+    for (let i = 0; i < 4; i++) grid.append(element("i"));
+  }
   face.append(title, grid);
   shell.append(loose);
 }

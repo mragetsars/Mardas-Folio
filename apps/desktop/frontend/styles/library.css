@@ -142,6 +142,11 @@
   grid-template-columns: repeat(2, 1fr);
   gap: 6px;
 }
+.folio-sheet-grid[data-drawn] {
+  gap: 3px;
+  align-self: center;
+  justify-self: center;
+}
 .folio-sheet-grid i {
   border: 1px solid currentColor;
   border-radius: 2px;

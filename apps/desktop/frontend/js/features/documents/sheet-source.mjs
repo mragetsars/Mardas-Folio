@@ -121,6 +121,194 @@ export function mergePlacement(first, second) {
   };
 }
 
+const NAMED_PAGE_SIZES = {
+  letter: [215.9, 279.4],
+  legal: [215.9, 355.6],
+  tabloid: [279.4, 431.8],
+  ledger: [431.8, 279.4],
+  a0: [841, 1189],
+  a1: [594, 841],
+  a2: [420, 594],
+  a3: [297, 420],
+  a4: [210, 297],
+  a5: [148, 210],
+  a6: [105, 148],
+  b0: [1000, 1414],
+  b1: [707, 1000],
+  b2: [500, 707],
+  b3: [353, 500],
+  b4: [250, 353],
+  b5: [176, 250],
+  b6: [125, 176],
+};
+const LENGTH_MM = { mm: 1, cm: 10, in: 25.4, px: 25.4 / 96, pt: 25.4 / 72 };
+
+/** Physical size of a page in millimetres, with the same reading of names as the engine. */
+export function pageDimensionsMm(pageSize = "A4") {
+  const text = String(pageSize || "A4")
+    .trim()
+    .toLowerCase();
+  const named = /^([a-z][a-z0-9-]*)(?:\s+(portrait|landscape))?$/.exec(text);
+  if (named && NAMED_PAGE_SIZES[named[1]]) {
+    const [width, height] = NAMED_PAGE_SIZES[named[1]];
+    return named[2] === "landscape" ? { width: height, height: width } : { width, height };
+  }
+  const length = String.raw`(\d+(?:\.\d+)?)(mm|cm|in|px|pt)`;
+  const custom = new RegExp(`^${length}\\s+${length}$`).exec(text);
+  if (custom)
+    return {
+      width: Number(custom[1]) * LENGTH_MM[custom[2]],
+      height: Number(custom[3]) * LENGTH_MM[custom[4]],
+    };
+  return { width: 210, height: 297 };
+}
+
+/** What a Library card draws: the first page's real proportions, tracks and cell placement. */
+export function sheetThumbnail(sheet) {
+  const page = sheet?.pages?.[0];
+  if (!page) return null;
+  const layout = sheetLayout(sheet, page);
+  if (!gridTracks(layout.rows) || !gridTracks(layout.columns)) return null;
+  const { width, height } = pageDimensionsMm(layout.page_size);
+  return {
+    aspect: Number((width / height).toFixed(4)),
+    // Rounded so the stored drawing stays within the Library's size bound for any weights.
+    rows: layout.rows.map((weight) => Number(weight.toFixed(3))),
+    columns: layout.columns.map((weight) => Number(weight.toFixed(3))),
+    cells: (Array.isArray(page.cells) ? page.cells : []).slice(0, 48).map((cell) => {
+      const { row, column, row_span, column_span } = cellPlacement(cell);
+      return [row, column, row_span, column_span];
+    }),
+  };
+}
+
+/** A stored thumbnail is untrusted text; accept only a well-formed, bounded drawing. */
+export function parseThumbnail(text) {
+  try {
+    const picture = JSON.parse(String(text || ""));
+    const track = (value) => Array.isArray(value) && gridTracks(value) !== null;
+    const small = (value) => Number.isInteger(value) && value >= 0 && value < MAX_SHEET_TRACKS;
+    if (
+      !(picture.aspect >= 0.1 && picture.aspect <= 10) ||
+      !track(picture.rows) ||
+      !track(picture.columns) ||
+      !Array.isArray(picture.cells) ||
+      picture.cells.length > 48
+    )
+      return null;
+    const cells = picture.cells.filter(
+      (cell) =>
+        Array.isArray(cell) &&
+        cell.length === 4 &&
+        cell.every(small) &&
+        cell[2] >= 1 &&
+        cell[3] >= 1 &&
+        cell[0] + cell[2] <= picture.rows.length &&
+        cell[1] + cell[3] <= picture.columns.length,
+    );
+    return { aspect: picture.aspect, rows: picture.rows, columns: picture.columns, cells };
+  } catch {
+    return null;
+  }
+}
+
+export const APPEARANCE_NUMBERS = {
+  font_size_pt: { min: 7, max: 36, step: 0.5 },
+  line_height: { min: 1, max: 2.5, step: 0.05 },
+  padding_mm: { min: 0, max: 25, step: 0.5 },
+  min_font_size_pt: { min: 5, max: 36, step: 0.5 },
+};
+export const APPEARANCE_CHOICES = {
+  direction: ["auto", "ltr", "rtl"],
+  align: ["start", "center", "end", "justify"],
+  vertical_align: ["start", "center", "end"],
+  fit: ["shrink", "none"],
+};
+export const APPEARANCE_BOOLEANS = ["border"];
+export const APPEARANCE_KEYS = [
+  ...Object.keys(APPEARANCE_NUMBERS),
+  ...Object.keys(APPEARANCE_CHOICES),
+  ...APPEARANCE_BOOLEANS,
+];
+export const APPEARANCE_PRESETS = {
+  compact: { font_size_pt: 8.5, line_height: 1.3, padding_mm: 1 },
+  comfortable: { font_size_pt: 10, line_height: 1.5, padding_mm: 2 },
+  large: { font_size_pt: 14, line_height: 1.6, padding_mm: 3 },
+  reference: { font_size_pt: 9, line_height: 1.35, padding_mm: 1.5, border: true },
+};
+
+/** Set one appearance value on a Sheet, page or cell; an empty value inherits again. */
+export function setAppearance(target, key, value) {
+  const next = { ...target.appearance };
+  if (value === undefined || value === null || value === "" || Number.isNaN(value))
+    delete next[key];
+  else next[key] = value;
+  if (Object.keys(next).length) target.appearance = next;
+  else delete target.appearance;
+}
+
+/** Drop every override so the level inherits again. */
+export function resetAppearance(target) {
+  delete target.appearance;
+}
+
+/** What a level inherits from the levels above it. */
+export function inheritedAppearance(sheet, page, scope) {
+  if (scope === "sheet") return {};
+  return scope === "page"
+    ? { ...sheet.appearance }
+    : { ...sheet.appearance, ...(page?.appearance || {}) };
+}
+
+/** Where a cell would land one slot over, or null when that is outside the grid or taken. */
+export function shiftedPlacement(cell, cells, layout, rows, columns) {
+  const place = cellPlacement(cell);
+  const next = { ...place, row: place.row + rows, column: place.column + columns };
+  return canPlaceCell({ ...cell, ...next }, cells, layout) ? next : null;
+}
+
+/** The cell's spans changed by a step, or null when that no longer fits. */
+export function resizedPlacement(cell, cells, layout, rows, columns) {
+  const place = cellPlacement(cell);
+  const next = {
+    ...place,
+    row_span: place.row_span + rows,
+    column_span: place.column_span + columns,
+  };
+  return next.row_span >= 1 &&
+    next.column_span >= 1 &&
+    canPlaceCell({ ...cell, ...next }, cells, layout)
+    ? next
+    : null;
+}
+
+/** The neighbouring cell reached by an arrow key, judged by where the cells sit on the page. */
+export function neighbourCell(cell, cells, direction) {
+  const origin = rectangle(cell);
+  const forward = { left: -1, up: -1, right: 1, down: 1 }[direction];
+  const horizontal = direction === "left" || direction === "right";
+  let best = null;
+  for (const other of cells) {
+    if (other === cell) continue;
+    const rect = rectangle(other);
+    const gap = horizontal
+      ? forward > 0
+        ? rect.left - origin.right
+        : origin.left - rect.right
+      : forward > 0
+        ? rect.top - origin.bottom
+        : origin.top - rect.bottom;
+    if (gap < 0) continue;
+    const overlap = horizontal
+      ? Math.min(origin.bottom, rect.bottom) - Math.max(origin.top, rect.top)
+      : Math.min(origin.right, rect.right) - Math.max(origin.left, rect.left);
+    const offset = horizontal ? Math.abs(rect.top - origin.top) : Math.abs(rect.left - origin.left);
+    const score = gap * 100 + (overlap > 0 ? 0 : 1000) + offset;
+    if (!best || score < best.score) best = { other, score };
+  }
+  return best?.other ?? null;
+}
+
 function safeToReserialize(source, node) {
   if (node.type === "number") {
     const value = Number(source.slice(node.from, node.to));

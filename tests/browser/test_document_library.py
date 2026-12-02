@@ -396,3 +396,108 @@ def test_library_specimens_pointer_reorder_and_live_appearance(
         expect(page.locator(".library-undo-notice")).to_have_count(0)
         expect(paper).to_have_count(0)
         assert not errors
+
+
+@pytest.mark.parametrize("locale", ["en", "fa"])
+def test_sheet_cells_move_resize_and_style_by_keyboard_and_pointer(
+    component_browser,
+    frontend_url,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    locale: str,
+    engine_service: EngineService,
+) -> None:
+    monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "profile"))
+    destination = tmp_path / "Grid شبکه.sheet.json"
+
+    def native(command, args):
+        if command == "sidecar_request":
+            return engine_service.dispatch(args["method"], args.get("params", {}))
+        if command == "take_launch_files":
+            return []
+        if command == "pick_text_output":
+            return str(destination)
+        return None
+
+    with component_browser.new_context(viewport={"width": 1280, "height": 1000}) as context:
+        page = context.new_page()
+        page.set_default_timeout(7000)
+        errors: list[str] = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.expose_function("nativeInvoke", native)
+        page.add_init_script(
+            "localStorage.setItem('mardas.desktop.locale'," + json.dumps(locale) + ");"
+            """localStorage.setItem('mardas.desktop.preferences.v1',JSON.stringify({
+            onboardingComplete:true,autoPreview:false,viewMode:'source'}));
+            globalThis.__TAURI__={core:{invoke:(c,a={})=>nativeInvoke(c,a)},
+            event:{listen:async()=>()=>{}}};"""
+        )
+        page.goto(frontend_url)
+        trigger = page.locator("#shelf-add")
+        trigger.focus()
+        trigger.press("ArrowDown")
+        page.get_by_role("menuitem", name="Sheet" if locale == "en" else "برگه").click()
+        page.locator('.library-item[data-type="sheet"] .library-open').click()
+        editor = page.locator("#sheet-document")
+        expect(editor).to_be_visible()
+
+        def action(key: str):
+            return editor.locator(f'[data-sheet-action="{key}"]')
+
+        digits = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹") if locale == "fa" else {}
+        action("sheetRows").fill("1 1".translate(digits))
+        action("sheetColumns").fill("1 1 1".translate(digits))
+        action("sheetApplyGrid").click()
+        action("sheetAddCell").click()
+        tiles = editor.locator(".sheet-cell-tile")
+        expect(tiles).to_have_count(2)
+        # The canvas keeps the page's proportions and shows every grid slot.
+        expect(editor.locator(".sheet-slot")).to_have_count(6)
+
+        # Alt+Arrow moves the selected cell one slot; Alt+Shift+Arrow resizes it.
+        tiles.first.click()
+        tiles.first.focus()
+        page.keyboard.press("Alt+ArrowRight")  # slot (0, 1) is taken by the second cell
+        expect(editor.get_by_role("status")).to_be_visible()
+        assert action("column").input_value() == "1"
+        page.keyboard.press("Alt+ArrowDown")
+        expect(action("row")).to_have_value("2")
+        page.keyboard.press("Alt+Shift+ArrowRight")
+        expect(action("column_span")).to_have_value("2")
+        # Plain arrows move the selection to the neighbouring cell.
+        page.keyboard.press("ArrowUp")
+        expect(tiles.nth(1)).to_have_attribute("aria-pressed", "true")
+        expect(tiles.nth(1)).to_be_focused()
+
+        # Pointer: dragging the selected cell onto an empty slot moves it there.
+        slot = editor.locator('.sheet-slot[data-row="0"][data-column="2"]').bounding_box()
+        tile = tiles.nth(1).bounding_box()
+        assert slot and tile
+        page.mouse.move(tile["x"] + 10, tile["y"] + 10)
+        page.mouse.down()
+        page.mouse.move(slot["x"] + slot["width"] / 2, slot["y"] + slot["height"] / 2, steps=8)
+        expect(editor.locator(".sheet-drop-preview[data-valid='true']")).to_have_count(1)
+        page.mouse.up()
+        expect(action("column")).to_have_value("3")
+
+        # Appearance: the page level overrides the Sheet, presets fill values, reset inherits again.
+        editor.locator(".sheet-appearance > summary").click()
+        editor.locator('[data-sheet-action="appearance-scope"]').select_option("page")
+        action("appearance_font_size_pt").fill("12")
+        action("appearance_font_size_pt").press("Tab")
+        expect(action("appearance_font_size_pt")).to_have_value("12")
+        action("sheetPreset_compact").click()
+        expect(action("appearance_font_size_pt")).to_have_value("8.5")
+        action("appearance_fit").select_option("none")
+        page.locator("#workspace-save").click()
+        expect(page.locator("#editor-title")).to_contain_text(destination.name)
+        saved = parse_sheet(destination.read_text(encoding="utf-8"))
+        appearance = saved.pages[0].appearance
+        assert (appearance.font_size_pt, appearance.padding_mm, appearance.fit) == (8.5, 1, "none")
+        cells = {cell.id: cell for cell in saved.pages[0].cells}
+        placements = sorted((c.row, c.column, c.row_span, c.column_span) for c in cells.values())
+        # The first cell went down a row and grew across two columns; the second was dragged right.
+        assert placements == [(0, 2, 1, 1), (1, 0, 1, 2)]
+        action("sheetResetAppearance").click()
+        expect(action("appearance_font_size_pt")).to_have_value("")
+        assert not errors, errors

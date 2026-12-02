@@ -335,10 +335,12 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
   padding: 6px;
   border: 1px solid var(--ui-border);
   color: var(--ui-text);
-  background: transparent;
+  background: var(--ui-page);
   border-radius: 6px;
   text-align: start;
   overflow: hidden;
+  display: flex;
+  align-items: flex-start;
 }
 .sheet-cell-tile[aria-pressed="true"] {
   border-color: var(--ui-accent);
@@ -350,9 +352,72 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
 }
 .sheet-cell-tile span {
   display: block;
+  min-inline-size: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.sheet-slot {
+  border: 1px dashed var(--ui-border);
+  border-radius: 4px;
+  opacity: 0.55;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+.sheet-grid-editor {
+  position: relative;
+  max-inline-size: 100%;
+}
+.sheet-cell-tile {
+  position: relative;
+  cursor: grab;
+  touch-action: pan-x pan-y;
+  user-select: none;
+}
+.sheet-grid-editor[data-dragging] {
+  cursor: grabbing;
+  user-select: none;
+}
+.sheet-grid-editor[data-dragging] .sheet-cell-tile {
+  pointer-events: none;
+  opacity: 0.7;
+}
+.sheet-drop-preview {
+  z-index: 2;
+  border: 2px dashed var(--ui-accent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ui-accent) 14%, transparent);
+  pointer-events: none;
+}
+.sheet-drop-preview[data-valid="false"] {
+  border-color: var(--ui-danger);
+  background: color-mix(in srgb, var(--ui-danger) 12%, transparent);
+}
+.sheet-resize-handle {
+  z-index: 1;
+  justify-self: end;
+  align-self: end;
+  inline-size: 14px;
+  block-size: 14px;
+  margin: 3px;
+  border-radius: 3px;
+  background: var(--ui-accent);
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.sheet-appearance {
+  border: 1px solid var(--ui-border);
+  border-radius: 8px;
+  padding: var(--space-2, 8px) var(--space-3, 12px);
+  display: grid;
+  gap: var(--space-2, 8px);
+}
+.sheet-appearance > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.sheet-appearance select {
+  max-inline-size: 18ch;
 }
 .sheet-editor-status {
   margin: 0;
