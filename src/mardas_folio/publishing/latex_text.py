@@ -20,6 +20,17 @@ _ESCAPES = {
     "^": r"\textasciicircum{}",
     "~": r"\textasciitilde{}",
     "\u00a0": "~",
+    "\u2063": r"\allowbreak{}",
+    "\u2192": r"\ensuremath{\rightarrow}",
+    "\u2190": r"\ensuremath{\leftarrow}",
+    "\u2194": r"\ensuremath{\leftrightarrow}",
+    "\u21d2": r"\ensuremath{\Rightarrow}",
+    "\u21d0": r"\ensuremath{\Leftarrow}",
+    "\u21d4": r"\ensuremath{\Leftrightarrow}",
+    "\u2191": r"\ensuremath{\uparrow}",
+    "\u2193": r"\ensuremath{\downarrow}",
+    "\u2713": r"\ensuremath{\checkmark}",
+    "\u2717": r"\ensuremath{\times}",
     "\u2028": "\n",
     "\u2029": "\n\n",
 }
@@ -38,7 +49,11 @@ _HIGHLIGHT_ESCAPES = {
     "{": r"\PYZob{}",
     "}": r"\PYZcb{}",
 }
-_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff\ufffe\uffff]")
+_CONTROL = re.compile(
+    r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff\ufffe\uffff"
+    r"\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]"
+)
+_ARABIC_SCRIPT = re.compile(r"[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff\ufb50-\ufdff\ufe70-\ufeff]")
 _PERSIAN_DIGITS = "\u06f0-\u06f9"
 _NEUTRAL_BREAK = re.compile(r"\s+")
 
@@ -48,7 +63,7 @@ def _strong(char: str) -> str:
     if char in "\u200c\u200d":
         return "N"
     kind = unicodedata.bidirectional(char)
-    if kind in {"R", "AL", "AN"} or char in _PERSIAN_DIGITS_SET:
+    if kind in {"R", "AL", "AN"} or char in _PERSIAN_DIGITS_SET or _ARABIC_SCRIPT.match(char):
         return "R"
     if kind == "L":
         return "L"
@@ -119,14 +134,28 @@ def dominant_direction(text: str) -> Direction:
     return "ltr"
 
 
-def inline(text: str, context: Direction, *, literal: bool = False) -> str:
-    """Escape text and switch language for runs against the surrounding direction."""
+def majority_direction(text: str, *, limit: int = 20000) -> Direction:
+    """Choose the direction most of a document's letters belong to."""
+    right = left = 0
+    for char in text[:limit]:
+        kind = _strong(char)
+        right += kind == "R"
+        left += kind == "L"
+    return "rtl" if right > left else "ltr"
+
+
+def inline(text: str, context: Direction, *, literal: bool = False, explicit: bool = False) -> str:
+    """Escape text and switch language for runs that differ from the surrounding direction.
+
+    ``explicit`` marks every strong run, for text TeX copies into another context (contents,
+    bookmarks, footnotes) where the surrounding language cannot be assumed.
+    """
     result: list[str] = []
     for kind, value in runs(clean(text)):
         encoded = escape(value, literal=literal)
-        if kind == "R" and context == "ltr":
+        if kind == "R" and (explicit or context == "ltr"):
             result.append(r"\textpersian{" + encoded + "}")
-        elif kind == "L" and context == "rtl":
+        elif kind == "L" and (explicit or context == "rtl"):
             result.append(r"\textenglish{" + encoded + "}")
         else:
             result.append(encoded)
@@ -146,6 +175,6 @@ def breakable(text: str, *, every: int = 24) -> str:
     parts = []
     for token in re.split(r"(\s+)", text):
         if len(token) > every and not token.isspace():
-            token = r"\allowbreak{}".join(token[i : i + every] for i in range(0, len(token), every))
+            token = "\u2063".join(token[i : i + every] for i in range(0, len(token), every))
         parts.append(token)
     return "".join(parts)

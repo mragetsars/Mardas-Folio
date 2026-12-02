@@ -1,5 +1,7 @@
 import json
 import os
+import shutil
+import subprocess
 
 import pytest
 from bs4 import BeautifulSoup
@@ -189,7 +191,7 @@ def test_resume_exports_via_cli_and_sidecar(tmp_path):
     path.write_text(profile, encoding="utf-8")
     tex = tmp_path / "resume.tex"
     assert main([str(path), "--no-config", "-o", str(tex)]) == 0
-    assert r"\textpersian{آوا} \& Ava" in tex.read_text(encoding="utf-8")
+    assert r"\textpersian{آوا} \& \textenglish{Ava}" in tex.read_text(encoding="utf-8")
 
     html = tmp_path / "resume.html"
     service = EngineService()
@@ -204,3 +206,47 @@ def test_resume_exports_via_cli_and_sidecar(tmp_path):
     soup = BeautifulSoup(html.read_text(encoding="utf-8"), "html.parser")
     assert soup.h1.get_text() == "آوا & Ava"
     assert path.read_text(encoding="utf-8") == profile
+
+
+@pytest.mark.skipif(
+    os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires the XeLaTeX environment"
+)
+def test_resume_latex_compiles_and_prints_every_heading_once(tmp_path):
+    compiler = shutil.which("xelatex")
+    if not compiler:
+        pytest.skip("XeLaTeX is unavailable")
+    profile = source(
+        basics={"name": "Ava Pro", "label": "Engineer", "summary": "Ten years."},
+        sections=[
+            {
+                "id": "work",
+                "kind": "work",
+                "entries": [
+                    {"title": "Staff Engineer", "organization": "Acme", "startDate": "2020"}
+                ],
+            },
+            {
+                "id": "skills",
+                "kind": "skills",
+                "entries": [{"title": "Tools", "keywords": ["Rust"]}],
+            },
+        ],
+    )
+    path = tmp_path / "resume.json"
+    path.write_text(profile, encoding="utf-8")
+    tex = tmp_path / "resume.tex"
+    render_document(PdfOptions(path, tex))
+    for _ in range(2):
+        run = subprocess.run(
+            [compiler, "-no-shell-escape", "-halt-on-error", "-interaction=nonstopmode", tex.name],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=90,
+        )
+        assert run.returncode == 0, run.stdout[-2400:]
+    text = "\n".join(page.extract_text() for page in PdfReader(tex.with_suffix(".pdf")).pages)
+    for heading in ("Professional Summary", "Experience", "Skills"):
+        assert text.count(heading) == 1, text

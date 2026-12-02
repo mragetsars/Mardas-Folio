@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from typing import Literal
@@ -19,10 +20,11 @@ from ..render_contracts import (
     RenderCancelledError,
 )
 from .html_document import build_html
-from .latex import build_latex
+from .latex import asset_directory, build_latex
 from .pdf_output import _paths_refer_to_same_file
 
 PublicationFormat = Literal["pdf", "html", "latex"]
+_OWN_ASSET = re.compile(r"(?:img|dgm)-[0-9a-f]{16}\.(?:png|jpg|pdf)\Z")
 _FORMATS: dict[str, PublicationFormat] = {
     ".pdf": "pdf",
     ".html": "html",
@@ -62,6 +64,38 @@ def _check_destination(target: Path, inputs: tuple[Path, ...]) -> None:
             continue
 
 
+def _write_assets(
+    folder: Path,
+    assets: dict[str, bytes],
+    inputs: tuple[Path, ...],
+    before_commit: Callable[[], None],
+) -> None:
+    """Write content-addressed companion files; identical files are left untouched."""
+    if folder.is_symlink() or (folder.exists() and not folder.is_dir()):
+        raise OutputPathError("The companion asset folder must be a regular directory.")
+    folder.mkdir(exist_ok=True)
+    for name, data in assets.items():
+        path = folder / name
+        _check_destination(path, inputs)
+        if path.is_file() and path.stat().st_size == len(data) and path.read_bytes() == data:
+            continue
+        atomic_write_bytes(path, data, before_replace=before_commit, preserve_leaf=True)
+
+
+def _prune_assets(folder: Path, keep: set[str]) -> None:
+    """Remove earlier exports' files by this writer's own naming, never anything else."""
+    try:
+        entries = list(folder.iterdir())
+    except OSError:
+        return
+    for entry in entries:
+        if entry.name not in keep and _OWN_ASSET.fullmatch(entry.name) and entry.is_file():
+            try:
+                entry.unlink()
+            except OSError:
+                continue
+
+
 def publish_text(
     result: MarkdownRenderResult, options: PdfOptions, *, book: bool = False
 ) -> tuple[Path, tuple[Diagnostic, ...]]:
@@ -97,6 +131,8 @@ def publish_text(
         raise OutputExistsError("The publication destination already exists.")
 
     warnings: tuple[str, ...] = ()
+    assets: dict[str, bytes] = {}
+    directory = ""
     if output_format == "html":
         has_math = bool(re.search(r'class="[^"\n]*\bmath (?:inline|display)\b', result.body_html))
         rendered = build_html(
@@ -106,9 +142,14 @@ def publish_text(
             portable=True,
         )
     else:
-        rendered, warnings = build_latex(result, options, book=book)
+        directory = asset_directory(target.stem)
+        latex = build_latex(result, options, book=book, directory=directory)
+        rendered, warnings, assets = latex.source, latex.warnings, latex.assets
 
+    before_commit()
     try:
+        if assets:
+            _write_assets(target.parent / directory, assets, inputs, before_commit)
         atomic_write_bytes(
             target,
             rendered.encode("utf-8"),
@@ -120,5 +161,7 @@ def publish_text(
         if not options.output_create_only:
             raise
         raise OutputExistsError("The publication destination already exists.") from exc
+    if directory:
+        _prune_assets(target.parent / directory, set(assets))
     diagnostics = tuple(Diagnostic("MARDAS-W610", "warning", message) for message in warnings)
     return target, diagnostics

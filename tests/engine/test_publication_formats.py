@@ -1,15 +1,22 @@
 from __future__ import annotations
 
+import json
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 from bs4 import BeautifulSoup
+from pypdf import PdfReader
 
+from mardas_folio import renderer
 from mardas_folio.application import EngineService, render_document
 from mardas_folio.engine_errors import EngineError
+from mardas_folio.publishing import latex_text as text
+from mardas_folio.publishing.latex import asset_directory
+from mardas_folio.publishing.latex_math import extract_formula
 from mardas_folio.render_contracts import PdfOptions, RenderCancelledError
 
 
@@ -28,7 +35,7 @@ def test_note_preserves_literal_unicode_and_markup(tmp_path: Path) -> None:
     render_document(PdfOptions(source, tex))
     content = tex.read_text(encoding="utf-8")
     assert r"**literal** <b>HTML</b> \textbackslash{}LaTeX" in content
-    assert r"\textpersian{سلام جهان}" in content
+    assert "\\begin{persian}\n\\noindent سلام جهان\\par" in content
     assert source.read_bytes().startswith(b"\xef\xbb\xbf")
 
 
@@ -49,10 +56,10 @@ def test_article_writes_semantic_html_and_tex(tmp_path: Path) -> None:
     tex = tmp_path / "article.tex"
     render_document(PdfOptions(source, tex, cover=False))
     document = tex.read_text(encoding="utf-8")
-    assert r"\section*{Title}" in document
+    assert r"\section{\texorpdfstring{Title}{Title}}" in document
     assert r"\textbf{statement}" in document
     assert r"\(x^2\)" in document
-    assert r"\begin{tabularx}" in document
+    assert r"\begin{longtable}" in document and r"\toprule" in document
     assert r"\hyperlink" in document
 
 
@@ -77,7 +84,7 @@ def test_book_text_exports_preserve_chapter_order(tmp_path: Path) -> None:
             content = Path(result["output_path"]).read_text(encoding="utf-8")
             assert content.index("Second") < content.index("First")
             if suffix == "tex":
-                assert r"\chapter*{Second}" in content
+                assert r"\chapter{\texorpdfstring{Second}{Second}}" in content
     finally:
         service.close()
 
@@ -126,3 +133,297 @@ def test_generated_multilingual_latex_compiles(tmp_path: Path) -> None:
     )
     assert run.returncode == 0, run.stdout[-2400:]
     assert tex.with_suffix(".pdf").read_bytes().startswith(b"%PDF-")
+
+
+def _png(path: Path, color: str = "#2563eb") -> Path:
+    from PIL import Image
+
+    Image.new("RGB", (24, 16), color).save(path, "PNG")
+    return path
+
+
+def test_latex_text_escapes_markup_and_isolates_scripts() -> None:
+    assert text.escape(r"50% of $x_1$ & #tag {a}\b ~^") == (
+        r"50\% of \$x\_1\$ \& \#tag \{a\}\textbackslash{}b "
+        r"\textasciitilde{}\textasciicircum{}"
+    )
+    assert text.inline("Hello سلام world", "ltr") == r"Hello \textpersian{سلام} world"
+    assert text.inline("سلام Hello دنیا", "rtl") == r"سلام \textenglish{Hello} دنیا"
+    assert text.dominant_direction("123 سلام") == "rtl"
+    assert text.dominant_direction("... hello سلام") == "ltr"
+
+
+def test_latex_math_allowlist_rejects_command_injection() -> None:
+    assert extract_formula("$$E = mc^2$$") == "E = mc^2"
+    assert extract_formula(r"\(\frac{a}{b}\)") == r"\frac{a}{b}"
+    assert extract_formula(r"$$\begin{aligned}a&=b\\c&=d\end{aligned}$$") is not None
+    for hostile in (
+        r"$$\input{/etc/passwd}$$",
+        r"$$\write18{id}$$",
+        r"$$\csname x\endcsname$$",
+        r"$$\begin{verbatim}x\end{verbatim}$$",
+        r"$$a^^41$$",
+    ):
+        assert extract_formula(hostile) is None
+
+
+def test_companion_directory_names_never_collide_or_contain_spaces() -> None:
+    assert asset_directory("report") == "report-assets"
+    spaced, dashed = asset_directory("my report"), asset_directory("my-report")
+    assert spaced != dashed and " " not in spaced
+    assert asset_directory("گزارش").endswith("-assets") and asset_directory("گزارش").isascii()
+
+
+def test_latex_maps_blocks_to_real_environments(tmp_path: Path) -> None:
+    source = tmp_path / "blocks.md"
+    source.write_text(
+        "# Title\n\nSee note.[^1] Done: `x_1`.\n\n"
+        "| Name | Value |\n|:--|--:|\n| a | 1 |\n| b | 2 |\n\n"
+        "```python\ndef add(a, b):\n    return a + b\n```\n\n"
+        "> [!NOTE]\n> A **callout**.\n\n"
+        "- [x] done\n- [ ] todo\n\n"
+        "[^1]: The footnote body.\n",
+        encoding="utf-8",
+    )
+    tex = tmp_path / "blocks.tex"
+    render_document(PdfOptions(source, tex, cover=False))
+    document = tex.read_text(encoding="utf-8")
+    for expected in (
+        r"\begin{longtable}",
+        r"\toprule",
+        r"\midrule",
+        r"\bottomrule",
+        r"\begin{snugshade}",
+        r"\begin{Verbatim}",
+        r"\PY{k}{def}",
+        r"\begin{foliocallout}{foliocalloutnote}{Note}",
+        r"\footnote{",
+        r"\foliochecked{}",
+        r"\foliounchecked{}",
+        r"\foliocode{x\_1}",
+    ):
+        assert expected in document, expected
+    assert "tabularx" not in document
+
+
+def test_latex_switches_paragraph_direction_for_the_opposite_script(tmp_path: Path) -> None:
+    source = tmp_path / "mixed.md"
+    source.write_text("English paragraph first.\n\nاین یک بند فارسی است.\n", encoding="utf-8")
+    tex = tmp_path / "mixed.tex"
+    render_document(PdfOptions(source, tex, cover=False))
+    document = tex.read_text(encoding="utf-8")
+    assert r"\setmainlanguage{english}" in document
+    assert r"\setotherlanguage{persian}" in document
+    assert "\\begin{persian}\nاین یک بند فارسی است.\n\\end{persian}" in document
+
+
+def test_latex_images_become_companion_files_that_are_replaced_atomically(
+    tmp_path: Path,
+) -> None:
+    _png(tmp_path / "figure.png")
+    source = tmp_path / "gallery.md"
+    source.write_text("# Gallery\n\n![A blue block](figure.png)\n", encoding="utf-8")
+    tex = tmp_path / "gallery.tex"
+    render_document(PdfOptions(source, tex, cover=False))
+    document = tex.read_text(encoding="utf-8")
+    assets = tmp_path / "gallery-assets"
+    files = sorted(path.name for path in assets.iterdir())
+    assert len(files) == 1 and files[0].startswith("img-") and files[0].endswith(".png")
+    assert (assets / files[0]).read_bytes().startswith(b"\x89PNG")
+    assert rf"\includegraphics{{gallery-assets/{files[0]}}}" in document
+    assert "data:image" not in document
+
+    (assets / "mine.txt").write_text("a user's own file", encoding="utf-8")
+    source.write_text("# Gallery\n\nNo picture any more.\n", encoding="utf-8")
+    render_document(PdfOptions(source, tex, cover=False))
+    assert sorted(path.name for path in assets.iterdir()) == ["mine.txt"]
+    assert "includegraphics" not in tex.read_text(encoding="utf-8")
+
+
+def test_latex_refuses_a_companion_path_that_is_not_a_directory(tmp_path: Path) -> None:
+    _png(tmp_path / "figure.png")
+    source = tmp_path / "clash.md"
+    source.write_text("![x](figure.png)\n", encoding="utf-8")
+    (tmp_path / "clash-assets").write_text("not a folder", encoding="utf-8")
+    with pytest.raises(EngineError) as raised:
+        render_document(PdfOptions(source, tmp_path / "clash.tex", cover=False))
+    assert raised.value.code == "MARDAS-OUTPUT-PATH-COLLISION"
+    assert not (tmp_path / "clash.tex").exists()
+
+
+def test_latex_diagrams_are_vector_pdf_companions(tmp_path: Path) -> None:
+    if renderer.resolved_chromium_path() is None:
+        pytest.skip("Chromium is required to convert diagrams")
+    source = tmp_path / "flow.md"
+    source.write_text("```mermaid\nflowchart LR\n  A[Start] --> B[Finish]\n```\n", encoding="utf-8")
+    tex = tmp_path / "flow.tex"
+    render_document(PdfOptions(source, tex, cover=False))
+    produced = sorted((tmp_path / "flow-assets").iterdir())
+    assert len(produced) == 1 and produced[0].name.startswith("dgm-")
+    assert produced[0].read_bytes().startswith(b"%PDF-")
+    assert r"\includegraphics{flow-assets/" in tex.read_text(encoding="utf-8")
+
+
+@pytest.mark.skipif(
+    os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires the XeLaTeX environment"
+)
+def test_rich_latex_document_compiles_with_companion_files(tmp_path: Path) -> None:
+    compiler = shutil.which("xelatex")
+    if not compiler:
+        pytest.skip("XeLaTeX is unavailable")
+    _png(tmp_path / "figure.png")
+    source = tmp_path / "rich.md"
+    source.write_text(
+        "# Rich export\n\nمتن فارسی و English together.[^n] $\\frac{1}{2}$\n\n"
+        "![A figure](figure.png)\n\n"
+        "| نام | Value |\n|:--|--:|\n| الف | 1 |\n\n"
+        "```python\nprint('hi')  # سلام\n```\n\n> [!TIP]\n> A tip.\n\n[^n]: A note.\n",
+        encoding="utf-8",
+    )
+    tex = tmp_path / "rich.tex"
+    render_document(PdfOptions(source, tex, cover=False, toc=True))
+    for _ in range(2):
+        run = subprocess.run(
+            [compiler, "-no-shell-escape", "-halt-on-error", "-interaction=nonstopmode", tex.name],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=90,
+        )
+        assert run.returncode == 0, run.stdout[-2400:]
+    assert tex.with_suffix(".pdf").read_bytes().startswith(b"%PDF-")
+
+
+def test_latex_never_lets_document_text_become_commands(tmp_path: Path) -> None:
+    source = tmp_path / "hostile.md"
+    source.write_text(
+        "# Heading \\input{/etc/passwd} } {\n\n"
+        "Plain \\write18{id} and $\\input{/etc/hosts}$ and `\\end{document}`.\n\n"
+        "[bad](https://example.org/%0A\\input{x}) ![alt }\\input{y}](missing.png)\n\n"
+        "| a \\\\ b | c |\n|--|--|\n| \\href{x}{y} | \\verb|z| |\n\n"
+        "```text\n\\end{Verbatim}\\input{/etc/passwd}\n```\n\n<script>alert(1)</script>\n",
+        encoding="utf-8",
+    )
+    tex = tmp_path / "hostile.tex"
+    render_document(PdfOptions(source, tex, cover=False))
+    document = tex.read_text(encoding="utf-8")
+    body = document[document.index(r"\begin{document}") :]
+    assert "\\input" not in body
+    assert "\\write18" not in body
+    assert "alert(1)" not in body
+    assert body.count(r"\end{document}") == 1
+    assert body.count(r"\end{Verbatim}") == body.count(r"\begin{Verbatim}")
+
+
+def _mixed_sheet(tmp_path: Path) -> Path:
+    path = tmp_path / "grid.sheet.json"
+    path.write_text(
+        json.dumps(
+            {
+                "type": "mardas-folio-sheet",
+                "version": 1,
+                "id": "grid",
+                "title": "Grid",
+                "language": "en",
+                "layout": {"page_size": "A4 landscape", "rows": [1, 2], "columns": [1, 2]},
+                "appearance": {"border": True},
+                "pages": [
+                    {
+                        "id": "one",
+                        "title": "First",
+                        "cells": [
+                            {
+                                "id": "a",
+                                "column_span": 2,
+                                "markdown": "## Constants\n\n$$\nE=mc^2\n$$",
+                            },
+                            {"id": "b", "row": 1, "markdown": "یادداشت فارسی"},
+                            {
+                                "id": "c",
+                                "row": 1,
+                                "column": 1,
+                                "markdown": "```python\nprint(7)\n```",
+                            },
+                        ],
+                    },
+                    {
+                        "id": "two",
+                        "layout": {"page_size": "120mm 200mm", "columns": [1]},
+                        "cells": [{"id": "d", "markdown": "Summary on the next page."}],
+                    },
+                ],
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_sheet_latex_declares_a_page_box_and_text_area_for_every_sheet_page(tmp_path: Path) -> None:
+    tex = tmp_path / "grid.tex"
+    render_document(PdfOptions(_mixed_sheet(tmp_path), tex, cover=False))
+    content = tex.read_text(encoding="utf-8")
+    # geometry cannot resize the paper after loading, so the preamble holds the largest page and
+    # every Sheet page restates its own text area and physical box.
+    assert "paperwidth=297.0mm,paperheight=210.0mm" in content
+    assert content.count(r"\newgeometry{") == 2
+    assert (
+        r"\newgeometry{textwidth=277mm,textheight=190mm,left=10mm,top=10mm,nohead,nofoot}"
+        in content
+    )
+    for width, height in (("297", "210"), ("120", "200")):
+        assert rf"\setlength{{\pdfpagewidth}}{{{width}mm}}" in content
+        assert rf"\setlength{{\pdfpageheight}}{{{height}mm}}" in content
+    assert r"\pagestyle{empty}" in content
+
+
+@pytest.mark.skipif(
+    os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires the XeLaTeX environment"
+)
+def test_sheet_latex_compiles_to_the_declared_mixed_page_sizes(tmp_path: Path) -> None:
+    compiler = shutil.which("xelatex")
+    if not compiler:
+        pytest.skip("XeLaTeX is unavailable")
+    tex = tmp_path / "grid.tex"
+    render_document(PdfOptions(_mixed_sheet(tmp_path), tex, cover=False))
+    for _ in range(2):
+        run = subprocess.run(
+            [compiler, "-no-shell-escape", "-halt-on-error", "-interaction=nonstopmode", tex.name],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=90,
+        )
+        assert run.returncode == 0, run.stdout[-2400:]
+    assert "exceeds its grid" not in run.stdout
+    assert "Overfull" not in run.stdout
+    rendered = PdfReader(tex.with_suffix(".pdf"))
+    assert len(rendered.pages) == 2
+    for page, size in zip(rendered.pages, [(297, 210), (120, 200)], strict=True):
+        geometry = (float(page.mediabox.width), float(page.mediabox.height))
+        assert geometry == pytest.approx(tuple(mm * 72 / 25.4 for mm in size), abs=1)
+    first, second = [page.extract_text() for page in rendered.pages]
+    assert "Constants" in first and "print" in first
+    assert "Summary on the next page." in second
+
+
+def test_latex_drops_text_free_permalinks_and_labels_code_in_place(tmp_path: Path) -> None:
+    source = tmp_path / "labels.md"
+    source.write_text(
+        "# Title\n\n## Section\n\nBody.\n\n```python\nprint(1)\n```\n\n"
+        '```python title="app.py"\nprint(2)\n```\n',
+        encoding="utf-8",
+    )
+    tex = tmp_path / "labels.tex"
+    render_document(PdfOptions(source, tex, cover=False))
+    content = tex.read_text(encoding="utf-8")
+    body = content[content.index(r"\begin{document}") :]
+    assert not re.search(r"\\hyperlink\{[^}]*\}\{\}", body)
+    assert r"\foliocodelabel{PYTHON}" in body
+    assert r"\foliocodelabel{app.py}" in body
+    assert r"\foliocaption{}{PYTHON}" not in body

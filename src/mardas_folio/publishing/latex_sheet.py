@@ -10,9 +10,7 @@ from ..render_contracts import PdfOptions
 from ..sheet import Sheet, SheetAppearance
 
 SHEET_PREAMBLE = r"""
-\setlength{\unitlength}{1mm}
-\AddToHook{shipout/background}[folio-sheet-size]{%
-  \special{pdf:pagesize width \the\paperwidth\space height \the\paperheight}}
+\setlength{\unitlength}{1mm}\pagestyle{empty}
 \newif\ifFolioSheetFits
 \newcommand{\FolioSheetMeasure}[3]{%
   \ifcsname FolioSheetBox#1\endcsname\else
@@ -76,9 +74,13 @@ def build_sheet_pages(
         lines.extend(
             [
                 f"% Sheet page {index}",
-                rf"\setlength{{\paperwidth}}{{{_mm(page_width)}mm}}",
-                rf"\setlength{{\paperheight}}{{{_mm(page_height)}mm}}",
-                rf"\newgeometry{{margin={_mm(layout.margin_mm)}mm}}",
+                # geometry cannot change the paper size after loading, so the text area is spelled out
+                # and XeTeX takes the physical page box from \pdfpagewidth/\pdfpageheight at shipout.
+                rf"\newgeometry{{textwidth={_mm(page_width - 2 * layout.margin_mm)}mm,"
+                rf"textheight={_mm(page_height - 2 * layout.margin_mm)}mm,"
+                rf"left={_mm(layout.margin_mm)}mm,top={_mm(layout.margin_mm)}mm,nohead,nofoot}}",
+                rf"\setlength{{\pdfpagewidth}}{{{_mm(page_width)}mm}}",
+                rf"\setlength{{\pdfpageheight}}{{{_mm(page_height)}mm}}",
                 r"\FolioSheetFitstrue",
             ]
         )
