@@ -475,6 +475,8 @@ def convert_render_result(
                     display_footer=True,
                     footer_context=footer_context,
                     fixed_sheet_pages=result.fixed_sheet_pages,
+                    single_page=result.fit_single_page,
+                    page_numbers=result.page_numbers,
                 )
             else:
                 content_pdf = tmp / "content.pdf"
@@ -495,6 +497,8 @@ def convert_render_result(
                     display_footer=True,
                     footer_context=footer_context,
                     fixed_sheet_pages=result.fixed_sheet_pages,
+                    single_page=result.fit_single_page,
+                    page_numbers=result.page_numbers,
                 )
 
         # Close the per-document browser context before PyPDF post-processing.

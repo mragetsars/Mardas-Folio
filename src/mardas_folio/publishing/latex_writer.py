@@ -14,6 +14,7 @@ from . import latex_text as text
 from .latex_assets import AssetStore, DiagramRenderer, decode_data_uri
 from .latex_code import render_code
 from .latex_math import extract_formula
+from .latex_resume import RESUME_LINES
 from .latex_tables import render_table
 from .latex_text import Direction
 
@@ -237,6 +238,9 @@ class LatexWriter:
             if not body:
                 return ""
             paragraph = self.flush() + self.anchor(node, inline=True) + body
+            for name in node.get_attribute_list("class"):
+                if name in RESUME_LINES:
+                    paragraph = rf"\{RESUME_LINES[name]}{{{paragraph}}}"
         return "\n\n" + self.wrap(paragraph, direction, outer) + "\n\n"
 
     def _t_figcaption(self, node: Tag) -> str:

@@ -20,6 +20,7 @@ from ..runtime import resolved_chromium_path
 from ..sheet import SheetSourceError
 from .html_document import FooterContext, _footer_template
 from .quality import _enforce_quality_issue, _font_directory_manifest, _resolve_quality_options
+from .resume_fit import MIN_FONT_PT, SMALLEST_TEXT_RATIO, fit_to_one_page
 from .sheet_composition import fit_sheet_cells, validate_sheet_fit
 
 LOGGER = logging.getLogger("mardas_folio.renderer")
@@ -195,6 +196,51 @@ def _typeset_and_validate_mathjax(page: Page, options: PdfOptions, *, artifact: 
     )
 
 
+def _prepare_page_policy(
+    page: Page, pdf_kwargs: dict[str, Any], options: PdfOptions, *, single_page: bool
+) -> int:
+    """Measure the printed page count, fitting to one page first when the document asks to."""
+    from io import BytesIO
+
+    from pypdf import PdfReader
+
+    probe = {key: value for key, value in pdf_kwargs.items() if key != "path"}
+
+    def count_pages() -> int:
+        return len(PdfReader(BytesIO(page.pdf(**probe))).pages)
+
+    if not single_page:
+        return count_pages()
+    outcome = fit_to_one_page(page, count_pages)
+    details = {
+        "scale": outcome.scale,
+        "font_pt": outcome.font_pt,
+        "smallest_text_pt": round(outcome.font_pt * SMALLEST_TEXT_RATIO, 2),
+        "minimum_text_pt": MIN_FONT_PT,
+        "pages": outcome.pages,
+    }
+    if not outcome.fits:
+        options.quality_log.record(
+            "resume-fit",
+            "warning",
+            f"The résumé needs {outcome.pages} pages even at the smallest readable text size "
+            f"({MIN_FONT_PT:g} pt). Hide a section or shorten entries to fit one page.",
+            details=details,
+        )
+    elif outcome.scale < 1:
+        options.quality_log.record(
+            "resume-fit",
+            "passed",
+            f"The résumé was reduced to {outcome.font_pt:g} pt to fit one page.",
+            details=details,
+        )
+    else:
+        options.quality_log.record(
+            "resume-fit", "passed", "The résumé already fits on one page.", details=details
+        )
+    return outcome.pages
+
+
 def _render_pdf(
     page: Page,
     html_text: str,
@@ -204,6 +250,8 @@ def _render_pdf(
     display_footer: bool,
     footer_context: FooterContext | str,
     fixed_sheet_pages: int = 0,
+    single_page: bool = False,
+    page_numbers: str = "",
 ) -> None:
     _resolve_quality_options(options)
     page.set_content(html_text, wait_until="load")
@@ -229,15 +277,18 @@ def _render_pdf(
         "margin": {"top": "0", "right": "0", "bottom": "0", "left": "0"},
     }
     pdf_kwargs.update(_playwright_page_size_kwargs(options.page_size))
-    if display_footer and not options.no_header_footer:
-        pdf_kwargs.update(
-            {
-                "display_header_footer": True,
-                "header_template": "<div></div>",
-                "footer_template": _footer_template(footer_context, options.style, options.mode),
-            }
-        )
-    page.pdf(**pdf_kwargs)
+    footer_kwargs: dict[str, Any] = {}
+    if display_footer and not options.no_header_footer and page_numbers != "never":
+        footer_kwargs = {
+            "display_header_footer": True,
+            "header_template": "<div></div>",
+            "footer_template": _footer_template(footer_context, options.style, options.mode),
+        }
+    if single_page or (footer_kwargs and page_numbers == "auto"):
+        pages = _prepare_page_policy(page, pdf_kwargs, options, single_page=single_page)
+        if page_numbers == "auto" and pages <= 1:
+            footer_kwargs = {}
+    page.pdf(**pdf_kwargs, **footer_kwargs)
     if fixed_sheet_pages:
         from pypdf import PdfReader
 

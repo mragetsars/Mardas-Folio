@@ -38,7 +38,12 @@
     "publication": {
       "type": "object",
       "properties": {
-        "template": { "enum": ["", "minimal", "professional"], "default": "minimal" },
+        "template": {
+          "enum": ["", "minimal", "professional", "classic", "modern", "compact", "ats"],
+          "default": "minimal"
+        },
+        "fit": { "enum": ["", "none", "one-page"], "default": "none" },
+        "pageNumbers": { "enum": ["", "auto", "always", "never"], "default": "auto" },
         "hiddenSections": {
           "type": "array",
           "maxItems": 1000,

@@ -1,57 +1,261 @@
+/*
+ * Résumé layout.
+ *
+ * The base size is the export's body size; every other size is relative to it, so the one-page fit
+ * only has to change --resume-scale. The document style (modern, github, academic, textbook)
+ * supplies colour and type through its tokens; a template only chooses how the same blocks are
+ * arranged. The article's prose typography (justified, loose leading) is switched off inside a
+ * résumé in print_layout.py. Nothing here uses floats, columns, grids or positioned boxes, so the
+ * printed reading order is the source order.
+ */
 .folio-resume {
+  --resume-scale: 1;
+  --resume-accent: var(--accent, currentColor);
+  font-size: calc(var(--md2pdf-body-size, 11pt) * var(--resume-scale));
+  line-height: 1.5;
+  text-align: start;
   overflow-wrap: anywhere;
 }
 
-.folio-resume h1 {
-  margin: 0 0 0.25em;
+/* Undo the generic article headings: no marker box, rule, indent or positioning. A positioned
+   heading would also be painted after the body text and reach a text extractor last. */
+.folio-resume h1,
+.folio-resume h2,
+.folio-resume h3 {
+  position: static;
+  margin: 0;
   padding: 0;
   border: 0;
-  font-size: 2em;
+  background: none;
+  color: var(--ink, inherit);
+  font-family: inherit;
+  letter-spacing: normal;
+  line-height: 1.25;
+  text-align: start;
+  break-after: avoid;
 }
 
-.folio-resume h2 {
-  margin-block: 1.15em 0.4em;
-  padding: 0;
-  border: 0;
-  font-size: 1.25em;
+.folio-resume h2::before,
+.folio-resume h2::after {
+  content: none;
+  display: none;
 }
 
-/* Chromium records a named print destination only when an anchor references it. */
+/* Chromium records a named print destination only when an anchor references it. The anchor is
+   an empty, invisible box, so it adds neither a mark nor any text. */
 .folio-resume .folio-resume-anchor {
   position: absolute;
   inline-size: 1px;
   block-size: 1px;
+  border: 0;
+  background: none;
+  text-decoration: none;
+}
+
+.folio-resume h1 {
+  margin-block-end: 0.12em;
+  font-size: 2em;
+  font-weight: 800;
+}
+
+.folio-resume h2 {
+  margin-block: 1.1em 0.4em;
+  font-size: 1.2em;
+  font-weight: 700;
 }
 
 .folio-resume h3 {
-  margin-block: 0.7em 0.2em;
+  margin-block: 0.7em 0.1em;
   font-size: 1em;
+  font-weight: 700;
 }
 
 .folio-resume p,
 .folio-resume ul {
-  margin-block: 0.2em 0.45em;
+  margin-block: 0.15em 0.4em;
 }
 
-.folio-resume h1,
-.folio-resume h2,
-.folio-resume h3,
-.folio-resume-role,
-.folio-resume-detail {
+.folio-resume ul {
+  padding-inline-start: 1.3em;
+}
+
+.folio-resume li {
+  margin-block: 0.1em;
+}
+
+.folio-resume a {
+  border: 0;
+  color: var(--resume-accent);
+  text-decoration: none;
+}
+
+.folio-resume-role {
+  margin-block-end: 0.2em;
+  font-size: 1.06em;
+  font-weight: 600;
   break-after: avoid;
 }
 
-.folio-resume-entry p {
+.folio-resume-contacts {
+  margin-block: 0 0.3em;
+  color: var(--muted, inherit);
+  font-size: 0.92em;
+}
+
+.folio-resume-detail,
+.folio-resume-keywords {
+  color: var(--muted, inherit);
+  font-size: 0.93em;
+}
+
+.folio-resume-detail {
+  margin-block-end: 0.25em;
+  break-after: avoid;
+}
+
+.folio-resume-entry {
+  break-inside: avoid;
+}
+
+.folio-resume-entry p,
+.folio-resume-entry li {
   widows: 2;
   orphans: 2;
 }
 
+/* ---- professional: coloured section titles over a thin rule ---- */
 .folio-resume-professional h2 {
   padding-block-end: 0.2em;
-  border-block-end: 1px solid var(--line);
-  color: var(--accent);
+  border-block-end: 1px solid var(--line, currentColor);
+  color: var(--resume-accent);
 }
 
-.folio-resume-professional .folio-resume-role {
-  font-weight: 600;
+/* ---- classic: serif, centred masthead, ruled capital section titles ---- */
+.folio-resume-classic {
+  font-family: Georgia, "Times New Roman", "Noto Serif", var(--font-fa, serif);
+}
+
+.folio-resume-classic h1,
+.folio-resume-classic .folio-resume-role,
+.folio-resume-classic .folio-resume-contacts {
+  text-align: center;
+}
+
+.folio-resume-classic h1 {
+  font-size: 2.1em;
+  font-weight: 700;
+}
+
+.folio-resume-classic h2 {
+  margin-block: 1em 0.35em;
+  padding-block-end: 0.15em;
+  border-block-end: 1px solid var(--ink, currentColor);
+  font-size: 1em;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.folio-resume-classic .folio-resume-detail {
+  font-style: italic;
+}
+
+/* ---- modern: accent name and a short accent bar under each section title ---- */
+.folio-resume-modern h1 {
+  color: var(--resume-accent);
+  font-size: 2.3em;
+}
+
+.folio-resume-modern .folio-resume-role {
+  color: var(--muted, inherit);
+  font-weight: 500;
+}
+
+.folio-resume-modern .folio-resume-contacts {
+  padding-block: 0.35em;
+  border-block: 1px solid var(--line, currentColor);
+}
+
+.folio-resume-modern h2 {
+  margin-block: 1.2em 0.5em;
+  font-size: 1.15em;
+}
+
+.folio-resume-modern h2::after {
+  content: "";
+  display: block;
+  inline-size: 2.4em;
+  block-size: 0.16em;
+  margin-block-start: 0.22em;
+  border-radius: 1em;
+  background: var(--resume-accent);
+}
+
+/* ---- compact: dense type and spacing for long histories ---- */
+.folio-resume-compact {
+  font-size: calc(var(--md2pdf-body-size, 11pt) * 0.9 * var(--resume-scale));
+  line-height: 1.38;
+}
+
+.folio-resume-compact h1 {
+  font-size: 1.7em;
+}
+
+.folio-resume-compact h2 {
+  margin-block: 0.85em 0.25em;
+  padding-block-end: 0.1em;
+  border-block-end: 1px solid var(--line, currentColor);
+  font-size: 1em;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.folio-resume-compact h3 {
+  margin-block: 0.45em 0.05em;
+}
+
+.folio-resume-compact p,
+.folio-resume-compact ul {
+  margin-block: 0.08em 0.25em;
+}
+
+.folio-resume-compact li {
+  margin-block: 0.04em;
+}
+
+/* ---- ats: one plain column of black text for applicant-tracking parsers ---- */
+.folio-resume-ats {
+  font-family: Arial, "Liberation Sans", "Noto Sans", var(--font-fa, sans-serif);
+}
+
+.folio-resume-ats h1 {
+  font-size: 1.8em;
+}
+
+.folio-resume-ats h2 {
+  font-size: 1.1em;
+}
+
+.folio-resume-ats .folio-resume-role,
+.folio-resume-ats .folio-resume-contacts,
+.folio-resume-ats .folio-resume-detail,
+.folio-resume-ats .folio-resume-keywords {
+  color: var(--ink, inherit);
+}
+
+.folio-resume-ats a {
+  color: inherit;
+}
+
+/* Arabic-script résumés: Latin letter-spacing and capitals break the joins of the words, and a
+   Latin-first font stack splits every Persian word into a fallback run that a text extractor then
+   reads out of order. One Arabic-script family with Latin glyphs keeps each line one run. */
+:lang(fa) .folio-resume h2,
+:lang(ar) .folio-resume h2 {
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+:lang(fa) .folio-resume,
+:lang(ar) .folio-resume {
+  font-family: var(--font-fa, sans-serif);
 }

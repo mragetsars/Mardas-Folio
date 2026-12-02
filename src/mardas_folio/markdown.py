@@ -423,6 +423,15 @@ class MarkdownRenderResult:
     source_assets: tuple[Path, ...] = ()
     publication_css: str = ""
     sheet: Sheet | None = None
+    # Document-owned layout profile, "<kind>:<name>" such as "resume:modern"; the HTML class
+    # names carry it for CSS and the LaTeX assembly reads it for its preamble.
+    layout: str = ""
+    # Document-owned print policy. ``fit_single_page`` asks the PDF renderer to scale the
+    # content down (never below a readable size) until it fits on one page; ``page_numbers`` is
+    # "" to follow the export options, otherwise "auto" (only when the output has several pages),
+    # "always" or "never".
+    fit_single_page: bool = False
+    page_numbers: str = ""
 
     @property
     def fixed_sheet_pages(self) -> int:

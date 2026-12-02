@@ -57,6 +57,20 @@ const labels = {
   template: ["Publication template", "قالب انتشار"],
   minimal: ["Minimal", "ساده"],
   professional: ["Professional", "حرفه‌ای"],
+  classic: ["Classic (centered, serif)", "کلاسیک (وسط‌چین، با سریف)"],
+  modern: ["Modern (accent color)", "مدرن (رنگ تأکیدی)"],
+  compact: ["Compact (dense)", "فشرده (متراکم)"],
+  ats: ["Plain for applicant-tracking systems (ATS)", "ساده برای سامانه‌های ردیابی متقاضی (ATS)"],
+  fit: ["Page fit", "برازش صفحه"],
+  fitNone: ["Flow across as many pages as needed", "ادامه در هر تعداد صفحهٔ لازم"],
+  fitOnePage: [
+    "Fit on one page (PDF; text never below 8 pt)",
+    "برازش در یک صفحه (PDF؛ متن هرگز زیر ۸ پوینت نمی‌رود)",
+  ],
+  pageNumbers: ["Page numbers", "شمارهٔ صفحه"],
+  pageNumbersAuto: ["Only when there are several pages", "فقط وقتی چند صفحه است"],
+  pageNumbersAlways: ["Always", "همیشه"],
+  pageNumbersNever: ["Never", "هرگز"],
   malformed: [
     "Correct the résumé structure in JSON source to edit these fields.",
     "برای ویرایش این فیلدها ساختار رزومه را در منبع JSON اصلاح کنید.",
@@ -117,6 +131,7 @@ function button(text, click, disabled = false) {
   return result;
 }
 
+export const RESUME_TEMPLATES = ["minimal", "professional", "classic", "modern", "compact", "ats"];
 const isObject = (value) => value && typeof value === "object" && !Array.isArray(value);
 const datePattern = "[0-9]{4}(?:-[0-9]{2}(?:-[0-9]{2})?)?";
 
@@ -386,12 +401,32 @@ export function editResume(model, t, apply, restore) {
     );
     body.append(personal);
     if (versioned) {
+      const template = data.publication?.template || "minimal";
       body.append(
         selectControl(
           local("template"),
-          ["minimal", "professional"].map((template) => [template, local(template)]),
-          data.publication?.template || "minimal",
+          RESUME_TEMPLATES.map((name) => [name, local(name)]),
+          template,
           (value) => publication("template", value),
+        ),
+        selectControl(
+          local("fit"),
+          [
+            ["none", local("fitNone")],
+            ["one-page", local("fitOnePage")],
+          ],
+          data.publication?.fit || "none",
+          (value) => publication("fit", value),
+        ),
+        selectControl(
+          local("pageNumbers"),
+          [
+            ["auto", local("pageNumbersAuto")],
+            ["always", local("pageNumbersAlways")],
+            ["never", local("pageNumbersNever")],
+          ],
+          data.publication?.pageNumbers || (template === "ats" ? "never" : "auto"),
+          (value) => publication("pageNumbers", value),
         ),
       );
       body.append(sectionsHost);

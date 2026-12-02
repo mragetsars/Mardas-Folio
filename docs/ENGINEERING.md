@@ -170,6 +170,50 @@ An example with two weighted columns and a cell spanning both is:
   source. Keep future schema migrations explicit and preserve all recoverable
   document content.
 
+### Résumé source contract
+
+A Résumé is UTF-8 JSON (`kind: "mardas-resume"`, `version: 1`; schema in
+`schemas/resume/v1/source.schema.json`). It holds data only: `basics`, an ordered
+`sections` array and a `publication` object that chooses how the same data is
+laid out, so changing a template never edits the facts. Unknown keys are kept in
+the file and ignored by the publisher; nothing in `basics` or an entry is
+invented or rearranged.
+
+- `publication.template` is one of `minimal` (default), `professional`, `classic`,
+  `modern`, `compact` or `ats`. A template only changes arrangement, type and
+  colour: the HTML is the same semantic document (`h1` name, `h2` sections, `h3`
+  entries, `folio-resume-*` lines) and `resume-layout.css` and `latex_resume.py`
+  map it. `ats` is one plain column of black text in a common sans-serif family,
+  prints every link in full (`GitHub (https://…)`) and adds no running footer, so
+  a parser that reads only printed characters loses nothing. Every template uses
+  only flow layout (no floats, columns, grids or positioned boxes), so the PDF
+  text order is the source order.
+- `publication.hiddenSections` lists section IDs that are kept in the source and
+  left out of every output.
+- `publication.fit` is `none` (default) or `one-page`. PDF output measures the
+  real page count with Chromium and scales type and spacing together
+  (`--resume-scale`) by bisection until one page is enough. The smallest printed
+  text (contacts and detail lines, 0.92 of the body size) never goes below 8 pt.
+  When the content still needs more pages there, nothing is cropped or hidden: the
+  pages flow normally at that floor and a `resume-fit` warning in the quality log
+  says how many pages were needed; a reduction that succeeds is recorded as
+  `passed` with the final scale. LaTeX output does not measure, so it keeps the
+  template's size and reports that in its warnings.
+- `publication.pageNumbers` is `auto` (default), `always` or `never`. `auto` shows
+  the footer only when the output has several pages (PDF measures; LaTeX settles
+  it on the second compile from a `\label`); the `ats` template defaults to
+  `never`. The export option that turns every footer off still wins.
+- Direction: structured lines (name, role, contacts, section and entry titles,
+  dates, keyword lists) take the résumé's language direction (`lang`, or the
+  script of the name) and isolate each value with `<bdi dir="auto">`, so a Persian
+  résumé lines up on one edge while an e-mail address keeps its own order. Summary
+  paragraphs and bullets decide their own direction. Persian PDFs embed shaped
+  letters, so a text extractor must normalise with NFKC to recover the base
+  letters; the reading order itself is logical.
+- A résumé owns its typography: the article's justified prose and loose leading
+  are switched off inside `.folio-resume` (`print_layout.py`), and only the
+  export's body size is borrowed as the base size.
+
 ## Files, errors and asynchronous work
 
 - Validate untrusted parameters before scans, allocations, or writes. Reject a

@@ -1373,6 +1373,47 @@ If an export fails, Studio shows the HTTP status and stable backend error code, 
 > [!IMPORTANT]
 > Studio defaults to an auto-scaling PDF-like renderer preview with page size and margins. Fast Preview remains useful for instant editing, but it is an approximate browser-local parser with a deliberately restricted URL policy; final fidelity, page breaks, attached assets, MathJax, Mermaid, and security validation are determined by the backend renderer and Chromium print layout during PDF export.
 
+# Document Types and Output Formats
+
+Article, Note, Sheet, Résumé and Book all publish to PDF, HTML and LaTeX. PDF is the print-ready result. HTML is one self-contained file: it makes no network request and its only script is pinned by a hash in the page's content security policy. LaTeX is an editable XeLaTeX source with its figures beside it. Compile it twice so contents and links settle:
+
+```bash
+xelatex -no-shell-escape document.tex
+xelatex -no-shell-escape document.tex
+```
+
+## Résumé templates and page fit
+
+A résumé stores facts, not layout. Its `publication` object chooses how the same facts are arranged, so changing a template never edits your data. Edit it in **Document actions → Résumé details** or in the JSON source:
+
+```json
+{
+  "kind": "mardas-resume",
+  "version": 1,
+  "lang": "en",
+  "basics": { "name": "Ava Pro", "label": "Software Engineer" },
+  "sections": [],
+  "publication": { "template": "modern", "fit": "one-page", "pageNumbers": "auto" }
+}
+```
+
+| Template | Look |
+|---|---|
+| `minimal` | Plain headings, no decoration. The default. |
+| `professional` | Accent-colored section titles over a thin rule. |
+| `classic` | Serif type, a centered masthead and ruled capital section titles. |
+| `modern` | An accent-colored name and a short accent bar under each section title. |
+| `compact` | Dense type and spacing for long histories. |
+| `ats` | One plain column of black text for applicant-tracking systems. Every link is printed in full, for example `GitHub (https://github.com/ava)`, and no footer is added. |
+
+Every template uses flow layout only, with no columns, floats or positioned boxes, so the order of the text in the PDF is the order of your source. Use `ats` when a parser, not a person, reads the file first.
+
+- **`fit`** is `none` (the default) or `one-page`. A PDF with `one-page` shrinks type and spacing together until the résumé prints on one page. The smallest printed text never goes below 8 pt. If the content still needs more pages at that size, nothing is cropped or hidden: the pages flow normally and the quality log carries a `resume-fit` warning that names the page count. Hide a section or shorten entries to fit. LaTeX output does not measure the page and says so in its warnings.
+- **`pageNumbers`** is `auto` (the default), `always` or `never`. `auto` shows the footer only when the output has several pages; the `ats` template defaults to `never`. The export option that turns every footer off still wins.
+- **Direction.** Name, role, contacts, section titles, dates and keyword lists follow the résumé's language, set by `lang` or by the script of the name, so a Persian résumé lines up on one edge while an e-mail address keeps its own order. Summaries and bullets decide their own direction.
+- **Hidden sections.** `publication.hiddenSections` keeps a section in the file and leaves it out of every output.
+- **Text extraction.** PDF text extracted from Persian pages contains shaped letters; normalize it with Unicode NFKC to recover the base letters. The reading order is logical.
+
 # CLI Reference
 
 | Option | Description |

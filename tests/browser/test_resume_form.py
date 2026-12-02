@@ -28,7 +28,9 @@ def test_resume_form_edits_sections_and_keeps_unedited_source(component_browser,
         page.get_by_role("button", name="Add entry").click()
         page.get_by_label("Title", exact=True).fill("Designer")
         page.get_by_role("button", name="Move earlier").last.click()
-        page.get_by_label("Publication template").select_option("professional")
+        page.get_by_label("Publication template").select_option("modern")
+        page.get_by_label("Page fit").select_option("one-page")
+        page.get_by_label("Page numbers").select_option("never")
         page.get_by_label("Show section in output").uncheck()
         page.get_by_role("button", name="Apply", exact=True).click()
 
@@ -39,12 +41,17 @@ def test_resume_form_edits_sections_and_keeps_unedited_source(component_browser,
         assert section["entries"][1]["startDate"] == "2023-02"
         assert section["entries"][1]["current"] is True
         assert data["publication"] == {
-            "template": "professional",
+            "template": "modern",
+            "fit": "one-page",
+            "pageNumbers": "never",
             "hiddenSections": [section["id"]],
         }
         assert '"private":123456789012345678901' in text
 
         page.evaluate("window.openResume()")
+        assert page.get_by_label("Publication template").input_value() == "modern"
+        assert page.get_by_label("Page fit").input_value() == "one-page"
+        assert page.get_by_label("Page numbers").input_value() == "never"
         page.get_by_role("button", name="Remove section").click()
         page.get_by_role("button", name="Cancel", exact=True).click()
         assert page.evaluate("window.profile.content") == text

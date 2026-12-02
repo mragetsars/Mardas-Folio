@@ -36,6 +36,10 @@ SECTION_TITLES = {
     "courses": ("Courses and Training", "دوره‌ها و آموزش‌ها"),
     "references": ("References", "معرف‌ها"),
 }
+TEMPLATES = ("minimal", "professional", "classic", "modern", "compact", "ats")
+FIT_MODES = ("none", "one-page")
+PAGE_NUMBER_MODES = ("auto", "always", "never")
+_RTL = frozenset({"ar", "he", "ur", "ps", "sd", "ug", "yi", "dv"})
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}\Z")
 _DATE = re.compile(r"[0-9]{4}(?:-[0-9]{2}(?:-[0-9]{2})?)?\Z")
 _LANGUAGE = re.compile(r"[a-zA-Z]{2,8}(?:-[a-zA-Z0-9]{1,8})*\Z")
@@ -80,6 +84,8 @@ class Resume:
     language: str
     template: str
     hidden_sections: frozenset[str]
+    fit: str
+    page_numbers: str
     source: dict[str, Any]
     legacy: bool
 
@@ -339,8 +345,20 @@ def parse_resume(text: str) -> Resume:
         raise ResumeValidationError("$.lang", "expected a language tag such as fa or en-US.")
     publication = {} if legacy else _object(source.get("publication", {}), "$.publication")
     template = _optional_text(publication, "template", "$.publication") or "minimal"
-    if template not in {"minimal", "professional"}:
-        raise ResumeValidationError("$.publication.template", "expected minimal or professional.")
+    if template not in TEMPLATES:
+        raise ResumeValidationError(
+            "$.publication.template", f"expected one of: {', '.join(TEMPLATES)}."
+        )
+    fit = _optional_text(publication, "fit", "$.publication") or "none"
+    if fit not in FIT_MODES:
+        raise ResumeValidationError(
+            "$.publication.fit", f"expected one of: {', '.join(FIT_MODES)}."
+        )
+    page_numbers = _optional_text(publication, "pageNumbers", "$.publication")
+    if page_numbers and page_numbers not in PAGE_NUMBER_MODES:
+        raise ResumeValidationError(
+            "$.publication.pageNumbers", f"expected one of: {', '.join(PAGE_NUMBER_MODES)}."
+        )
     hidden = _text_array(publication.get("hiddenSections", []), "$.publication.hiddenSections")
     sections = _sections(source, legacy=legacy)
     if invalid := set(hidden) - {section.id for section in sections}:
@@ -348,11 +366,21 @@ def parse_resume(text: str) -> Resume:
             "$.publication.hiddenSections", f"unknown section ID: {min(invalid)}."
         )
     return Resume(
-        basics, tuple(profiles), sections, language, template, frozenset(hidden), source, legacy
+        basics,
+        tuple(profiles),
+        sections,
+        language,
+        template,
+        frozenset(hidden),
+        fit,
+        page_numbers,
+        source,
+        legacy,
     )
 
 
 def _paragraph(value: str, *, class_name: str = "") -> str:
+    """Free text: each paragraph takes its direction from its own first strong character."""
     if not value.strip():
         return ""
     formatted = "<br>".join(escape(line) for line in value.splitlines())
@@ -360,10 +388,31 @@ def _paragraph(value: str, *, class_name: str = "") -> str:
     return f'<p dir="auto"{attr}>{formatted}</p>'
 
 
-def _link(label: str, url: str) -> str:
+def _isolated(markup: str) -> str:
+    """Wrap one structured value so it keeps its own direction inside its line's direction.
+
+    Names, dates, places and keyword lists take the résumé's language direction, so a Persian
+    résumé lines up on one edge; the isolation keeps a Latin e-mail or a date range from
+    reordering the words around it.
+    """
+    return f'<bdi dir="auto">{markup}</bdi>'
+
+
+def _line(class_name: str, parts: list[str], separator: str, direction: str) -> str:
+    items = [part for part in parts if part]
+    if not items:
+        return ""
+    return f'<p class="{class_name}" dir="{direction}">{separator.join(items)}</p>'
+
+
+def _link(label: str, url: str, *, expose: bool = False) -> str:
     if not url:
         return escape(label)
-    return f'<a href="{escape(url, quote=True)}">{escape(label or url)}</a>'
+    href = escape(url, quote=True)
+    if expose and label and label != url:
+        # A plain-text reader (an applicant-tracking parser) only sees the printed characters.
+        return f'{escape(label)} (<a href="{href}">{escape(url)}</a>)'
+    return f'<a href="{href}">{escape(label or url)}</a>'
 
 
 def _item_list(values: tuple[str, ...]) -> str:
@@ -371,34 +420,37 @@ def _item_list(values: tuple[str, ...]) -> str:
     return f"<ul>{items}</ul>" if items else ""
 
 
-def _render_section(id_: str, title: str, content: str) -> str:
+def _render_section(id_: str, title: str, content: str, direction: str) -> str:
     permalink = (
         f'<a class="md2pdf-permalink folio-resume-anchor" href="#{id_}" '
         'tabindex="-1" aria-hidden="true"></a>'
     )
     return (
-        f'<section aria-labelledby="{id_}"><h2 dir="auto" id="{id_}">'
-        f"{escape(title)}{permalink}</h2>{content}</section>"
+        f'<section aria-labelledby="{id_}"><h2 id="{id_}" dir="{direction}">'
+        f"{_isolated(escape(title))}{permalink}</h2>{content}</section>"
     )
 
 
-def _render_entry(entry: ResumeEntry, *, persian: bool) -> str:
+def _render_entry(entry: ResumeEntry, *, persian: bool, expose: bool, direction: str) -> str:
     label = entry.title or entry.organization
     date_end = ("اکنون" if persian else "Present") if entry.current else entry.end_date
     dates = " – ".join(escape(value) for value in (entry.start_date, date_end) if value)
-    details = " · ".join(
-        escape(value)
+    facts = [
+        _isolated(escape(value))
         for value in (entry.organization if entry.title else "", entry.subtitle, entry.location)
         if value.strip()
-    )
+    ]
     if dates:
-        details = " · ".join(filter(None, (details, f'<bdi dir="auto">{dates}</bdi>')))
+        facts.append(f'<bdi dir="auto" class="folio-resume-dates">{dates}</bdi>')
+    keywords = [_isolated(escape(value)) for value in entry.keywords if value.strip()]
     parts = [
-        f'<h3 dir="auto">{_link(label, entry.url)}</h3>' if label or entry.url else "",
-        f'<p dir="auto" class="folio-resume-detail">{details}</p>' if details else "",
+        f'<h3 dir="{direction}">{_isolated(_link(label, entry.url, expose=expose))}</h3>'
+        if label or entry.url
+        else "",
+        _line("folio-resume-detail", facts, " · ", direction),
         _paragraph(entry.summary),
         _item_list(entry.highlights),
-        _paragraph(", ".join(value for value in entry.keywords if value.strip())),
+        _line("folio-resume-keywords", keywords, "، " if persian else ", ", direction),
     ]
     return f'<div class="folio-resume-entry">{"".join(parts)}</div>' if any(parts) else ""
 
@@ -417,43 +469,64 @@ def render_resume(text: str, *, source_path: str | Path) -> MarkdownRenderResult
     persian = resume.language.lower().split("-")[0] == "fa"
     if not resume.language:
         persian = bool(re.search(r"[\u0600-\u06ff]", person["name"] or person["label"]))
+    # The plain template is for applicant-tracking systems: every link is printed in full and no
+    # running footer is added unless the author asks for one.
+    plain = resume.template == "ats"
+    direction = "rtl" if persian or resume.language.lower().split("-")[0] in _RTL else "ltr"
     title = person["name"].strip() or ("رزومه" if persian else "Résumé")
     parts = [
-        f'<h1 dir="auto" id="resume-name">{escape(title)}</h1>',
-        _paragraph(person["label"], class_name="folio-resume-role"),
+        f'<h1 id="resume-name" dir="{direction}">{_isolated(escape(title))}</h1>',
+        _line(
+            "folio-resume-role",
+            [_isolated(escape(person["label"]))] if person["label"].strip() else [],
+            "",
+            direction,
+        ),
     ]
     contacts = [
         escape(person[key]) for key in ("email", "phone", "location") if person[key].strip()
     ]
     if person["url"]:
         contacts.append(_link("", person["url"]))
-    contacts.extend(_link(label, url) for label, url in resume.profiles)
+    contacts.extend(_link(label, url, expose=plain) for label, url in resume.profiles)
     if contacts:
         parts.append(
-            '<p dir="auto" class="folio-resume-contacts">'
-            + " · ".join(f'<bdi dir="auto">{item}</bdi>' for item in contacts)
-            + "</p>"
+            _line(
+                "folio-resume-contacts",
+                [_isolated(item) for item in contacts],
+                " | " if plain else " · ",
+                direction,
+            )
         )
     toc_entries = []
     if summary := _paragraph(person["summary"]):
         label = "خلاصه حرفه‌ای" if persian else "Professional Summary"
         toc_entries.append((2, label, "resume-summary", ""))
-        parts.append(_render_section("resume-summary", label, summary))
+        parts.append(_render_section("resume-summary", label, summary, direction))
     for section in resume.sections:
         if section.id in resume.hidden_sections:
             continue
-        entries = "".join(_render_entry(entry, persian=persian) for entry in section.entries)
+        entries = "".join(
+            _render_entry(entry, persian=persian, expose=plain, direction=direction)
+            for entry in section.entries
+        )
         if not entries:
             continue
         id_ = f"resume-section-{section.id}"
         label = section.title or SECTION_TITLES[section.kind][int(persian)]
         toc_entries.append((2, label, id_, ""))
-        parts.append(_render_section(id_, label, entries))
-    body = f'<div class="folio-resume folio-resume-{resume.template}">{"".join(parts)}</div>'
+        parts.append(_render_section(id_, label, entries, direction))
+    body = (
+        f'<div class="folio-resume folio-resume-{resume.template}" dir="{direction}">'
+        f"{''.join(parts)}</div>"
+    )
     return MarkdownRenderResult(
         body_html=body,
         title=title,
         metadata={"lang": resume.language or ("fa" if persian else "en")},
         toc_entries=toc_entries,
         publication_css=_publication_css(),
+        layout=f"resume:{resume.template}",
+        fit_single_page=resume.fit == "one-page",
+        page_numbers=resume.page_numbers or ("never" if plain else "auto"),
     )

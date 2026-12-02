@@ -9,11 +9,12 @@ from typing import Any
 
 from bs4 import BeautifulSoup, Tag
 
-from ..appearance import resolve_appearance
+from ..appearance import PALETTES, resolve_appearance
 from ..markdown import MarkdownRenderResult
 from ..page_geometry import page_geometry
 from ..render_contracts import PdfOptions
 from ..sheet import Sheet
+from . import latex_resume
 from . import latex_text as text
 from .html_document import build_html
 from .latex_assets import AssetStore, DiagramRenderer
@@ -182,7 +183,10 @@ def build_latex(
     body = re.sub(r"\n{3,}", "\n\n", body)
     appearance = resolve_appearance(style=options.style, mode=options.mode)
     metadata = result.metadata
-    size = min(_CLASS_SIZES, key=lambda candidate: abs(candidate - options.body_size_pt))
+    resume = result.layout.startswith("resume:")
+    template = result.layout.partition(":")[2]
+    body_size = options.body_size_pt * (latex_resume.size_factor(template) if resume else 1)
+    size = min(_CLASS_SIZES, key=lambda candidate: abs(candidate - body_size))
     document_class = (
         rf"\documentclass[{size}pt,openany]{{book}}"
         if book
@@ -210,20 +214,35 @@ def build_latex(
         PREAMBLE_MACROS,
         style_definitions(appearance.mode == "dark"),
     ]
-    leading = options.body_size_pt * options.body_leading
+    leading = body_size * (latex_resume.leading(template) if resume else options.body_leading)
     setup.append(
         r"\makeatletter"
-        rf"\renewcommand\normalsize{{\@setfontsize\normalsize{{{options.body_size_pt:g}bp}}"
+        rf"\renewcommand\normalsize{{\@setfontsize\normalsize{{{body_size:g}bp}}"
         rf"{{{leading:g}bp}}\abovedisplayskip=0.8em plus 0.2em minus 0.4em"
         r"\belowdisplayskip=\abovedisplayskip}\makeatother"
     )
+    if resume:
+        accent = PALETTES.get(appearance.palette, PALETTES["blue"])["accent"].lstrip("#")
+        setup.append(latex_resume.resume_preamble(template, accent.upper()))
+    warnings = set(writer.warnings | assets.warnings)
+    if result.fit_single_page:
+        warnings.add(
+            "One-page fitting is measured only in PDF output; this LaTeX source keeps the "
+            "template's normal size."
+        )
+    # A document may own its page-number policy: "never", or "auto" (only when it has several pages).
+    numbering = result.page_numbers
     if sheet is not None:
         setup.append(SHEET_PREAMBLE)
-    elif options.no_header_footer:
+    elif options.no_header_footer or numbering == "never":
         setup.append(r"\pagestyle{empty}")
     else:
         # A page can end inside a language environment; the number must not inherit its font.
         number = r"\textenglish{\thepage}" if rtl_text else r"\thepage"
+        if numbering == "auto":
+            # Set from the previous run's \label, so it settles on the second compile.
+            number = rf"\ifnum\getpagerefnumber{{foliolast}}>1 {number}\fi"
+            setup.append(r"\AtEndDocument{\label{foliolast}}")
         setup.append(
             rf"\newcommand{{\foliopage}}{{{number}}}"
             r"\pagestyle{fancy}\fancyhf{}\renewcommand{\headrulewidth}{0pt}"
@@ -247,5 +266,5 @@ def build_latex(
         source="\n".join([*setup, *front, "", body, "", r"\end{document}", ""]),
         assets=assets.files,
         directory=directory,
-        warnings=tuple(sorted(writer.warnings | assets.warnings)),
+        warnings=tuple(sorted(warnings)),
     )

@@ -66,12 +66,16 @@ def layout_css(
     prose = """
       body .md2pdf-document .md2pdf-article :is(p, li):not(:where(
         .md2pdf-cover *, nav *, .toc *, .md2pdf-toc *, table *, figure *,
-        .highlight *, .callout *, .footnote *, .md2pdf-list-of *, .md2pdf-bibliography *
+        .highlight *, .callout *, .footnote *, .md2pdf-list-of *, .md2pdf-bibliography *,
+        .folio-resume *
       ))"""
+    # A résumé owns its typography (its template sets leading and alignment) and only borrows the
+    # body size, which it scales to fit the page.
     typography = f"""{prose} {{
         font-size: {size:g}pt; line-height: {leading:g}; {font_rule}
         text-align: {options.paragraph_align}; text-align-last: auto; orphans: 2; widows: 2;
-      }}"""
+      }}
+      :root {{ --md2pdf-body-size: {size:g}pt; }}"""
     classes = []
     if cover_full_bleed:
         classes.append("md2pdf-cover-full-bleed")

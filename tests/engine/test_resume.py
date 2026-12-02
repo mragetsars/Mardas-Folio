@@ -1,7 +1,9 @@
 import json
 import os
+import re
 import shutil
 import subprocess
+import unicodedata
 
 import pytest
 from bs4 import BeautifulSoup
@@ -10,8 +12,9 @@ from pypdf.generic import Destination
 
 from mardas_folio.application import EngineService, render_document
 from mardas_folio.cli import main
+from mardas_folio.publishing.latex import build_latex
 from mardas_folio.render_contracts import PdfOptions
-from mardas_folio.resume import ResumeValidationError, parse_resume, render_resume
+from mardas_folio.resume import TEMPLATES, ResumeValidationError, parse_resume, render_resume
 
 
 def source(**changes):
@@ -104,6 +107,9 @@ def test_legacy_basics_and_json_resume_entries_remain_publishable():
         ('{"basics":{"name":"a","name":"b"}}', "$"),
         (source(sections=[{"id": "x", "kind": "custom"}]), "$.sections[0].title"),
         (source(publication={"hiddenSections": ["missing"]}), "$.publication.hiddenSections"),
+        (source(publication={"template": "fancy"}), "$.publication.template"),
+        (source(publication={"fit": "two-pages"}), "$.publication.fit"),
+        (source(publication={"pageNumbers": "sometimes"}), "$.publication.pageNumbers"),
         (source(basics={"url": "file:///C:/Users/private"}), "$.basics.url"),
         (
             source(
@@ -250,3 +256,222 @@ def test_resume_latex_compiles_and_prints_every_heading_once(tmp_path):
     text = "\n".join(page.extract_text() for page in PdfReader(tex.with_suffix(".pdf")).pages)
     for heading in ("Professional Summary", "Experience", "Skills"):
         assert text.count(heading) == 1, text
+
+
+def _compose(**changes):
+    return render_resume(source(**changes), source_path="resume.json")
+
+
+@pytest.mark.parametrize("template", TEMPLATES)
+def test_every_template_reaches_html_and_latex(template, tmp_path):
+    profile = source(
+        basics={"name": "Ava Pro", "label": "Engineer"},
+        sections=[{"id": "work", "kind": "work", "entries": [{"title": "Staff Engineer"}]}],
+        publication={"template": template},
+    )
+    result = render_resume(profile, source_path=tmp_path / "resume.json")
+    assert f'class="folio-resume folio-resume-{template}"' in result.body_html
+    assert result.layout == f"resume:{template}"
+    if template != "minimal":
+        assert f".folio-resume-{template}" in result.publication_css
+    tex = build_latex(result, PdfOptions(tmp_path / "resume.json", tmp_path / "resume.tex")).source
+    assert f'% Résumé layout "{template}"' in tex
+    assert r"\folioresumerole{Engineer}" in tex
+    assert r"\subsubsection{\texorpdfstring{Staff Engineer}" in tex
+
+
+def test_structured_lines_take_the_language_direction_and_free_text_its_own():
+    persian = BeautifulSoup(
+        _compose(
+            lang="fa",
+            basics={
+                "name": "Ava",
+                "label": "Engineer",
+                "email": "ava@example.org",
+                "summary": "Summary in English",
+            },
+            sections=[
+                {
+                    "id": "work",
+                    "kind": "work",
+                    "entries": [
+                        {
+                            "title": "Staff Engineer",
+                            "organization": "Acme",
+                            "highlights": ["Led platform"],
+                            "keywords": ["Rust", "Python"],
+                        }
+                    ],
+                }
+            ],
+        ).body_html,
+        "html.parser",
+    )
+    structured = persian.select("h1, h2, h3, .folio-resume-role, .folio-resume-contacts")
+    structured += persian.select(".folio-resume-detail, .folio-resume-keywords")
+    assert structured and {tag["dir"] for tag in structured} == {"rtl"}
+    assert persian.select_one(".folio-resume")["dir"] == "rtl"
+    assert persian.select_one(".folio-resume-keywords").get_text() == "Rust، Python"
+    # Free text decides its own direction, so an English summary stays left-to-right.
+    assert [tag["dir"] for tag in persian.select("section p:not([class]), li")] == ["auto"] * 2
+    english = BeautifulSoup(_compose(lang="en").body_html, "html.parser")
+    assert english.select_one(".folio-resume")["dir"] == "ltr"
+    assert english.h1["dir"] == "ltr"
+
+
+def test_plain_ats_template_prints_every_link_and_adds_no_footer():
+    profile = {
+        "basics": {
+            "name": "Ava",
+            "profiles": [{"label": "GitHub", "url": "https://github.com/ava"}],
+        },
+        "sections": [
+            {
+                "id": "work",
+                "kind": "work",
+                "entries": [{"title": "Maintainer", "url": "https://example.org/oss"}],
+            }
+        ],
+    }
+    plain = _compose(**profile, publication={"template": "ats"})
+    text = BeautifulSoup(plain.body_html, "html.parser").get_text()
+    assert (
+        "GitHub (https://github.com/ava)" in text and "Maintainer (https://example.org/oss)" in text
+    )
+    assert plain.page_numbers == "never" and not plain.fit_single_page
+    styled = _compose(**profile, publication={"template": "professional"})
+    assert "https://github.com/ava" not in BeautifulSoup(styled.body_html, "html.parser").get_text()
+    assert styled.page_numbers == "auto"
+    explicit = _compose(**profile, publication={"template": "ats", "pageNumbers": "always"})
+    assert explicit.page_numbers == "always"
+    fitted = _compose(**profile, publication={"fit": "one-page"})
+    assert fitted.fit_single_page
+
+
+def test_latex_follows_the_page_number_policy(tmp_path):
+    def build(**publication):
+        result = render_resume(source(publication=publication), source_path="resume.json")
+        options = PdfOptions(tmp_path / "resume.json", tmp_path / "resume.tex")
+        return build_latex(result, options)
+
+    automatic = build()
+    assert r"\ifnum\getpagerefnumber{foliolast}>1" in automatic.source
+    assert r"\AtEndDocument{\label{foliolast}}" in automatic.source
+    never = build(pageNumbers="never")
+    assert r"\pagestyle{empty}" in never.source and "foliolast" not in never.source
+    always = build(pageNumbers="always")
+    assert "foliolast" not in always.source and r"\fancyfoot[C]" in always.source
+    fitted = build(fit="one-page")
+    assert any("One-page fitting" in warning for warning in fitted.warnings)
+    assert not any("One-page fitting" in warning for warning in automatic.warnings)
+
+
+def _entries(count):
+    return [
+        {
+            "title": f"Role {i}",
+            "organization": f"Company {i}",
+            "startDate": "2015",
+            "endDate": "2016",
+            "highlights": [
+                f"Delivered result number {i}.1 across several teams",
+                f"Reduced cost by {i}0% through careful redesign",
+                f"Mentored engineers on topic {i}",
+            ],
+        }
+        for i in range(count)
+    ]
+
+
+def _publish_pdf(tmp_path, entries, fit):
+    path = tmp_path / f"resume-{entries}-{fit}.json"
+    path.write_text(
+        source(
+            basics={"name": "Ava Fit", "label": "Engineer", "email": "ava@example.org"},
+            sections=[{"id": "work", "kind": "work", "entries": _entries(entries)}],
+            publication={"template": "professional", "fit": fit},
+        ),
+        encoding="utf-8",
+    )
+    options = PdfOptions(path, tmp_path / f"{path.stem}.pdf")
+    render_document(options)
+    reader = PdfReader(options.output_path)
+    events = [e for e in options.quality_log.events if e["category"] == "resume-fit"]
+    return reader, events
+
+
+@pytest.mark.skipif(os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires Chromium")
+def test_one_page_fit_shrinks_to_a_readable_size_and_drops_the_footer(tmp_path):
+    flowing, events = _publish_pdf(tmp_path, 7, "none")
+    assert len(flowing.pages) == 2 and not events
+    assert "Page 2/2" in flowing.pages[1].extract_text()
+
+    fitted, events = _publish_pdf(tmp_path, 7, "one-page")
+    assert len(fitted.pages) == 1
+    (event,) = events
+    assert event["status"] == "passed" and event["details"]["pages"] == 1
+    assert 0.79 <= event["details"]["scale"] < 1
+    assert event["details"]["smallest_text_pt"] >= 8
+    text = fitted.pages[0].extract_text()
+    assert "Page 1/1" not in text and "Mentored engineers on topic 6" in text
+
+
+@pytest.mark.skipif(os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires Chromium")
+def test_one_page_fit_never_hides_content_it_cannot_fit(tmp_path):
+    reader, events = _publish_pdf(tmp_path, 30, "one-page")
+    assert len(reader.pages) > 1
+    (event,) = events
+    assert event["status"] == "warning" and "smallest readable text size" in event["message"]
+    assert event["details"]["smallest_text_pt"] >= 8
+    text = "\n".join(page.extract_text() for page in reader.pages)
+    assert "Mentored engineers on topic 29" in text
+
+
+@pytest.mark.skipif(
+    os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires Chromium and XeLaTeX"
+)
+@pytest.mark.parametrize("template", ["professional", "classic", "ats"])
+def test_persian_resume_keeps_reading_order_in_pdf_and_latex(template, tmp_path):
+    compiler = shutil.which("xelatex")
+    if not compiler:
+        pytest.skip("XeLaTeX is unavailable")
+    path = tmp_path / "resume.json"
+    path.write_text(
+        source(
+            lang="fa",
+            basics={"name": "آوا رضایی", "label": "مهندس نرم‌افزار", "location": "تهران"},
+            sections=[{"id": "work", "kind": "work", "entries": [{"title": "مهندس ارشد"}]}],
+            publication={"template": template},
+        ),
+        encoding="utf-8",
+    )
+    pdf, tex = tmp_path / "resume.pdf", tmp_path / "resume.tex"
+    render_document(PdfOptions(path, pdf))
+    render_document(PdfOptions(path, tex))
+    for _ in range(2):
+        run = subprocess.run(
+            [compiler, "-no-shell-escape", "-halt-on-error", "-interaction=nonstopmode", tex.name],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=90,
+        )
+        assert run.returncode == 0, run.stdout[-2400:]
+    # Chromium and XeLaTeX both embed shaped forms; compatibility normalisation restores letters.
+    for output in (pdf, tex.with_suffix(".pdf")):
+        text = "".join(page.extract_text() for page in PdfReader(output).pages)
+        flat = re.sub(r"\s+", "", unicodedata.normalize("NFKC", text))
+        assert flat.index("آوارضایی") < flat.index("تهران") < flat.index("مهندسارشد")
+
+
+def test_template_list_is_one_contract_across_engine_schema_and_form():
+    from tests._paths import ROOT
+
+    schema = json.loads((ROOT / "schemas/resume/v1/source.schema.json").read_text("utf-8"))
+    declared = schema["properties"]["publication"]["properties"]["template"]["enum"]
+    assert [name for name in declared if name] == list(TEMPLATES)
+    form = (ROOT / "apps/desktop/frontend/js/features/library/resume.mjs").read_text("utf-8")
+    listed = re.search(r"RESUME_TEMPLATES = \[(.*?)\]", form, re.S)
+    assert listed and re.findall(r'"(\w+)"', listed.group(1)) == list(TEMPLATES)
