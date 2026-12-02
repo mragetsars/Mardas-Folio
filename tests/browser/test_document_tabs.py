@@ -44,7 +44,7 @@ def test_attached_tabs_preserve_names_and_header_geometry(
         strip = page.locator("#document-tabs")
         tabs = strip.get_by_role("tab")
         expect(tabs).to_have_count(len(files))
-        draft_title = "New report 13"
+        draft_title = "New article 13"
         long_tab = tabs.get_by_text(re.compile(r"^Edit.+….*14\.fa\.md$"))
         expect(long_tab).to_be_visible()
         expect(tabs.nth(2)).to_have_attribute("title", re.compile(re.escape(files[2].name)))

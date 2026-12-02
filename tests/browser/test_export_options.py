@@ -6,6 +6,102 @@ from playwright.sync_api import expect
 pytestmark = pytest.mark.browser
 
 
+def test_existing_pdf_requires_confirmation_before_rendering(component_browser, frontend_url):
+    with component_browser.new_context(viewport={"width": 1440, "height": 960}) as context:
+        page = context.new_page()
+        page.add_init_script(
+            """localStorage.setItem('mardas.desktop.locale', 'en');
+            localStorage.setItem('mardas.desktop.preferences.v1',
+                JSON.stringify({onboardingComplete: true}));
+            globalThis.renders = [];
+            globalThis.outputExists = true;
+            globalThis.__TAURI__ = {
+              core: {invoke: async (command, args = {}) => {
+                if (command === 'pick_publication_source') return '/fixtures/report.md';
+                if (command === 'take_launch_files') return [];
+                if (args.method === 'library.read') return {items: [], revision: 0};
+                if (args.method === 'publication.inspect_output') return {exists: outputExists};
+                if (args.method === 'render.document') {
+                  renders.push(args.params);
+                  return {output_path: args.params.output_path};
+                }
+                return {};
+              }},
+              event: {listen: async () => () => {}}
+            };"""
+        )
+        page.goto(frontend_url)
+        page.locator('.area-nav [data-area="export"]').click()
+        page.locator("#choose-source").click()
+        export = page.locator("#export-button")
+        modal = page.locator("#confirm-modal")
+        export.click()
+        expect(modal).to_be_visible()
+        expect(page.locator("#confirm-message")).to_contain_text("/fixtures/report.pdf")
+        expect(page.locator("#confirm-cancel")).to_be_focused()
+        page.keyboard.press("Escape")
+        expect(modal).to_be_hidden()
+        expect(export).to_be_focused()
+        assert page.evaluate("renders") == []
+
+        export.click()
+        page.locator("#confirm-accept").click()
+        expect(page.locator("#export-feedback")).to_have_attribute("data-state", "success")
+        render = page.evaluate("renders[0]")
+        assert render["replace_existing"] is True
+        assert render["output_path"] == "/fixtures/report.pdf"
+        assert "create_only" not in render
+
+        page.evaluate("globalThis.outputExists = false")
+        export.click()
+        expect(page.locator("#export-feedback")).to_have_attribute("data-state", "success")
+        assert page.evaluate("renders[1].create_only") is True
+        expect(modal).to_be_hidden()
+
+
+def test_export_preview_displays_engine_pages_and_loads_later_pages_on_demand(
+    component_browser, frontend_url
+):
+    with component_browser.new_context(viewport={"width": 1440, "height": 960}) as context:
+        page = context.new_page()
+        page.add_init_script(
+            """localStorage.setItem('mardas.desktop.preferences.v1',
+                JSON.stringify({onboardingComplete: true}));
+            globalThis.requestedPages = [];
+            globalThis.__TAURI__ = {
+              core: {invoke: async (command, args = {}) => {
+                if (command === 'pick_publication_source') return '/fixtures/گزارش.md';
+                if (command === 'take_launch_files') return [];
+                if (args.method === 'library.read') return {items: [], revision: 0};
+                if (args.method === 'system.capabilities')
+                  return {methods: ['preview.pdf', 'preview.pdf_page']};
+                if (args.method === 'preview.pdf')
+                  return {pdf_id: 'printed', page_count: 8, has_cover: true};
+                if (args.method === 'preview.pdf_page') {
+                  requestedPages.push(args.params.page_number);
+                  return {png_base64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII='};
+                }
+                return {};
+              }},
+              event: {listen: async () => () => {}}
+            };"""
+        )
+        page.goto(frontend_url, wait_until="networkidle")
+        page.locator('.area-nav [data-area="export"]').click()
+        page.locator("#choose-source").click()
+        deck = page.frame_locator("#export-preview iframe")
+        sheets = deck.locator(".pv-page[data-rendered=true]")
+        expect(sheets).to_have_count(8)
+        expect(sheets.first.locator("img")).to_be_visible()
+        expect(sheets.first).to_have_attribute("data-kind", "cover")
+        expect(page.locator("#export-preview-note")).to_be_hidden()
+        assert 8 not in page.evaluate("requestedPages")
+        for _index in range(7):
+            page.locator("#preview-next-page").click()
+        expect(sheets.last.locator("img")).to_be_visible()
+        assert 8 in page.evaluate("requestedPages")
+
+
 def test_render_and_search_never_change_publication_options(export_panel):
     page = export_panel
     original = page.evaluate("window.panel.overrides()")

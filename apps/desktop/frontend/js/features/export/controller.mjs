@@ -10,6 +10,7 @@ export function createExportController({
   errorText,
   errorPayload,
   requestId,
+  askConfirmation,
   exportSelectionValid,
   hasInvalidOptions = () => false,
   exportOverrides,
@@ -123,6 +124,7 @@ export function createExportController({
     const params = buildDocumentParams({
       sourcePath: state.sourcePath,
       outputPath: state.outputPath,
+      format: state.outputFormat,
       options: exportOverrides(),
     });
     state.activeRequestId = id;
@@ -169,14 +171,14 @@ export function createExportController({
     const params = buildDocumentParams({
       sourcePath: state.sourcePath,
       outputPath: state.outputPath,
+      format: state.outputFormat,
       options: exportOverrides(),
     });
-    params.create_only = true;
     state.activeRequestId = id;
     state.cancelledExportRequestId = null;
     hideExportResult();
     working(true);
-    let focusOutput = false;
+    let replaceExisting = false;
     try {
       await releaseEngineForJob();
       if (state.cancelledExportRequestId === id) {
@@ -193,18 +195,29 @@ export function createExportController({
         return;
       }
       if (inspection?.exists) {
-        setExportStatus("error", "errorTitle", { messageKey: "outputExistsChooseNew" });
-        focusOutput = true;
-        return;
+        const dialog = state.outputFormat === "pdf" ? "replacePdf" : "replacePublication";
+        replaceExisting = await askConfirmation({
+          title: t(`${dialog}Title`),
+          message: t(`${dialog}Message`).replace("%s", () => `\u2068${params.output_path}\u2069`),
+          confirmLabel: t(`${dialog}Action`),
+          danger: true,
+        });
+        if (!replaceExisting || state.cancelledExportRequestId === id) {
+          markExportCancelled();
+          return;
+        }
       }
       const result = await invoke("sidecar_request", {
         request_id: id,
         method: "render.document",
-        params,
+        params: {
+          ...params,
+          ...(replaceExisting ? { replace_existing: true } : { create_only: true }),
+        },
       });
       state.outputResult = result;
       const resultPath = result.output_path || state.outputPath;
-      setExportStatus("success", "successTitle");
+      setExportStatus("success", "successTitle", { diagnostics: result.diagnostics });
       showExportResult(resultPath);
       saveRecent(state.sourcePath);
     } catch (error) {
@@ -213,8 +226,7 @@ export function createExportController({
       if (code === "MARDAS-JOB-CANCELLED") {
         markExportCancelled();
       } else if (code === "MARDAS-OUTPUT-EXISTS") {
-        setExportStatus("error", "errorTitle", { messageKey: "outputExistsChooseNew" });
-        focusOutput = true;
+        setExportStatus("error", "errorTitle", { messageKey: "outputAppearedDuringExport" });
       } else {
         const diagnostics = Array.isArray(payload?.details?.diagnostics)
           ? payload.details.diagnostics
@@ -224,7 +236,6 @@ export function createExportController({
     } finally {
       state.activeRequestId = null;
       working(false);
-      if (focusOutput) $("#choose-output").focus();
     }
   }
 

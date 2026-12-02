@@ -121,6 +121,32 @@
   --object-h: 220.6px;
   --factor: calc(var(--desk-scale) * 1.03);
 }
+:is(.library-item, .library-drag-image, .library-proof)[data-type="sheet"] {
+  --object-w: 174px;
+  --object-h: 210px;
+}
+.folio-sheet-stock {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 12px;
+  padding: 16px;
+  background: var(--cover);
+  color: var(--on-cover);
+}
+.folio-sheet-title {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.folio-sheet-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+.folio-sheet-grid i {
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  opacity: 0.6;
+}
 :is(.library-item, .library-drag-image, .library-proof)[data-type="article"] {
   --object-w: 177px;
   --object-h: 223px;

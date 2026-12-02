@@ -70,7 +70,6 @@ def test_geist_document_controls(
     source.write_text(SOURCE, encoding="utf-8")
     bibliography = ROOT / "docs" / "guides" / "GUIDE.references.bib"
     (tmp_path / bibliography.name).write_bytes(bibliography.read_bytes())
-    html_output = tmp_path / "report.html"
     markdown_output = tmp_path / "report-copy.md"
     json_source = tmp_path / "settings.json"
     json_source.write_text('{"nested": {"enabled": true}}', encoding="utf-8")
@@ -79,14 +78,15 @@ def test_geist_document_controls(
 
     def native(command, args):
         if command == "sidecar_request":
+            if args["method"] == "system.health":
+                return engine.health()
+            if args["method"] == "system.capabilities":
+                return engine.capabilities()
             return engine.dispatch(args["method"], args.get("params", {}))
         if command == "take_launch_files":
             return []
         if command == "pick_library_files":
             return next(selections)
-        if command == "pick_html_output":
-            assert args["suggested_path"].endswith(".html")
-            return str(html_output)
         if command == "pick_markdown_output":
             assert args["suggested_path"].endswith("-copy.md")
             return str(markdown_output)
@@ -985,9 +985,11 @@ def test_geist_document_controls(
 
         trigger.click()
         menu.locator('[data-export-format="html"]').click()
-        toast = page.locator(".toast").filter(has_text="report.html")
-        expect(toast).to_be_visible()
-        assert "Example document" in html_output.read_text(encoding="utf-8")
+        expect(page.locator("body")).to_have_attribute("data-view", "export")
+        expect(page.locator("#output-format")).to_have_value("html")
+        expect(page.locator("#output-path")).to_have_value(str(tmp_path / "report.html"))
+        page.locator("#export-back").click()
+        expect(page.locator("body")).to_have_attribute("data-view", "workspace")
         trigger.click()
         menu.locator('[data-export-format="markdown"]').click()
         expect(page.locator(".toast").filter(has_text="report-copy.md")).to_be_visible()

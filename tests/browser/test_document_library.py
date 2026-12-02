@@ -9,6 +9,114 @@ import pytest
 from playwright.sync_api import expect
 
 from mardas_folio.application import EngineService
+from mardas_folio.sheet import parse_sheet
+
+
+@pytest.mark.parametrize("locale", ["en", "fa"])
+def test_sheet_authoring_preserves_grid_and_markdown_across_save_and_reopen(
+    component_browser,
+    frontend_url,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    locale: str,
+    engine_service: EngineService,
+) -> None:
+    monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "profile"))
+    report = tmp_path / "legacy.md"
+    original = "# Existing report\n\nThe original appearance and content.\n"
+    report.write_text(original, encoding="utf-8")
+    destination = tmp_path / "Reference مرجع.sheet.json"
+    engine_service.dispatch(
+        "library.write",
+        {
+            "expected_revision": 0,
+            "items": [
+                {
+                    "id": "legacy",
+                    "path": str(report),
+                    "type": "document",
+                    "title": "Existing report",
+                    "appearance": {"fastener": "clip", "sheets": "6"},
+                }
+            ],
+        },
+    )
+
+    def native(command, args):
+        if command == "sidecar_request":
+            return engine_service.dispatch(args["method"], args.get("params", {}))
+        if command == "take_launch_files":
+            return []
+        if command == "pick_text_output":
+            assert args["suggested_path"].endswith(".sheet.json")
+            return str(destination)
+        return None
+
+    with component_browser.new_context(viewport={"width": 1200, "height": 900}) as context:
+        page = context.new_page()
+        page.set_default_timeout(7000)
+        errors: list[str] = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.expose_function("nativeInvoke", native)
+        page.add_init_script(
+            "localStorage.setItem('mardas.desktop.locale'," + json.dumps(locale) + ");"
+            """localStorage.setItem('mardas.desktop.preferences.v1',JSON.stringify({
+            onboardingComplete:true,autoPreview:false,viewMode:'source'}));
+            globalThis.__TAURI__={core:{invoke:(c,a={})=>nativeInvoke(c,a)},
+            event:{listen:async()=>()=>{}}};"""
+        )
+        page.goto(frontend_url)
+        page.locator('#shelf-filter button[value="article"]').click()
+        legacy = page.locator('.library-item[data-id="legacy"]')
+        expect(legacy.locator(".folio-a4-leaf")).to_have_count(5)
+        assert page.locator('#shelf-filter button[value="document"]').count() == 0
+        trigger = page.locator("#shelf-add")
+        trigger.focus()
+        trigger.press("ArrowDown")
+        page.get_by_role("menuitem", name="Sheet" if locale == "en" else "برگه").click()
+        page.locator('.library-item[data-type="sheet"] .library-open').click()
+        editor = page.locator("#sheet-document")
+        expect(editor).to_be_visible()
+        markdown = editor.locator("textarea")
+
+        def action(key: str):
+            return editor.locator(f'[data-sheet-action="{key}"]')
+
+        markdown.fill("**فرمول** $x^2$")
+        assert not errors, errors
+        assert editor.locator(".sheet-cell-tile").first.text_content() == "**فرمول** $x^2$", (
+            page.locator(".cm-content").text_content()
+        )
+        action("sheetAddCell").click()
+        assert not errors, errors
+        expect(editor.locator(".sheet-cell-tile")).to_have_count(2)
+        markdown.fill("```python\nprint(42)\n```")
+        action("sheetMergeCell").click()
+        expect(editor.locator(".sheet-cell-tile")).to_have_count(1)
+        expect(markdown).to_have_value("**فرمول** $x^2$\n\n```python\nprint(42)\n```")
+        action("sheetSplitCell").click()
+        expect(editor.locator(".sheet-cell-tile")).to_have_count(2)
+        action("undo").click()
+        expect(editor.locator(".sheet-cell-tile")).to_have_count(1)
+        action("redo").click()
+        expect(editor.locator(".sheet-cell-tile")).to_have_count(2)
+        action("sheetColumns").fill("۱" if locale == "fa" else "1")
+        action("sheetApplyGrid").click()
+        expect(editor.get_by_role("status")).to_be_visible()
+        expect(editor.locator(".sheet-cell-tile")).to_have_count(2)
+        page.locator("#workspace-save").click()
+        expect(page.locator("#editor-title")).to_contain_text(destination.name)
+        sheet = parse_sheet(destination.read_text(encoding="utf-8"))
+        assert sheet.pages[0].cells[0].markdown == "**فرمول** $x^2$\n\n```python\nprint(42)\n```"
+        assert sheet.pages[0].cells[1].markdown == ""
+        assert report.read_text(encoding="utf-8") == original
+        page.reload()
+        if page.locator("body").get_attribute("data-view") != "library":
+            page.locator("#open-library").click()
+        page.locator('.library-item[data-type="sheet"] .library-open').click()
+        expect(editor.locator(".sheet-cell-tile")).to_have_count(2)
+        expect(markdown).to_have_value(sheet.pages[0].cells[0].markdown)
+        assert not errors
 
 
 @pytest.mark.parametrize("locale", ["en", "fa"])

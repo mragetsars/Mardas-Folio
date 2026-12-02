@@ -84,6 +84,14 @@ export function previewDocumentPage({ path, content, options = {}, requestId: id
   );
 }
 
+export function previewPdf({ path, options, requestId: id }) {
+  return sidecar("preview.pdf", { input_path: path, options }, id);
+}
+
+export function previewPdfPage(pdfId, pageNumber) {
+  return sidecar("preview.pdf_page", { pdf_id: pdfId, page_number: pageNumber });
+}
+
 export function listDocumentAssets(path) {
   return sidecar("document.list_assets", { path });
 }

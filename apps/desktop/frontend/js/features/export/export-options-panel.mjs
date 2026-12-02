@@ -31,6 +31,7 @@ export function createExportOptionsPanel({
   root,
   t,
   getPresetOptions,
+  optionApplies = () => true,
   onChange,
   pickPath,
   onError,
@@ -412,13 +413,31 @@ export function createExportOptionsPanel({
 
   /** Fields of a group the user should currently see. */
   function visibleFields(group) {
-    return group.fields.filter((field) => showExpertOptions || !field.expert);
+    return group.fields.filter(
+      (field) => optionApplies(field.key, group.id) && (showExpertOptions || !field.expert),
+    );
+  }
+
+  function visibleGroups() {
+    return OPTION_GROUPS.filter(
+      (group) => (showExpertOptions || !group.expert) && visibleFields(group).length,
+    );
+  }
+
+  function requestedValues() {
+    return Object.fromEntries(
+      [...advancedValues].filter(([key]) => {
+        const group = OPTION_GROUPS.find((item) => item.fields.some((field) => field.key === key));
+        return group && optionApplies(key, group.id);
+      }),
+    );
   }
 
   function renderOptionCategories() {
     const select = $("#option-category");
     const counts = modifiedCountsByGroup(Object.fromEntries(advancedValues), getPresetOptions());
-    const groups = OPTION_GROUPS.filter((group) => showExpertOptions || !group.expert);
+    const groups = visibleGroups();
+    if (!groups.some((group) => group.id === activeOptionGroup)) activeOptionGroup = groups[0]?.id;
     const options = groups.map((group) => {
       const count = counts[group.id];
       return new documentRef.defaultView.Option(
@@ -438,7 +457,9 @@ export function createExportOptionsPanel({
     if (optionSearchQuery) {
       pane.setAttribute("aria-labelledby", "option-search-label");
       const matches = (searchOptions(optionSearchQuery, t) || []).filter(
-        ({ field, group }) => showExpertOptions || (!field.expert && !group.expert),
+        ({ field, group }) =>
+          optionApplies(field.key, group.id) &&
+          (showExpertOptions || (!field.expert && !group.expert)),
       );
       if (!matches.length) {
         const empty = documentRef.createElement("p");
@@ -586,8 +607,13 @@ export function createExportOptionsPanel({
         renderTypographyValue(readout);
       }
     },
-    hasInvalidOptions: () => invalidValues.size > 0,
-    overrides: () => collectRenderOptions(Object.fromEntries(advancedValues)),
+    hasInvalidOptions: () =>
+      OPTION_GROUPS.some((group) =>
+        group.fields.some(
+          (field) => invalidValues.has(field.key) && optionApplies(field.key, group.id),
+        ),
+      ),
+    overrides: () => collectRenderOptions(requestedValues()),
     modifiedCount: () =>
       modifiedKeys(Object.fromEntries(advancedValues), getPresetOptions()).length,
     destroy() {

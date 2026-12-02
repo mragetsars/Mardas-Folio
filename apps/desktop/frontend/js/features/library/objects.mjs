@@ -1,5 +1,6 @@
 import { createTranslator } from "../../core/i18n.mjs";
 import { chartValues, defaults, handwritingSource, noteColor } from "./appearance-options.mjs";
+import { shelfTypeLabel } from "./catalog.mjs";
 import {
   avatarArt,
   binderArt,
@@ -260,13 +261,23 @@ function article(shell, a, item, photo) {
   shell.append(volume(front));
 }
 
+function sheet(shell, item) {
+  const { loose, face } = looseSheet("sheet-stock", item.title);
+  const title = textPart("sheet-title", item.title);
+  title.classList.add("folio-clamp");
+  const grid = part("sheet-grid");
+  for (let i = 0; i < 4; i++) grid.append(element("i"));
+  face.append(title, grid);
+  shell.append(loose);
+}
+
 export function shelfObject(item, t) {
   const a = { ...defaults(item.type), ...item.appearance };
   const shell = part("object");
   shell.classList.add("folio-" + item.type + "-scene");
   shell.setAttribute("aria-hidden", "true");
   const masked = a.privacy === "hidden";
-  const title = masked ? t("shelfPrivate") : a.label || item.title || t("shelf" + item.type);
+  const title = masked ? t("shelfPrivate") : a.label || item.title || t(shelfTypeLabel(item));
   const text = masked ? { title } : { ...item, title };
   const photo = masked || a.pictureSource === "preset" ? null : picture(a.picture);
   const color = /^#[0-9a-f]{6}$/i.test(a.color) ? a.color : defaults(item.type).color;
@@ -283,5 +294,6 @@ export function shelfObject(item, t) {
   if (item.type === "note") note(shell, a, text);
   if (item.type === "resume") resume(shell, a, text, photo);
   if (item.type === "article") article(shell, a, text, photo);
+  if (item.type === "sheet") sheet(shell, text);
   return shell;
 }

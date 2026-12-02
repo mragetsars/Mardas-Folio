@@ -14,10 +14,20 @@ test("path validation", () => {
     "source_required",
     "output_required",
   ]);
-  assert.deepEqual(validateExportSelection({ sourcePath: "a.txt", outputPath: "a.docx" }), [
+  assert.deepEqual(validateExportSelection({ sourcePath: "a.docx", outputPath: "a.docx" }), [
     "source_markdown",
     "output_pdf",
+    "paths_differ",
   ]);
+  assert.deepEqual(
+    validateExportSelection({ sourcePath: "a.txt", outputPath: "a.tex", format: "latex" }),
+    [],
+  );
+  assert.deepEqual(
+    validateExportSelection({ sourcePath: "a.sheet.json", outputPath: "a.htm", format: "html" }),
+    [],
+  );
+  assert.equal(defaultOutputPath("C:\\پروژه\\فرمول.sheet.json", "latex"), "C:\\پروژه\\فرمول.tex");
 });
 test("sidecar request contract", () => {
   const p = buildDocumentParams({

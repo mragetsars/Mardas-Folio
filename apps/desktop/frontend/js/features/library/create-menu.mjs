@@ -3,7 +3,7 @@ import { element, libraryIcon } from "./objects.mjs";
 
 const icons = {
   book: "book",
-  document: "metadata",
+  sheet: "table",
   note: "note",
   resume: "resume",
   article: "article",
@@ -85,7 +85,7 @@ export function createTypeMenu({ t, create, boundary }) {
     );
     const rtl = document.documentElement.dir === "rtl";
     const offsets = TYPES.map((_, index) => {
-      const angle = ((index * 72 - 90) * Math.PI) / 180;
+      const angle = ((index * (360 / TYPES.length) - 90) * Math.PI) / 180;
       return {
         x: Math.cos(angle) * radius * scale * (rtl ? -1 : 1),
         y: Math.sin(angle) * radius * scale,

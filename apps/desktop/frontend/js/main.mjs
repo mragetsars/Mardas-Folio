@@ -1,7 +1,9 @@
 import { DEFAULT_WORKSPACE_LAYOUT as cleanLayout } from "./features/workspace/workspace-layout.mjs";
 import { createJsonView } from "./features/documents/json-view.mjs";
+import { createSheetView } from "./features/documents/sheet-view.mjs";
 import { createShelf } from "./features/library/shelf.mjs";
 import { describe, draftFor, resumeData } from "./features/library/catalog.mjs";
+import { sheetData } from "./features/documents/sheet-source.mjs";
 import { editResume } from "./features/library/resume.mjs";
 import { createDocumentPersistence } from "./features/documents/persistence.mjs";
 import { createDocumentTabs } from "./features/documents/tabs.mjs";
@@ -19,7 +21,11 @@ import { createCommandPalette } from "./ui/command-palette.mjs";
 import { createWorkspacePanes } from "./features/workspace/panes.mjs";
 import { createProjectWorkspace } from "./features/workspace/project.mjs";
 import { basename } from "./core/path-names.mjs";
-import { defaultOutputPath, validateExportSelection } from "./features/export/export-request.mjs";
+import {
+  defaultOutputPath,
+  outputPicker,
+  validateExportSelection,
+} from "./features/export/export-request.mjs";
 import { createTranslator, readLocalePreference, writeLocalePreference } from "./core/i18n.mjs";
 import {
   onboardingIntentPresentation,
@@ -105,10 +111,11 @@ import {
   attachProjectMembership,
 } from "./core/project-lifecycle.mjs";
 import {
-  exportDocumentHtml,
   importDocumentAsset,
   listDocumentAssets,
   previewDocumentPage,
+  previewPdf,
+  previewPdfPage,
   previewDocumentText,
   readDocument,
   readTextDocument,
@@ -125,6 +132,7 @@ const state = {
   presetId: "general",
   sourcePath: "",
   outputPath: "",
+  outputFormat: "pdf",
   activeRequestId: null,
   cancelledExportRequestId: null,
   outputResult: null,
@@ -193,6 +201,28 @@ const jsonView = createJsonView($("#json-document"), {
   editable: documentEditable,
   apply: applyEditorContent,
   sourceMode: () => setViewMode("source"),
+});
+const sheetView = createSheetView($("#sheet-document"), {
+  t,
+  current: activeDocument,
+  editable: documentEditable,
+  apply: (content, isolate) => {
+    const editor = currentEditor();
+    const cursor = Math.min(editor.selectionStart, content.length);
+    return editor.replaceRange(0, editor.value.length, content, cursor, cursor, {
+      focus: false,
+      isolate,
+    });
+  },
+  undo: (command) => currentEditor().runCommand?.(command),
+  sourceMode: () => setViewMode("source"),
+  confirm: (key) =>
+    askConfirmation({
+      title: t(key),
+      message: t("sheetDeleteConfirm"),
+      confirmLabel: t(key),
+      danger: true,
+    }),
 });
 const { toast } = createNotifications({ query: $ });
 const { updateUi, initializeUpdater, checkUpdates, installAvailableUpdate } = createUpdater({
@@ -407,6 +437,7 @@ const {
   errorText,
   errorPayload,
   requestId,
+  askConfirmation,
   exportSelectionValid,
   hasInvalidOptions: () => exportOptions.hasInvalidOptions(),
   exportOverrides,
@@ -448,7 +479,8 @@ function supportsDocumentView(model) {
 }
 function effectiveViewMode() {
   const model = activeDocument();
-  return supportsDocumentView(model) ? model.viewMode || state.preferences.viewMode : "source";
+  if (!supportsDocumentView(model)) return "source";
+  return model.viewMode || (model.libraryType === "sheet" ? "write" : state.preferences.viewMode);
 }
 function contentViewVisible() {
   return Boolean(
@@ -459,6 +491,8 @@ function contentViewVisible() {
 function focusDocument() {
   if (document.body.dataset.view === "library") library.focusNew();
   else if (!activeDocument()) $("#editor-create").focus();
+  else if (!$("#sheet-document").hidden)
+    $("#sheet-document").querySelector("select,button")?.focus();
   else if (!$("#json-document").hidden)
     $("#json-document").querySelector("input,button,summary")?.focus();
   else currentEditor().focus();
@@ -693,8 +727,11 @@ function applyViewMode() {
   if (surface) surface.dataset.viewMode = mode;
   if ($("#reading-surface")) $("#reading-surface").hidden = mode !== "read";
   const structured = mode === "write" && model?.kind === "json";
-  $("#json-document").hidden = !structured;
-  if (structured) jsonView.render(model, state.locale);
+  const sheet = structured && model.libraryType === "sheet";
+  $("#sheet-document").hidden = !sheet;
+  $("#json-document").hidden = !structured || sheet;
+  if (sheet) sheetView.render(model, state.locale);
+  else if (structured) jsonView.render(model, state.locale);
   $(".editor-surface").inert = !model;
   $(".editor-surface").classList.toggle("structured-buffer", structured);
   $(".editor-surface").classList.toggle(
@@ -796,7 +833,7 @@ function createDocumentFromTemplate(templateId = "blank") {
   const metadata = templateList().find((item) => item.id === templateId) || templateList()[0];
   const model = createDocument({ content: templateContent(templateId, state.locale) });
   model.title = t(metadata.titleKey);
-  model.libraryType = templateId === "academic" ? "article" : "document";
+  model.libraryType = "article";
   activateNewDraft(model);
   toast(t("templateCreated"), "success");
   return model;
@@ -1276,10 +1313,43 @@ function errorText(error) {
 // Start Center and Quick Export
 // ---------------------------------------------------------------------------
 /** What the export badge draws, per state. */
+function exportOptionApplies(key, group) {
+  const source = state.sourcePath.toLowerCase();
+  const sheet = source.endsWith(".sheet.json");
+  const structured = sheet || /\.(?:txt|json)$/i.test(source);
+  if (state.outputFormat === "latex") {
+    return (
+      [
+        "title",
+        "page_size",
+        "margin_top",
+        "margin_bottom",
+        "margin_x",
+        "no_header_footer",
+      ].includes(key) && !(sheet && group === "page" && key !== "no_header_footer")
+    );
+  }
+  if (
+    state.outputFormat === "html" &&
+    (["quality", "engine"].includes(group) ||
+      ["no_header_footer", "unsafe_html", "math_error_policy", "brand_footer"].includes(key))
+  )
+    return false;
+  if (
+    structured &&
+    (group === "contents" || group === "branding" || key === "cover" || key === "h1_page_break")
+  )
+    return false;
+  if (structured && !sheet && ["citations", "maths"].includes(group)) return false;
+  if (sheet && group === "page" && key !== "no_header_footer") return false;
+  return true;
+}
+
 const exportOptions = createExportOptionsPanel({
   root: $("#export-view"),
   t,
   getPresetOptions: () => presetById(state.presetId).options,
+  optionApplies: exportOptionApplies,
   onChange() {
     invalidateExportStatus();
     renderSummary();
@@ -1341,11 +1411,8 @@ const exportPreviewFlight = createSingleFlight(() => drawExportPreview());
  * a preview still rendering when "Create PDF" is pressed would fail the export.
  * The preview is speculative work; it yields.
  *
- * Cancelling it is a request, not a guarantee: composing the preview page is
- * pure Markdown work that never receives the cancellation callback, so it runs
- * to completion regardless. On a long document that is seconds during which
- * the engine is still busy, which is exactly how an export used to fail. So
- * after asking, wait for the engine to actually come free.
+ * Chromium may still be finishing its current print operation, so wait for
+ * the preview request to settle after asking it to cancel.
  */
 async function releaseEngineForJob() {
   if (exportPreviewTimer || exportPreviewFlight.isRunning) exportPreviewSequence += 1;
@@ -1431,7 +1498,16 @@ let pageDeck = null;
 function exportPreviewDeck() {
   const surface = $("#export-preview");
   if (!surface) return null;
-  if (!pageDeck) pageDeck = createPageDeck(surface, { onState: renderPreviewToolbar });
+  if (!pageDeck) {
+    pageDeck = createPageDeck(surface, {
+      onState: renderPreviewToolbar,
+      loadPdfPage: previewPdfPage,
+      onPdfPageError: (id) => {
+        if (!exportPreviewDirty && exportPreviewNotePayload?.pdf_id === id)
+          setExportPreviewState("previewFailedShort");
+      },
+    });
+  }
   return pageDeck;
 }
 
@@ -1503,7 +1579,8 @@ function renderPreviewNote(payload) {
   const note = $("#export-preview-note");
   if (!note) return;
   const lines = [];
-  if (payload) lines.push(t("previewPaginationApproximate"));
+  if (payload && state.outputFormat === "html") lines.push(t("htmlPreviewLayout"));
+  else if (payload && !payload.pdf_id) lines.push(t("previewPaginationApproximate"));
   if (payload?.degraded) lines.push(t("previewEngineOutdated"));
   note.hidden = lines.length === 0;
   $("#export-preview-note-copy").textContent = lines.join(" · ");
@@ -1571,17 +1648,33 @@ async function drawExportPreview() {
     deck.showMessage(t("previewChooseSource"));
     return;
   }
+  if (state.outputFormat === "latex") {
+    exportPreviewDirty = false;
+    setExportPreviewState("");
+    renderPreviewNote(null);
+    deck.showMessage(t("latexPreviewUnavailable"));
+    return;
+  }
   const sequence = exportPreviewSequence;
   const id = `export-preview-${sequence}-${Date.now()}`;
+  const path = state.sourcePath;
+  const options = exportOverrides();
   exportPreviewRequestId = id;
   try {
-    const file = await readDocument(state.sourcePath);
-    const content = typeof file === "string" ? file : String(file?.content ?? "");
-    if (sequence !== exportPreviewSequence) return;
-    const request = { path: state.sourcePath, content, options: exportOverrides(), requestId: id };
-    const result = engineSupports("preview.document_page")
-      ? await previewDocumentPage(request)
-      : pagePayloadFromBodyPreview(await previewDocumentText(request));
+    let result;
+    if (state.outputFormat === "pdf" && state.engineMethods?.has("preview.pdf")) {
+      result = await previewPdf({ path, options, requestId: id });
+    } else {
+      const file = await (/\.(?:md|markdown)$/i.test(path)
+        ? readDocument(path)
+        : readTextDocument(path));
+      const content = typeof file === "string" ? file : String(file?.content ?? "");
+      if (!exportPreviewIsCurrent(sequence)) return;
+      const request = { path, content, options, requestId: id };
+      result = engineSupports("preview.document_page")
+        ? await previewDocumentPage(request)
+        : pagePayloadFromBodyPreview(await previewDocumentText(request));
+    }
     if (!exportPreviewIsCurrent(sequence)) return;
     exportOptions.setEffectiveTypography(result?.typography);
     // Layout and MathJax run in the webview. They must not keep the engine
@@ -1712,7 +1805,11 @@ function showExportResult(path) {
   container.hidden = false;
 }
 
-function openExportFormat(onPdf, { book = false, returnFocus } = {}) {
+function outputAvailable(format) {
+  return format === "pdf" || state.engineFormats?.has(format);
+}
+
+function openExportFormat(selectFormat, { book = false, returnFocus } = {}) {
   const dialog = $("#export-format-modal");
   if (modalManager.isOpen(dialog)) return;
   const title = $("#export-format-title");
@@ -1720,25 +1817,30 @@ function openExportFormat(onPdf, { book = false, returnFocus } = {}) {
   title.dataset.i18n = titleKey;
   title.textContent = t(titleKey);
   const pdfButton = $("#export-format-pdf");
-  pdfButton.onclick = async () => {
-    modalManager.close(dialog);
-    try {
-      await onPdf();
-    } catch (error) {
-      toast(errorText(error), "error");
-    }
-  };
+  const buttons = [...dialog.querySelectorAll("[data-publication-format]")];
+  for (const button of buttons) {
+    const format = button.dataset.publicationFormat;
+    button.disabled = !outputAvailable(format);
+    button.onclick = async () => {
+      modalManager.close(dialog);
+      try {
+        await selectFormat(format);
+      } catch (error) {
+        toast(errorText(error), "error");
+      }
+    };
+  }
   modalManager.open(dialog, {
     initialFocus: pdfButton,
     returnFocus,
     onClose: () => {
-      pdfButton.onclick = null;
+      for (const button of buttons) button.onclick = null;
     },
   });
 }
 
 function openFileExport() {
-  openExportFormat(() => openExportSource(""));
+  openExportFormat((format) => openExportSource("", format));
 }
 
 const workspaceExports = new Set();
@@ -1751,13 +1853,14 @@ async function openWorkspaceExport(format = "pdf") {
     intent === state.documentActivationSequence && activeDocument()?.id === model?.id;
   if (model && workspaceExports.has(model.id)) return;
   if (model) workspaceExports.add(model.id);
-  if (!model || !isMarkdownModel(model)) {
+  if (!model || !canPublishWorkspaceDocument(model)) {
     if (model) workspaceExports.delete(model.id);
-    if (format === "pdf") openExportSource("");
+    if (format === "pdf") openExportSource("", "pdf");
     return;
   }
   try {
     if (format === "markdown") {
+      if (!isMarkdownModel(model)) return;
       const content = model.content;
       const base = (model.path || model.title || t("untitled")).replace(/\.(md|markdown)$/i, "");
       const output = await invoke("pick_markdown_output", { suggested_path: base + "-copy.md" });
@@ -1770,27 +1873,10 @@ async function openWorkspaceExport(format = "pdf") {
       toast(t("exportFileSaved") + " · " + basename(result.path), "success");
       return;
     }
-    if (format !== "pdf" && format !== "html") return;
+    if (!outputAvailable(format)) return;
     const source = await readyDocumentForExport(model, current);
     if (!source) return;
-    if (format === "pdf") {
-      openExportSource(source);
-      return;
-    }
-    const output = await invoke("pick_html_output", {
-      suggested_path: defaultOutputPath(source).replace(/\.pdf$/i, ".html"),
-    });
-    if (!output) return;
-    if (!current()) {
-      toast(t("headerExportContextChanged"));
-      return;
-    }
-    if (documentDirty(model) || model.path !== source) {
-      toast(t("exportNeedsCurrentSave"));
-      return;
-    }
-    const result = await exportDocumentHtml(source, output);
-    toast(t("exportFileSaved") + " · " + basename(result.output_path), "success");
+    openExportSource(source, format);
   } catch (error) {
     toast(errorText(error), "error");
   } finally {
@@ -1798,22 +1884,44 @@ async function openWorkspaceExport(format = "pdf") {
   }
 }
 
+function canPublishWorkspaceDocument(model) {
+  if (!model) return false;
+  return (
+    isMarkdownModel(model) ||
+    ["note", "sheet", "resume"].includes(model.libraryType) ||
+    /\.txt$/i.test(model.path || "") ||
+    (model.kind === "json" && Boolean(sheetData(model.content) || resumeData(model.content)))
+  );
+}
+
 function toggleWorkspaceExportMenu(force) {
   const menu = $("#workspace-export-menu");
   if (force !== false) {
-    const markdown = isMarkdownModel(activeDocument());
+    const model = activeDocument();
     for (const option of menu.querySelectorAll(
       '[data-export-format]:not([data-export-format="pdf"])',
     )) {
+      const format = option.dataset.exportFormat;
       option.disabled =
-        !markdown ||
-        (option.dataset.exportFormat === "html" && !engineSupports("preview.document"));
+        format === "markdown"
+          ? !model || !isMarkdownModel(model)
+          : !canPublishWorkspaceDocument(model) || !outputAvailable(format);
     }
   }
   togglePopoverMenu("#workspace-export-menu", "#workspace-export-formats", force);
 }
 
 function renderExportFiles() {
+  const selector = $("#output-format");
+  selector.value = state.outputFormat;
+  for (const option of selector.options) option.disabled = !outputAvailable(option.value);
+  const label = $("#export-button [data-i18n]");
+  label.dataset.i18n = { pdf: "exportPdf", html: "exportAsHtml", latex: "exportAsLatex" }[
+    state.outputFormat
+  ];
+  label.textContent = t(label.dataset.i18n);
+  $("#export-type-settings").hidden = state.outputFormat === "latex";
+  $("#export-preset").closest(".export-field").hidden = state.outputFormat === "latex";
   for (const [kind, path] of [
     ["source", state.sourcePath],
     ["output", state.outputPath],
@@ -1834,18 +1942,21 @@ function renderExportFiles() {
   syncExportControls();
 }
 
-function openExportSource(path) {
+function openExportSource(path, format = state.outputFormat) {
   if (state.activeRequestId) return;
   const entering = document.body.dataset.view !== "export";
   hideExportResult();
-  if (entering || state.sourcePath !== path) {
+  if (entering || state.sourcePath !== path || state.outputFormat !== format) {
     exportPreviewSequence += 1;
     setExportPreviewState("");
     renderPreviewNote(null);
     pageDeck?.showMessage(t(path ? "previewUpdating" : "previewChooseSource"));
   }
   state.sourcePath = path;
-  state.outputPath = defaultOutputPath(path);
+  state.outputFormat = format;
+  state.outputPath = defaultOutputPath(path, format);
+  exportOptions.render();
+  renderSummary();
   renderExportFiles();
   setExportPreviewHasSource(Boolean(path));
   setExportStatus("idle");
@@ -1862,7 +1973,7 @@ function openExportSource(path) {
 async function chooseExportSource(event) {
   try {
     const fromPreview = event.currentTarget.id === "preview-choose-source";
-    const path = await invoke("pick_markdown_file");
+    const path = await invoke("pick_publication_source");
     if (!path || state.activeRequestId || document.body.dataset.view !== "export") return;
     openExportSource(path);
     $(fromPreview ? "#export-preview-title" : "#choose-source").focus({ preventScroll: true });
@@ -1877,10 +1988,11 @@ async function chooseExportOutput() {
     return;
   }
   try {
-    const path = await invoke("pick_pdf_output", {
-      suggested_path: state.outputPath || defaultOutputPath(state.sourcePath),
+    const { sourcePath, outputFormat } = state;
+    const path = await invoke(outputPicker(outputFormat), {
+      suggested_path: state.outputPath || defaultOutputPath(sourcePath, outputFormat),
     });
-    if (path) {
+    if (path && sourcePath === state.sourcePath && outputFormat === state.outputFormat) {
       state.outputPath = path;
       renderExportFiles();
       invalidateExportStatus();
@@ -1895,6 +2007,7 @@ function exportSelectionValid() {
   const errors = validateExportSelection({
     sourcePath: state.sourcePath,
     outputPath: state.outputPath,
+    format: state.outputFormat,
   });
   if (!errors.length) return true;
   setExportStatus("error", "errorTitle", { message: errors.map((code) => t(code)).join(" ") });
@@ -1903,8 +2016,8 @@ function exportSelectionValid() {
     setExportSettingsOpen(false, { focus: false });
     $("#choose-source").focus();
   } else if (
-    errors.some(
-      (code) => code === "output_required" || code === "output_pdf" || code === "paths_differ",
+    errors.some((code) =>
+      ["output_required", "output_pdf", "output_format", "paths_differ"].includes(code),
     )
   ) {
     $("#choose-output").focus();
@@ -2475,9 +2588,7 @@ async function activateDocument(id, { focus = "editor" } = {}) {
   if (focus === "tab") {
     const tab = $$(".document-tab").find((element) => element.dataset.documentId === id);
     tab?.querySelector(".tab-activate")?.focus({ preventScroll: true });
-  } else if (!$("#json-document").hidden)
-    $("#json-document").querySelector("input,button,summary")?.focus();
-  else currentEditor().focus();
+  } else focusDocument();
   schedulePreview(80, { entering: true });
   if (model.path) refreshAssets();
 }
@@ -2535,7 +2646,7 @@ async function openAuthoringPaths(paths, { catalogue = true, background = false 
           readOnly: result.read_only,
           kind: result.kind || (isMarkdownPath(result.path) ? "markdown" : "text"),
         });
-      model.libraryType ||= library.typeFor(model.path) || describe(model)?.type;
+      model.libraryType = describe(model, { type: library.typeFor(model.path) })?.type;
       attachProjectMembership(model, state.project);
       if (!duplicate) state.documents.push(model);
       await allowDocumentImages(model);
@@ -4156,6 +4267,8 @@ async function engineCapabilities() {
     state.engineMethods = new Set(
       Array.isArray(capabilities?.methods) ? capabilities.methods.map(String) : [],
     );
+    state.engineFormats = new Set(capabilities?.output_formats || ["pdf"]);
+    renderExportFiles();
   } catch {
     // An engine that cannot describe itself is assumed to support everything;
     // the individual call will fail on its own terms if it does not.
@@ -4404,6 +4517,10 @@ function bindEvents() {
   );
   $("#choose-source").addEventListener("click", chooseExportSource);
   $("#preview-choose-source").addEventListener("click", chooseExportSource);
+  $("#output-format").addEventListener("change", (event) => {
+    if (outputAvailable(event.currentTarget.value))
+      openExportSource(state.sourcePath, event.currentTarget.value);
+  });
   $("#choose-output").addEventListener("click", chooseExportOutput);
   $("#validate-button").addEventListener("click", validateExportDocument);
   $("#export-form").addEventListener("submit", exportDocument);
@@ -4634,12 +4751,12 @@ function bindEvents() {
   $("#book-export").addEventListener("click", () => {
     const context = currentProjectContext();
     openExportFormat(
-      () => {
+      (format) => {
         if (!projectContextIsCurrent(context)) {
           toast(t("bookProjectChanged"), "warning");
           return;
         }
-        return exportActiveBook();
+        return exportActiveBook(format);
       },
       { book: true },
     );
@@ -5137,15 +5254,10 @@ const library = createShelf({
       return;
     }
     const seed = draftFor(type, t);
-    const content =
-      type === "article"
-        ? templateContent("academic", state.locale)
-        : type === "document"
-          ? templateContent("report", state.locale)
-          : seed.content;
-    const model = createDocument({ kind: seed.kind, content });
+    const model = createDocument({ kind: seed.kind, content: seed.content });
     model.title = seed.title;
     model.libraryType = type;
+    if (type === "sheet" || type === "resume") model.viewMode = "write";
     const recovery = saveRecovery(model);
     if (!recovery.ok) toast(t("shelfWriteError"), "error");
     state.documents.push(model);
@@ -5168,7 +5280,7 @@ const library = createShelf({
     }
     const model = await openAuthoringPaths([item.path], { catalogue: false });
     if (!model) return false;
-    model.libraryType = item.type;
+    model.libraryType = describe(model, item)?.type;
     await library.remember(model);
     return true;
   },
@@ -5200,12 +5312,13 @@ const library = createShelf({
       const ok =
         item.type === "note"
           ? /\.txt$/i.test(path)
-          : item.type === "resume"
+          : item.type === "resume" || item.type === "sheet"
             ? /\.json$/i.test(path)
             : isMarkdownPath(path);
       if (!ok) throw new Error();
       const result = await (isMarkdownPath(path) ? readDocument : readTextDocument)(path);
       if (item.type === "resume" && !resumeData(result.content)) throw new Error();
+      if (item.type === "sheet" && !sheetData(result.content)) throw new Error();
       const data = describe({ ...result, libraryType: item.type });
       return { ...data, path: result.path };
     } catch {

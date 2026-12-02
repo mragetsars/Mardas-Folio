@@ -45,6 +45,7 @@ const byType = {
   note: { color: paperColors.sticky, material: "sticky", ruling: "auto", tape: "auto" },
   resume: { color: "#8296a8", avatar: "woman" },
   article: { color: "#24564c", binding: "strip", pattern: "terrain" },
+  sheet: { color: "#405d75" },
 };
 export function defaults(type) {
   return { ...byType[type], privacy: "visible" };

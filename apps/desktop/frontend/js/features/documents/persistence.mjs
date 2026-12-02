@@ -9,6 +9,7 @@ import {
 } from "../../core/documents.mjs";
 import { normalizedTabOrder, nextTabAfterClose } from "./tab-order.mjs";
 import { recoveryKey, removeRecovery, saveRecovery } from "./recovery.mjs";
+import { sheetData } from "./sheet-source.mjs";
 
 export function createDocumentPersistence({
   state,
@@ -54,6 +55,9 @@ export function createDocumentPersistence({
       return false;
     }
     const contentSnapshot = model.content;
+    const sheet =
+      model.libraryType === "sheet" ||
+      (model.kind === "json" && Boolean(sheetData(contentSnapshot)));
     let path = model.path;
     if (!path || saveAs) {
       try {
@@ -62,7 +66,13 @@ export function createDocumentPersistence({
           suggested_path:
             model.path ||
             model.title.replace(/\s+/g, "-") +
-              (model.kind === "json" ? ".json" : isMarkdownModel(model) ? ".md" : ".txt"),
+              (sheet
+                ? ".sheet.json"
+                : model.kind === "json"
+                  ? ".json"
+                  : isMarkdownModel(model)
+                    ? ".md"
+                    : ".txt"),
         });
       } catch (error) {
         if (activeDocument()?.id === model.id) toast(errorText(error), "error");
@@ -71,6 +81,7 @@ export function createDocumentPersistence({
       if (!path) return false;
     }
     if (
+      (sheet && (!model.path || saveAs) && !/\.sheet\.json$/i.test(path)) ||
       (model.libraryType === "resume" && !/\.json$/i.test(path)) ||
       (model.libraryType === "note" && !/\.txt$/i.test(path))
     ) {

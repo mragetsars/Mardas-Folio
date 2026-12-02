@@ -183,7 +183,7 @@ def test_document_header(component_browser, frontend_url, tmp_path: Path, monkey
         names = [tab.get_attribute("aria-label") for tab in tabs.all()[2:]]
         assert len(names) == len(set(names))
         expect(tabs.last.locator(".tab-name-text")).to_have_text(
-            tr("New report 48", "گزارش جدید 48")
+            tr("New article 48", "مقالهٔ تازه 48")
         )
         assert page.locator(".author-toolbar").evaluate(
             "(el) => el.scrollWidth <= el.clientWidth + 2"
@@ -279,17 +279,17 @@ def test_document_header(component_browser, frontend_url, tmp_path: Path, monkey
         expect(page.locator("#editor-create")).to_be_visible()
         for expected_count, trigger in ((1, "#editor-create"), (2, "#tab-new-document")):
             page.locator(trigger).click()
-            choice = page.locator('#shelf-type-list button:has([data-type="document"])')
+            choice = page.locator('#shelf-type-list button:has([data-type="article"])')
             expect(choice).to_be_visible()
             choice.click()
-            report = page.locator('#shelf-grid [data-type="document"] .library-open:focus')
+            report = page.locator('#shelf-grid [data-type="article"] .library-open:focus')
             expect(report).to_be_focused()
             page.keyboard.press("Enter")
             expect(tabs).to_have_count(expected_count)
             expect(tabs.last).to_have_attribute("aria-selected", "true")
         first_new, second_new = [tab.get_attribute("aria-label") for tab in tabs.all()]
         assert first_new != second_new
-        assert all(tr("New report", "گزارش تازه") in name for name in [first_new, second_new])
+        assert all(tr("New article", "مقالهٔ تازه") in name for name in [first_new, second_new])
         assert not errors
 
 

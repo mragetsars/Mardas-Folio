@@ -263,7 +263,8 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
   visibility: hidden;
 }
 .json-document[hidden],
-.editor-surface.structured-buffer > :not(#json-document) {
+.sheet-document[hidden],
+.editor-surface.structured-buffer > :not(#json-document, #sheet-document) {
   display: none !important;
 }
 .editor-surface.structured-buffer {
@@ -272,13 +273,92 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
   min-height: 0;
   overflow: hidden;
 }
-#json-document:not([hidden]) {
+:is(#json-document, #sheet-document):not([hidden]) {
   position: absolute;
   inset: 0;
   overflow: auto;
   min-height: 0;
   outline: 0;
   padding: clamp(12px, 3vw, 38px);
+}
+.sheet-editor,
+.sheet-control {
+  display: grid;
+  gap: var(--space-2, 8px);
+  min-width: 0;
+}
+.sheet-editor {
+  max-inline-size: 80ch;
+  margin-inline: auto;
+  gap: var(--space-4, 16px);
+}
+.sheet-control {
+  gap: var(--space-1, 4px);
+}
+.sheet-control :is(input, select, textarea) {
+  border: 1px solid var(--ui-border);
+  background: var(--ui-page);
+  color: var(--ui-text);
+  border-radius: 6px;
+  font: inherit;
+  padding: 7px 10px;
+}
+.sheet-control input {
+  inline-size: min(100%, 12ch);
+}
+.sheet-control input[type="number"] {
+  inline-size: 8ch;
+}
+.sheet-control textarea {
+  min-block-size: 10em;
+  resize: vertical;
+}
+.sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-2, 8px);
+}
+.sheet-grid-editor {
+  direction: ltr;
+  display: grid;
+  gap: var(--space-2, 8px);
+  overflow: auto;
+  min-block-size: 5rem;
+  border: 1px solid var(--ui-border);
+  padding: var(--space-3, 12px);
+  background: var(--ui-page);
+  border-radius: 8px;
+}
+.sheet-cell-tile {
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid var(--ui-border);
+  color: var(--ui-text);
+  background: transparent;
+  border-radius: 6px;
+  text-align: start;
+  overflow: hidden;
+}
+.sheet-cell-tile[aria-pressed="true"] {
+  border-color: var(--ui-accent);
+  outline: 1px solid var(--ui-accent);
+}
+.sheet-cell-tile:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: -2px;
+}
+.sheet-cell-tile span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sheet-editor-status {
+  margin: 0;
+}
+.sheet-editor-status:empty {
+  display: none;
 }
 .json-document > :is(input, .field-tree, p, small) {
   display: block;

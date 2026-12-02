@@ -1,37 +1,28 @@
 import { basename, extension } from "../../core/path-names.mjs";
 import { pathIdentity } from "../../core/path-identity.mjs";
 import { parseFrontMatter, bodyStartOffset } from "../../core/markdown-analysis.mjs";
+import { newResumeSource, resumeData, resumeSkills } from "../documents/resume-source.mjs";
+import { newSheetSource, sheetData } from "../documents/sheet-source.mjs";
 
-export const TYPES = ["book", "document", "note", "resume", "article"];
-export const validType = (value) => TYPES.includes(value);
+export { resumeData };
+export const TYPES = ["book", "sheet", "note", "resume", "article"];
+export const validType = (value) => TYPES.includes(value) || value === "document";
+export function primaryType(item) {
+  if (item.type === "document") return extension(item.path) === "json" ? null : "article";
+  return item.type;
+}
+export function shelfTypeLabel(item) {
+  const type = primaryType(item);
+  return type ? "shelf" + type : "shelfJsonSource";
+}
 export const newId = () => globalThis.crypto.randomUUID();
 const short = (value, max = 240) =>
   typeof value === "string" ? Array.from(value.trim()).slice(0, max).join("") : "";
 
-export function resumeData(text) {
-  try {
-    const data = JSON.parse(text);
-    return data &&
-      typeof data === "object" &&
-      !Array.isArray(data) &&
-      data.basics &&
-      typeof data.basics === "object" &&
-      !Array.isArray(data.basics) &&
-      ["name", "label", "summary", "email"].some((key) => typeof data.basics[key] === "string")
-      ? data
-      : null;
-  } catch {
-    return null;
-  }
-}
-
 export function draftFor(type, t) {
-  const kind = { document: "markdown", article: "markdown", note: "text", resume: "json" }[type];
+  const kind = { article: "markdown", note: "text", resume: "json", sheet: "json" }[type];
   if (!kind) throw new Error("Invalid document type");
-  const content =
-    type === "resume"
-      ? JSON.stringify({ basics: { name: "", label: "", summary: "" } }, null, 2) + "\n"
-      : "";
+  const content = type === "resume" ? newResumeSource() : type === "sheet" ? newSheetSource() : "";
   return {
     kind,
     content,
@@ -44,20 +35,15 @@ export function describe(model, stored) {
   const ext = extension(model.path);
   const sample = (model.content || "").slice(0, 16000);
   const fields = model.kind === "markdown" ? parseFrontMatter(sample).fields : {};
-  const type =
-    stored?.type ||
-    model.libraryType ||
-    (model.kind === "markdown"
-      ? fields.document_type === "article"
-        ? "article"
-        : "document"
-      : ext === "txt"
-        ? "note"
-        : ext === "json"
-          ? resumeData(model.content)
-            ? "resume"
-            : "document"
-          : null);
+  const sheet = model.kind === "json" ? sheetData(model.content) : null;
+  const resume = model.kind === "json" && !sheet ? resumeData(model.content) : null;
+  const type = sheet
+    ? "sheet"
+    : resume
+      ? "resume"
+      : stored?.type ||
+        model.libraryType ||
+        (model.kind === "markdown" ? "article" : ext === "txt" ? "note" : null);
   if (!validType(type)) return null;
   let title = "",
     detail = "",
@@ -65,12 +51,14 @@ export function describe(model, stored) {
   const extra = {};
   // A thumbnail reads a bounded excerpt. The editor keeps the complete source.
   if (type === "resume") {
-    const resume = resumeData(model.content);
     const basics = resume?.basics || {};
     title = short(basics.name);
     detail = short(basics.label, 110);
     extra.summary = short(basics.summary);
     extra.skills = short(resumeSkills(resume).join(", "), 180);
+  } else if (type === "sheet") {
+    title = short(sheet?.title);
+    detail = short(Array.isArray(sheet?.pages) ? sheet.pages[0]?.title : "", 110);
   } else if (model.kind === "json") {
     title =
       String(model.path || model.title || "JSON")
@@ -89,9 +77,8 @@ export function describe(model, stored) {
       extra.organization = short(fields.organization || fields.institution, 110);
     title = short(fields.title) || short(body.match(/^#\s+(.+)$/m)?.[1]);
     detail = short(
-      type === "article"
-        ? fields.journal
-        : body.split(/\r?\n/).find((line) => line.trim() && !line.startsWith("#")),
+      (type === "article" && fields.journal) ||
+        body.split(/\r?\n/).find((line) => line.trim() && !line.startsWith("#")),
       110,
     );
     author = short(
@@ -111,13 +98,6 @@ export function describe(model, stored) {
     author,
     ...extra,
   };
-}
-
-export function resumeSkills(data) {
-  if (!Array.isArray(data?.skills)) return [];
-  return data.skills
-    .map((skill) => short(typeof skill === "string" ? skill : skill?.name))
-    .filter(Boolean);
 }
 
 const previewFields = ["detail", "author", "organization", "summary", "skills"];

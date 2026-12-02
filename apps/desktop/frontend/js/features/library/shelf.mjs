@@ -8,8 +8,10 @@ import {
   moveVisible,
   newId,
   packNotes,
+  primaryType,
   privatePreview,
   searchKey,
+  shelfTypeLabel,
   TYPES,
   upsert,
 } from "./catalog.mjs";
@@ -210,7 +212,7 @@ export function createShelf({
   function displayName(item) {
     return item.appearance.privacy === "hidden"
       ? t("shelfPrivate")
-      : item.appearance.label || item.title || t("shelf" + item.type);
+      : item.appearance.label || item.title || t(shelfTypeLabel(item));
   }
   function focus(id, scroll = false) {
     const item = [...grid.querySelectorAll(".library-item")].find((node) => node.dataset.id === id);
@@ -375,7 +377,7 @@ export function createShelf({
     button.type = "button";
     const name = displayName(item);
     button.title = name;
-    button.setAttribute("aria-label", name + " · " + t("shelf" + item.type));
+    button.setAttribute("aria-label", name + " · " + t(shelfTypeLabel(item)));
     const specimen = element("span", "library-specimen");
     specimen.append(shelfObject(item, t));
     button.append(specimen);
@@ -458,7 +460,7 @@ export function createShelf({
     if (count) count.textContent = new Intl.NumberFormat(state.locale).format(items.length);
     visible = items.filter(
       (i) =>
-        (!filterType || i.type === filterType) &&
+        (!filterType || primaryType(i) === filterType) &&
         searchKey(
           i.appearance.privacy === "hidden"
             ? t("shelfPrivate")
@@ -476,7 +478,7 @@ export function createShelf({
     if (sort.value !== "manual")
       visible.sort((a, b) =>
         sort.value === "type"
-          ? t("shelf" + a.type).localeCompare(t("shelf" + b.type), state.locale) ||
+          ? t(shelfTypeLabel(a)).localeCompare(t(shelfTypeLabel(b)), state.locale) ||
             displayName(a).localeCompare(displayName(b), state.locale)
           : displayName(a).localeCompare(displayName(b), state.locale),
       );
@@ -577,7 +579,7 @@ export function createShelf({
             const type = /\.txt$/i.test(r.path)
               ? "note"
               : /\.(?:md|markdown)$/i.test(r.path)
-                ? "document"
+                ? "article"
                 : null;
             if (!type || next.some((i) => pathIdentity(i.path) === pathIdentity(r.path)))
               return next;

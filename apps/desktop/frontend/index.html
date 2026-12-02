@@ -149,10 +149,6 @@
           <h1 id="export-title" tabindex="-1" data-i18n="exportTitle">خروجی PDF</h1>
           <p data-i18n="exportSubtitle">چیدمان سند را مرور کن و PDF را ذخیره کن.</p>
         </div>
-        <div class="export-format-mark" dir="ltr" aria-hidden="true">
-          <svg class="ui-icon"><use href="#icon-source"></use></svg><span>Markdown</span>
-          <svg class="ui-icon"><use href="#icon-chevron-right"></use></svg><strong>PDF</strong>
-        </div>
         <div class="export-view-switch" role="group" data-i18n-aria-label="viewMode" aria-label="نما">
           <button id="export-show-setup" type="button" data-export-pane="setup" aria-controls="export-setup-column" aria-pressed="true" data-i18n="exportSetupShort">آماده‌سازی</button>
           <button id="export-show-preview" type="button" data-export-pane="preview" aria-controls="export-preview-panel" aria-pressed="false" data-i18n="preview">پیش‌نمایش</button>
@@ -177,6 +173,17 @@
                     <input class="export-file-path" id="source-path" readonly dir="ltr" aria-describedby="export-source-name">
                   </div>
                   <button class="button primary compact" id="choose-source" type="button" data-i18n="exportChooseFile">انتخاب فایل</button>
+                </div>
+              </div>
+              <div class="export-field">
+                <label for="output-format" data-i18n="exportFormats">فرمت خروجی</label>
+                <div class="export-select">
+                  <select id="output-format" dir="ltr">
+                    <option value="pdf">PDF</option>
+                    <option value="html">HTML</option>
+                    <option value="latex">LaTeX</option>
+                  </select>
+                  <svg class="ui-icon" aria-hidden="true"><use href="#icon-chevron-down"></use></svg>
                 </div>
               </div>
               <div class="export-field">
@@ -535,6 +542,7 @@
             </div>
           </div>
           <div class="editor-surface"><section id="json-document" class="json-document" hidden data-i18n-aria-label="jsonFields" aria-label="Document fields"></section>
+            <section id="sheet-document" class="sheet-document" hidden data-i18n-aria-label="shelfsheet" aria-label="Sheet"></section>
             <div class="line-gutter" id="line-gutter" aria-hidden="true">1</div>
             <textarea id="markdown-editor" spellcheck="true" wrap="off" data-i18n-aria-label="markdownEditor" aria-label="ویرایشگر Markdown"></textarea>
           </div>
@@ -918,14 +926,14 @@
     </header>
     <p id="export-format-prompt" data-i18n="exportFormatPrompt">فرمت خروجی را انتخاب کن.</p>
     <div class="export-format-list">
-      <button class="button secondary export-format-option" id="export-format-pdf" type="button">
+      <button class="button secondary export-format-option" id="export-format-pdf" data-publication-format="pdf" type="button">
         <strong dir="ltr">PDF</strong><small data-i18n="exportFormatPdfHelp">سند صفحه‌بندی‌شده برای چاپ و اشتراک‌گذاری</small>
       </button>
-      <button class="button secondary export-format-option" type="button" disabled>
-        <strong dir="ltr">HTML</strong><small data-i18n="exportFormatUnavailable">در این نسخه در دسترس نیست</small>
+      <button class="button secondary export-format-option" data-publication-format="html" type="button">
+        <strong dir="ltr">HTML</strong><small data-i18n="exportFormatHtmlHelp">سند مستقل برای مرورگر و استفادهٔ آفلاین</small>
       </button>
-      <button class="button secondary export-format-option" type="button" disabled>
-        <strong dir="ltr">Word (.docx)</strong><small data-i18n="exportFormatUnavailable">در این نسخه در دسترس نیست</small>
+      <button class="button secondary export-format-option" data-publication-format="latex" type="button">
+        <strong dir="ltr">LaTeX</strong><small data-i18n="exportFormatLatexHelp">منبع قابل ویرایش برای XeLaTeX</small>
       </button>
     </div>
   </div>
@@ -965,6 +973,7 @@
 <div class="popover-menu context-menu export-split-menu hidden" id="workspace-export-menu" role="menu" aria-labelledby="workspace-export-formats">
   <button type="button" class="context-menu-item" role="menuitem" data-export-format="pdf" tabindex="-1"><svg class="ui-icon" aria-hidden="true"><use href="#icon-export"></use></svg><span data-i18n="exportAsPdf">خروجی PDF</span></button>
   <button type="button" class="context-menu-item" role="menuitem" data-export-format="html" tabindex="-1"><svg class="ui-icon" aria-hidden="true"><use href="#icon-source"></use></svg><span data-i18n="exportAsHtml">خروجی HTML</span></button>
+  <button type="button" class="context-menu-item" role="menuitem" data-export-format="latex" tabindex="-1"><svg class="ui-icon" aria-hidden="true"><use href="#icon-file"></use></svg><span data-i18n="exportAsLatex">خروجی LaTeX</span></button>
   <button type="button" class="context-menu-item" role="menuitem" data-export-format="markdown" tabindex="-1"><svg class="ui-icon" aria-hidden="true"><use href="#icon-file"></use></svg><span data-i18n="exportAsMarkdown">خروجی Markdown</span></button>
 </div>
 <section class="popover-menu open-tabs-popup" id="open-tabs-popup" role="dialog" aria-labelledby="open-tabs-button" hidden>

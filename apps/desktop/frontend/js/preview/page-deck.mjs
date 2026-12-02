@@ -1,5 +1,6 @@
 /**
- * The export preview: real sheets of paper, drawn from the engine's own page.
+ * Show the pages printed by the engine. Older runtimes supply HTML, which
+ * the deck can still lay out as an approximate preview.
  *
  * The engine hands over the exact composition the exporter prints — cover,
  * contents, body, bibliography, watermark, every stylesheet, the running
@@ -42,6 +43,7 @@ const FORBIDDEN_TAGS =
 
 /** Sheets kept in the DOM around the viewport; the rest stay blank paper. */
 const OVERSCAN_PAGES = 1;
+const PDF_PAGE_CACHE = 8;
 
 /** Space between sheets, and around the deck, in unscaled pixels. */
 const SHEET_GAP = 20;
@@ -194,6 +196,9 @@ body.pv-frame-body {
    running footer, no page furniture. */
 .pv-page[data-kind="cover"] .pv-window { inset: 0; }
 .pv-flow { position: absolute; left: 0; right: 0; top: 0; }
+.pv-page[data-rendered="true"] .pv-window { inset: 0; }
+.pv-page[data-rendered="true"] .pv-flow { bottom: 0; }
+.pv-pdf-image { display: block; width: 100%; height: 100%; }
 .pv-flow > .md2pdf-document { margin: 0; }
 .pv-footer {
   position: absolute;
@@ -290,7 +295,7 @@ const BLANK_DOCUMENT =
  * and sheets rather than the frame, so scroll position and zoom survive
  * changing a single option — which is the whole point of a live preview.
  */
-export function createPageDeck(host, { onState } = {}) {
+export function createPageDeck(host, { onState, loadPdfPage, onPdfPageError } = {}) {
   const frame = document.createElement("iframe");
   frame.className = "pv-frame-element";
   frame.setAttribute("title", host.getAttribute("aria-label") || "PDF preview");
@@ -315,6 +320,7 @@ export function createPageDeck(host, { onState } = {}) {
     coverSource: null,
     footerSource: null,
     watermarkSource: null,
+    pdf: null,
     sheets: [],
     pitch: 0,
     frameRequest: 0,
@@ -373,6 +379,30 @@ export function createPageDeck(host, { onState } = {}) {
     });
   }
 
+  function showPdfPage(sheet) {
+    const pdf = state.pdf;
+    const number = sheet.number;
+    const request = pdf.images.get(number) || loadPdfPage(pdf.id, number);
+    pdf.images.delete(number);
+    pdf.images.set(number, request);
+    if (pdf.images.size > PDF_PAGE_CACHE) pdf.images.delete(pdf.images.keys().next().value);
+    return request
+      .then(({ png_base64: png }) => {
+        if (state.pdf !== pdf || !sheet.filled) return;
+        if (!png) throw new Error("The engine returned an empty PDF preview page.");
+        const image = sheet.flow.ownerDocument.createElement("img");
+        image.className = "pv-pdf-image";
+        image.alt = "";
+        image.src = `data:image/png;base64,${png}`;
+        sheet.flow.replaceChildren(image);
+      })
+      .catch(() => {
+        if (pdf.images.get(number) === request) pdf.images.delete(number);
+        if (state.pdf === pdf && sheet.filled) onPdfPageError?.(pdf.id);
+        return false;
+      });
+  }
+
   /** Attach or drop page contents so a long document stays light. */
   function materialise() {
     const box = scroller();
@@ -384,6 +414,7 @@ export function createPageDeck(host, { onState } = {}) {
       state.sheets.length,
       OVERSCAN_PAGES,
     );
+    const loading = [];
     for (let index = 0; index < state.sheets.length; index += 1) {
       const sheet = state.sheets[index];
       const wanted = index >= first && index <= last;
@@ -393,12 +424,17 @@ export function createPageDeck(host, { onState } = {}) {
         sheet.flow.replaceChildren();
         continue;
       }
+      if (state.pdf) {
+        loading.push(showPdfPage(sheet));
+        continue;
+      }
       const source = sheet.kind === "cover" ? state.coverSource : state.source;
       if (!source) continue;
       sheet.flow.append(source.cloneNode(true));
       sheet.flow.style.transform = `translateY(${-sheet.offset}px)`;
     }
     publish();
+    return loading;
   }
 
   function onScroll() {
@@ -439,7 +475,7 @@ export function createPageDeck(host, { onState } = {}) {
   function recomputeFit(position = pagePosition()) {
     const box = scroller();
     if (!box) return;
-    const fitCover = state.zoomMode === "auto" && Boolean(state.coverSource);
+    const fitCover = state.zoomMode === "auto" && Boolean(state.coverSource || state.pdf?.hasCover);
     if (!fitCover && (state.zoomMode === "auto" || state.zoomMode === "fit-width")) {
       state.zoom = fitWidthZoom(box.clientWidth, state.geometry.widthPx, SHEET_GAP * 2);
       if (state.zoomMode === "auto") state.zoom = Math.min(1, state.zoom);
@@ -469,6 +505,7 @@ export function createPageDeck(host, { onState } = {}) {
       const page = document_.createElement("div");
       page.className = "pv-page";
       page.dataset.kind = kind;
+      if (state.pdf) page.dataset.rendered = "true";
       page.style.top = `${state.sheets.length * state.pitch}px`;
 
       if (kind !== "cover" && state.watermarkSource) {
@@ -503,8 +540,15 @@ export function createPageDeck(host, { onState } = {}) {
       page.append(badge);
 
       stage.append(page);
-      state.sheets.push({ kind, offset, flow, page, filled: false });
+      state.sheets.push({ kind, offset, number, flow, page, filled: false });
     };
+
+    if (state.pdf) {
+      for (let number = 1; number <= state.pdf.pageCount; number += 1) {
+        makeSheet(number === 1 && state.pdf.hasCover ? "cover" : "content", 0, number);
+      }
+      return;
+    }
 
     let number = 1;
     if (state.coverSource) makeSheet("cover", 0, number++);
@@ -526,14 +570,7 @@ export function createPageDeck(host, { onState } = {}) {
     }
   }
 
-  async function draw(payload, isCurrent = () => true) {
-    const sequence = ++state.drawSequence;
-    const document_ = doc();
-    const window_ = view();
-    if (!document_ || !window_ || !isCurrent()) return;
-
-    const geometry = normalizePageGeometry(payload?.page);
-
+  function configureFrame(document_, payload, geometry) {
     document_.getElementById("pv-engine").textContent = [
       payload?.css?.fonts || "",
       payload?.css?.pygments || "",
@@ -566,12 +603,46 @@ export function createPageDeck(host, { onState } = {}) {
     body.style.setProperty("--pv-margin-bottom", `${geometry.marginBottomPx}px`);
     body.style.setProperty("--pv-margin-x", `${geometry.marginXPx}px`);
     body.style.setProperty("--pv-content-w", `${geometry.contentWidthPx}px`);
+    return body;
+  }
 
+  async function draw(payload, isCurrent = () => true) {
+    const sequence = ++state.drawSequence;
+    const document_ = doc();
+    const window_ = view();
+    if (!document_ || !window_ || !isCurrent()) return;
+
+    const geometry = normalizePageGeometry(payload?.page);
+    const body = configureFrame(document_, payload, geometry);
     const canvas = document_.createElement("div");
     canvas.className = "pv-canvas";
     const stage = document_.createElement("div");
     stage.className = "pv-stage";
     canvas.append(stage);
+
+    if (payload?.pdf_id) {
+      const position = pagePosition();
+      state.pdf = {
+        id: payload.pdf_id,
+        hasCover: payload.has_cover,
+        pageCount: payload.page_count,
+        images: new Map(),
+      };
+      state.coverSource = null;
+      state.source = null;
+      state.footerSource = null;
+      state.watermarkSource = null;
+      state.geometry = geometry;
+      state.lastPayload = payload;
+      state.lastMessage = null;
+      state.lastDetails = [];
+      body.replaceChildren(canvas);
+      buildSheets(stage);
+      recomputeFit(position);
+      const loaded = await Promise.all(materialise() || []);
+      if (loaded.includes(false)) throw new Error("A PDF preview page could not be loaded.");
+      return;
+    }
 
     const measure = document_.createElement("div");
     measure.className = "pv-measure";
@@ -607,6 +678,7 @@ export function createPageDeck(host, { onState } = {}) {
         blocks.push(blockMetrics(window_, child, flowTop));
       }
       const total = article.getBoundingClientRect().height;
+      state.pdf = null;
       state.pages = paginate(blocks, geometry.contentHeightPx, total, {
         snap: lineSnapper(collectLineTops(article, flowTop)),
       });
@@ -662,6 +734,7 @@ export function createPageDeck(host, { onState } = {}) {
     state.sheets = [];
     state.pages = [];
     state.source = null;
+    state.pdf = null;
     const note = document_.createElement("p");
     note.className = "pv-note";
     note.textContent = String(text || "");

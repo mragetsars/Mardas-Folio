@@ -68,7 +68,8 @@ export function createDocumentTabs({
   function title(model) {
     if (model.path) return model.title;
     const blank = /^Untitled \d+$/.test(model.title);
-    const family = model.libraryType || (blank ? "document" : model.title);
+    const family =
+      blank || model.libraryType === "document" ? "article" : model.libraryType || model.title;
     if (!model.tabDraftNumber) {
       const next = (draftNumbers.get(family) ?? 0) + 1;
       draftNumbers.set(family, next);

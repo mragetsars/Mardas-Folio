@@ -11,6 +11,7 @@ import { prepareBookFiles } from "../../core/book-preparation.mjs";
 import { bookTaskBlocked, claimBookTask } from "../../core/book-task-state.mjs";
 import { beginCancellationHandoff } from "../../core/task-handoff.mjs";
 import { typesetPreviewMath } from "../../preview/math.mjs";
+import { outputPicker } from "../export/export-request.mjs";
 
 export function createBookOperations({
   state,
@@ -309,7 +310,7 @@ export function createBookOperations({
     });
   }
 
-  async function exportActiveBook() {
+  async function exportActiveBook(format = "pdf") {
     const project = state.project;
     const book = bookProject();
     if (!project?.path || !book) return;
@@ -322,8 +323,10 @@ export function createBookOperations({
         }),
       {
         beforePrepare: async () => {
-          outputPath = await invoke("pick_pdf_output", {
-            suggested_path: `${project.path}/${book.output || "dist/book.pdf"}`,
+          const configured = `${project.path}/${book.output || "dist/book.pdf"}`;
+          const extension = { pdf: "pdf", html: "html", latex: "tex" }[format];
+          outputPath = await invoke(outputPicker(format), {
+            suggested_path: configured.replace(/\.pdf$/i, `.${extension}`),
           });
           return Boolean(outputPath);
         },

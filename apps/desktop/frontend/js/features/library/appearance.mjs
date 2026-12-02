@@ -1,5 +1,6 @@
 import { enableDialogBackdrop } from "../../ui/dialog-backdrop.mjs";
 import { element, libraryIcon, shelfObject, useHandwriting } from "./objects.mjs";
+import { primaryType } from "./catalog.mjs";
 import {
   choices,
   defaults,
@@ -16,6 +17,7 @@ const fields = {
   note: ["material", "color", "ruling", "tape", "handFont"],
   resume: ["avatar", "picture"],
   article: ["binding", "color", "pattern", "picture"],
+  sheet: ["color"],
 };
 const buttonChoices = new Set([
   "variant",
@@ -298,12 +300,16 @@ export function editAppearance(item, t, save, restore) {
   function build() {
     const keys = fields[type].filter((key) => key !== "tape" || values.material !== "cotton");
     body.replaceChildren(...["label", ...keys, "privacy"].map(control));
-    if (item.type === "article" || item.type === "document") {
+    if (primaryType(item) === "article") {
       const label = element("label", "wide");
       const select = element("select");
       select.id = "shelf-appearance-type";
       for (const value of ["document", "article"]) {
-        const option = element("option", "", t("shelf" + value));
+        const option = element(
+          "option",
+          "",
+          t(value === "document" ? "shelfStack" : "shelfBooklet"),
+        );
         option.value = value;
         select.append(option);
       }
@@ -313,7 +319,7 @@ export function editAppearance(item, t, save, restore) {
         build();
         body.querySelector("#shelf-appearance-type").focus();
       });
-      label.append(element("span", "", t("shelfItemType")), select);
+      label.append(element("span", "", t("shelfSpecimen")), select);
       body.prepend(label);
     }
     disabled();

@@ -23,7 +23,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 #[derive(Default)]
 struct LaunchFiles(Mutex<Vec<String>>);
 
-fn markdown_paths<I>(arguments: I, cwd: Option<&Path>) -> Vec<String>
+fn authoring_paths<I>(arguments: I, cwd: Option<&Path>) -> Vec<String>
 where
     I: IntoIterator<Item = OsString>,
 {
@@ -39,7 +39,7 @@ where
                 path
             };
             let extension = resolved.extension()?.to_string_lossy().to_ascii_lowercase();
-            if extension != "md" && extension != "markdown" {
+            if !matches!(extension.as_str(), "md" | "markdown" | "txt" | "json") {
                 return None;
             }
             resolved
@@ -99,14 +99,16 @@ fn pick_markdown_file() -> Option<String> {
 }
 
 #[tauri::command]
-fn pick_markdown_files() -> Vec<String> {
+fn pick_publication_source() -> Option<String> {
     rfd::FileDialog::new()
-        .add_filter("Markdown", &["md", "markdown"])
-        .pick_files()
-        .unwrap_or_default()
-        .into_iter()
+        .add_filter("Documents", &["md", "markdown", "txt", "json"])
+        .pick_file()
         .map(|path| path.to_string_lossy().into_owned())
-        .collect()
+}
+
+#[tauri::command]
+fn pick_markdown_files() -> Vec<String> {
+    pick_library_files()
 }
 
 #[tauri::command]
@@ -150,6 +152,14 @@ fn pick_markdown_output(suggested_path: Option<String>) -> Option<String> {
 fn pick_html_output(suggested_path: Option<String>) -> Option<String> {
     pick_document_output(
         rfd::FileDialog::new().add_filter("HTML", &["html", "htm"]),
+        suggested_path,
+    )
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn pick_tex_output(suggested_path: Option<String>) -> Option<String> {
+    pick_document_output(
+        rfd::FileDialog::new().add_filter("LaTeX source", &["tex"]),
         suggested_path,
     )
 }
@@ -474,9 +484,9 @@ async fn sidecar_cancel(app: AppHandle, request_id: String) -> Result<Value, Str
 }
 
 fn main() {
-    let initial_files = markdown_paths(env::args_os().skip(1), env::current_dir().ok().as_deref());
+    let initial_files = authoring_paths(env::args_os().skip(1), env::current_dir().ok().as_deref());
     let single_instance = tauri_plugin_single_instance::init(|app, argv, cwd| {
-        let files = markdown_paths(
+        let files = authoring_paths(
             argv.into_iter().skip(1).map(OsString::from),
             Some(Path::new(&cwd)),
         );
@@ -494,10 +504,12 @@ fn main() {
             desktop_info,
             take_launch_files,
             pick_markdown_file,
+            pick_publication_source,
             pick_markdown_files,
             pick_library_files,
             pick_markdown_output,
             pick_html_output,
+            pick_tex_output,
             pick_text_output,
             pick_project_directory,
             pick_document_asset,
@@ -533,7 +545,7 @@ fn main() {
     app.run(|app, event| match event {
         #[cfg(target_os = "macos")]
         tauri::RunEvent::Opened { urls } => {
-            let files = markdown_paths(
+            let files = authoring_paths(
                 urls.into_iter()
                     .filter_map(|url| url.to_file_path().ok())
                     .map(|path| path.into_os_string()),

@@ -6,8 +6,10 @@ import {
   draftFor,
   moveVisible,
   packNotes,
+  primaryType,
   resumeData,
   searchKey,
+  shelfTypeLabel,
   upsert,
 } from "../../frontend/js/features/library/catalog.mjs";
 import { updateBasics } from "../../frontend/js/features/library/resume.mjs";
@@ -20,10 +22,10 @@ test("all single-file types have a concrete editor and a bilingual title", () =>
   for (const locale of ["fa", "en"]) {
     const { t } = createTranslator(locale);
     for (const [type, kind] of Object.entries({
-      document: "markdown",
       article: "markdown",
       note: "text",
       resume: "json",
+      sheet: "json",
     })) {
       const seed = draftFor(type, t);
       assert.equal(seed.kind, kind);
@@ -53,12 +55,9 @@ test("academic manuscripts travel with type metadata and independent excerpts", 
     author: "",
   });
 });
-test("ordinary JSON has a document card and the resume form preserves unedited keys", () => {
+test("arbitrary JSON stays generic and the resume form preserves unedited keys", () => {
   assert.equal(resumeData('{"basics":{"version":42}}'), null);
-  assert.equal(
-    describe({ path: "/other.json", kind: "json", content: '{"other":true}' }).type,
-    "document",
-  );
+  assert.equal(describe({ path: "/other.json", kind: "json", content: '{"other":true}' }), null);
   const source = JSON.stringify({
     basics: { name: "Sara", custom: 42 },
     work: [{ name: "Studio" }],
@@ -69,6 +68,19 @@ test("ordinary JSON has a document card and the resume form preserves unedited k
     basics: { name: "سارا", custom: 42 },
     work: [{ name: "Studio" }],
   });
+});
+test("old Markdown cards retain their paper stack while joining the Article filter", () => {
+  const model = { path: "/report.md", kind: "markdown", content: "# Project\n\nPlain text." };
+  const example = { type: "document", path: model.path, appearance: { fastener: "clip" } };
+  assert.equal(describe(model).type, "article");
+  assert.equal(describe(model).detail, "Plain text.");
+  assert.equal(draftFor("article", (s) => s).content, "");
+  const legacy = { ...example, ...describe(model, example) };
+  assert.equal(primaryType(legacy), "article");
+  assert.equal(legacy.type, "document");
+  assert.equal(legacy.appearance.fastener, "clip");
+  assert.equal(shelfTypeLabel(legacy), "shelfarticle");
+  assert.equal(shelfTypeLabel({ ...legacy, path: "/raw.json" }), "shelfJsonSource");
 });
 test("Save As can index both files while reopening a Windows path keeps its ID and cover", () => {
   const row = {
@@ -122,8 +134,11 @@ test("competing sessions rebase semantic changes on the newest snapshot", async 
 test("draft recovery retains the source kind and valid appearance in older storage", () => {
   const map = new Map(),
     storage = { getItem: (k) => map.get(k), setItem: (k, v) => map.set(k, v) };
-  for (const type of ["note", "resume", "document", "article"]) {
-    const seed = draftFor(type, (s) => s),
+  for (const type of ["note", "resume", "document", "article", "sheet"]) {
+    const seed =
+        type === "document"
+          ? { kind: "markdown", content: "# Legacy draft", libraryType: "document" }
+          : draftFor(type, (s) => s),
       model = Object.assign(createDocument(seed), seed);
     model.libraryAppearance = { material: "cotton", picture: "javascript:bad" };
     assert.equal(saveRecovery(model, storage).ok, true);
