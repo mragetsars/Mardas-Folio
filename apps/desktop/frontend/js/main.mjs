@@ -20,6 +20,7 @@ import { createSettingsController } from "./features/settings/controller.mjs";
 import { createCommandPalette } from "./ui/command-palette.mjs";
 import { createWorkspacePanes } from "./features/workspace/panes.mjs";
 import { createProjectWorkspace } from "./features/workspace/project.mjs";
+import { displayFilePath } from "./core/path-display.mjs";
 import { basename } from "./core/path-names.mjs";
 import {
   defaultOutputPath,
@@ -2082,8 +2083,8 @@ function renderExportFiles() {
     ["output", state.outputPath],
   ]) {
     const input = $(`#${kind}-path`);
-    input.value = path;
-    input.title = path;
+    input.value = displayFilePath(path);
+    input.title = input.value;
     input.closest(".export-file").dataset.selected = String(Boolean(path));
     setTruncatableText($(`#export-${kind}-name`), basename(path));
   }

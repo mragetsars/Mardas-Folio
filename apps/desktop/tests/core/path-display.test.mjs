@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { compactDocumentLocation } from "../../frontend/js/core/path-display.mjs";
+import { compactDocumentLocation, displayFilePath } from "../../frontend/js/core/path-display.mjs";
 
 test("locations preserve distinguishing folders without repeating a document filename", () => {
   assert.equal(
@@ -40,6 +40,15 @@ test("extended Windows and UNC paths are display-normalized without mutating the
     compactDocumentLocation("\\\\?\\UNC\\server\\share\\book\\chapter.md"),
     "share / book",
   );
+});
+
+test("full paths shown to the user keep Windows drive and UNC paths copyable", () => {
+  assert.equal(displayFilePath("\\\\?\\C:\\Test Cases\\گزارش.pdf"), "C:\\Test Cases\\گزارش.pdf");
+  assert.equal(
+    displayFilePath("\\\\?\\UNC\\server\\share\\note.txt"),
+    "\\\\server\\share\\note.txt",
+  );
+  assert.equal(displayFilePath("/home/test/گزارش.pdf"), "/home/test/گزارش.pdf");
 });
 
 test("root-level files and unsaved documents retain meaningful fallback values", () => {

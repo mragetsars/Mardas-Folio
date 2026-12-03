@@ -9,6 +9,14 @@ function normalizedPath(value) {
     .replace(/\/+$/, "");
 }
 
+/** Shorten the standard Windows drive and UNC aliases for display. */
+export function displayFilePath(path) {
+  if (!path.startsWith("\\\\?\\")) return path;
+  const name = path.slice(4);
+  if (/^UNC\\/i.test(name)) return "\\\\" + name.slice(4);
+  return /^[a-z]:\\/i.test(name) ? name : path;
+}
+
 function pathKey(value) {
   return /^[a-z]:\//i.test(value) || value.startsWith("//") ? value.toLowerCase() : value;
 }
