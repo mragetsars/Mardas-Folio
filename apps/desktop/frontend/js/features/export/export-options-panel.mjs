@@ -1,10 +1,9 @@
 import {
-  OPTION_FIELDS,
+  OPTION_GROUP_BY_KEY,
   OPTION_GROUPS,
   collectRenderOptions,
   fieldIsActive,
   modifiedCountsByGroup,
-  modifiedKeys,
   searchOptions,
   validateOptionValue,
 } from "./render-options.mjs";
@@ -49,6 +48,10 @@ export function createExportOptionsPanel({
   const invalidValues = new Map();
   let effectiveTypography = null;
 
+  function selectedValue(key) {
+    return advancedValues.has(key) ? advancedValues.get(key) : getPresetOptions()[key];
+  }
+
   /** Which category the settings browser is showing. */
   let activeOptionGroup = OPTION_GROUPS[0].id;
   let optionSearchQuery = "";
@@ -92,7 +95,7 @@ export function createExportOptionsPanel({
     return `${role}:${control.className}:${control.textContent.trim()}`;
   }
 
-  function setOptionValue(key, value) {
+  function setOptionValue(key, value, { reset = false } = {}) {
     if (lifecycle.signal.aborted) return;
     const active = documentRef.activeElement;
     const row = [...root.querySelectorAll("[data-option-key]")].find(
@@ -102,7 +105,7 @@ export function createExportOptionsPanel({
     const focusIndex = controls.indexOf(active);
     const focusIdentity = focusIndex >= 0 ? optionControlIdentity(active) : "";
     invalidValues.delete(key);
-    if (value === undefined) advancedValues.delete(key);
+    if (reset || (value === undefined && !(key in getPresetOptions()))) advancedValues.delete(key);
     else advancedValues.set(key, value);
     renderOptionCategories();
     renderOptionPane();
@@ -128,7 +131,7 @@ export function createExportOptionsPanel({
     group.className = "tri-toggle";
     group.setAttribute("role", "radiogroup");
     group.setAttribute("aria-labelledby", `${advancedControlId(field.key)}-label`);
-    const current = advancedValues.has(field.key) ? Boolean(advancedValues.get(field.key)) : null;
+    const current = selectedValue(field.key) ?? null;
     const states = [
       [null, t("inherit"), "—"],
       [false, t("off"), t("off")],
@@ -174,7 +177,7 @@ export function createExportOptionsPanel({
       option.textContent = choiceLabel(choice);
       control.append(option);
     }
-    control.value = advancedValues.has(field.key) ? String(advancedValues.get(field.key)) : "";
+    control.value = String(selectedValue(field.key) ?? "");
     control.addEventListener("change", () => {
       setOptionValue(field.key, control.value === "" ? undefined : control.value);
     });
@@ -187,7 +190,7 @@ export function createExportOptionsPanel({
     wrapper.className = "swatch-row";
     wrapper.setAttribute("role", "radiogroup");
     wrapper.setAttribute("aria-labelledby", `${advancedControlId(field.key)}-label`);
-    const current = advancedValues.get(field.key) ?? "";
+    const current = selectedValue(field.key) ?? "";
     const choices = ["", ...field.choices];
     const buttons = choices.map((choice) => {
       const button = documentRef.createElement("button");
@@ -224,7 +227,7 @@ export function createExportOptionsPanel({
     slider.max = String(field.max ?? 1);
     slider.step = String(field.step ?? 0.05);
     const readout = documentRef.createElement("output");
-    const stored = advancedValues.get(field.key);
+    const stored = selectedValue(field.key);
     slider.value = String(stored ?? field.max ?? 1);
     readout.textContent = stored === undefined ? "—" : String(stored);
     slider.addEventListener("input", () => {
@@ -246,7 +249,7 @@ export function createExportOptionsPanel({
     if (field.step !== undefined) control.step = String(field.step);
     if (field.placeholder) control.placeholder = field.placeholder;
     if (field.kind === "path") control.dir = "ltr";
-    control.value = advancedValues.has(field.key) ? String(advancedValues.get(field.key)) : "";
+    control.value = String(selectedValue(field.key) ?? "");
     const problem = documentRef.createElement("small");
     problem.className = "option-problem";
     problem.id = `${control.id}-problem`;
@@ -276,7 +279,7 @@ export function createExportOptionsPanel({
         // never sent to the engine, which would only fail the render later.
         if (complaint) {
           invalidValues.set(field.key, { raw, reason: complaint });
-          advancedValues.delete(field.key);
+          advancedValues.set(field.key, undefined);
           renderOptionCategories();
           onChange();
           return;
@@ -333,14 +336,14 @@ export function createExportOptionsPanel({
     row.dataset.optionKey = field.key;
     // Track provenance so reset restores the preset instead of silently inheriting.
     const presetOptions = getPresetOptions();
-    const hasValue = advancedValues.has(field.key);
-    const fromPreset =
-      hasValue &&
-      field.key in presetOptions &&
-      String(advancedValues.get(field.key)) === String(presetOptions[field.key]);
-    const isSet = hasValue && !fromPreset;
+    const isSet = advancedValues.has(field.key);
+    const fromPreset = !isSet && field.key in presetOptions;
     row.dataset.modified = String(isSet);
-    row.dataset.source = isSet ? "override" : hasValue ? "preset" : "inherited";
+    row.dataset.source = fromPreset
+      ? "preset"
+      : selectedValue(field.key) === undefined
+        ? "inherited"
+        : "override";
 
     const head = documentRef.createElement("div");
     head.className = "option-head";
@@ -377,7 +380,7 @@ export function createExportOptionsPanel({
       reset.title = label;
       reset.setAttribute("aria-label", `${label}: ${t(`opt.${field.key}`)}`);
       reset.append(spriteIcon("close", documentRef));
-      reset.addEventListener("click", () => setOptionValue(field.key, presetOptions[field.key]));
+      reset.addEventListener("click", () => setOptionValue(field.key, undefined, { reset: true }));
       head.append(reset);
     }
 
@@ -385,7 +388,7 @@ export function createExportOptionsPanel({
     help.className = "option-help";
     help.textContent = field.helpKey ? t(field.helpKey) : "";
 
-    const active = fieldIsActive(field, Object.fromEntries(advancedValues), getPresetOptions());
+    const active = fieldIsActive(field, requestedValues(), getPresetOptions());
     if (!active) {
       row.dataset.inactive = "true";
       const reason = documentRef.createElement("p");
@@ -424,18 +427,26 @@ export function createExportOptionsPanel({
     );
   }
 
-  function requestedValues() {
+  function applicableValues(values) {
     return Object.fromEntries(
-      [...advancedValues].filter(([key]) => {
-        const group = OPTION_GROUPS.find((item) => item.fields.some((field) => field.key === key));
+      Object.entries(values).filter(([key]) => {
+        const group = OPTION_GROUP_BY_KEY[key];
         return group && optionApplies(key, group.id);
       }),
     );
   }
 
+  function requestedValues() {
+    return applicableValues({ ...getPresetOptions(), ...Object.fromEntries(advancedValues) });
+  }
+
+  function customValues() {
+    return applicableValues(Object.fromEntries(advancedValues));
+  }
+
   function renderOptionCategories() {
     const select = $("#option-category");
-    const counts = modifiedCountsByGroup(requestedValues(), getPresetOptions());
+    const counts = modifiedCountsByGroup(customValues());
     const groups = visibleGroups();
     if (!groups.some((group) => group.id === activeOptionGroup)) activeOptionGroup = groups[0]?.id;
     const options = groups.map((group) => {
@@ -495,7 +506,7 @@ export function createExportOptionsPanel({
     heading.append(title, description);
     header.append(heading);
 
-    const groupModified = modifiedCountsByGroup(requestedValues(), getPresetOptions())[group.id];
+    const groupModified = modifiedCountsByGroup(customValues())[group.id];
     if (groupModified) {
       const reset = documentRef.createElement("button");
       reset.type = "button";
@@ -504,9 +515,7 @@ export function createExportOptionsPanel({
       reset.addEventListener("click", () => {
         for (const field of group.fields) {
           invalidValues.delete(field.key);
-          const presetOptions = getPresetOptions();
-          if (field.key in presetOptions) advancedValues.set(field.key, presetOptions[field.key]);
-          else advancedValues.delete(field.key);
+          advancedValues.delete(field.key);
         }
         renderOptionCategories();
         renderOptionPane();
@@ -582,9 +591,6 @@ export function createExportOptionsPanel({
     if (lifecycle.signal.aborted) return;
     invalidValues.clear();
     advancedValues.clear();
-    for (const [key, value] of Object.entries(getPresetOptions())) {
-      if (key in OPTION_FIELDS) advancedValues.set(key, value);
-    }
     renderAdvancedOptions();
     onChange();
   }
@@ -611,7 +617,7 @@ export function createExportOptionsPanel({
         ),
       ),
     overrides: () => collectRenderOptions(requestedValues()),
-    modifiedCount: () => modifiedKeys(requestedValues(), getPresetOptions()).length,
+    modifiedCount: () => Object.keys(customValues()).length,
     destroy() {
       lifecycle.abort();
       $("#option-pane").replaceChildren();

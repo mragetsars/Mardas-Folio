@@ -22,9 +22,8 @@ function createPreset(id, titleKey, descriptionKey, options) {
 }
 
 /**
- * Publication profiles for an Article (and a Book's chapters). A profile only chooses defaults:
- * a document that never picks one keeps the "general" output it always had, and any value a person
- * sets afterwards wins over the profile. Option names are the engine's own (see render-options.mjs).
+ * Publication profiles for an Article. Explicit choices override a selected profile.
+ * The automatic setting leaves the engine's project and document defaults in control.
  */
 export const PRESETS = Object.freeze({
   general: createPreset("general", "presetGeneral", "presetGeneralHelp", {
@@ -139,7 +138,10 @@ export const PRESETS = Object.freeze({
   }),
 });
 
+const automatic = createPreset("automatic", "presetAutomatic", "presetAutomaticHelp", {});
+
 export function presetById(id) {
+  if (id === "automatic") return automatic;
   return PRESETS[id] ?? PRESETS.general;
 }
 

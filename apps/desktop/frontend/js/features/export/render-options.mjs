@@ -579,7 +579,8 @@ export function fieldIsActive(field, values = {}, defaults = {}) {
   const dependency = field?.dependsOn;
   if (!dependency) return true;
   const value = dependency in values ? values[dependency] : defaults[dependency];
-  return value !== false && value !== undefined && value !== null && value !== "";
+  // An inherited value may be enabled by project or document metadata.
+  return value !== false;
 }
 
 /** Options whose value differs from what the preset would have used. */

@@ -73,11 +73,16 @@ export function createBookOperations({
   async function cancelActiveBookOperation() {
     const requestId = state.activeBookRequestId;
     if (!requestId) return;
+    const sequence = state.bookRequestSequence;
+    const stillActive = () =>
+      state.activeBookRequestId === requestId && state.bookRequestSequence === sequence;
     try {
-      await cancelSidecarRequest(requestId);
-      setBookOperationStatus(t("searchCancelled"), { kind: "warning" });
+      const response = await cancelSidecarRequest(requestId);
+      if (stillActive() && response?.cancel_requested) {
+        setBookOperationStatus(t("cancellingOperation"), { running: true });
+      }
     } catch (error) {
-      toast(errorText(error), "error");
+      if (stillActive()) toast(errorText(error), "error");
     }
   }
 

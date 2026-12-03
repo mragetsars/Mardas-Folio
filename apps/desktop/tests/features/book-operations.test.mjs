@@ -215,6 +215,44 @@ test("project transition cancels the old task and waits for settlement before al
   assert.deepEqual(fixture.notices.at(-1), ["bookValid", "success"]);
 });
 
+for (const outcome of ["accepted", "finalizing", "stale"]) {
+  test(`Book cancellation acknowledgement respects the ${outcome} operation`, async (t) => {
+    const pending = deferred();
+    const cancellation = deferred();
+    const entered = deferred();
+    const fixture = setup(t, {
+      invoke: async (command, args, state) => {
+        if (command === "sidecar_cancel") return cancellation.promise;
+        if (args.method === "project.refresh") return state.project;
+        entered.resolve();
+        return pending.promise;
+      },
+    });
+    const task = fixture.validateActiveBook();
+    await entered.promise;
+    const message = fixture.query("#book-operation-message");
+    const before = message.textContent;
+    const request = fixture.cancelActiveBookOperation();
+    if (outcome === "stale") {
+      pending.resolve({ ok: true, diagnostics: [] });
+      await task;
+    }
+    cancellation.resolve({ cancel_requested: outcome !== "finalizing" });
+    await request;
+    if (outcome === "accepted") {
+      assert.equal(message.textContent, "cancellingOperation");
+      pending.reject({ code: "MARDAS-JOB-CANCELLED" });
+      await task;
+      assert.equal(message.textContent, "searchCancelled");
+    } else {
+      if (outcome === "finalizing") assert.equal(message.textContent, before);
+      pending.resolve({ ok: true, diagnostics: [] });
+      await task;
+      assert.equal(message.textContent, "bookValid");
+    }
+  });
+}
+
 test("changing projects during save prevents refresh and validation of the old project", async (t) => {
   const pending = deferred();
   const entered = deferred();

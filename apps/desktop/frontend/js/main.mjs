@@ -129,7 +129,7 @@ const $$ = (selector) => [...document.querySelectorAll(selector)];
 const compactSidePanes = matchMedia("(max-width: 1100px)");
 const state = {
   locale: readLocalePreference(undefined, "en"),
-  presetId: "general",
+  presetId: "automatic",
   sourcePath: "",
   outputPath: "",
   outputFormat: "pdf",
@@ -579,7 +579,9 @@ function showView(name) {
   closeTabPopup();
   toggleWorkspaceLayoutMenu(false);
   toggleWorkspaceExportMenu(false);
-  if (name !== "export" && document.body.dataset.view === "export") void releaseEngineForJob();
+  if (name !== "export" && document.body.dataset.view === "export") {
+    previewExit = Promise.all([previewExit, releaseEngineForJob()]).then(releasePreviewCache);
+  }
   // Leaving the workspace is a newer intent than any pending file activation.
   if (name !== "workspace") state.documentActivationSequence += 1;
   const previous = document.body.dataset.view;
@@ -1407,6 +1409,11 @@ let exportPreviewTimer = null;
 let exportPreviewSequence = 0;
 let exportPreviewRequestId = null;
 let exportPreviewDirty = false;
+let printedPreviewId = null;
+let printedPreviewRevision = -1;
+let previewPageRead = Promise.resolve();
+let previewPageReadsPending = 0;
+let previewExit = Promise.resolve();
 // The engine takes one job at a time, so previews queue behind each other
 // rather than compete for it.
 const exportPreviewFlight = createSingleFlight(() => drawExportPreview());
@@ -1422,7 +1429,10 @@ const exportPreviewFlight = createSingleFlight(() => drawExportPreview());
  * the preview request to settle after asking it to cancel.
  */
 async function releaseEngineForJob() {
-  if (exportPreviewTimer || exportPreviewFlight.isRunning) exportPreviewSequence += 1;
+  if (exportPreviewTimer || exportPreviewFlight.isRunning || previewPageReadsPending) {
+    exportPreviewSequence += 1;
+    exportPreviewDirty = true;
+  }
   if (exportPreviewTimer) {
     clearTimeout(exportPreviewTimer);
     exportPreviewTimer = null;
@@ -1436,7 +1446,46 @@ async function releaseEngineForJob() {
       // Already finished, or never started; either way the engine is free.
     }
   }
-  await exportPreviewFlight.drain();
+  await Promise.all([exportPreviewFlight.drain(), previewPageRead]);
+}
+
+async function releasePreviewCache() {
+  const id = printedPreviewId;
+  printedPreviewId = null;
+  if (id && state.engineMethods?.has("preview.pdf_release")) {
+    try {
+      await invoke("sidecar_request", {
+        request_id: requestId("preview-release"),
+        method: "preview.pdf_release",
+        params: { pdf_id: id },
+      });
+    } catch {
+      // A stopped engine owns no cached preview. A live one replaces it on its next print.
+    }
+  }
+}
+
+function loadExportPdfPage(id, page, isWanted) {
+  const revision = printedPreviewRevision;
+  if (!exportPreviewIsCurrent(revision) || id !== printedPreviewId || state.activeRequestId)
+    return Promise.resolve({});
+  previewPageReadsPending += 1;
+  const request = previewPageRead
+    .then(() => {
+      if (
+        !exportPreviewIsCurrent(revision) ||
+        id !== printedPreviewId ||
+        state.activeRequestId ||
+        !isWanted()
+      )
+        return {};
+      return previewPdfPage(id, page);
+    })
+    .finally(() => {
+      previewPageReadsPending -= 1;
+    });
+  previewPageRead = request.catch(() => {});
+  return request;
 }
 
 /* The export preview is the one surface the language sweep cannot reach.
@@ -1486,16 +1535,17 @@ function schedulePdfPreview(delay = 450) {
   exportPreviewSequence += 1;
   if (exportPreviewTimer) clearTimeout(exportPreviewTimer);
   exportPreviewTimer = null;
-  if (
-    state.activeRequestId ||
-    exportOptions.hasInvalidOptions() ||
-    document.body.dataset.view !== "export"
-  )
+  if (document.body.dataset.view !== "export" || state.activeRequestId) return;
+  if (exportOptions.hasInvalidOptions()) {
+    setExportPreviewState("previewInvalidOptions");
     return;
+  }
   if (state.sourcePath) setExportPreviewState("previewUpdating");
-  exportPreviewTimer = setTimeout(() => {
+  const revision = exportPreviewSequence;
+  exportPreviewTimer = setTimeout(async () => {
     exportPreviewTimer = null;
-    void exportPreviewFlight.run();
+    await Promise.all([previewExit, writePreviewFlight.drain()]);
+    if (exportPreviewIsCurrent(revision) && !state.activeRequestId) void exportPreviewFlight.run();
   }, delay);
 }
 
@@ -1508,7 +1558,7 @@ function exportPreviewDeck() {
   if (!pageDeck) {
     pageDeck = createPageDeck(surface, {
       onState: renderPreviewToolbar,
-      loadPdfPage: previewPdfPage,
+      loadPdfPage: loadExportPdfPage,
       onPdfPageError: (id) => {
         if (!exportPreviewDirty && exportPreviewNotePayload?.pdf_id === id)
           setExportPreviewState("previewFailedShort");
@@ -1645,10 +1695,15 @@ function pagePayloadFromBodyPreview(result) {
  */
 async function drawExportPreview() {
   if (state.activeRequestId || document.body.dataset.view !== "export") return;
+  const sequence = exportPreviewSequence;
+  await previewPageRead;
+  if (!exportPreviewIsCurrent(sequence) || state.activeRequestId) return;
   const deck = exportPreviewDeck();
   if (!deck) return;
   setExportPreviewHasSource(Boolean(state.sourcePath));
   if (!state.sourcePath) {
+    await releasePreviewCache();
+    if (!exportPreviewIsCurrent(sequence)) return;
     exportPreviewDirty = false;
     setExportPreviewState("");
     renderPreviewNote(null);
@@ -1656,13 +1711,14 @@ async function drawExportPreview() {
     return;
   }
   if (state.outputFormat === "latex") {
+    await releasePreviewCache();
+    if (!exportPreviewIsCurrent(sequence)) return;
     exportPreviewDirty = false;
     setExportPreviewState("");
     renderPreviewNote(null);
     deck.showMessage(t("latexPreviewUnavailable"));
     return;
   }
-  const sequence = exportPreviewSequence;
   const id = `export-preview-${sequence}-${Date.now()}`;
   const path = state.sourcePath;
   const options = exportOverrides();
@@ -1671,7 +1727,11 @@ async function drawExportPreview() {
     let result;
     if (state.outputFormat === "pdf" && state.engineMethods?.has("preview.pdf")) {
       result = await previewPdf({ path, options, requestId: id });
+      printedPreviewId = result.pdf_id;
+      printedPreviewRevision = sequence;
     } else {
+      await releasePreviewCache();
+      if (!exportPreviewIsCurrent(sequence) || state.activeRequestId) return;
       const file = await (/\.(?:md|markdown)$/i.test(path)
         ? readDocument(path)
         : readTextDocument(path));
@@ -1734,24 +1794,25 @@ function exportOverrides() {
 function renderPresets() {
   const select = $("#export-preset");
   select.replaceChildren(
-    ...Object.values(PRESETS).map((preset) => new Option(t(preset.titleKey), preset.id)),
+    ...[presetById("automatic"), ...Object.values(PRESETS)].map(
+      (preset) => new Option(t(preset.titleKey), preset.id),
+    ),
   );
   select.value = state.presetId;
 }
 
 /**
- * Apply a preset by seeding the settings panel with its values.
- *
- * The preset is a starting point the user can then adjust in place, so its
- * choices have to be visible in the same controls they would use to change
- * them.
+ * Show the profile's values alongside the user's explicit choices.
  */
 function selectPreset(id) {
   invalidateExportStatus();
   const preset = presetById(id);
   state.presetId = preset.id;
   $("#export-preset").value = preset.id;
-  exportOptions.reset();
+  exportOptions.render();
+  renderSummary();
+  syncExportControls();
+  schedulePdfPreview();
 }
 
 function renderSummary() {
@@ -1975,12 +2036,10 @@ function openExportSource(path, format = state.outputFormat) {
     renderPreviewNote(null);
     pageDeck?.showMessage(t(path ? "previewUpdating" : "previewChooseSource"));
   }
-  const sourceTypeChanged = publicationSourceType(state.sourcePath) !== publicationSourceType(path);
   state.sourcePath = path;
   state.outputFormat = format;
   state.outputPath = defaultOutputPath(path, format);
-  if (sourceTypeChanged) exportOptions.reset();
-  else exportOptions.render();
+  exportOptions.render();
   renderSummary();
   renderExportFiles();
   setExportPreviewHasSource(Boolean(path));
@@ -3364,6 +3423,8 @@ async function drawWritePreview() {
   $("#preview-loading").classList.remove("hidden");
   $("#reading-loading")?.classList.remove("hidden");
   try {
+    await previewExit;
+    if (sequence !== state.previewSequence || !contextIsCurrent(context)) return;
     const result = await previewDocumentText({
       path: model.path,
       content: model.content,
@@ -5471,7 +5532,7 @@ async function boot() {
   }
   setLocale(state.locale);
   renderAdvancedOptions();
-  selectPreset("general");
+  selectPreset("automatic");
   bindEvents();
   void library.initialize(state.recents);
   renderAssets([]);

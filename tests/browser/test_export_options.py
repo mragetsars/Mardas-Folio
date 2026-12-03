@@ -112,6 +112,86 @@ def test_render_and_search_never_change_publication_options(export_panel):
     assert page.evaluate("window.changes.length") == 1
 
 
+def test_profile_switch_keeps_explicit_values_and_explicit_inheritance(export_panel):
+    page = export_panel
+    page.locator("#adv-style").select_option("academic")
+    page.locator('[data-option-key="palette"] [role="radio"]').first.click()
+    page.evaluate(
+        "window.presetOptions = {style: 'textbook', palette: 'rose'}; window.panel.render()"
+    )
+    assert page.evaluate("window.panel.overrides()") == {"style": "academic"}
+    assert page.evaluate("window.panel.modifiedCount()") == 2
+    page.locator('[data-option-key="style"] .option-reset').click()
+    assert page.evaluate("window.panel.overrides()") == {"style": "textbook"}
+    page.evaluate("window.panel.reset()")
+    assert page.evaluate("window.panel.overrides()") == {"style": "textbook", "palette": "rose"}
+
+
+def test_preview_serializes_lazy_pages_and_releases_latest_print_on_close(
+    component_browser, frontend_url
+):
+    with component_browser.new_context(viewport={"width": 1440, "height": 960}) as context:
+        page = context.new_page()
+        page.add_init_script(
+            """localStorage.setItem('mardas.desktop.locale', 'en');
+            localStorage.setItem('mardas.desktop.preferences.v1',
+                JSON.stringify({onboardingComplete: true, theme: 'dark'}));
+            const methods = ['preview.pdf', 'preview.pdf_page', 'preview.pdf_release'];
+            globalThis.calls = [];
+            globalThis.collisions = 0;
+            let active = false;
+            let printed = '';
+            globalThis.__TAURI__ = {
+              core: {invoke: async (command, args = {}) => {
+                if (command === 'pick_publication_source') return '/fixtures/گزارش با فاصله.md';
+                if (command === 'take_launch_files') return [];
+                if (args.method === 'system.capabilities')
+                  return {methods, output_formats: ['pdf', 'html', 'latex']};
+                if (args.method === 'library.read') return {items: [], revision: 0};
+                if (!methods.includes(args.method)) return {};
+                if (active) {
+                  collisions += 1;
+                  throw new Error('The engine has an active job.');
+                }
+                active = true;
+                calls.push([args.method, args.params]);
+                try {
+                  if (args.method === 'preview.pdf') {
+                    printed = args.params.options.h1_page_break ? 'latest' : 'first';
+                    return {pdf_id: printed, page_count: printed === 'latest' ? 3 : 8, has_cover: true};
+                  }
+                  if (args.method === 'preview.pdf_page') {
+                    await new Promise(resolve => setTimeout(resolve, 160));
+                    if (args.params.pdf_id !== printed) throw new Error('Expired preview');
+                    return {png_base64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII='};
+                  }
+                  return {released: args.params.pdf_id === printed};
+                } finally {
+                  active = false;
+                }
+              }},
+              event: {listen: async () => () => {}}
+            };"""
+        )
+        page.goto(frontend_url, wait_until="networkidle")
+        page.locator('.area-nav [data-area="export"]').click()
+        page.locator("#choose-source").click()
+        page.wait_for_function("() => calls.some(([method]) => method === 'preview.pdf_page')")
+        page.locator("#export-preset").select_option("academic")
+        page.locator("#export-preset").select_option("report")
+        deck = page.frame_locator("#export-preview iframe")
+        sheets = deck.locator(".pv-page[data-rendered=true]")
+        expect(sheets).to_have_count(3)
+        expect(sheets.first.locator("img")).to_be_visible()
+        expect(page.locator("#export-preview-state")).to_be_empty()
+        page.locator("#export-back").click()
+        page.wait_for_function("() => calls.some(([method]) => method === 'preview.pdf_release')")
+        assert page.evaluate("calls.filter(([method]) => method === 'preview.pdf_release')") == [
+            ["preview.pdf_release", {"pdf_id": "latest"}]
+        ]
+        assert page.evaluate("collisions") == 0
+
+
 def test_palette_has_one_tab_stop_and_supports_directional_navigation(export_panel):
     page = export_panel
     radios = page.locator('[data-option-key="palette"] [role="radio"]')

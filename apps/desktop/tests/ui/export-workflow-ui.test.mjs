@@ -24,7 +24,7 @@ test("dependent export controls are disabled, and changing a value keeps keyboar
   );
   assert.match(
     panel,
-    /function setOptionValue\(key, value\) \{[\s\S]*const focusIndex = controls\.indexOf\(active\);[\s\S]*nextControl\?\.focus\(\{ preventScroll: true \}\)/,
+    /function setOptionValue\([^)]+\) \{[\s\S]*const focusIndex = controls\.indexOf\(active\);[\s\S]*nextControl\?\.focus\(\{ preventScroll: true \}\)/,
   );
 });
 

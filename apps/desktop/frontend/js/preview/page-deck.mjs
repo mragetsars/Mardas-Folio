@@ -382,12 +382,15 @@ export function createPageDeck(host, { onState, loadPdfPage, onPdfPageError } = 
   function showPdfPage(sheet) {
     const pdf = state.pdf;
     const number = sheet.number;
-    const request = pdf.images.get(number) || loadPdfPage(pdf.id, number);
+    const request =
+      pdf.images.get(number) ||
+      loadPdfPage(pdf.id, number, () => state.pdf === pdf && sheet.filled);
     pdf.images.delete(number);
     pdf.images.set(number, request);
     if (pdf.images.size > PDF_PAGE_CACHE) pdf.images.delete(pdf.images.keys().next().value);
     return request
       .then(({ png_base64: png }) => {
+        if (!png && pdf.images.get(number) === request) pdf.images.delete(number);
         if (state.pdf !== pdf || !sheet.filled) return;
         if (!png) throw new Error("The engine returned an empty PDF preview page.");
         const image = sheet.flow.ownerDocument.createElement("img");

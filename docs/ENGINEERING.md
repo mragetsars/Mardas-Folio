@@ -291,6 +291,20 @@ same implementation in the expected result. Use deterministic coordination
 
 ## Local verification
 
+Publishing Studio starts with the Automatic profile. An omitted setting lets
+the engine resolve the document and project defaults. Selecting an Article
+profile supplies values for its own keys. An explicit control choice wins over
+that profile and remains in effect when the profile or output format changes.
+A control set to Inherit omits its key and can bypass a profile value. Off and
+zero are serialized as explicit values. Clearing an empty text control likewise
+requests inheritance. Reset per option, per category or for the whole panel
+removes the explicit choices in that scope and restores the current profile.
+Sheet page layout and Résumé templates remain source-owned.
+
+The Studio serializes PDF raster requests with publication jobs. Switching
+source, profile, format, or settings invalidates older responses. Leaving the
+Studio releases the session’s printed preview after active requests settle.
+
 The Windows Trial uses the installed executable directory as its data root.
 It keeps the existing `.local-data` WebView2 profile, Library and temporary
 files. An explicit `WEBVIEW2_USER_DATA_FOLDER`, `MARDAS_FOLIO_LIBRARY_DIR`

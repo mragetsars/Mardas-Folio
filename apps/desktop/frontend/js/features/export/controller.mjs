@@ -31,6 +31,7 @@ export function createExportController({
 
   let exportFeedback = { kind: "idle" };
   let exportActionFocus = null;
+  let submittedRequestId = null;
 
   function setExportStatus(kind, titleKey, details = {}) {
     exportFeedback = { kind, titleKey, ...details };
@@ -137,6 +138,7 @@ export function createExportController({
         markExportCancelled();
         return;
       }
+      submittedRequestId = id;
       const result = await invoke("sidecar_request", {
         request_id: id,
         method: "validate.document",
@@ -159,6 +161,7 @@ export function createExportController({
         setExportStatus("error", "exportCheckFailed", { message: errorText(error) });
       }
     } finally {
+      submittedRequestId = null;
       state.activeRequestId = null;
       working(false);
     }
@@ -207,6 +210,7 @@ export function createExportController({
           return;
         }
       }
+      submittedRequestId = id;
       const result = await invoke("sidecar_request", {
         request_id: id,
         method: "render.document",
@@ -217,7 +221,19 @@ export function createExportController({
       });
       state.outputResult = result;
       const resultPath = result.output_path || state.outputPath;
-      setExportStatus("success", "successTitle", { diagnostics: result.diagnostics });
+      const fitWarnings = (result.quality?.events || [])
+        .filter(
+          (item) =>
+            item.status === "warning" && ["sheet-fit", "resume-fit"].includes(item.category),
+        )
+        .map((item) => ({ code: item.category, severity: "warning", message: item.message }));
+      setExportStatus(
+        fitWarnings.length ? "warning" : "success",
+        fitWarnings.length ? "publicationCompletedWithWarnings" : "successTitle",
+        {
+          diagnostics: [...(result.diagnostics || []), ...fitWarnings],
+        },
+      );
       showExportResult(resultPath);
       saveRecent(state.sourcePath);
     } catch (error) {
@@ -234,6 +250,7 @@ export function createExportController({
         setExportStatus("error", "errorTitle", { message: errorText(error), diagnostics });
       }
     } finally {
+      submittedRequestId = null;
       state.activeRequestId = null;
       working(false);
     }
@@ -247,7 +264,13 @@ export function createExportController({
     $("#cancel-button").disabled = true;
     setExportStatus("working", null, { messageKey: "cancellingOperation" });
     try {
-      await invoke("sidecar_cancel", { request_id: id });
+      const result = await invoke("sidecar_cancel", { request_id: id });
+      if (
+        state.activeRequestId === id &&
+        submittedRequestId === id &&
+        result?.cancel_requested === false
+      )
+        setExportStatus("working", null, { messageKey: "publicationFinalizing" });
     } catch (error) {
       if (state.activeRequestId === id) {
         state.cancelledExportRequestId = null;
