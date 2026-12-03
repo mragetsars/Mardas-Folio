@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { EditorState } from "@codemirror/state";
+import { ensureSyntaxTree } from "@codemirror/language";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { sourceBlockDirections } from "../../editor-src/live-preview.mjs";
 
@@ -9,8 +10,11 @@ const stateFor = (doc) =>
     doc,
     extensions: [markdown({ base: markdownLanguage })],
   });
-const directionsFor = (state, ranges = [{ from: 0, to: state.doc.length }]) =>
-  sourceBlockDirections(state, ranges);
+const directionsFor = (state, ranges = [{ from: 0, to: state.doc.length }]) => {
+  // The headless EditorState has no view plugin to finish parsing after its initial budget.
+  assert.ok(ensureSyntaxTree(state, ranges.at(-1).to, 1000));
+  return sourceBlockDirections(state, ranges);
+};
 const directionAt = (state, directions, number) => directions.get(state.doc.line(number).from);
 
 test("source fences and code stay LTR, including blank and Persian-comment lines", () => {
