@@ -205,6 +205,23 @@ Native open/save dialogs are the primary source of document paths. Open/reveal a
 
 The standalone document authoring API limits every decoded UTF-8 buffer to 8 MiB and separately bounds imported assets; the project workspace retains its stricter 4 MiB per-file boundary. `document.read`/`document.save` accept Markdown, while `document.read_text`/`document.save_text` accept the supported `.bib`, `.json`, `.toml`, `.txt`, `.yaml`, and `.yml` text types. Read/save responses expose normalized `kind`, `revision`, and `read_only` metadata; saves use same-directory temporary files plus atomic replacement and compare revision tokens before overwriting an existing document. Project read/save responses preserve the same metadata in addition to their SHA-256 conflict token. Asset imports reject symbolic-link selections and symbolic-link `assets/` directories. Recovery is bounded per document, local to the user's application profile, and is never treated as permission to write the source file automatically. Unsaved preview HTML is produced by the existing sanitized Markdown pipeline and is sanitized again before insertion into the desktop DOM.
 
+## Native dependency advisories
+
+The target-specific Cargo graphs distinguish compiled dependencies from entries
+held in the cross-platform lockfile. The compatible upgrades to
+`pin-project-lite 0.2.19` and `async-executor 1.14.1` replace yanked
+versions. Windows uses the former and the Linux desktop stack uses both.
+Linux and macOS resolve `rustix 1.1.6`, which fixes the reported xattr
+unsoundness in that line.
+
+The remaining RustSec notices cover five unmaintained packages and one Linux
+`glib 0.18` unsoundness notice. The Linux stack brings in
+`proc-macro-error`, `zbus_names`, `zvariant` and `zvariant_derive`;
+`proc-macro-error` supports a build macro and `zvariant_derive` is a
+proc macro. The `chrono` notice applies to a lockfile entry outside the three
+desktop target graphs checked here. The first fixed `glib` release is 0.20,
+outside the version range used by the GTK 3 dependency chain.
+
 ## Support bundle privacy boundary
 
 The native Help workflow can export a troubleshooting ZIP. This archive is intentionally narrower than a crash dump or project backup: it may contain Mardas/runtime version information, platform/architecture, browser availability, and a bounded summary of the frozen-runtime manifest. It must not include document content, document paths, environment variables, credentials, tokens, or the user's home-directory path.
