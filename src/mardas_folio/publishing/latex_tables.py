@@ -117,15 +117,34 @@ def _table_lines(writer: "LatexWriter", table: Tag) -> tuple[str, list[str]]:
     if not head_rows and rows and all(cell.header for cell in grid[0]):
         head_rows = 1
     shares = _weights(grid, columns)
+    # Reserve room for headings in the actual print font before allocating
+    # remaining width by content. The collective reserve is capped at half of
+    # the table so ordinary cells can still wrap and long headings can flow.
+    heading_samples = [""] * columns
+    for row in grid[:head_rows]:
+        for cell in row:
+            if cell.colspan == 1:
+                words = cell.tag.get_text(" ", strip=True).split()
+                longest = max(words, key=len, default="")
+                if len(longest) > len(heading_samples[cell.start]):
+                    heading_samples[cell.start] = longest[:80]
+    reserved = any(heading_samples)
     defaults = []
     for index in range(columns):
         votes = [c.align for row in grid[head_rows:] for c in row if c.start == index]
-        defaults.append(max(set(votes), key=votes.count) if votes else "l")
+        defaults.append(max(dict.fromkeys(votes), key=votes.count) if votes else "l")
 
     def width(start: int, span: int) -> str:
         part = sum(shares[start : start + span])
         extra = f"+{2 * (span - 1)}\\tabcolsep" if span > 1 else ""
-        return rf"\dimexpr{part:.4f}\foliotabw{extra}\relax"
+        if not reserved:
+            return rf"\dimexpr{part:.6f}\foliotabw{extra}\relax"
+        minima = "".join(
+            rf"+\csname foliotabmin@{index}\endcsname"
+            for index in range(start, start + span)
+            if heading_samples[index]
+        )
+        return rf"\dimexpr{part:.6f}\foliotabflex{minima}{extra}\relax"
 
     def spec(start: int, span: int, align: str) -> str:
         return rf">{{{_RAGGED[align]}\arraybackslash}}p{{{width(start, span)}}}"
@@ -166,8 +185,15 @@ def _table_lines(writer: "LatexWriter", table: Tag) -> tuple[str, list[str]]:
     lines = [
         "{" + size,
         rf"\setlength{{\foliotabw}}{{\dimexpr\linewidth-{2 * max(columns - 1, 0)}\tabcolsep\relax}}",
-        rf"\begin{{longtable}}{{@{{}}{column_spec}@{{}}}}",
     ]
+    if reserved:
+        lines.append(r"\setlength{\foliotabflex}{\foliotabw}")
+        for index, sample in enumerate(heading_samples):
+            if sample:
+                lines.append(
+                    rf"\foliotabhead{{{index}}}{{{0.5 / columns:.6f}}}{{{writer.inline(sample)}}}"
+                )
+    lines.append(rf"\begin{{longtable}}{{@{{}}{column_spec}@{{}}}}")
     if head:
         lines += [r"\toprule", *head, r"\midrule", r"\endfirsthead", r"\toprule", *head]
         lines += [r"\midrule", r"\endhead"]

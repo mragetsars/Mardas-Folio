@@ -326,12 +326,13 @@ def validate_sheet_fit(page: Page) -> None:
     if overflows:
         page_index, cell_index = overflows[0]
         field = f"Sheet.pages[{page_index}]"
-        item = "page"
+        item = f"Page {page_index + 1}"
         if cell_index is not None:
             field += f".cells[{cell_index}]"
-            item = "cell"
+            item += f", cell {cell_index + 1}"
         raise SheetSourceError(
             field,
-            f"{item} does not fit the print layout. Increase its space or move content to another page.",
+            f"{item} exceeds its print area. Make more room in the grid, shorten the content, "
+            "or move a cell to another page.",
             code="MARDAS-SHEET-OVERFLOW",
         )

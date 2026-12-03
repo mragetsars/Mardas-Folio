@@ -30,6 +30,8 @@ def test_resume_form_edits_sections_and_keeps_unedited_source(component_browser,
         page.get_by_role("button", name="Move earlier").last.click()
         page.get_by_label("Publication template").select_option("modern")
         page.get_by_label("Page fit").select_option("one-page")
+        assert page.get_by_label("Page fit").get_attribute("aria-describedby") == "resume-fit-help"
+        assert "HTML and LaTeX" in page.locator("#resume-fit-help").inner_text()
         page.get_by_label("Page numbers").select_option("never")
         page.get_by_label("Show section in output").uncheck()
         page.get_by_role("button", name="Apply", exact=True).click()

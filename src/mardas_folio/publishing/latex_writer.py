@@ -21,6 +21,7 @@ from .latex_text import Direction
 _SECTIONS = ("section", "subsection", "subsubsection", "paragraph", "subparagraph", "subparagraph")
 _SAFE_HREF = re.compile(r"(?:https?://|mailto:)[^\s\\{}^|<>\"`]+\Z", re.IGNORECASE)
 _SPACE = re.compile(r"[ \t\r\n\f]+")
+_CODE_SEPARATOR = re.compile(r"(?<=[A-Za-z0-9])[-_./:](?=[A-Za-z0-9])")
 _WRAPPERS = {
     "strong": r"\textbf{",
     "b": r"\textbf{",
@@ -274,7 +275,17 @@ class LatexWriter:
         return self._inline_code(_SPACE.sub(" ", node.get_text()))
 
     def _inline_code(self, value: str) -> str:
-        body = r"\foliocode{" + text.inline(text.breakable(value), "ltr") + "}"
+        value = text.clean(value)
+        if text.has_rtl(value) and not any(kind == "L" for kind, _ in text.runs(value)):
+            # A purely RTL token has no LTR code syntax to isolate. Its script
+            # font also supplies the direction mark and shaped decimal digits.
+            return rf"\textpersian{{{text.escape(value, literal=True)}}}"
+        breakable = (
+            _CODE_SEPARATOR.sub(lambda match: match[0] + "\u2063", value)
+            if len(value) > 12
+            else value
+        )
+        body = r"\foliocode{" + text.inline(text.breakable(breakable), "ltr", literal=True) + "}"
         isolate = self.rtl_text and (self._ambient == "rtl" or self._explicit > 0)
         return rf"\textenglish{{{body}}}" if isolate else body
 

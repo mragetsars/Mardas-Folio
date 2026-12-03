@@ -52,6 +52,8 @@ Open existing Markdown files as Articles. Creating a blank Article leaves public
 
 In a Sheet, use **Write** to select a page and edit its cells. Enter relative row and column weights separated by spaces. For example, column weights `1 2` make the second column wider than the first. Merging adjacent cells joins their Markdown in reading order with a blank line. Splitting a cell keeps its Markdown at the top left. **Source** opens the versioned `.sheet.json` file for direct editing. **Save As** uses the compound extension.
 
+Assign each cell to a page in the editor. If a cell cannot fit the PDF grid after any configured size reduction, Folio reports its page and cell and keeps the previous PDF. Make more room, shorten the content, or move a cell to another page. XeLaTeX checks the grid during compilation. When a grid does not fit, the compiler reports the affected page and lays out its cells in reading order.
+
 ```text
 Markdown -> Structured HTML -> Chromium PDF
 ```
@@ -1384,11 +1386,11 @@ xelatex -no-shell-escape document.tex
 
 ## Article publication profiles
 
-An Article is plain Markdown; its front matter, cover and contents are optional. The Publishing Studio's **Preset** list seeds the settings panel with one of eight starting points. A profile only chooses defaults: any control you change afterwards wins, and a document that never picks one keeps its usual output.
+An Article is plain Markdown with optional front matter, cover and contents. In Publishing Studio, **Automatic** uses the document and project settings with the engine defaults. Each named preset applies its own values. Explicit choices stay when you switch presets. **Inherit** uses the document and project settings for that option, while **Reset** returns to the selected preset.
 
 | Profile | What it chooses |
 |---|---|
-| General document | Modern style, blue accent and a contents page. The default. |
+| General document | Modern style, blue accent and a contents page. |
 | Plain | No cover and no contents, in a quiet neutral style. |
 | Technical report | Emerald accent, contents and strict publication checks, for code, tables and diagrams. |
 | Report | A cover, contents on its own page and a new page for every chapter. |
@@ -1423,7 +1425,7 @@ A résumé stores facts, not layout. Its `publication` object chooses how the sa
 
 Every template uses flow layout only, with no columns, floats or positioned boxes, so the order of the text in the PDF is the order of your source. Use `ats` when a parser, not a person, reads the file first.
 
-- **`fit`** is `none` (the default) or `one-page`. A PDF with `one-page` shrinks type and spacing together until the résumé prints on one page. The smallest printed text never goes below 8 pt. If the content still needs more pages at that size, nothing is cropped or hidden: the pages flow normally and the quality log carries a `resume-fit` warning that names the page count. Hide a section or shorten entries to fit. LaTeX output does not measure the page and says so in its warnings.
+- **`fit`** is `none` (the default) or `one-page`. The latter tries to fit the PDF onto one page by shrinking type and spacing together. The smallest printed text stays at 8 pt or above. When content needs more room at that size, it flows onto additional pages and the quality log reports their count in a `resume-fit` warning. Hide a section or shorten entries to fit. HTML and LaTeX use the template’s normal size.
 - **`pageNumbers`** is `auto` (the default), `always` or `never`. `auto` shows the footer only when the output has several pages; the `ats` template defaults to `never`. The export option that turns every footer off still wins.
 - **Direction.** Name, role, contacts, section titles, dates and keyword lists follow the résumé's language, set by `lang` or by the script of the name, so a Persian résumé lines up on one edge while an e-mail address keeps its own order. Summaries and bullets decide their own direction.
 - **Hidden sections.** `publication.hiddenSections` keeps a section in the file and leaves it out of every output.

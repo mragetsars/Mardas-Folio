@@ -227,6 +227,11 @@ def build_latex(
         accent = PALETTES.get(appearance.palette, PALETTES["blue"])["accent"].lstrip("#")
         setup.append(latex_resume.resume_preamble(template, accent.upper()))
     warnings = set(writer.warnings | assets.warnings)
+    if sheet is not None:
+        warnings.add(
+            "XeLaTeX checks the Sheet grid at compile time. If a page cannot fit its grid, "
+            "the compiler reports that page and lays out its cells in reading order."
+        )
     if result.fit_single_page:
         warnings.add(
             "One-page fitting is measured only in PDF output; this LaTeX source keeps the "

@@ -116,7 +116,9 @@ def render_code(writer: "LatexWriter", node: Tag) -> str:
         return ""
     classes = node.get_attribute_list("class")
     numbered = "code-block--numbered" in classes or (node.find("td", class_="linenos") is not None)
-    options = ["numbers=left", "numbersep=6pt"] if numbered else []
+    options = [r"formatcom=\normalcolor"]
+    if numbered:
+        options.extend(["numbers=left", "numbersep=6pt"])
     start = str(node.get("data-line-start") or "")
     if numbered and start.isdigit():
         options.append(f"firstnumber={int(start)}")
@@ -133,4 +135,7 @@ def render_code(writer: "LatexWriter", node: Tag) -> str:
         (r"\begin{Verbatim}[" + ",".join(options) + "]\n") + "\n".join(lines) + "\n\\end{Verbatim}"
     )
     body = tag + "\\begin{snugshade}\n" + verbatim + "\n\\end{snugshade}"
-    return "\n\n" + heading + writer.ltr_block(body) + "\n\n"
+    # XeTeX's bidi adaptation of a split shaded frame can leave the frame's
+    # background color active for the following paragraph. Restore the normal
+    # text color in vertical mode after both the frame and its language scope.
+    return "\n\n" + heading + writer.ltr_block(body) + "\n\\par\\normalcolor\n\n"

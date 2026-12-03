@@ -64,8 +64,12 @@ const labels = {
   fit: ["Page fit", "برازش صفحه"],
   fitNone: ["Flow across as many pages as needed", "ادامه در هر تعداد صفحهٔ لازم"],
   fitOnePage: [
-    "Fit on one page (PDF; text never below 8 pt)",
-    "برازش در یک صفحه (PDF؛ متن هرگز زیر ۸ پوینت نمی‌رود)",
+    "Try one page in PDF (8 pt minimum)",
+    "تلاش برای یک صفحه در PDF (حداقل ۸ پوینت)",
+  ],
+  fitHelp: [
+    "If the résumé still needs more room at 8 pt, PDF continues on additional pages. HTML and LaTeX use the template’s normal size.",
+    "اگر رزومه با اندازهٔ ۸ پوینت هم به فضای بیشتری نیاز داشته باشد، PDF در صفحه‌های بعد ادامه می‌یابد. HTML و LaTeX از اندازهٔ عادی قالب استفاده می‌کنند.",
   ],
   pageNumbers: ["Page numbers", "شمارهٔ صفحه"],
   pageNumbersAuto: ["Only when there are several pages", "فقط وقتی چند صفحه است"],
@@ -402,6 +406,19 @@ export function editResume(model, t, apply, restore) {
     body.append(personal);
     if (versioned) {
       const template = data.publication?.template || "minimal";
+      const fit = selectControl(
+        local("fit"),
+        [
+          ["none", local("fitNone")],
+          ["one-page", local("fitOnePage")],
+        ],
+        data.publication?.fit || "none",
+        (value) => publication("fit", value),
+      );
+      const fitHelp = element("small", "", local("fitHelp"));
+      fitHelp.id = "resume-fit-help";
+      fit.querySelector("select").setAttribute("aria-describedby", fitHelp.id);
+      fit.append(fitHelp);
       body.append(
         selectControl(
           local("template"),
@@ -409,15 +426,7 @@ export function editResume(model, t, apply, restore) {
           template,
           (value) => publication("template", value),
         ),
-        selectControl(
-          local("fit"),
-          [
-            ["none", local("fitNone")],
-            ["one-page", local("fitOnePage")],
-          ],
-          data.publication?.fit || "none",
-          (value) => publication("fit", value),
-        ),
+        fit,
         selectControl(
           local("pageNumbers"),
           [

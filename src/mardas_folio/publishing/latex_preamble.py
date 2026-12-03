@@ -29,6 +29,13 @@ PREAMBLE_MACROS = r"""
 \fvset{commandchars=\\\{\},breaklines=true,breakanywhere=true,fontsize=\small,tabsize=4,
   breaksymbolleft={},breakindent=0pt}
 \newlength{\foliotabw}
+\newlength{\foliotabflex}
+\newlength{\foliotabmin}
+\newcommand{\foliotabhead}[3]{%
+  \settowidth{\foliotabmin}{\textbf{#3}}%
+  \ifdim\foliotabmin>#2\foliotabw\setlength{\foliotabmin}{#2\foliotabw}\fi
+  \addtolength{\foliotabflex}{-\foliotabmin}%
+  \expandafter\edef\csname foliotabmin@#1\endcsname{\the\foliotabmin}}
 \newcommand{\foliotarget}[1]{\ifvmode\nointerlineskip\vbox to 0pt{\vss\hypertarget{#1}{}}\nointerlineskip
   \else\hypertarget{#1}{}\fi}
 \makeatletter

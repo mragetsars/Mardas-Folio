@@ -388,6 +388,13 @@ def test_rich_latex_document_compiles_with_companion_files(tmp_path: Path) -> No
         "- Outer item\n\n  7. Nested ordered item\n\n"
         "جدول ۱۲. عنوان فارسی جدول.\n\n"
         "| نام | Value |\n|:--|--:|\n| الف | 1 |\n\n"
+        "| Feature | Status | Notes |\n|:--|:--:|:--|\n"
+        "| Pinned resource | Yes | Good defaults keep the document portable even "
+        "when long labels and descriptive text must share a small table and the active "
+        "page has ordinary margins. |\n\n"
+        "Negative overrides include `--no-toc`, `--cover`, `--header-footer`, `--mathjax`, "
+        "`--safe-html`, and `--block-remote-assets` in the same paragraph.\n\n"
+        "نخستین شیء فصل دوم شماره‌ای مثل `۲.۱` می‌گیرد.\n\n"
         "```python\nprint('hi')  # سلام\n```\n\n> [!TIP]\n> A tip.\n\n[^n]: A note.\n",
         encoding="utf-8",
     )
@@ -405,7 +412,12 @@ def test_rich_latex_document_compiles_with_companion_files(tmp_path: Path) -> No
         )
         assert run.returncode == 0, run.stdout[-2400:]
     assert tex.with_suffix(".pdf").read_bytes().startswith(b"%PDF-")
-    assert "Missing character:" not in tex.with_suffix(".log").read_text(encoding="utf-8")
+    log = tex.with_suffix(".log").read_text(encoding="utf-8")
+    assert "Missing character:" not in log
+    assert "Overfull" not in log
+    extracted = " ".join(page.extract_text() for page in PdfReader(tex.with_suffix(".pdf")).pages)
+    assert "Pinned resource" in extracted
+    assert "--block-remote-assets" in re.sub(r"\s+", "", extracted)
     assert r"\begin{enumerate}[start=7]" in tex.read_text(encoding="utf-8")
 
 
