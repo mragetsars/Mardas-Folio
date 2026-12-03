@@ -39,13 +39,14 @@ export const notePalette = [
   "#f6c294",
 ];
 
+const paperStack = { color: "#537c6a", fastener: "staple", sheets: "4", mark: "brand" };
 const byType = {
   book: { color: "#7bbfc0", variant: "band", texture: "linen", pattern: "plain", mark: "auto" },
-  document: { color: "#537c6a", fastener: "staple", sheets: "4", mark: "brand" },
+  document: paperStack,
   note: { color: paperColors.sticky, material: "sticky", ruling: "auto", tape: "auto" },
   resume: { color: "#8296a8", avatar: "woman" },
   article: { color: "#24564c", binding: "strip", pattern: "terrain" },
-  sheet: { color: "#405d75" },
+  sheet: paperStack,
 };
 export function defaults(type) {
   return { ...byType[type], privacy: "visible" };

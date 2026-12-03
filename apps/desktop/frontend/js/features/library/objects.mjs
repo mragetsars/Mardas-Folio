@@ -112,7 +112,28 @@ function book(shell, a, item, photo) {
   front.append(artwork(a, photo), copy, part("cover-skin"), part("hinge"));
   shell.append(volume(front));
 }
-function report(shell, a, item) {
+function sheetGrid(thumbnail) {
+  const frame = part("sheet-grid-frame");
+  const grid = part("sheet-grid");
+  const picture = parseThumbnail(thumbnail);
+  if (picture) {
+    const fractions = (weights) => weights.map((weight) => `minmax(0, ${weight}fr)`).join(" ");
+    grid.style.gridTemplateRows = fractions(picture.rows);
+    grid.style.gridTemplateColumns = fractions(picture.columns);
+    grid.style.setProperty("--sheet-aspect", String(picture.aspect));
+    for (const [row, column, rows, columns] of picture.cells) {
+      const cell = element("i");
+      cell.style.gridArea = `${row + 1} / ${column + 1} / span ${rows} / span ${columns}`;
+      grid.append(cell);
+    }
+  } else {
+    for (let i = 0; i < 4; i++) grid.append(element("i"));
+  }
+  frame.append(grid);
+  return frame;
+}
+
+function paperStack(shell, a, item, showSheet) {
   const pages = Number(a.sheets);
   const freedom = { staple: 1, clip: 0.64, binder: 0.47 }[a.fastener];
   shell.dataset.fastener = a.fastener;
@@ -136,7 +157,8 @@ function report(shell, a, item) {
   const body = textPart("report-body", item.detail);
   body.classList.add("folio-mini-copy", "folio-clamp");
   front.append(masthead, title, body);
-  const chart = chartValues(a.chart);
+  if (showSheet) front.append(sheetGrid(item.grid));
+  const chart = showSheet ? [] : chartValues(a.chart);
   if (chart.length) {
     const bars = part("report-bars");
     for (const value of chart) {
@@ -262,32 +284,6 @@ function article(shell, a, item, photo) {
   shell.append(volume(front));
 }
 
-function sheet(shell, item) {
-  const { loose, face } = looseSheet("sheet-stock", item.title);
-  const title = textPart("sheet-title", item.title);
-  title.classList.add("folio-clamp");
-  const grid = part("sheet-grid");
-  // The card draws the Sheet's own first page: its proportions, tracks and cell placement.
-  const picture = parseThumbnail(item.grid);
-  if (picture) {
-    const fractions = (weights) => weights.map((weight) => `minmax(0, ${weight}fr)`).join(" ");
-    grid.style.gridTemplateRows = fractions(picture.rows);
-    grid.style.gridTemplateColumns = fractions(picture.columns);
-    grid.style.aspectRatio = String(picture.aspect);
-    grid.style.inlineSize = `${(Math.min(1, picture.aspect) * 100).toFixed(1)}%`;
-    for (const [row, column, rows, columns] of picture.cells) {
-      const cell = element("i");
-      cell.style.gridArea = `${row + 1} / ${column + 1} / span ${rows} / span ${columns}`;
-      grid.append(cell);
-    }
-    grid.dataset.drawn = "true";
-  } else {
-    for (let i = 0; i < 4; i++) grid.append(element("i"));
-  }
-  face.append(title, grid);
-  shell.append(loose);
-}
-
 export function shelfObject(item, t) {
   const a = { ...defaults(item.type), ...item.appearance };
   const shell = part("object");
@@ -307,10 +303,10 @@ export function shelfObject(item, t) {
     a.letterhead = "";
   }
   if (item.type === "book") book(shell, a, text, photo);
-  if (item.type === "document") report(shell, a, text);
+  if (item.type === "document" || item.type === "sheet")
+    paperStack(shell, a, text, item.type === "sheet" && !masked);
   if (item.type === "note") note(shell, a, text);
   if (item.type === "resume") resume(shell, a, text, photo);
   if (item.type === "article") article(shell, a, text, photo);
-  if (item.type === "sheet") sheet(shell, text);
   return shell;
 }

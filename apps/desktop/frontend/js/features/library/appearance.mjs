@@ -11,13 +11,14 @@ import {
   paperKey,
 } from "./appearance-options.mjs";
 
+const paperStackFields = ["fastener", "letterhead", "sheets", "mark", "logo"];
 const fields = {
   book: ["variant", "texture", "color", "pattern", "picture", "mark", "logo"],
-  document: ["fastener", "letterhead", "sheets", "mark", "logo", "chart", "color"],
+  document: [...paperStackFields, "chart", "color"],
   note: ["material", "color", "ruling", "tape", "handFont"],
   resume: ["avatar", "picture"],
   article: ["binding", "color", "pattern", "picture"],
-  sheet: ["color"],
+  sheet: [...paperStackFields, "color"],
 };
 const buttonChoices = new Set([
   "variant",
