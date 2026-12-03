@@ -352,6 +352,7 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
   font-size: var(--ui-text-xs);
   overflow-wrap: anywhere;
 }
+.sheet-sidebar,
 .sheet-inspector,
 .sheet-form,
 .sheet-heading,
@@ -392,6 +393,7 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
 .sheet-control textarea {
   min-block-size: 11em;
   resize: vertical;
+  font-family: var(--app-mono);
   font-weight: 400;
   line-height: 1.65;
 }
@@ -417,6 +419,7 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
   border-radius: var(--ui-radius-sm, 6px);
 }
 .sheet-cell-tile {
+  display: grid;
   position: relative;
   min-inline-size: 0;
   padding: var(--space-2, 8px);
@@ -501,11 +504,17 @@ button.sheet-slot:is(:hover, :focus-visible) {
   z-index: 1;
   justify-self: end;
   align-self: end;
-  inline-size: 14px;
-  block-size: 14px;
-  margin: 3px;
-  border-radius: 3px;
-  background: var(--ui-accent);
+  inline-size: 18px;
+  block-size: 18px;
+  margin: var(--space-1, 4px);
+  background: linear-gradient(
+    135deg,
+    transparent 52%,
+    var(--ui-accent) 52% 57%,
+    transparent 57% 72%,
+    var(--ui-accent) 72% 77%,
+    transparent 77%
+  );
   cursor: nwse-resize;
   touch-action: none;
 }

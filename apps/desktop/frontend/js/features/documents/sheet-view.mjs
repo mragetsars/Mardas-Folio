@@ -79,10 +79,9 @@ export function createSheetView(host, { t, current, editable, apply, undo, sourc
       controls.push(element);
       return element;
     }
-    const goToSource = button("viewSource", sourceMode);
     const sheet = editableSheet(source);
     if (!sheet) {
-      host.append(node("p", "", t("sheetInvalidSource")), goToSource);
+      host.append(node("p", "", t("sheetInvalidSource")), button("viewSource", sourceMode));
       return;
     }
     const number = new Intl.NumberFormat(locale);
@@ -169,7 +168,7 @@ export function createSheetView(host, { t, current, editable, apply, undo, sourc
     const toolbar = node("div", "sheet-toolbar");
     const history = node("div", "sheet-actions");
     const pageActions = node("div", "sheet-actions");
-    toolbar.append(label("sheetPage", navigator), history);
+    toolbar.append(label("sheetPage", navigator));
     if (writable) {
       history.append(
         button("undo", () => {
@@ -191,6 +190,7 @@ export function createSheetView(host, { t, current, editable, apply, undo, sourc
           },
           sheet.pages.length >= MAX_SHEET_PAGES,
         ),
+        history,
       );
       pageActions.append(
         button(
@@ -233,7 +233,6 @@ export function createSheetView(host, { t, current, editable, apply, undo, sourc
       );
       pageActions.lastElementChild.classList.replace("secondary", "danger");
     }
-    history.append(goToSource);
     const general = node("div", "sheet-form");
     const heading = node("header", "sheet-heading");
     heading.append(
@@ -579,9 +578,11 @@ export function createSheetView(host, { t, current, editable, apply, undo, sourc
         `${t("sheetCell")} ${number.format(page.cells.indexOf(item) + 1)}`,
         `${t("sheet_row")} ${number.format(place.row + 1)}`,
         `${t("sheet_column")} ${number.format(place.column + 1)}`,
-        `${t("sheet_row_span")} ${number.format(place.row_span)}`,
-        `${t("sheet_column_span")} ${number.format(place.column_span)}`,
-      ].join(" · ");
+        place.row_span > 1 && `${t("sheet_row_span")} ${number.format(place.row_span)}`,
+        place.column_span > 1 && `${t("sheet_column_span")} ${number.format(place.column_span)}`,
+      ]
+        .filter(Boolean)
+        .join(" · ");
     }
     function caption(text) {
       return (
@@ -696,9 +697,11 @@ export function createSheetView(host, { t, current, editable, apply, undo, sourc
     );
     boardHeader.append(captionGroup, actions);
     board.append(boardHeader, viewport);
+    const sidebar = node("div", "sheet-sidebar");
+    sidebar.append(inspector, settings, appearance);
     const workspace = node("div", "sheet-workbench");
-    workspace.append(board, inspector);
-    surface.append(toolbar, status, workspace, settings, appearance);
+    workspace.append(board, sidebar);
+    surface.append(toolbar, status, workspace);
     if (cell) {
       const markdown = node("textarea");
       markdown.maxLength = MAX_CELL_MARKDOWN;
