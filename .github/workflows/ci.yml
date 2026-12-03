@@ -410,7 +410,7 @@ jobs:
           node-version: '22'
 
       - name: Set up Rust
-        uses: dtolnay/rust-toolchain@1.120.0
+        uses: dtolnay/rust-toolchain@1.97.1
 
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
@@ -503,7 +503,7 @@ jobs:
           cache: pip
 
       - name: Set up Rust
-        uses: dtolnay/rust-toolchain@1.120.0
+        uses: dtolnay/rust-toolchain@1.97.1
 
       - name: Install Tauri Linux system dependencies
         if: runner.os == 'Linux'

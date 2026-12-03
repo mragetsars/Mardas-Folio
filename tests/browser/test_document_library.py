@@ -70,6 +70,30 @@ def test_sheet_authoring_preserves_grid_and_markdown_across_save_and_reopen(
         legacy = page.locator('.library-item[data-id="legacy"]')
         expect(legacy.locator(".folio-a4-leaf")).to_have_count(5)
         assert page.locator('#shelf-filter button[value="document"]').count() == 0
+        legacy.locator(".library-open").click()
+        source = page.locator("#markdown-editor")
+        expect(source).to_have_value(original)
+        page.locator(".cm-content").press("Control+End")
+        page.keyboard.insert_text("مرور و انتشار\n")
+        edited = original + "مرور و انتشار\n"
+        expect(source).to_have_value(edited)
+        save = page.locator("#workspace-save")
+        expect(save).to_have_attribute("data-state", "dirty")
+        save.click()
+        expect(save).to_have_attribute("data-state", "saved")
+        assert report.read_text(encoding="utf-8") == edited
+        page.locator("#document-tabs .document-tab.active .tab-close").click()
+        expect(page.locator("#document-tabs .document-tab")).to_have_count(0)
+        page.locator("#open-library").click()
+        expect(legacy.locator(".folio-a4-leaf")).to_have_count(5)
+        legacy.locator(".library-open").click()
+        expect(source).to_have_value(edited)
+        record = engine_service.dispatch("library.read", {})["items"][0]
+        assert record["id"] == "legacy"
+        assert record["type"] == "document"
+        assert record["appearance"]["fastener"] == "clip"
+        assert record["appearance"]["sheets"] == "6"
+        page.locator("#open-library").click()
         trigger = page.locator("#shelf-add")
         trigger.focus()
         trigger.press("ArrowDown")
@@ -109,7 +133,7 @@ def test_sheet_authoring_preserves_grid_and_markdown_across_save_and_reopen(
         sheet = parse_sheet(destination.read_text(encoding="utf-8"))
         assert sheet.pages[0].cells[0].markdown == "**فرمول** $x^2$\n\n```python\nprint(42)\n```"
         assert sheet.pages[0].cells[1].markdown == ""
-        assert report.read_text(encoding="utf-8") == original
+        assert report.read_text(encoding="utf-8") == edited
         page.reload()
         if page.locator("body").get_attribute("data-view") != "library":
             page.locator("#open-library").click()

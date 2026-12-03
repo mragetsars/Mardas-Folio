@@ -27,3 +27,16 @@ def test_unrelated_or_empty_label_does_not_name_a_control(label):
 
 def test_desktop_html_has_no_structural_accessibility_findings():
     assert audit_html(DEFAULT_INPUT.read_text(encoding="utf-8")) == []
+
+
+def test_modeless_dialog_does_not_require_modal_semantics():
+    html = '<section class="popover-menu" role="dialog" aria-label="Open documents"></section>'
+    assert not any(item.code.startswith("A11Y-DIALOG-") for item in audit_html(html))
+
+
+@pytest.mark.parametrize("modal_attribute", ["", 'aria-modal="false"', 'aria-modal="invalid"'])
+def test_modal_container_requires_modal_semantics(modal_attribute):
+    html = f'<section class="modal" role="dialog" aria-label="Confirm" {modal_attribute}></section>'
+    assert [item.code for item in audit_html(html) if item.code.startswith("A11Y-DIALOG-")] == [
+        "A11Y-DIALOG-MODAL"
+    ]

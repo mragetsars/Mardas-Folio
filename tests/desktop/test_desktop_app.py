@@ -933,7 +933,8 @@ def test_editor_parses_front_matter_and_owns_its_syntax_palette() -> None:
     extras = (DESKTOP / "editor-src" / "markdown-extras.mjs").read_text(encoding="utf-8")
     for node in ("InlineMath", "BlockMath", "FootnoteReference"):
         assert f'"{node}"' in extras or f'name: "{node}"' in extras
-    assert "codeLanguages: CODE_LANGUAGES" in editor
+    assert "codeLanguages: codeLanguage" in editor
+    assert "CODE_LANGUAGES.get(name.toLowerCase())" in editor
     # The app publishes GitHub-flavoured Markdown, so the editor has to parse
     # the same dialect; `markdown()` alone is CommonMark and drops tables,
     # task lists and strikethrough from the syntax tree entirely.
@@ -995,7 +996,7 @@ def test_live_preview_mode_is_presentation_only() -> None:
 
     assert "Decoration.replace" in live
     assert "EditorView.atomicRanges.of" in live
-    assert ".dispatch(" not in live, "the preview layer must never write to the document"
+    assert "changes:" not in live, "presentation transactions may move focus without editing source"
 
     assert "preview.reconfigure" in editor
     assert "setMode(value)" in editor
@@ -1049,7 +1050,9 @@ def test_editor_recognises_every_callout_the_engine_publishes() -> None:
     engine_kinds = set(re.findall(r'"callout_([a-z]+)"', engine_source))
     assert engine_kinds, "the engine's callout label table moved"
     live = (DESKTOP / "editor-src" / "live-preview.mjs").read_text(encoding="utf-8")
-    block = live.split("const CALLOUT_KINDS = new Set([", 1)[1].split("]);", 1)[0]
+    layout = (DESKTOP / "editor-src" / "document-line-layout.mjs").read_text(encoding="utf-8")
+    assert "calloutMarkerAt(first.text)" in live
+    block = layout.split("const CALLOUT_KINDS = new Set([", 1)[1].split("]);", 1)[0]
     editor_kinds = set(re.findall(r'"([a-z-]+)"', block))
     assert engine_kinds <= editor_kinds, (
         f"the editor does not recognise these callouts: {sorted(engine_kinds - editor_kinds)}"

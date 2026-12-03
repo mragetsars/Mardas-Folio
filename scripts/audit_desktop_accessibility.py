@@ -111,25 +111,35 @@ def audit_html(html: str) -> list[Finding]:
                 )
             )
 
-    for modal in soup.select('[role="dialog"]'):
-        if modal.get("aria-modal") != "true":
+    for dialog in soup.select('[role="dialog"]'):
+        modal = dialog.get("aria-modal")
+        if "modal" in dialog.get("class", []) and modal != "true":
             findings.append(
                 Finding(
                     "error",
                     "A11Y-DIALOG-MODAL",
-                    "Dialog must declare aria-modal=true.",
-                    _element_name(modal),
+                    "Modal dialog must declare aria-modal=true.",
+                    _element_name(dialog),
                 )
             )
-        labelledby = modal.get("aria-labelledby")
-        label = modal.get("aria-label")
+        elif modal not in (None, "true", "false"):
+            findings.append(
+                Finding(
+                    "error",
+                    "A11Y-DIALOG-MODAL",
+                    "aria-modal must be true or false.",
+                    _element_name(dialog),
+                )
+            )
+        labelledby = dialog.get("aria-labelledby")
+        label = dialog.get("aria-label")
         if not labelledby and not label:
             findings.append(
                 Finding(
                     "error",
                     "A11Y-DIALOG-NAME",
                     "Dialog must have an accessible name.",
-                    _element_name(modal),
+                    _element_name(dialog),
                 )
             )
         if labelledby and soup.find(id=labelledby) is None:
@@ -138,7 +148,7 @@ def audit_html(html: str) -> list[Finding]:
                     "error",
                     "A11Y-DIALOG-LABEL-TARGET",
                     f"aria-labelledby references missing id {labelledby}.",
-                    _element_name(modal),
+                    _element_name(dialog),
                 )
             )
 

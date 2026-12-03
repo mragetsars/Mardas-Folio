@@ -4,6 +4,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import zipfile
@@ -415,15 +416,20 @@ def test_cross_platform_and_provenance_workflows_use_current_contracts() -> None
     for os_name in ("ubuntu-latest", "windows-latest", "macos-latest"):
         assert os_name in ci
         assert os_name in release
-    for action in (
-        "actions/checkout@v6",
-        "actions/setup-python@v6",
-        "actions/upload-artifact@v7",
+    for workflow, action, minimum in (
+        (ci, "actions/checkout", 6),
+        (ci, "actions/setup-python", 6),
+        (ci, "actions/upload-artifact", 7),
+        (release, "actions/download-artifact", 8),
+        (release, "actions/attest", 4),
+        (codeql, "github/codeql-action/init", 4),
+        (codeql, "github/codeql-action/analyze", 4),
     ):
-        assert action in ci
+        versions = re.findall(rf"(?m)^\s+uses:\s+{re.escape(action)}@(\S+)", workflow)
+        assert versions and all(
+            re.fullmatch(r"v\d+", version) and int(version[1:]) >= minimum for version in versions
+        ), (action, versions)
     assert "scripts/cross_platform_smoke.py" in ci
-    assert "actions/download-artifact@v8" in release
-    assert "actions/attest@v4" in release
     assert "id-token: write" in release
     assert "attestations: write" in release
     assert "release-attestations-${{ needs.build-core.outputs.version }}" in release
@@ -456,8 +462,6 @@ def test_cross_platform_and_provenance_workflows_use_current_contracts() -> None
     assert "publish-draft:" in release
     assert "gh release create" in release
     assert "--draft" in release
-    assert "github/codeql-action/init@v4" in codeql
-    assert "github/codeql-action/analyze@v4" in codeql
     assert "package-ecosystem: pip" in dependabot
     assert "package-ecosystem: github-actions" in dependabot
 

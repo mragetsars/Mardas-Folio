@@ -219,8 +219,22 @@ def test_workspace_controls_fit_one_row_and_open_preview_on_demand(book_page):
     submit_book_and_open_card(page)
     editor = page.locator("#workspace-view")
     expect(page.locator(".view-modes")).to_be_visible()
-    for name in ("files", "preview", "sidebar", "formatting"):
+    for name in ("files", "preview", "sidebar"):
         expect(editor).to_have_attribute(f"data-{name}-open", "false")
+    # Book uses the common editor layout. Formatting starts open for a fresh
+    # profile and can be collapsed independently of the three side panes.
+    formatting = page.locator("#workspace-toggle-formatting")
+    toolbar = page.locator("#format-bar")
+    expect(editor).to_have_attribute("data-formatting-open", "true")
+    expect(formatting).to_have_attribute("aria-expanded", "true")
+    expect(toolbar).to_be_visible()
+    formatting.press("Space")
+    expect(editor).to_have_attribute("data-formatting-open", "false")
+    expect(formatting).to_have_attribute("aria-expanded", "false")
+    expect(toolbar).to_be_hidden()
+    assert not page.evaluate(
+        'JSON.parse(localStorage.getItem("mardas.desktop.workspace-layout.v2")).formattingOpen'
+    )
     preview = page.locator("#preview-pane")
     expect(preview).to_be_hidden()
     page.locator("#workspace-layout-button").click()
@@ -254,3 +268,5 @@ def test_workspace_controls_fit_one_row_and_open_preview_on_demand(book_page):
     page.locator("#workspace-reset-layout").click()
     expect(preview).to_be_hidden()
     expect(editor).to_have_attribute("data-preview-open", "false")
+    expect(editor).to_have_attribute("data-formatting-open", "true")
+    expect(toolbar).to_be_visible()

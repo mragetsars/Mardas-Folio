@@ -361,7 +361,6 @@ body[data-view="workspace"]
   }
 }
 .document-toolbar .view-modes {
-  display: inline-flex;
   align-items: center;
   gap: 3px;
   min-block-size: 0;

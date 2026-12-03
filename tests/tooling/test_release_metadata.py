@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from packaging.version import Version
 
 from tests._paths import ROOT
 
@@ -146,12 +147,20 @@ def test_build_dist_supports_no_isolation_mode() -> None:
 def test_python_build_backend_is_security_fixed_and_reproducible() -> None:
     metadata = tomllib.loads(_read("pyproject.toml"))
 
-    assert metadata["build-system"]["requires"] == [
-        "setuptools==84.1.0",
-        "wheel==0.47.0",
-    ]
-    assert "setuptools==84.1.0" in metadata["project"]["optional-dependencies"]["dev"]
-    assert "wheel==0.47.0" in metadata["project"]["optional-dependencies"]["dev"]
+    build = metadata["build-system"]
+    dev = metadata["project"]["optional-dependencies"]["dev"]
+    minimums = {"setuptools": Version("84.1.0"), "wheel": Version("0.47.0")}
+    assert build["build-backend"] == "setuptools.build_meta"
+    assert len(build["requires"]) == len(minimums)
+    pinned = {}
+    for requirement in build["requires"]:
+        name, separator, version = requirement.partition("==")
+        assert separator and name not in pinned, requirement
+        pinned[name] = Version(version)
+        assert not pinned[name].is_prerelease, requirement
+        assert requirement in dev
+    assert pinned.keys() == minimums.keys()
+    assert all(pinned[name] >= minimum for name, minimum in minimums.items())
 
 
 def test_normalize_sdist_preserves_archive_permissions(tmp_path: Path) -> None:
@@ -235,9 +244,12 @@ def test_native_desktop_builds_use_the_committed_cargo_lock() -> None:
 
     assert 'command.extend(["--", "--locked"])' in native
     assert '"nsis", "--", "--locked"' in legacy
-    assert "dtolnay/rust-toolchain@1.97.1" in ci
-    assert "dtolnay/rust-toolchain@1.97.1" in release
-    assert "dtolnay/rust-toolchain@stable" not in ci + release
+    toolchain = tomllib.loads(_read("apps/desktop/src-tauri/rust-toolchain.toml"))["toolchain"]
+    channel = toolchain["channel"]
+    assert re.fullmatch(r"\d+\.\d+\.\d+", channel)
+    action = r"uses:\s+dtolnay/rust-toolchain@(\S+)"
+    assert re.findall(action, ci) == [channel, channel]
+    assert re.findall(action, release) == [channel, channel]
     assert ci.count("cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --locked") == 2
 
 
