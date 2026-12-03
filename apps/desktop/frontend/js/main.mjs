@@ -1,10 +1,10 @@
 import { DEFAULT_WORKSPACE_LAYOUT as cleanLayout } from "./features/workspace/workspace-layout.mjs";
 import { createJsonView } from "./features/documents/json-view.mjs";
+import { createResumeView } from "./features/documents/resume-view.mjs";
 import { createSheetView } from "./features/documents/sheet-view.mjs";
 import { createShelf } from "./features/library/shelf.mjs";
 import { describe, draftFor, resumeData } from "./features/library/catalog.mjs";
 import { sheetData } from "./features/documents/sheet-source.mjs";
-import { editResume } from "./features/library/resume.mjs";
 import { createDocumentPersistence } from "./features/documents/persistence.mjs";
 import { createDocumentTabs } from "./features/documents/tabs.mjs";
 import { createBookChapters } from "./features/books/chapters.mjs";
@@ -201,6 +201,28 @@ const jsonView = createJsonView($("#json-document"), {
   editable: documentEditable,
   apply: applyEditorContent,
   sourceMode: () => setViewMode("source"),
+});
+const resumeView = createResumeView($("#resume-document"), {
+  t,
+  current: activeDocument,
+  editable: documentEditable,
+  apply: (content, isolate) => {
+    const editor = currentEditor();
+    const cursor = Math.min(editor.selectionStart, content.length);
+    return editor.replaceRange(0, editor.value.length, content, cursor, cursor, {
+      focus: false,
+      isolate,
+    });
+  },
+  undo: (command) => currentEditor().runCommand?.(command),
+  sourceMode: () => setViewMode("source"),
+  confirm: (title, message) =>
+    askConfirmation({
+      title,
+      message,
+      confirmLabel: title,
+      danger: true,
+    }),
 });
 const sheetView = createSheetView($("#sheet-document"), {
   t,
@@ -479,8 +501,12 @@ function supportsDocumentView(model) {
 }
 function effectiveViewMode() {
   const model = activeDocument();
+  if (isNoteModel(model)) return "write";
   if (!supportsDocumentView(model)) return "source";
-  return model.viewMode || (model.libraryType === "sheet" ? "write" : state.preferences.viewMode);
+  return (
+    model.viewMode ||
+    (["sheet", "resume"].includes(model.libraryType) ? "write" : state.preferences.viewMode)
+  );
 }
 function contentViewVisible() {
   return Boolean(
@@ -493,6 +519,11 @@ function focusDocument() {
   else if (!activeDocument()) $("#editor-create").focus();
   else if (!$("#sheet-document").hidden)
     $("#sheet-document").querySelector("select,button")?.focus();
+  else if (!$("#resume-document").hidden)
+    (
+      $("#resume-document").querySelector("[data-resume-focus=name]") ||
+      $("#resume-document").querySelector("[aria-current=true],button")
+    )?.focus();
   else if (!$("#json-document").hidden)
     $("#json-document").querySelector("input,button,summary")?.focus();
   else currentEditor().focus();
@@ -531,6 +562,14 @@ function projectContextIsCurrent(context) {
 
 function isMarkdownModel(model) {
   return !model || ["markdown", "md"].includes(String(model.kind || "markdown").toLowerCase());
+}
+
+function isNoteModel(model) {
+  return Boolean(
+    model &&
+    ["text", "txt"].includes(model.kind) &&
+    (model.libraryType === "note" || /\.txt$/i.test(model.path || "")),
+  );
 }
 
 function isMarkdownPath(path) {
@@ -730,9 +769,13 @@ function applyViewMode() {
   if ($("#reading-surface")) $("#reading-surface").hidden = mode !== "read";
   const structured = mode === "write" && model?.kind === "json";
   const sheet = structured && model.libraryType === "sheet";
+  const resume =
+    structured && !sheet && (model.libraryType === "resume" || Boolean(resumeData(model.content)));
   $("#sheet-document").hidden = !sheet;
-  $("#json-document").hidden = !structured || sheet;
+  $("#resume-document").hidden = !resume;
+  $("#json-document").hidden = !structured || sheet || resume;
   if (sheet) sheetView.render(model, state.locale);
+  else if (resume) resumeView.render(model, state.locale);
   else if (structured) jsonView.render(model, state.locale);
   $(".editor-surface").inert = !model;
   $(".editor-surface").classList.toggle("structured-buffer", structured);
@@ -749,10 +792,11 @@ function applyViewMode() {
 }
 
 function setViewMode(mode) {
-  if (!activeDocument() || !["write", "source"].includes(mode)) return;
-  if (mode === "write" && !supportsDocumentView(activeDocument())) return;
+  const model = activeDocument();
+  if (!model || isNoteModel(model) || !["write", "source"].includes(mode)) return;
+  if (mode === "write" && !supportsDocumentView(model)) return;
   if (mode === effectiveViewMode() || editorAdapter?.commitPendingDrafts?.() === false) return;
-  activeDocument().viewMode = mode;
+  model.viewMode = mode;
   applyViewMode();
   renderDocumentViewControls();
   if (contentViewVisible()) schedulePreview(120, { entering: true });
@@ -1359,6 +1403,7 @@ const exportOptions = createExportOptionsPanel({
   t,
   getPresetOptions: publicationPresetOptions,
   optionApplies: exportOptionApplies,
+  onNavigateToGroup: openExportOptionGroup,
   onChange() {
     invalidateExportStatus();
     renderSummary();
@@ -1374,6 +1419,14 @@ function renderAdvancedOptions() {
   exportOptions.render();
 }
 
+let exportSettingsOrigin;
+
+function openExportOptionGroup(group) {
+  exportSettingsOrigin = group;
+  setExportSettingsOpen(true, { focus: false });
+  exportOptions.showGroup(group, { focus: true });
+}
+
 function setExportSettingsOpen(open, { focus = true } = {}) {
   $("#export-setup").hidden = open;
   $("#export-settings").hidden = !open;
@@ -1382,7 +1435,14 @@ function setExportSettingsOpen(open, { focus = true } = {}) {
   const title = $("#export-inspector-title");
   title.dataset.i18n = open ? "documentSettings" : "exportSetup";
   title.textContent = t(title.dataset.i18n);
-  if (focus) $(open ? "#option-search" : "#export-open-settings").focus({ preventScroll: true });
+  if (open) $("#export-settings").scrollTop = 0;
+  if (focus) {
+    const origin =
+      exportSettingsOrigin &&
+      $(`#export-shortcut-grid [data-export-group="${exportSettingsOrigin}"]`);
+    (open ? $("#option-category") : origin || $("#export-open-settings")).focus();
+  }
+  if (!open) exportSettingsOrigin = null;
 }
 
 function setExportPane(pane) {
@@ -1820,12 +1880,15 @@ function renderSummary() {
   const preset = presetById(state.presetId);
   const options = exportOverrides();
   const changed = exportOptions.modifiedCount();
+  const invalid = exportOptions.hasInvalidOptions();
+  $("#export-invalid").hidden = !invalid;
+  $("#export-invalid-message").textContent = invalid ? t("exportSettingsNeedAttention") : "";
   $("#export-preset-help").textContent = t(preset.descriptionKey);
   const count = $("#export-change-count");
   count.hidden = changed === 0;
   count.textContent = changed ? `${changed} ${t("changedCount")}` : "";
   const rows = [
-    ["page", "page_size", t("pageSize"), options.page_size ?? t("inherit")],
+    ["page", "page_size", t("pageSize"), options.page_size ? t(options.page_size) : t("inherit")],
     [
       "typography",
       "body_size_pt",
@@ -1996,14 +2059,22 @@ function toggleWorkspaceExportMenu(force) {
 }
 
 function renderExportFiles() {
-  const selector = $("#output-format");
-  selector.value = state.outputFormat;
-  for (const option of selector.options) option.disabled = !outputAvailable(option.value);
+  for (const option of $$("#output-format input")) {
+    option.checked = option.value === state.outputFormat;
+    option.disabled = !outputAvailable(option.value);
+  }
   const label = $("#export-button [data-i18n]");
   label.dataset.i18n = { pdf: "exportPdf", html: "exportAsHtml", latex: "exportAsLatex" }[
     state.outputFormat
   ];
   label.textContent = t(label.dataset.i18n);
+  const previewLabel = $("#export-preview-title span");
+  previewLabel.dataset.i18n = {
+    pdf: state.engineMethods?.has("preview.pdf") ? "exportPrintPreview" : "exportLayoutPreview",
+    html: "exportWebPreview",
+    latex: "preview",
+  }[state.outputFormat];
+  previewLabel.textContent = t(previewLabel.dataset.i18n);
   $("#export-preset").closest(".export-field").hidden =
     publicationSourceType(state.sourcePath) !== "article";
   for (const [kind, path] of [
@@ -2124,6 +2195,19 @@ function setSaveState(kind) {
     kind
   ];
   element.textContent = t(key);
+  const model = activeDocument();
+  if (isNoteModel(model)) {
+    const status = $("#note-save-status");
+    const readOnly = model.readOnly && kind === "saved";
+    const label = readOnly
+      ? t("noteReadOnly")
+      : kind === "dirty" && !model.path
+        ? t("noteNotSaved")
+        : element.textContent;
+    status.dataset.state = readOnly ? "read-only" : kind;
+    $("#note-edit-copy").disabled = kind === "saving";
+    if (status.textContent !== label) status.textContent = label;
+  }
   const button = $("#workspace-save");
   if (button) {
     button.dataset.state = kind;
@@ -2171,6 +2255,13 @@ function updateFormattingState() {
     if (Object.hasOwn(flags, command) && ["boolean", "string"].includes(typeof flags[command]))
       button.setAttribute("aria-pressed", String(flags[command]));
     else button.removeAttribute("aria-pressed");
+  }
+  if (isNoteModel(activeDocument())) {
+    for (const command of ["undo", "redo"]) {
+      const button = $(`#note-${command}`);
+      button.hidden = !history;
+      button.disabled = !documentEditable() || !history?.[command];
+    }
   }
 }
 
@@ -2369,7 +2460,11 @@ function updateAuthoringMode(model) {
   document.documentElement.dataset.focusMode = String(hasDocument && state.preferences.focusMode);
   $(".document-toolbar").inert = !hasDocument;
   const markdown = isMarkdownModel(model);
-  editorAdapter?.setAriaLabel?.(t(markdown ? "markdownEditor" : "textResourceEditor"));
+  const note = isNoteModel(model);
+  editorAdapter?.setAriaLabel?.(
+    t(note ? "noteEditor" : markdown ? "markdownEditor" : "textResourceEditor"),
+  );
+  updateNotePresentation(note ? model : null);
   const editable =
     hasDocument &&
     !model.readOnly &&
@@ -2412,6 +2507,23 @@ function updateAuthoringMode(model) {
       state.updateInstalling ||
       Boolean(state.bookPreparing),
   );
+}
+
+function updateNotePresentation(note) {
+  const workspace = $("#workspace-view");
+  workspace.classList.toggle("note-mode", Boolean(note));
+  $("#save-state").hidden = Boolean(note);
+  $("#note-editor-controls").hidden = !note;
+  $("#note-save-status").hidden = !note;
+  $("#note-edit-copy").hidden = !note?.readOnly;
+  const wrap = note ? note.noteWrap !== false : null;
+  if (wrap == null) delete workspace.dataset.noteWrap;
+  else workspace.dataset.noteWrap = String(wrap);
+  $("#note-wrap").setAttribute("aria-pressed", String(wrap !== false));
+  editorAdapter?.setTextPresentation?.({
+    wrap,
+    prompt: note && !note.readOnly ? t("notePrompt") : "",
+  });
 }
 
 /**
@@ -2593,7 +2705,7 @@ function renderWorkspace() {
     model.kind === "json" ? model.content.replace(/\r\n?/g, "\n") : model.content;
   if (editor.setDocument)
     editor.setDocument(model.id, editorContent, {
-      initialSelection: bodyStartOffset(model.content),
+      initialSelection: isNoteModel(model) ? 0 : bodyStartOffset(model.content),
       kind: isMarkdownModel(model) ? "markdown" : "text",
     });
   else if (editor.value !== editorContent) editor.value = editorContent;
@@ -2618,7 +2730,7 @@ function renderWorkspace() {
  * Grant the native scope's bounded set of local images before widgets load.
  */
 async function allowDocumentImages(model) {
-  if (!model?.path) return;
+  if (!model?.path || isNoteModel(model)) return;
   const path = model.path;
   const sources = documentImageSources(model.content);
   try {
@@ -3041,7 +3153,7 @@ function onEditorInput(content = currentEditor().value) {
   const model = activeDocument();
   if (!model) return;
   updateDocumentContent(model, content);
-  scheduleDocumentImages(model);
+  if (!isNoteModel(model)) scheduleDocumentImages(model);
   if (!$("#find-bar").classList.contains("hidden")) updateFindMatches();
   state.validationSequence += 1;
   state.bibliographySequence += 1;
@@ -3051,8 +3163,8 @@ function onEditorInput(content = currentEditor().value) {
   if (model.saveState !== "saving") model.saveState = null;
   setSaveState(model.saveState || (documentDirty(model) ? "dirty" : "saved"));
   renderDocumentTabs();
-  renderOutline(model);
-  renderCitations(model);
+  renderOutline(isNoteModel(model) ? null : model);
+  renderCitations(isNoteModel(model) ? null : model);
   updateLineGutter();
   updateEditorMetrics();
   scheduleRecovery();
@@ -3685,6 +3797,7 @@ function openFind({ replace = false } = {}) {
   if (effectiveViewMode() === "read") setViewMode("source");
   $("#find-bar").classList.remove("hidden");
   $("#format-find").setAttribute("aria-expanded", "true");
+  $("#note-find").setAttribute("aria-expanded", "true");
   showFindReplacement(replace);
   const editor = currentEditor();
   const selected = editor.value.slice(editor.selectionStart, editor.selectionEnd);
@@ -3697,6 +3810,7 @@ function openFind({ replace = false } = {}) {
 function closeFind({ restoreFocus = true } = {}) {
   $("#find-bar").classList.add("hidden");
   $("#format-find").setAttribute("aria-expanded", "false");
+  $("#note-find").setAttribute("aria-expanded", "false");
   findSession.clear();
   editorAdapter?.setSearchMatches?.();
   if (restoreFocus) focusDocument();
@@ -4182,6 +4296,7 @@ async function pasteAsPlainText() {
 function openEditorContextMenu(event) {
   closeEditorContextMenu();
   const model = activeDocument();
+  const note = isNoteModel(model);
   const editable = documentEditable() && isMarkdownModel(model);
   const hasSelection = currentEditor().selectionStart !== currentEditor().selectionEnd;
 
@@ -4197,29 +4312,43 @@ function openEditorContextMenu(event) {
       label: t("copyAsHtml"),
       enabled: isMarkdownModel(model) && Boolean(model?.content.trim()),
       run: copyAsHtml,
+      hidden: note,
     },
     {
       key: "copyPlain",
-      label: t("copyAsPlainText"),
+      label: t(note ? "noteCopyAll" : "copyAsPlainText"),
       enabled: true,
-      run: () => copyToClipboard(selectionOrDocument()),
+      run: () => copyToClipboard(note ? currentEditor().value : selectionOrDocument()),
     },
-    { key: "paste", label: t("pasteAsPlainText"), enabled: editable, run: pasteAsPlainText },
+    {
+      key: "paste",
+      label: t("pasteAsPlainText"),
+      enabled: note ? documentEditable() : editable,
+      run: pasteAsPlainText,
+    },
     { separator: true },
-    { key: "image", label: t("insertImage"), enabled: editable, run: importAsset },
+    { key: "image", label: t("insertImage"), enabled: editable, run: importAsset, hidden: note },
     {
       key: "citation",
       label: t("insertCitation"),
       enabled: editable,
       run: () => editorCommand("citation"),
+      hidden: note,
     },
-    { key: "table", label: t("insertTable"), enabled: editable, run: () => editorCommand("table") },
-    { separator: true },
+    {
+      key: "table",
+      label: t("insertTable"),
+      enabled: editable,
+      run: () => editorCommand("table"),
+      hidden: note,
+    },
+    { separator: true, hidden: note },
     {
       key: "validate",
       label: t("checkDocument"),
       enabled: isMarkdownModel(model),
       run: validateActiveDocument,
+      hidden: note,
     },
     { key: "export", label: t("commandExport"), enabled: Boolean(model), run: openWorkspaceExport },
     {
@@ -4247,6 +4376,7 @@ function openEditorContextMenu(event) {
   menu.replaceChildren();
 
   for (const item of items) {
+    if (item.hidden) continue;
     if (item.separator) {
       const rule = document.createElement("span");
       rule.className = "context-menu-separator";
@@ -4529,17 +4659,9 @@ function bindEvents() {
   $("#shelf-resume-fields").addEventListener("click", () => {
     const model = activeDocument();
     $("#document-actions-menu").open = false;
-    if (!model || !documentEditable()) return;
-    editResume(
-      model,
-      t,
-      (content) => {
-        if (activeDocument() !== model || !documentEditable()) return false;
-        applyEditorContent(content);
-        return true;
-      },
-      () => focusDocument(),
-    );
+    if (!model) return;
+    if (effectiveViewMode() === "write") focusDocument();
+    else setViewMode("write");
   });
   $("#command-button").addEventListener("click", () => {
     closeUtilities({ focus: true });
@@ -4572,13 +4694,22 @@ function bindEvents() {
   }
   $("#reset-advanced").addEventListener("click", resetAdvancedOptions);
   $("#export-preset").addEventListener("change", (event) => selectPreset(event.target.value));
-  $("#export-type-settings").addEventListener("click", () => {
-    setExportSettingsOpen(true, { focus: false });
-    exportOptions.showGroup("typography");
-    document.getElementById("adv-body-font")?.focus();
+  $("#export-open-settings").addEventListener("click", () => {
+    exportSettingsOrigin = null;
+    setExportSettingsOpen(true);
   });
-  $("#export-open-settings").addEventListener("click", () => setExportSettingsOpen(true));
+  $("#export-fix-settings").addEventListener("click", () => {
+    setExportPane("setup");
+    setExportSettingsOpen(true, { focus: false });
+    exportOptions.focusInvalidOption();
+  });
   $("#export-close-settings").addEventListener("click", () => setExportSettingsOpen(false));
+  $("#export-settings").addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+    if (event.target === $("#option-search") && event.target.value) return;
+    event.preventDefault();
+    setExportSettingsOpen(false);
+  });
   for (const button of $$("[data-export-pane]")) {
     button.addEventListener("click", () => setExportPane(button.dataset.exportPane));
   }
@@ -4604,8 +4735,8 @@ function bindEvents() {
   $("#choose-source").addEventListener("click", chooseExportSource);
   $("#preview-choose-source").addEventListener("click", chooseExportSource);
   $("#output-format").addEventListener("change", (event) => {
-    if (outputAvailable(event.currentTarget.value))
-      openExportSource(state.sourcePath, event.currentTarget.value);
+    if (event.target.checked && outputAvailable(event.target.value))
+      openExportSource(state.sourcePath, event.target.value);
   });
   $("#choose-output").addEventListener("click", chooseExportOutput);
   $("#validate-button").addEventListener("click", validateExportDocument);
@@ -5027,10 +5158,29 @@ function bindEvents() {
       toggleFormatOverflowMenu(false);
     }
   });
-  $("#format-find").addEventListener("click", () => {
+  const toggleFind = () => {
     if ($("#find-bar").classList.contains("hidden")) openFind({ replace: false });
     else closeFind();
+  };
+  $("#format-find").addEventListener("click", toggleFind);
+  $("#note-find").addEventListener("click", toggleFind);
+  $("#note-edit-copy").addEventListener("click", () => saveActiveDocument({ saveAs: true }));
+  $("#note-wrap").addEventListener("click", () => {
+    const note = activeDocument();
+    if (!isNoteModel(note)) return;
+    note.noteWrap = note.noteWrap === false;
+    updateNotePresentation(note);
   });
+  for (const command of ["undo", "redo"]) {
+    $(`#note-${command}`).addEventListener("click", () => {
+      if (
+        isNoteModel(activeDocument()) &&
+        documentEditable() &&
+        currentEditor().runCommand?.(command)
+      )
+        currentEditor().focus();
+    });
+  }
   $("#heading-menu").addEventListener("keydown", (event) => {
     const items = [...$("#heading-menu").querySelectorAll("button")];
     const index = items.indexOf(document.activeElement);

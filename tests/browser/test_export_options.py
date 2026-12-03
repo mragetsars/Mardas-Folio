@@ -1,9 +1,91 @@
 """User-visible export-settings behavior, using real Chromium keyboard and DOM APIs."""
 
+import json
+
 import pytest
 from playwright.sync_api import expect
 
 pytestmark = pytest.mark.browser
+
+
+@pytest.mark.parametrize(
+    ("locale", "theme", "width"), [("en", "light", 1240), ("fa", "dark", 840)]
+)
+def test_export_setup_shortcuts_and_error_recovery(component_browser, frontend_url, locale, theme, width):
+    with component_browser.new_context(viewport={"width": width, "height": 820}) as context:
+        page = context.new_page()
+        errors: list[str] = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.add_init_script(
+            "localStorage.setItem('mardas.desktop.locale', " + json.dumps(locale) + ");"
+            "localStorage.setItem('mardas.desktop.preferences.v1', "
+            + json.dumps(json.dumps({"onboardingComplete": True, "theme": theme}))
+            + ");"
+            """
+            globalThis.renders = [];
+            globalThis.__TAURI__ = {
+              core: {invoke: async (command, args = {}) => {
+                if (command === 'pick_publication_source') return '/fixtures/گزارش.md';
+                if (command === 'take_launch_files') return [];
+                if (args.method === 'system.capabilities')
+                  return {methods: [], output_formats: ['pdf', 'html', 'latex']};
+                if (args.method === 'library.read') return {items: [], revision: 0};
+                if (args.method === 'publication.inspect_output') return {exists: false};
+                if (args.method === 'render.document') {
+                  renders.push(args.params);
+                  return {output_path: args.params.output_path};
+                }
+                return {};
+              }},
+              event: {listen: async () => () => {}}
+            };
+            """
+        )
+        page.goto(frontend_url)
+        assert not errors, errors
+        expect(page.locator("html")).to_have_attribute("data-theme", theme)
+        page.locator('.area-nav [data-area="export"]').click()
+        page.locator("#choose-source").click()
+        path = page.locator("#output-path")
+        html = page.locator('#output-format input[value="html"]')
+        html.check()
+        expect(path).to_have_value("/fixtures/گزارش.html")
+        expect(page.locator("#export-preview-title")).to_contain_text(
+            "پیش‌نمایش وب" if locale == "fa" else "Web preview"
+        )
+        page.locator('#output-format input[value="pdf"]').check()
+        page_group = page.locator('[data-export-group="page"]')
+        page_group.click()
+        expect(page.locator("#option-category-title")).to_be_focused()
+        size = page.locator("#adv-page-size")
+        size.select_option("A4 landscape")
+        expect(page.locator(".export-paper-sample")).to_have_attribute("data-orientation", "landscape")
+        expect(page.locator('[data-option-key="page_size"] [data-option-source]')).to_have_attribute(
+            "data-origin", "override"
+        )
+        top = page.locator("#adv-margin-top")
+        bottom = page.locator("#adv-margin-bottom")
+        top.fill("21mm")
+        bottom.click()
+        expect(bottom).to_be_focused()  # Blurring another input must not replace the target.
+        top.fill("wide")
+        top.press("Enter")
+        expect(page.locator("#export-invalid")).to_be_visible()
+        expect(page.locator("#export-button")).to_be_disabled()
+        page.locator("#export-close-settings").click()
+        expect(page_group).to_be_focused()
+        page.locator("#export-fix-settings").click()
+        expect(top).to_be_focused()
+        expect(top).to_have_attribute("aria-invalid", "true")
+        top.fill("22mm")
+        top.press("Enter")
+        expect(page.locator("#export-invalid")).to_be_hidden()
+        page.locator("#export-button").click()
+        expect(page.locator("#export-result")).to_be_visible()
+        assert page.evaluate("renders[0].options.page_size") == "A4 landscape"
+        assert page.evaluate("renders[0].options.margin_top") == "22mm"
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert not errors, errors
 
 
 def test_existing_pdf_requires_confirmation_before_rendering(component_browser, frontend_url):

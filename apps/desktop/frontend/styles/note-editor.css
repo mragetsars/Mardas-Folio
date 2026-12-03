@@ -1,0 +1,124 @@
+#note-editor-controls[hidden],
+#note-save-status[hidden],
+.note-editor-controls button[hidden] {
+  display: none;
+}
+
+#workspace-view.note-mode
+  .document-toolbar
+  :is(.view-modes, #document-mode-help, #workspace-toggle-formatting, #format-find) {
+  display: none;
+}
+
+.note-editor-controls,
+.note-editor-kind,
+.note-actions {
+  display: flex;
+  min-inline-size: 0;
+  align-items: center;
+  gap: var(--space-2, 8px);
+}
+
+.note-editor-kind {
+  padding-inline: var(--space-2, 8px);
+  border-inline-end: 1px solid var(--ui-border);
+  font-size: var(--ui-text-sm);
+  white-space: nowrap;
+}
+
+.note-editor-kind span {
+  color: var(--ui-muted);
+  font-size: var(--ui-text-xs);
+}
+
+.note-actions {
+  gap: var(--space-1, 4px);
+}
+
+.note-editor-controls .ui-icon {
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+.note-actions .button {
+  min-block-size: 32px;
+  padding-inline: var(--space-2, 8px);
+}
+
+.note-actions .button:is(:hover:not(:disabled), [aria-pressed="true"], [aria-expanded="true"]) {
+  color: var(--ui-selected-text);
+  background: var(--ui-selected-bg);
+}
+
+#workspace-view.note-mode .text-document .cm-placeholder {
+  color: var(--ui-muted);
+}
+
+#workspace-view.note-mode .text-document :is(.cm-content, #markdown-editor) {
+  inline-size: 100%;
+  max-inline-size: clamp(min(22rem, 100%), var(--writing-column, 100%), 100%);
+  margin-inline: auto;
+  padding: clamp(18px, 3vw, 36px) clamp(12px, 4vw, 48px) 80px;
+  font-size: calc(var(--ui-text-lg) * var(--document-text-scale, 1));
+  line-height: var(--writing-line-height, 1.65);
+}
+
+#workspace-view.note-mode .text-document :is(.cm-content, .cm-line, #markdown-editor) {
+  font-family: var(--writing-font-family) !important;
+}
+
+#workspace-view.note-mode[data-note-wrap="false"]
+  .text-document
+  :is(.cm-content, .cm-line, #markdown-editor) {
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+.note-save-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1, 4px);
+}
+
+.note-save-status[data-state="saved"]::before,
+.note-save-status[data-state="dirty"]::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--ui-success);
+}
+
+.note-save-status[data-state="dirty"]::before {
+  background: var(--ui-warning);
+}
+
+.note-save-status[data-state="error"] {
+  color: var(--ui-danger);
+}
+
+@container writer (max-width: 39rem) {
+  .note-editor-kind span {
+    display: none;
+  }
+}
+
+@container writer (max-width: 32rem) {
+  #workspace-view.note-mode .editor-pane {
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+
+  #workspace-view.note-mode .document-toolbar {
+    height: auto;
+    max-height: none;
+    flex-wrap: wrap;
+  }
+
+  #workspace-view.note-mode .document-toolbar .document-activity-controls,
+  .note-editor-controls,
+  .note-actions {
+    flex-wrap: wrap;
+    flex-shrink: 1;
+  }
+}

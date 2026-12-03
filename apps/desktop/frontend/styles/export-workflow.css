@@ -145,7 +145,109 @@ body[data-view="export"] #app-main {
 #export-setup {
   display: grid;
   align-content: start;
-  gap: 22px;
+  gap: 16px;
+}
+
+.export-formats {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.export-formats legend {
+  padding: 0;
+  margin-block-end: 7px;
+  color: var(--ui-text);
+  font-size: var(--ui-text-sm);
+  font-weight: 600;
+}
+.export-format-choices,
+.export-shortcut-grid {
+  display: grid;
+  gap: 6px;
+}
+.export-format-choices {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.export-format-choices label {
+  position: relative;
+  display: grid;
+  min-inline-size: 0;
+}
+.export-format-choices input {
+  position: absolute;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.export-format-choices label > span {
+  display: grid;
+  align-content: center;
+  gap: 3px;
+  min-block-size: 56px;
+  padding: 6px 8px;
+  text-align: center;
+  background: var(--ui-panel);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-sm);
+}
+.export-format-choices bdi {
+  color: var(--ui-text);
+  font-size: var(--ui-text-sm);
+  font-weight: 650;
+}
+.export-format-choices small {
+  color: var(--ui-muted);
+  font-size: var(--ui-text-2xs);
+  overflow-wrap: anywhere;
+}
+.export-format-choices label:hover > span {
+  border-color: var(--ui-border-strong);
+}
+.export-format-choices input:checked + span {
+  border-color: var(--ui-accent);
+  background: var(--ui-accent-wash);
+  box-shadow: inset 0 0 0 1px var(--ui-accent);
+}
+.export-format-choices input:focus-visible + span {
+  outline: var(--ui-focus-ring);
+  outline-offset: 2px;
+}
+.export-format-choices label:has(input:disabled) {
+  opacity: 0.6;
+}
+.export-format-choices input:disabled {
+  cursor: default;
+}
+.export-settings-shortcuts {
+  display: grid;
+  gap: 8px;
+}
+.export-settings-shortcuts h3 {
+  margin: 0;
+  font-size: var(--ui-text-sm);
+  font-weight: 650;
+}
+.export-shortcut-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.export-shortcut-grid:empty {
+  display: none;
+}
+#export-view .export-shortcut {
+  justify-content: flex-start;
+  min-inline-size: 0;
+  min-block-size: 38px;
+  padding: 6px 8px;
+  text-align: start;
+  font-size: var(--ui-text-xs);
+}
+.export-shortcut .ui-icon {
+  flex: none;
+  width: 15px;
+  height: 15px;
 }
 
 .export-field {
@@ -324,11 +426,13 @@ body[data-view="export"] #app-main {
   border-block-start: 1px solid var(--ui-border);
   padding-block-start: 14px;
 }
-.export-summary h3 {
-  margin: 0 0 10px;
-  color: var(--ui-muted);
-  font-size: var(--ui-text-xs);
-  font-weight: 550;
+.export-summary > summary {
+  margin: 0 0 8px;
+  color: var(--ui-text);
+  font-size: var(--ui-text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  padding-block: 4px;
 }
 #export-view .export-summary .summary {
   display: grid;
@@ -388,7 +492,8 @@ body[data-view="export"] #app-main {
   font-weight: 650;
 }
 #export-view .option-row {
-  padding: 10px 9px;
+  gap: 6px;
+  padding: 12px 9px;
   border-block-start: 1px solid var(--ui-border);
   border-radius: 0;
 }
@@ -397,6 +502,51 @@ body[data-view="export"] #app-main {
 }
 #export-view .option-pane .text-button {
   text-align: end;
+}
+#export-view .option-reset {
+  inline-size: 28px;
+  block-size: 28px;
+  margin: 0;
+}
+#export-view .option-badge[data-option-source] {
+  flex: none;
+  color: var(--ui-muted);
+  text-transform: none;
+  font-weight: 550;
+  letter-spacing: 0;
+  background: var(--ui-panel-muted);
+}
+#export-view .option-badge[data-origin="override"] {
+  color: var(--ui-text);
+  background: var(--ui-accent-wash);
+}
+#export-view .tri-toggle-option {
+  min-block-size: 32px;
+}
+#export-view .option-row select {
+  min-block-size: 34px;
+}
+.export-paper-control {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.export-paper-control select {
+  flex: 1;
+  min-inline-size: 0;
+}
+.export-paper-sample {
+  inline-size: 22px;
+  block-size: 31px;
+  flex: none;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: 2px;
+  background: var(--ui-page);
+  box-shadow: 1px 2px var(--ui-panel-muted);
+}
+.export-paper-sample[data-orientation="landscape"] {
+  inline-size: 31px;
+  block-size: 22px;
 }
 
 #export-view .export-preview-panel {
@@ -567,6 +717,24 @@ body[data-view="export"] #app-main {
   align-items: center;
   gap: 8px 12px;
   padding: 10px 12px;
+}
+.export-invalid {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px 12px;
+  border-block-start: 1px solid var(--ui-border);
+  background: var(--ui-danger-surface);
+  color: var(--ui-danger);
+  font-size: var(--ui-text-sm);
+}
+.export-invalid .ui-icon {
+  flex: none;
+}
+.export-invalid .text-button {
+  margin-inline-start: auto;
+  color: inherit;
 }
 .export-destination-title {
   display: flex;

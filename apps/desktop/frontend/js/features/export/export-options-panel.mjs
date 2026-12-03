@@ -32,6 +32,7 @@ export function createExportOptionsPanel({
   getPresetOptions,
   optionApplies = () => true,
   onChange,
+  onNavigateToGroup,
   pickPath,
   onError,
 }) {
@@ -95,7 +96,7 @@ export function createExportOptionsPanel({
     return `${role}:${control.className}:${control.textContent.trim()}`;
   }
 
-  function setOptionValue(key, value, { reset = false } = {}) {
+  function setOptionValue(key, value, { reset = false, keepControls = false } = {}) {
     if (lifecycle.signal.aborted) return;
     const active = documentRef.activeElement;
     const row = [...root.querySelectorAll("[data-option-key]")].find(
@@ -108,13 +109,21 @@ export function createExportOptionsPanel({
     if (reset || (value === undefined && !(key in getPresetOptions()))) advancedValues.delete(key);
     else advancedValues.set(key, value);
     renderOptionCategories();
+    if (keepControls && row) {
+      renderOptionState(row, key);
+      renderGroupReset();
+      onChange();
+      return;
+    }
     renderOptionPane();
     if (focusIndex >= 0) {
       const nextRow = [...root.querySelectorAll("[data-option-key]")].find(
         (element) => element.dataset.optionKey === key,
       );
       const nextControls = nextRow
-        ? [...nextRow.querySelectorAll("input, select, textarea, button")]
+        ? [...nextRow.querySelectorAll("input, select, textarea, button")].filter(
+            (control) => !control.hidden && !control.disabled,
+          )
         : [];
       const nextControl =
         nextControls.find((control) => optionControlIdentity(control) === focusIdentity) ||
@@ -133,16 +142,16 @@ export function createExportOptionsPanel({
     group.setAttribute("aria-labelledby", `${advancedControlId(field.key)}-label`);
     const current = selectedValue(field.key) ?? null;
     const states = [
-      [null, t("inherit"), "—"],
-      [false, t("off"), t("off")],
-      [true, t("on"), t("on")],
+      [null, t("inherit")],
+      [false, t("off")],
+      [true, t("on")],
     ];
-    const buttons = states.map(([, label, text]) => {
+    const buttons = states.map(([, label]) => {
       const button = documentRef.createElement("button");
       button.type = "button";
       button.className = "tri-toggle-option";
       button.setAttribute("aria-label", label);
-      button.textContent = text;
+      button.textContent = label;
       group.append(button);
       return button;
     });
@@ -181,7 +190,16 @@ export function createExportOptionsPanel({
     control.addEventListener("change", () => {
       setOptionValue(field.key, control.value === "" ? undefined : control.value);
     });
-    return control;
+    if (field.key !== "page_size") return control;
+    const layout = documentRef.createElement("div");
+    layout.className = "export-paper-control";
+    const paper = documentRef.createElement("div");
+    paper.className = "export-paper-sample";
+    paper.dataset.orientation = / landscape$/i.test(control.value) ? "landscape" : "portrait";
+    paper.hidden = !control.value;
+    paper.setAttribute("aria-hidden", "true");
+    layout.append(control, paper);
+    return layout;
   }
 
   /** A palette is a colour decision, so it is made against colour. */
@@ -253,7 +271,6 @@ export function createExportOptionsPanel({
     const problem = documentRef.createElement("small");
     problem.className = "option-problem";
     problem.id = `${control.id}-problem`;
-    control.setAttribute("aria-describedby", problem.id);
     const invalid = invalidValues.get(field.key);
     if (invalid) {
       control.value = invalid.raw;
@@ -279,12 +296,13 @@ export function createExportOptionsPanel({
         // never sent to the engine, which would only fail the render later.
         if (complaint) {
           invalidValues.set(field.key, { raw, reason: complaint });
-          advancedValues.set(field.key, undefined);
+          renderOptionState(control.closest("[data-option-key]"), field.key);
           renderOptionCategories();
+          renderGroupReset();
           onChange();
           return;
         }
-        setOptionValue(field.key, raw === "" ? undefined : raw);
+        setOptionValue(field.key, raw === "" ? undefined : raw, { keepControls: true });
       } finally {
         committing = false;
       }
@@ -330,21 +348,33 @@ export function createExportOptionsPanel({
     return buildTextControl(field);
   }
 
+  function renderOptionState(row, key) {
+    const isSet = advancedValues.has(key);
+    const preset = key in getPresetOptions();
+    row.dataset.modified = String(isSet);
+    row.dataset.source =
+      isSet && selectedValue(key) !== undefined
+        ? "override"
+        : !isSet && preset
+          ? "preset"
+          : "inherited";
+    const badge = row.querySelector("[data-option-source]");
+    badge.dataset.origin = row.dataset.source;
+    badge.textContent = t(
+      { override: "exportCustomizedValue", preset: "fromPreset", inherited: "inherit" }[
+        row.dataset.source
+      ],
+    );
+    row.querySelector(".option-reset").hidden = !isSet && !invalidValues.has(key);
+    const readout = row.querySelector("[data-typography-value]");
+    if (readout) renderTypographyValue(readout);
+  }
+
   function buildOptionRow(field, group) {
     const row = documentRef.createElement("div");
     row.className = "option-row";
     row.dataset.optionKey = field.key;
     // Track provenance so reset restores the preset instead of silently inheriting.
-    const presetOptions = getPresetOptions();
-    const isSet = advancedValues.has(field.key);
-    const fromPreset = !isSet && field.key in presetOptions;
-    row.dataset.modified = String(isSet);
-    row.dataset.source = fromPreset
-      ? "preset"
-      : selectedValue(field.key) === undefined
-        ? "inherited"
-        : "override";
-
     const head = documentRef.createElement("div");
     head.className = "option-head";
     const label = documentRef.createElement("label");
@@ -362,55 +392,56 @@ export function createExportOptionsPanel({
       badge.textContent = t("riskyBadge");
       head.append(badge);
     }
-    if (fromPreset) {
-      const badge = documentRef.createElement("span");
-      badge.className = "option-badge from-preset";
-      badge.textContent = t("fromPreset");
-      head.append(badge);
-    }
-    if (isSet) {
-      // Back to the preset's value where it has one, and to inherited where it
-      // does not — which is what "reset" has to mean on a screen whose second
-      // step is choosing a preset.
-      const restores = field.key in presetOptions;
-      const label = t(restores ? "resetToPreset" : "resetOption");
-      const reset = documentRef.createElement("button");
-      reset.type = "button";
-      reset.className = "option-reset";
-      reset.title = label;
-      reset.setAttribute("aria-label", `${label}: ${t(`opt.${field.key}`)}`);
-      reset.append(spriteIcon("close", documentRef));
-      reset.addEventListener("click", () => setOptionValue(field.key, undefined, { reset: true }));
-      head.append(reset);
-    }
+    const source = documentRef.createElement("span");
+    source.className = "option-badge";
+    source.dataset.optionSource = "";
+    head.append(source);
+    const resetsToPreset = field.key in getPresetOptions();
+    const resetLabel = t(resetsToPreset ? "resetToPreset" : "resetOption");
+    const reset = documentRef.createElement("button");
+    reset.type = "button";
+    reset.className = "option-reset";
+    reset.title = resetLabel;
+    reset.setAttribute("aria-label", `${resetLabel} · ${t(`opt.${field.key}`)}`);
+    reset.append(spriteIcon("undo", documentRef));
+    reset.addEventListener("click", () => setOptionValue(field.key, undefined, { reset: true }));
+    head.append(reset);
 
     const help = documentRef.createElement("p");
     help.className = "option-help";
+    help.id = `${advancedControlId(field.key)}-help`;
     help.textContent = field.helpKey ? t(field.helpKey) : "";
 
     const active = fieldIsActive(field, requestedValues(), getPresetOptions());
+    const control = buildOptionControl(field);
+    row.append(head, help, control);
+    const interactive = control.matches("input, select, [role=radiogroup]")
+      ? control
+      : control.querySelector("input, select");
+    const problem = control.querySelector(".option-problem");
+    const descriptions = [help.id, problem?.id].filter(Boolean);
     if (!active) {
       row.dataset.inactive = "true";
       const reason = documentRef.createElement("p");
       reason.className = "option-inactive";
+      reason.id = `${advancedControlId(field.key)}-inactive`;
       reason.textContent = t("inactiveOption").replace("%s", t(`opt.${field.dependsOn}`));
-      row.append(head, help, buildOptionControl(field), reason);
+      descriptions.push(reason.id);
+      row.append(reason);
       row.querySelectorAll("input, select, textarea, button").forEach((control) => {
         control.disabled = true;
       });
-      if (group) row.dataset.group = group.id;
-      return row;
     }
 
-    row.append(head, help, buildOptionControl(field));
+    interactive?.setAttribute("aria-describedby", descriptions.join(" "));
     if (group?.id === "typography") {
       const readout = documentRef.createElement("small");
       readout.className = "option-help";
       readout.dataset.typographyValue = "";
       row.append(readout);
-      renderTypographyValue(readout);
     }
     if (group) row.dataset.group = group.id;
+    renderOptionState(row, field.key);
     return row;
   }
 
@@ -437,11 +468,25 @@ export function createExportOptionsPanel({
   }
 
   function requestedValues() {
-    return applicableValues({ ...getPresetOptions(), ...Object.fromEntries(advancedValues) });
+    const values = { ...getPresetOptions(), ...Object.fromEntries(advancedValues) };
+    for (const key of invalidValues.keys()) delete values[key];
+    return applicableValues(values);
   }
 
   function customValues() {
     return applicableValues(Object.fromEntries(advancedValues));
+  }
+
+  function invalidOptions() {
+    const values = requestedValues();
+    return OPTION_GROUPS.flatMap((group) =>
+      group.fields.filter(
+        (field) =>
+          invalidValues.has(field.key) &&
+          optionApplies(field.key, group.id) &&
+          fieldIsActive(field, values, getPresetOptions()),
+      ),
+    );
   }
 
   function renderOptionCategories() {
@@ -458,6 +503,37 @@ export function createExportOptionsPanel({
     });
     select.replaceChildren(...options);
     select.value = activeOptionGroup;
+    $("#reset-advanced").disabled = !Object.keys(customValues()).length && !invalidOptions().length;
+    const shortcuts = $("#export-shortcut-grid");
+    if (!shortcuts || !onNavigateToGroup) return;
+    const focused = documentRef.activeElement?.dataset.exportGroup;
+    shortcuts.replaceChildren(
+      ...["page", "typography", "appearance", "contents"].flatMap((id) => {
+        const group = groups.find((candidate) => candidate.id === id);
+        if (!group) return [];
+        const button = documentRef.createElement("button");
+        button.type = "button";
+        button.className = "button secondary export-shortcut";
+        button.dataset.exportGroup = id;
+        if (id === "typography") button.id = "export-type-settings";
+        const label = documentRef.createElement("span");
+        label.textContent = t(group.labelKey);
+        button.append(spriteIcon(group.icon, documentRef), label);
+        button.addEventListener("click", () => onNavigateToGroup(id));
+        return [button];
+      }),
+    );
+    if (focused)
+      shortcuts.querySelector(`[data-export-group="${focused}"]`)?.focus({ preventScroll: true });
+  }
+
+  function renderGroupReset() {
+    const reset = $("[data-reset-group]");
+    if (!reset) return;
+    const group = OPTION_GROUPS.find(({ id }) => id === reset.dataset.resetGroup);
+    reset.hidden = !group.fields.some(
+      (field) => advancedValues.has(field.key) || invalidValues.has(field.key),
+    );
   }
 
   function renderOptionPane() {
@@ -500,31 +576,31 @@ export function createExportOptionsPanel({
     const heading = documentRef.createElement("div");
     const title = documentRef.createElement("h3");
     title.id = "option-category-title";
+    title.tabIndex = -1;
     title.textContent = t(group.labelKey);
     const description = documentRef.createElement("small");
     description.textContent = group.descriptionKey ? t(group.descriptionKey) : "";
     heading.append(title, description);
     header.append(heading);
 
-    const groupModified = modifiedCountsByGroup(customValues())[group.id];
-    if (groupModified) {
-      const reset = documentRef.createElement("button");
-      reset.type = "button";
-      reset.className = "text-button";
-      reset.textContent = t("resetGroup");
-      reset.addEventListener("click", () => {
-        for (const field of group.fields) {
-          invalidValues.delete(field.key);
-          advancedValues.delete(field.key);
-        }
-        renderOptionCategories();
-        renderOptionPane();
-        onChange();
-        $("#option-category").focus({ preventScroll: true });
-      });
-      header.append(reset);
-    }
+    const reset = documentRef.createElement("button");
+    reset.type = "button";
+    reset.className = "text-button";
+    reset.dataset.resetGroup = group.id;
+    reset.textContent = t("resetGroup");
+    reset.addEventListener("click", () => {
+      for (const field of group.fields) {
+        invalidValues.delete(field.key);
+        advancedValues.delete(field.key);
+      }
+      renderOptionCategories();
+      renderOptionPane();
+      onChange();
+      $("#option-category").focus({ preventScroll: true });
+    });
+    header.append(reset);
     pane.append(header);
+    renderGroupReset();
 
     const fields = visibleFields(group);
     for (const field of fields) pane.append(buildOptionRow(field, group));
@@ -595,13 +671,28 @@ export function createExportOptionsPanel({
     onChange();
   }
 
+  function showGroup(group, { focus = false } = {}) {
+    activeOptionGroup = group;
+    optionSearchQuery = "";
+    $("#option-search").value = "";
+    $("#export-settings").scrollTop = 0;
+    renderAdvancedOptions();
+    if (focus) documentRef.getElementById("option-category-title")?.focus({ preventScroll: true });
+  }
+
   return {
     render: renderAdvancedOptions,
-    showGroup(group) {
-      activeOptionGroup = group;
-      optionSearchQuery = "";
-      $("#option-search").value = "";
-      renderAdvancedOptions();
+    showGroup,
+    focusInvalidOption() {
+      const [field] = invalidOptions();
+      if (!field) return;
+      const group = OPTION_GROUP_BY_KEY[field.key];
+      if (field.expert || group.expert) {
+        showExpertOptions = true;
+        $("#show-expert").checked = true;
+      }
+      showGroup(group.id);
+      documentRef.getElementById(advancedControlId(field.key))?.focus();
     },
     reset,
     setEffectiveTypography(typography) {
@@ -610,12 +701,7 @@ export function createExportOptionsPanel({
         renderTypographyValue(readout);
       }
     },
-    hasInvalidOptions: () =>
-      OPTION_GROUPS.some((group) =>
-        group.fields.some(
-          (field) => invalidValues.has(field.key) && optionApplies(field.key, group.id),
-        ),
-      ),
+    hasInvalidOptions: () => Boolean(invalidOptions().length),
     overrides: () => collectRenderOptions(requestedValues()),
     modifiedCount: () => Object.keys(customValues()).length,
     destroy() {

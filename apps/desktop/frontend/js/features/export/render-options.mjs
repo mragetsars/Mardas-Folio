@@ -120,7 +120,16 @@ export const OPTION_GROUPS = Object.freeze([
         kind: "select",
         helpKey: "help.page_size",
         preview: true,
-        choices: ["A4", "Letter", "Legal", "A3", "A5"],
+        choices: [
+          "A4",
+          "A4 landscape",
+          "Letter",
+          "Letter landscape",
+          "Legal",
+          "A3",
+          "A5",
+          "A5 landscape",
+        ],
       },
       {
         key: "margin_top",

@@ -33,7 +33,7 @@ import {
 import { ensureSyntaxTree, StreamLanguage } from "@codemirror/language";
 import { setDiagnostics } from "@codemirror/lint";
 import { Compartment, EditorSelection, EditorState, Prec, Transaction } from "@codemirror/state";
-import { EditorView, keymap } from "@codemirror/view";
+import { EditorView, keymap, placeholder } from "@codemirror/view";
 import { basicSetup } from "codemirror";
 
 import {
@@ -351,6 +351,13 @@ export function createCodeMirrorEditorAdapter(
   const writingRhythm = new Compartment();
   const selectionTools = new Compartment();
   const documentLanguage = new Compartment();
+  const textPresentation = new Compartment();
+  let wrapText = true;
+  let emptyPrompt = "";
+  const textExtensions = () => [
+    wrapText ? EditorView.lineWrapping : [],
+    emptyPrompt ? placeholder(emptyPrompt) : [],
+  ];
 
   const accessExtensions = () => [
     EditorState.readOnly.of(disabled || readerMode),
@@ -407,10 +414,7 @@ export function createCodeMirrorEditorAdapter(
     codeWrapState,
     codePickState,
     documentLanguage.of(markdownExtensions),
-    // Prose has to wrap. A horizontal scrollbar under a paragraph forces
-    // the reader to pan back and forth for every line, which is unusable
-    // for writing; only code fences keep their own horizontal overflow.
-    EditorView.lineWrapping,
+    textPresentation.of(textExtensions()),
     appearance.of(mardasEditorAppearance(appearanceMode === "dark")),
     preview.of(previewExtensions()),
     writingRhythm.of(typewriterExtension(typewriterEnabled)),
@@ -472,6 +476,7 @@ export function createCodeMirrorEditorAdapter(
         readOnly.reconfigure(accessExtensions()),
         appearance.reconfigure(mardasEditorAppearance(appearanceMode === "dark")),
         documentLanguage.reconfigure(markdownDocument ? markdownExtensions : []),
+        textPresentation.reconfigure(textExtensions()),
         preview.reconfigure(previewExtensions()),
         writingRhythm.reconfigure(typewriterExtension(typewriterEnabled)),
         selectionTools.reconfigure(selectionExtensions()),
@@ -761,6 +766,16 @@ export function createCodeMirrorEditorAdapter(
     setAriaLabel(value) {
       textarea.setAttribute("aria-label", String(value || "Markdown editor"));
       view.contentDOM.setAttribute("aria-label", String(value || "Markdown editor"));
+    },
+    setTextPresentation({ wrap, prompt }) {
+      const wrapping = wrap !== false;
+      if (emptyPrompt !== prompt || wrapText !== wrapping) {
+        emptyPrompt = prompt;
+        wrapText = wrapping;
+        view.dispatch({ effects: textPresentation.reconfigure(textExtensions()) });
+      }
+      if (prompt) view.contentDOM.setAttribute("aria-placeholder", prompt);
+      else view.contentDOM.removeAttribute("aria-placeholder");
     },
     setLocale(locale, nextStrings) {
       editorLocale = locale === "fa" ? "fa" : "en";

@@ -80,6 +80,15 @@ export function createEditorAdapter(element, { onChange, onSelectionChange, onSc
     get element() {
       return element;
     },
+    setAriaLabel(value) {
+      element.setAttribute("aria-label", value);
+    },
+    setTextPresentation({ wrap, prompt }) {
+      // The generic fallback starts unwrapped. Only Notes opt in via a prompt
+      // or their wrap setting and callers can restore the original presentation.
+      element.wrap = wrap ? "soft" : "off";
+      element.placeholder = prompt;
+    },
     get disabled() {
       return element.disabled;
     },

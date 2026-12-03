@@ -986,7 +986,7 @@ def test_geist_document_controls(
         trigger.click()
         menu.locator('[data-export-format="html"]').click()
         expect(page.locator("body")).to_have_attribute("data-view", "export")
-        expect(page.locator("#output-format")).to_have_value("html")
+        expect(page.locator('#output-format input[value="html"]')).to_be_checked()
         expect(page.locator("#output-path")).to_have_value(str(tmp_path / "report.html"))
         page.locator("#export-back").click()
         expect(page.locator("body")).to_have_attribute("data-view", "workspace")
