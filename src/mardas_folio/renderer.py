@@ -533,7 +533,15 @@ def convert_render_result(
         "PDF rendering and post-processing completed.",
         details={"output": str(options.output_path)},
     )
-    _write_quality_report(options)
+    try:
+        _write_quality_report(options)
+    except OSError as exc:
+        options.quality_log.record(
+            "report",
+            "warning",
+            "The PDF was published but the final quality report could not be written.",
+            details={"error": str(exc)},
+        )
     _report_progress(progress, "PDF created", 1.0)
     return options.output_path
 

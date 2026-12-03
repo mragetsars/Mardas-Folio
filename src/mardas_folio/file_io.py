@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import secrets
 import stat
 import threading
 from functools import wraps
 from pathlib import Path
-from typing import Callable, ParamSpec, TypeVar
+from typing import BinaryIO, Callable, ParamSpec, TypeVar
 
 # Book edits can delegate to other file operations. A shared reentrant lock
 # keeps their revision checks and name allocation in the same transaction,
@@ -16,6 +17,7 @@ from typing import Callable, ParamSpec, TypeVar
 FILE_WRITE_LOCK = threading.RLock()
 _P = ParamSpec("_P")
 _R = TypeVar("_R")
+LOGGER = logging.getLogger(__name__)
 
 
 def serialized_file_write(function: Callable[_P, _R]) -> Callable[_P, _R]:
@@ -68,12 +70,35 @@ def sync_directory(path: Path) -> None:
     except OSError:
         pass
     finally:
-        os.close(descriptor)
+        try:
+            os.close(descriptor)
+        except OSError:
+            pass
 
 
 def atomic_write_bytes(
     path: Path,
     payload: bytes,
+    *,
+    mode: int | None = None,
+    before_replace: Callable[[], None] | None = None,
+    create_only: bool = False,
+    preserve_leaf: bool = False,
+) -> os.stat_result:
+    """Write all bytes atomically using the stream publication path."""
+    return atomic_write_stream(
+        path,
+        lambda stream: stream.write(payload),
+        mode=mode,
+        before_replace=before_replace,
+        create_only=create_only,
+        preserve_leaf=preserve_leaf,
+    )
+
+
+def atomic_write_stream(
+    path: Path,
+    write: Callable[[BinaryIO], object],
     *,
     mode: int | None = None,
     before_replace: Callable[[], None] | None = None,
@@ -95,7 +120,7 @@ def atomic_write_bytes(
     try:
         handle = os.fdopen(descriptor, "wb")
         with handle:
-            handle.write(payload)
+            write(handle)
             handle.flush()
             os.fsync(handle.fileno())
             written_stat = os.fstat(handle.fileno())
@@ -112,7 +137,12 @@ def atomic_write_bytes(
     finally:
         if handle is None:
             os.close(descriptor)
-        temporary.unlink(missing_ok=True)
+        try:
+            temporary.unlink(missing_ok=True)
+        except OSError:
+            # A failed cleanup must preserve the original error. Once a
+            # destination exists, it must also preserve publication success.
+            LOGGER.warning("Could not remove an atomic output temporary file.", exc_info=True)
 
 
 def atomic_write_text(

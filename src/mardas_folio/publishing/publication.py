@@ -21,6 +21,7 @@ from ..render_contracts import (
     OutputSidecarUnsupportedError,
     PdfOptions,
     RenderCancelledError,
+    begin_publication_commit,
 )
 from .html_document import build_html
 from .latex import asset_directory, build_latex
@@ -225,9 +226,10 @@ def publish_text(
             )
 
         def before_source_commit() -> None:
-            before_commit()
+            _check_destination(target, inputs)
             if check_assets is not None:
                 check_assets()
+            begin_publication_commit(options.cancelled)
 
         try:
             atomic_write_bytes(

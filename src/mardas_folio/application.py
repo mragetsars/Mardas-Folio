@@ -572,7 +572,11 @@ class EngineService:
                 "preview.document",
                 "preview.document_text",
                 "preview.document_page",
-                *(("preview.pdf", "preview.pdf_page") if pdf_preview_available() else ()),
+                *(
+                    ("preview.pdf", "preview.pdf_page", "preview.pdf_release")
+                    if pdf_preview_available()
+                    else ()
+                ),
                 "validate.document",
                 "validate.document_text",
                 "validate.book",
@@ -1036,6 +1040,9 @@ class EngineService:
         progress: ProgressCallback | None = None,
         cancelled: CancellationCallback | None = None,
     ) -> dict[str, Any]:
+        if method == "preview.pdf_release":
+            _validate_params(params, {"pdf_id"})
+            return {"released": self._pdf_preview.release(_required_string(params, "pdf_id"))}
         if method in {"preview.pdf", "preview.pdf_page"}:
             if not pdf_preview_available():
                 raise _unsupported_method(method)

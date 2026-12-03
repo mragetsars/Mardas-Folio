@@ -8,18 +8,19 @@ import re
 import warnings
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Callable, cast
 
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import BooleanObject, DictionaryObject, NameObject, TextStringObject
 
-from ..file_io import open_atomic_output as _open_atomic_output
+from ..file_io import atomic_write_bytes, atomic_write_stream
 from ..markdown import MarkdownRenderResult
 from ..pdf_navigation import (
     NamedDestinationMap,
     NavigationTracker,
     OutlineSourceEntry,
     enforce_navigation_quality,
+    heading_destination_names,
 )
 from ..pdf_navigation import add_pdf_outline as _add_pdf_outline
 from ..pdf_navigation import add_pdf_page_labels as _navigation_add_pdf_page_labels
@@ -34,7 +35,7 @@ from ..render_contracts import (
     OutputExistsError,
     OutputPathError,
     PdfOptions,
-    RenderCancelledError,
+    begin_publication_commit,
 )
 from .html_document import (
     RTL_LANG_PREFIXES,
@@ -311,6 +312,10 @@ def _validate_conversion_paths(options: PdfOptions) -> None:
             raise OutputPathError(
                 f"The {left_label} and {right_label} paths must reference different files."
             )
+    if output_path.is_symlink() or (output_path.exists() and not output_path.is_file()):
+        raise OutputPathError(
+            "The publication destination must be a regular file, without a symbolic link."
+        )
 
 
 def _atomic_write_pdf(
@@ -319,59 +324,34 @@ def _atomic_write_pdf(
     *,
     create_only: bool = False,
     cancelled: CancellationCallback | None = None,
+    validate_destination: Callable[[], None] | None = None,
 ) -> None:
     """Commit a complete PDF with an atomic same-directory replacement."""
-    output_path = Path(output_path)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    fd, temporary_path = _open_atomic_output(output_path)
+
+    def before_replace() -> None:
+        if validate_destination is not None:
+            validate_destination()
+        begin_publication_commit(cancelled)
+
     try:
-        with os.fdopen(fd, "wb") as fh:
-            writer.write(fh)
-            fh.flush()
-            os.fsync(fh.fileno())
-        if cancelled is not None and cancelled():
-            raise RenderCancelledError("PDF rendering was cancelled.")
-        if create_only:
-            try:
-                if os.name == "nt":
-                    # Windows rename rejects an existing destination and works on exFAT.
-                    os.rename(temporary_path, output_path)
-                else:
-                    os.link(temporary_path, output_path)
-                    temporary_path.unlink()
-            except FileExistsError as exc:
-                raise OutputExistsError(
-                    f"The output PDF already exists. Choose a different output file: {output_path}"
-                ) from exc
-        else:
-            os.replace(temporary_path, output_path)
-    except Exception:
-        try:
-            os.close(fd)
-        except OSError:
-            pass
-        temporary_path.unlink(missing_ok=True)
-        raise
+        atomic_write_stream(
+            output_path,
+            writer.write,
+            before_replace=before_replace,
+            create_only=create_only,
+            preserve_leaf=True,
+        )
+    except FileExistsError as exc:
+        if not create_only:
+            raise
+        raise OutputExistsError(
+            f"The output PDF already exists. Choose a different output file: {output_path}"
+        ) from exc
 
 
 def _atomic_write_text(path: Path, text: str, *, encoding: str = "utf-8") -> None:
     """Write text without truncating a previous valid artifact on failure."""
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, temporary_path = _open_atomic_output(path)
-    try:
-        with os.fdopen(fd, "w", encoding=encoding, newline="") as fh:
-            fh.write(text)
-            fh.flush()
-            os.fsync(fh.fileno())
-        os.replace(temporary_path, path)
-    except Exception:
-        try:
-            os.close(fd)
-        except OSError:
-            pass
-        temporary_path.unlink(missing_ok=True)
-        raise
+    atomic_write_bytes(path, text.encode(encoding), preserve_leaf=True)
 
 
 def _enforce_navigation_report(options: PdfOptions, tracker: NavigationTracker) -> None:
@@ -397,7 +377,6 @@ def _copy_pdf_with_metadata(
 ) -> None:
     reader = PdfReader(str(input_path))
     tracker = NavigationTracker()
-    page_texts = _pdf_page_texts(reader, tracker=tracker) if outline_source_entries else []
     writer = PdfWriter()
     try:
         for page in reader.pages:
@@ -408,6 +387,11 @@ def _copy_pdf_with_metadata(
         writer.add_metadata(metadata)
         _apply_pdf_catalog_metadata(writer, metadata, lang=page_label_lang)
         if outline_source_entries:
+            page_texts = (
+                _pdf_page_texts(reader, tracker=tracker)
+                if _requires_outline_text(outline_source_entries, named_destinations)
+                else []
+            )
             _add_pdf_outline(
                 writer,
                 _locate_outline_pages(
@@ -425,6 +409,9 @@ def _copy_pdf_with_metadata(
             output_path,
             create_only=bool(quality_options and quality_options.output_create_only),
             cancelled=quality_options.cancelled if quality_options else None,
+            validate_destination=(
+                lambda: _validate_conversion_paths(quality_options) if quality_options else None
+            ),
         )
     finally:
         writer.close()
@@ -434,6 +421,15 @@ def _apply_pdf_metadata(pdf_path: Path, metadata: dict[str, str]) -> None:
     tmp_path = pdf_path.with_suffix(pdf_path.suffix + ".metadata.tmp")
     _copy_pdf_with_metadata(pdf_path, tmp_path, metadata)
     tmp_path.replace(pdf_path)
+
+
+def _requires_outline_text(
+    entries: list[OutlineSourceEntry], named_destinations: NamedDestinationMap
+) -> bool:
+    return any(
+        not any(name in named_destinations for name in heading_destination_names(heading_id))
+        for _, _, heading_id in entries
+    )
 
 
 def _merge_pdfs(
@@ -449,13 +445,13 @@ def _merge_pdfs(
     writer = PdfWriter()
     tracker = NavigationTracker()
     try:
-        page_texts: list[str] = []
+        readers: list[PdfReader] = []
         named_destinations: NamedDestinationMap = {}
         for part in parts:
             reader = PdfReader(str(part))
             page_offset = len(writer.pages)
             if outline_source_entries:
-                page_texts.extend(_pdf_page_texts(reader, tracker=tracker))
+                readers.append(reader)
             for page in reader.pages:
                 writer.add_page(page)
             named_destinations.update(
@@ -469,6 +465,11 @@ def _merge_pdfs(
             writer.add_metadata(metadata)
             _apply_pdf_catalog_metadata(writer, metadata, lang=page_label_lang)
         if outline_source_entries:
+            page_texts = (
+                [text for reader in readers for text in _pdf_page_texts(reader, tracker=tracker)]
+                if _requires_outline_text(outline_source_entries, named_destinations)
+                else []
+            )
             _add_pdf_outline(
                 writer,
                 _locate_outline_pages(
@@ -486,6 +487,9 @@ def _merge_pdfs(
             output_path,
             create_only=bool(quality_options and quality_options.output_create_only),
             cancelled=quality_options.cancelled if quality_options else None,
+            validate_destination=(
+                lambda: _validate_conversion_paths(quality_options) if quality_options else None
+            ),
         )
     finally:
         writer.close()

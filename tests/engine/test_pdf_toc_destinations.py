@@ -34,7 +34,9 @@ def test_heading_destination_names_cover_chromium_encoded_ids() -> None:
     assert "/%D9%81%D8%A7%D8%B1%D8%B3%DB%8C-%D8%B9%D9%86%D9%88%D8%A7%D9%86" in names
 
 
-def test_metadata_copy_preserves_named_destinations_for_toc_links(tmp_path: Path) -> None:
+def test_metadata_copy_preserves_named_destinations_for_toc_links(
+    tmp_path: Path, monkeypatch
+) -> None:
     source_pdf = tmp_path / "source.pdf"
     output_pdf = tmp_path / "output.pdf"
 
@@ -44,6 +46,12 @@ def test_metadata_copy_preserves_named_destinations_for_toc_links(tmp_path: Path
     with source_pdf.open("wb") as handle:
         writer.write(handle)
 
+    from mardas_folio.publishing import pdf_output
+
+    def unexpected_extraction(*args, **kwargs):
+        raise AssertionError("A named destination already locates this heading")
+
+    monkeypatch.setattr(pdf_output, "_pdf_page_texts", unexpected_extraction)
     _copy_pdf_with_metadata(
         source_pdf,
         output_pdf,

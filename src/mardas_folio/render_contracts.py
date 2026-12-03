@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
+from threading import Lock
 from typing import Callable
 
 from .quality import RenderQualityLog
@@ -32,6 +33,39 @@ class OutputSidecarUnsupportedError(OutputPathError):
 
 class RenderCancelledError(RuntimeError):
     """Raised when a caller cancels rendering at a safe checkpoint."""
+
+
+class PublicationCancellation:
+    """Arbitrate a sidecar cancellation request and final publication."""
+
+    def __init__(self) -> None:
+        self._lock = Lock()
+        self._requested = False
+        self._committing = False
+
+    def __call__(self) -> bool:
+        with self._lock:
+            return self._requested
+
+    def request(self) -> bool:
+        with self._lock:
+            if self._committing:
+                return False
+            self._requested = True
+            return True
+
+    def begin_commit(self) -> None:
+        with self._lock:
+            if self._requested:
+                raise RenderCancelledError("Publication was cancelled.")
+            self._committing = True
+
+
+def begin_publication_commit(cancelled: CancellationCallback | None) -> None:
+    if isinstance(cancelled, PublicationCancellation):
+        cancelled.begin_commit()
+    elif cancelled is not None and cancelled():
+        raise RenderCancelledError("Publication was cancelled.")
 
 
 def validate_branding_mode(value: str | None) -> str:

@@ -705,6 +705,9 @@ def convert_book(
     )
     options.output_create_only = create_only
     options.output_pdf_only = replace_existing
+    options.protected_inputs = tuple(
+        ("book chapter", chapter.path) for chapter in manifest.chapters
+    )
     protected = [
         manifest.config.path,
         *(chapter.path for chapter in manifest.chapters),
@@ -746,9 +749,6 @@ def convert_book(
             ),
         )
     if output_format != "pdf":
-        options.protected_inputs = tuple(
-            ("book chapter", chapter.path) for chapter in manifest.chapters
-        )
         output, warnings = publish_text(bundle.result, options, book=True)
         diagnostics += warnings
         if progress:

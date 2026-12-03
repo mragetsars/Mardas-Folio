@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from pathlib import Path
 from threading import Barrier
 
@@ -103,6 +104,33 @@ def test_desktop_export_inspection_and_existing_output_are_fail_closed(tmp_path:
         )
     assert caught.value.code == "MARDAS-OUTPUT-EXISTS"
     assert destination.read_bytes() == b"prior bytes"
+
+
+def test_desktop_pdf_export_keeps_the_selected_destination_leaf(tmp_path: Path) -> None:
+    source = tmp_path / "source.md"
+    source.write_text("# A document\n", encoding="utf-8")
+    destination = tmp_path / "selected.pdf"
+    redirected = tmp_path / "other.pdf"
+    try:
+        destination.symlink_to(redirected)
+    except OSError as exc:
+        if os.name == "nt" and getattr(exc, "winerror", None) == 1314:
+            pytest.skip("This Windows account cannot create symbolic links")
+        raise
+    with closing(EngineService()) as service:
+        with pytest.raises(EngineError) as caught:
+            service.dispatch(
+                "render.document",
+                {
+                    "input_path": str(source),
+                    "output_path": str(destination),
+                    "discover_config": False,
+                    "create_only": True,
+                },
+            )
+    assert caught.value.code == "MARDAS-OUTPUT-PATH-COLLISION"
+    assert destination.is_symlink()
+    assert not redirected.exists()
 
 
 @pytest.mark.parametrize("mode", ["create_only", "replace_existing"])

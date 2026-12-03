@@ -126,7 +126,7 @@ The archive contains bounded product/runtime metadata and explicitly excludes do
 
 LaTeX output may reference files in an adjacent companion directory. The engine stages new files before committing the source and rolls back those files on cancellation or write failure. References from earlier successful exports remain available. When distributing the current revision, include the companion paths referenced by its `\includegraphics` commands.
 
-Desktop runtimes with PDFium advertise `preview.pdf` and `preview.pdf_page`. The first method prints the saved Markdown with the supplied export options into a private temporary PDF and returns its `pdf_id`, `page_count`, and geometry. The second returns `png_base64` for a one-based `page_number` and the matching `pdf_id`. The engine retains the latest successful preview for its session. Preview requests never write the requested publication or auxiliary outputs.
+Desktop runtimes with PDFium advertise `preview.pdf`, `preview.pdf_page` and `preview.pdf_release`. The first method prints the saved source with the supplied export options into a private temporary PDF and returns its `pdf_id`, `page_count`, and geometry. The second returns `png_base64` for a one-based `page_number` and the matching `pdf_id`. The release method accepts a `pdf_id` and removes the cache only when it matches the most recent preview. The engine retains at most one successful preview per session. Preview requests write only in the temporary directory.
 
 Progress notification:
 
@@ -146,7 +146,7 @@ Successful response:
 {"jsonrpc":"2.0","id":"cancel-1","method":"job.cancel","params":{"request_id":"render-1"}}
 ```
 
-Cancellation is cooperative. The engine checks the cancellation flag between renderer stages and returns error code `-32011` when the job stops.
+Cancellation is cooperative. The engine checks the cancellation flag between renderer stages. For PDF, HTML and LaTeX export, it flushes the temporary publication and checks its destination and any staged LaTeX assets before claiming the right to commit. A cancellation accepted before that boundary stops publication with error code `-32011`. Once the job claims commit, `job.cancel` returns `cancel_requested: false`; the original request reports the outcome of the atomic file operation. Closing the request stream requests the same cancellation and waits for worker cleanup. Forced process termination can leave temporarily staged files on disk.
 
 ## Supported application methods
 

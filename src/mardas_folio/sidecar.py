@@ -32,9 +32,10 @@ from .protocol import (
     parse_request,
     success_response,
 )
-from .renderer import RenderCancelledError
+from .render_contracts import PublicationCancellation, RenderCancelledError
 
 LOGGER = logging.getLogger("mardas_folio.sidecar")
+_PUBLICATION_METHODS = {"book.export", "render.document", "render.book"}
 _HEAVY_METHODS = {
     "library.read",
     "library.write",
@@ -60,14 +61,13 @@ _HEAVY_METHODS = {
     "book.remove_chapter",
     "book.validate",
     "book.preview",
-    "book.export",
-    "render.document",
-    "render.book",
+    *_PUBLICATION_METHODS,
     "preview.document",
     "preview.document_text",
     "preview.document_page",
     "preview.pdf",
     "preview.pdf_page",
+    "preview.pdf_release",
     "validate.document",
     "validate.document_text",
     "validate.book",
@@ -77,8 +77,7 @@ _HEAVY_METHODS = {
 @dataclass(slots=True)
 class _ActiveJob:
     request: RpcRequest
-    cancelled: threading.Event
-    future: Future[dict[str, Any]]
+    cancelled: PublicationCancellation
     progress_sequence: int = 0
 
 
@@ -86,8 +85,9 @@ class _JsonLineWriter:
     def __init__(self, stream: TextIO) -> None:
         self._stream = stream
         self._lock = threading.Lock()
+        self._closed = False
 
-    def write(self, payload: dict[str, Any]) -> None:
+    def write(self, payload: dict[str, Any]) -> bool:
         try:
             encoded = json.dumps(
                 payload,
@@ -114,8 +114,15 @@ class _JsonLineWriter:
                 separators=(",", ":"),
             )
         with self._lock:
-            self._stream.write(encoded + "\n")
-            self._stream.flush()
+            if self._closed:
+                return False
+            try:
+                self._stream.write(encoded + "\n")
+                self._stream.flush()
+            except BrokenPipeError:
+                self._closed = True
+                return False
+        return True
 
 
 _MAX_JSON_INTEGER_DIGITS = 4_300
@@ -167,7 +174,7 @@ class SidecarServer:
                 return
             job.progress_sequence += 1
             sequence = job.progress_sequence
-        self._writer.write(
+        sent = self._writer.write(
             notification(
                 "job.progress",
                 {
@@ -178,13 +185,21 @@ class SidecarServer:
                 },
             )
         )
+        if not sent:
+            job.cancelled.request()
 
     def _execute(self, job: _ActiveJob) -> dict[str, Any]:
+        publication = job.request.method in _PUBLICATION_METHODS
+        if publication:
+            self._progress(job, "Preparing publication", 0.0)
+            if job.cancelled():
+                raise RenderCancelledError("Publication was cancelled.")
         return self._service.dispatch(
             job.request.method,
             job.request.params,
             progress=lambda message, fraction: self._progress(job, message, fraction),
-            cancelled=job.cancelled.is_set,
+            # Only durable publication seals cancellation at the file swap.
+            cancelled=job.cancelled if publication else job.cancelled.__call__,
         )
 
     def _complete(self, job: _ActiveJob, future: Future[dict[str, Any]]) -> None:
@@ -238,14 +253,9 @@ class SidecarServer:
                     )
                 )
                 return
-            cancelled = threading.Event()
-            # Submit after creating the job placeholder so immediate progress can
-            # resolve the active request without a race.
-            placeholder: Future[dict[str, Any]] = Future()
-            job = _ActiveJob(request=request, cancelled=cancelled, future=placeholder)
+            job = _ActiveJob(request=request, cancelled=PublicationCancellation())
             self._active = job
             future = self._executor.submit(self._execute, job)
-            job.future = future
         future.add_done_callback(lambda completed: self._complete(job, completed))
 
     def _reject_unknown_params(
@@ -283,8 +293,7 @@ class SidecarServer:
         with self._state_lock:
             active = self._active
             if active is not None and active.request.request_id == target_id:
-                matched = True
-                active.cancelled.set()
+                matched = active.cancelled.request()
             else:
                 matched = False
         self._writer.write(
@@ -321,7 +330,7 @@ class SidecarServer:
                 )
                 return
             if active is not None:
-                active.cancelled.set()
+                active.cancelled.request()
             self._running = False
         self._writer.write(success_response(request.request_id, {"shutting_down": True}))
 
@@ -354,7 +363,7 @@ class SidecarServer:
         self._start_job(request)
 
     def run(self) -> int:
-        self._writer.write(
+        ready = self._writer.write(
             notification(
                 "system.ready",
                 {
@@ -366,6 +375,8 @@ class SidecarServer:
             )
         )
         try:
+            if not ready:
+                return 0
             while self._running:
                 raw = self._stdin.readline(MAX_REQUEST_BYTES + 1)
                 if not raw:
@@ -402,11 +413,13 @@ class SidecarServer:
             with self._state_lock:
                 active = self._active
                 if active is not None:
-                    active.cancelled.set()
+                    active.cancelled.request()
             # RenderSession is thread-affine. Queue closure on the same engine
             # worker after any active render has observed cancellation.
-            self._executor.submit(self._service.close).result()
-            self._executor.shutdown(wait=True, cancel_futures=False)
+            try:
+                self._executor.submit(self._service.close).result()
+            finally:
+                self._executor.shutdown(wait=True, cancel_futures=False)
         return 0
 
 

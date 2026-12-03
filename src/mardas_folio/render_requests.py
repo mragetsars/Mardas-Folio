@@ -10,6 +10,7 @@ from typing import Any, Callable, Mapping
 from .config import RENDER_OPTION_SPECS, ConfigValueError, LoadedProjectConfig, load_project_config
 from .diagnostics import has_errors
 from .engine_errors import EngineError, EngineValidationError
+from .page_geometry import page_geometry
 from .render_contracts import BODY_TYPOGRAPHY_FIELDS, PdfOptions
 
 ProgressCallback = Callable[[str, float], None]
@@ -210,11 +211,7 @@ def pdf_options_from_request(
     )
     base_dir = config.root if config.discovered else source.parent
     target = (
-        path_value(
-            output_path,
-            base_dir=base_dir,
-            resolve_leaf=not replace_existing and Path(output_path).suffix.casefold() == ".pdf",
-        )
+        path_value(output_path, base_dir=base_dir, resolve_leaf=False)
         if output_path
         else source.with_suffix(".pdf")
     )
@@ -227,7 +224,7 @@ def pdf_options_from_request(
     )
     merged.update(requested)
     normalized = _normalize_option_values(merged, base_dir=base_dir)
-    return PdfOptions(
+    resolved = PdfOptions(
         input_path=source,
         output_path=target,
         progress=progress,
@@ -239,3 +236,15 @@ def pdf_options_from_request(
         else (),
         **normalized,
     )
+    if not source.name.casefold().endswith(".sheet.json"):
+        geometry = page_geometry(resolved)
+        if (
+            geometry["width_mm"] <= 2 * geometry["margin_x_mm"]
+            or geometry["height_mm"] <= geometry["margin_top_mm"] + geometry["margin_bottom_mm"]
+        ):
+            raise EngineError(
+                "The selected margins leave no space on the page.",
+                code="MARDAS-INVALID-PARAMS",
+                details={"option": "page_size"},
+            )
+    return resolved

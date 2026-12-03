@@ -62,6 +62,7 @@
         "preview.document_page",
         "preview.pdf",
         "preview.pdf_page",
+        "preview.pdf_release",
         "validate.document",
         "validate.document_text",
         "validate.book"

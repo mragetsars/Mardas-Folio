@@ -57,6 +57,12 @@ class PdfPreview:
             self._directory = None
         self._id = None
 
+    def release(self, preview_id: str) -> bool:
+        if self._id != preview_id:
+            return False
+        self.close()
+        return True
+
     def render(self, options: PdfOptions, *, session: RenderSession) -> dict[str, Any]:
         import pypdfium2
 
@@ -73,6 +79,7 @@ class PdfPreview:
             with _PDFIUM_LOCK, pypdfium2.PdfDocument(path) as pdf:
                 count = len(pdf)
                 width, height = pdf.get_page_size(0)
+            _check_cancel(options)
         except BaseException:
             directory.cleanup()
             raise

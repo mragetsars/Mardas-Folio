@@ -6,12 +6,14 @@ import json
 import os
 import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
 
-from mardas_folio import application, protocol, runtime, sidecar
+from mardas_folio import application, file_io, protocol, renderer, runtime, sidecar
 from mardas_folio.application import EngineError
+from mardas_folio.render_contracts import PublicationCancellation
 from tests._paths import ROOT
 
 
@@ -295,6 +297,218 @@ def test_sidecar_cancels_an_active_job(monkeypatch: pytest.MonkeyPatch) -> None:
     assert cancellation["result"]["cancel_requested"] is True
     failed = next(item for item in messages if item.get("id") == "render-1")
     assert failed["error"]["code"] == protocol.JOB_CANCELLED
+
+
+@pytest.mark.parametrize(
+    ("suffix", "phase"),
+    [
+        (suffix, phase)
+        for suffix in ("pdf", "html", "tex")
+        for phase in ("before_commit", "after_commit_claim", "disconnect", "write_failure")
+    ]
+    + [
+        ("pdf", "during_renderer"),
+        ("pdf", "renderer_failure"),
+        ("pdf", "report_failure"),
+    ],
+)
+def test_publication_commit_and_cancel_are_ordered(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, suffix: str, phase: str
+) -> None:
+    from pypdf import PdfWriter
+
+    source = tmp_path / "یادداشت نمونه.txt"
+    target = tmp_path / f"خروجی آزمایشی.{suffix}"
+    source.write_text("متن اصلی", encoding="utf-8")
+    target.write_bytes(b"Previous successful output")
+    paused = threading.Event()
+    resume = threading.Event()
+    cancel_requested = threading.Event()
+    cancel_response = threading.Event()
+    busy_response = threading.Event()
+    export_response = threading.Event()
+    renderer_closed = threading.Event()
+    renderer_temps: list[Path] = []
+
+    def wait_on_barrier() -> None:
+        paused.set()
+        assert resume.wait(timeout=5)
+
+    @contextmanager
+    def render_context(*args: object):
+        try:
+            yield object(), False
+        finally:
+            renderer_closed.set()
+
+    def render_pdf(_page, _html, _options, output_path, **_kwargs):
+        renderer_temps.append(output_path.parent)
+        if phase in {"renderer_failure", "during_renderer"}:
+            wait_on_barrier()
+        if phase == "renderer_failure":
+            raise OSError("Injected renderer failure")
+        with PdfWriter() as writer:
+            writer.add_blank_page(width=100, height=100)
+            writer.write(output_path)
+
+    monkeypatch.setattr(renderer, "_render_page", render_context)
+    monkeypatch.setattr(renderer, "_render_pdf", render_pdf)
+
+    open_temporary = file_io.open_atomic_output
+    replace_file = os.replace
+    request_cancellation = PublicationCancellation.request
+
+    def open_output(path: Path, **options):
+        result = open_temporary(path, **options)
+        if path == target and phase in {"before_commit", "disconnect"}:
+            wait_on_barrier()
+        return result
+
+    def replace_output(source_path: Path, target_path: Path) -> None:
+        if target_path == target and phase in {
+            "after_commit_claim",
+            "write_failure",
+            "report_failure",
+        }:
+            wait_on_barrier()
+            if phase == "write_failure":
+                raise OSError("Injected final write failure")
+        replace_file(source_path, target_path)
+
+    def cancel(token: PublicationCancellation) -> bool:
+        accepted = request_cancellation(token)
+        if accepted:
+            cancel_requested.set()
+        return accepted
+
+    monkeypatch.setattr(file_io, "open_atomic_output", open_output)
+    monkeypatch.setattr(file_io.os, "replace", replace_output)
+    monkeypatch.setattr(PublicationCancellation, "request", cancel)
+    if phase == "report_failure":
+
+        def fail_final_report(_options) -> None:
+            raise OSError("Injected final quality report failure")
+
+        monkeypatch.setattr(renderer, "_write_quality_report", fail_final_report)
+
+    class Output(io.StringIO):
+        def write(self, text: str) -> int:
+            count = super().write(text)
+            response_id = json.loads(text).get("id")
+            signal = {
+                "export": export_response,
+                "cancel": cancel_response,
+                "competing": busy_response,
+            }.get(response_id)
+            if signal:
+                signal.set()
+            return count
+
+    read_descriptor, write_descriptor = os.pipe()
+    output = Output()
+    with os.fdopen(read_descriptor, "rb", buffering=0) as reader:
+        writer = os.fdopen(write_descriptor, "wb", buffering=0)
+
+        def send(request_id: str, method: str, params: dict) -> None:
+            request = {"jsonrpc": "2.0", "id": request_id, "method": method, "params": params}
+            writer.write((json.dumps(request) + "\n").encode())
+
+        server = sidecar.SidecarServer(stdin=reader, stdout=output)
+        thread = threading.Thread(target=server.run, daemon=True)
+        thread.start()
+        try:
+            params = {
+                "input_path": str(source),
+                "output_path": str(target),
+            }
+            if phase == "report_failure":
+                params["options"] = {"quality_report": str(tmp_path / "report.json")}
+            else:
+                params["replace_existing"] = True
+            send("export", "render.document", params)
+            assert paused.wait(timeout=5)
+            assert source.read_text(encoding="utf-8") == "متن اصلی"
+            assert target.read_bytes() == b"Previous successful output"
+            if phase == "disconnect":
+                writer.close()
+                assert cancel_requested.wait(timeout=5)
+            elif phase in {"before_commit", "after_commit_claim", "during_renderer"}:
+                send("competing", "render.document", params)
+                assert busy_response.wait(timeout=5)
+                send("cancel", "job.cancel", {"request_id": "export"})
+                assert cancel_response.wait(timeout=5)
+            resume.set()
+            assert export_response.wait(timeout=5)
+        finally:
+            resume.set()
+            writer.close()
+            thread.join(timeout=5)
+        assert not thread.is_alive()
+
+    responses = {message.get("id"): message for message in _lines(output)}
+    response = responses["export"]
+    if "cancel" in responses:
+        assert responses["cancel"]["result"]["cancel_requested"] == (phase != "after_commit_claim")
+        assert responses["competing"]["error"]["code"] == protocol.SERVER_BUSY
+    if phase in {"after_commit_claim", "report_failure"}:
+        assert response["result"]["output_path"] == str(target)
+        assert target.read_bytes() != b"Previous successful output"
+    else:
+        assert target.read_bytes() == b"Previous successful output"
+        if phase in {"before_commit", "disconnect", "during_renderer"}:
+            assert response["error"]["code"] == protocol.JOB_CANCELLED
+        else:
+            assert response["error"]["data"]["code"] == "MARDAS-OUTPUT-WRITE"
+    expected_artifacts = {source, target}
+    if phase == "report_failure":
+        assert any(
+            event["category"] == "report" and event["status"] == "warning"
+            for event in response["result"]["quality"]["events"]
+        )
+        expected_artifacts.add(tmp_path / "report.json")
+    assert set(tmp_path.iterdir()) == expected_artifacts
+    if suffix == "pdf":
+        assert renderer_closed.is_set()
+        assert all(not directory.exists() for directory in renderer_temps)
+
+
+def test_publication_does_not_render_after_response_pipe_closes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    attempted_progress = threading.Event()
+    closed = threading.Event()
+    dispatched = threading.Event()
+
+    class ClosedOutput(io.StringIO):
+        def write(self, text: str) -> int:
+            if json.loads(text).get("method") == "job.progress":
+                attempted_progress.set()
+                raise BrokenPipeError("Injected response disconnect")
+            return super().write(text)
+
+    class Service:
+        def dispatch(self, *args, **kwargs):
+            dispatched.set()
+            return {}
+
+        def close(self) -> None:
+            closed.set()
+
+    monkeypatch.setattr(sidecar, "EngineService", Service)
+    request = {
+        "jsonrpc": "2.0",
+        "id": "export",
+        "method": "render.document",
+        "params": {"input_path": "unused.md"},
+    }
+    server = sidecar.SidecarServer(
+        stdin=io.BytesIO((json.dumps(request) + "\n").encode()),
+        stdout=ClosedOutput(),
+    )
+    assert server.run() == 0
+    assert attempted_progress.is_set()
+    assert closed.is_set()
+    assert not dispatched.is_set()
 
 
 @pytest.mark.parametrize(

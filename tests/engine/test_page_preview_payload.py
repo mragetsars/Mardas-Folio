@@ -245,7 +245,17 @@ def test_printed_preview_uses_export_page_count_and_never_writes_user_outputs(
     source.write_text(DOCUMENT, encoding="utf-8")
     output = source.with_suffix(".pdf")
     report = tmp_path / "quality.json"
-    options = {"toc": True, "toc_page_break": True, "cover": True}
+    options = {
+        "toc": True,
+        "toc_page_break": True,
+        "cover": True,
+        "page_size": "A5 landscape",
+        "margin_x": "12mm",
+        "body_size_pt": 12,
+        "title": "عنوان نمونه",
+        "document_direction": "rtl",
+        "no_header_footer": True,
+    }
     assert "preview.pdf" in engine_service.capabilities()["methods"]
     preview = engine_service.dispatch(
         "preview.pdf",
@@ -261,6 +271,9 @@ def test_printed_preview_uses_export_page_count_and_never_writes_user_outputs(
     with output.open("rb") as stream:
         pdf = PdfReader(stream)
         assert preview["page_count"] == len(pdf.pages) >= 3
+        assert pdf.metadata.title == options["title"]
+        assert preview["page"]["width_mm"] == pytest.approx(210, abs=1)
+        assert preview["page"]["height_mm"] == pytest.approx(148, abs=1)
         assert preview["page"]["height_mm"] == pytest.approx(
             float(pdf.pages[0].mediabox.height) * 25.4 / 72
         )
@@ -268,7 +281,23 @@ def test_printed_preview_uses_export_page_count_and_never_writes_user_outputs(
     image = engine_service.dispatch("preview.pdf_page", params)
     assert base64.b64decode(image["png_base64"], validate=True).startswith(b"\x89PNG\r\n\x1a\n")
 
-    engine_service.close()
+    assert engine_service.dispatch("preview.pdf_release", {"pdf_id": "older"}) == {
+        "released": False
+    }
+    assert engine_service.dispatch("preview.pdf_release", {"pdf_id": preview["pdf_id"]}) == {
+        "released": True
+    }
+    assert engine_service._pdf_preview._directory is None
     with pytest.raises(application.EngineError) as error:
         engine_service.dispatch("preview.pdf_page", params)
     assert error.value.code == "MARDAS-PREVIEW-EXPIRED"
+
+
+def test_preview_rejects_margins_that_leave_no_printable_space(
+    engine_service: EngineService,
+) -> None:
+    with pytest.raises(application.EngineError, match="leave no space"):
+        engine_service.dispatch(
+            "preview.pdf",
+            {"input_path": "note.md", "options": {"page_size": "A5", "margin_x": "74mm"}},
+        )
