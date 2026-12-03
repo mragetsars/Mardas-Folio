@@ -98,7 +98,11 @@ def test_sheet_authoring_preserves_grid_and_markdown_across_save_and_reopen(
         trigger.focus()
         trigger.press("ArrowDown")
         page.get_by_role("menuitem", name="Sheet" if locale == "en" else "برگه").click()
-        page.locator('.library-item[data-type="sheet"] .library-open').click()
+        card = page.locator('.library-item[data-type="sheet"]')
+        expect(card.locator(".folio-a4-leaf")).to_have_count(3)
+        expect(card.locator(".folio-report-front .folio-sheet-grid i")).to_have_count(1)
+        expect(card.locator(".folio-report-bars")).to_have_count(0)
+        card.locator(".library-open").click()
         editor = page.locator("#sheet-document")
         expect(editor).to_be_visible()
         markdown = editor.locator("textarea")
@@ -115,6 +119,7 @@ def test_sheet_authoring_preserves_grid_and_markdown_across_save_and_reopen(
         assert not errors, errors
         expect(editor.locator(".sheet-cell-tile")).to_have_count(2)
         markdown.fill("```python\nprint(42)\n```")
+        action("sheetCellLayout").click()
         action("sheetMergeCell").click()
         expect(editor.locator(".sheet-cell-tile")).to_have_count(1)
         expect(markdown).to_have_value("**فرمول** $x^2$\n\n```python\nprint(42)\n```")
@@ -124,6 +129,7 @@ def test_sheet_authoring_preserves_grid_and_markdown_across_save_and_reopen(
         expect(editor.locator(".sheet-cell-tile")).to_have_count(1)
         action("redo").click()
         expect(editor.locator(".sheet-cell-tile")).to_have_count(2)
+        action("sheetPageSetup").click()
         action("sheetColumns").fill("۱" if locale == "fa" else "1")
         action("sheetApplyGrid").click()
         expect(editor.get_by_role("status")).to_be_visible()
@@ -140,6 +146,39 @@ def test_sheet_authoring_preserves_grid_and_markdown_across_save_and_reopen(
         page.locator('.library-item[data-type="sheet"] .library-open').click()
         expect(editor.locator(".sheet-cell-tile")).to_have_count(2)
         expect(markdown).to_have_value(sheet.pages[0].cells[0].markdown)
+
+        action("sheetPageSetup").click()
+        action("sheetRows").fill("1 1")
+        action("sheetColumns").fill("1 1 1")
+        action("sheetApplyGrid").click()
+        slot = editor.locator('button.sheet-slot[data-row="1"][data-column="2"]')
+        slot.press("Enter")
+        expect(markdown).to_be_focused()
+        markdown.fill("فارسی and English")
+        markdown.press("End")
+        action("sheetInsertTable").click()
+        header = "عنوان" if locale == "fa" else "Heading"
+        expect(markdown).to_have_value(
+            f"فارسی and English\n\n| {header} | {header} |\n| --- | --- |\n|     |     |\n"
+        )
+        expect(markdown).to_be_focused()
+        assert markdown.evaluate("(field) => field.value.slice(field.selectionStart, field.selectionEnd)") == header
+        markdown.press("Escape")
+        expect(editor.locator('.sheet-cell-tile[aria-pressed="true"]')).to_be_focused()
+        page.keyboard.press("Enter")
+        expect(markdown).to_be_focused()
+        action("sheetDuplicatePage").click()
+        expect(markdown).to_have_value(
+            f"فارسی and English\n\n| {header} | {header} |\n| --- | --- |\n|     |     |\n"
+        )
+        page.locator("#workspace-save").click()
+        expect(page.locator("#workspace-save")).to_have_attribute("data-state", "saved")
+        persisted = parse_sheet(destination.read_text(encoding="utf-8"))
+        first, copied = persisted.pages
+        assert first.id != copied.id
+        assert first.cells[-1].id != copied.cells[-1].id
+        assert (first.cells[-1].row, first.cells[-1].column) == (1, 2)
+        assert copied.cells[-1].markdown == first.cells[-1].markdown
         assert not errors
 
 
@@ -468,6 +507,7 @@ def test_sheet_cells_move_resize_and_style_by_keyboard_and_pointer(
         def action(key: str):
             return editor.locator(f'[data-sheet-action="{key}"]')
 
+        action("sheetPageSetup").click()
         digits = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹") if locale == "fa" else {}
         action("sheetRows").fill("1 1".translate(digits))
         action("sheetColumns").fill("1 1 1".translate(digits))
@@ -480,6 +520,7 @@ def test_sheet_cells_move_resize_and_style_by_keyboard_and_pointer(
 
         # Alt+Arrow moves the selected cell one slot; Alt+Shift+Arrow resizes it.
         tiles.first.click()
+        action("sheetCellLayout").click()
         tiles.first.focus()
         page.keyboard.press("Alt+ArrowRight")  # slot (0, 1) is taken by the second cell
         expect(editor.get_by_role("status")).to_be_visible()
@@ -492,6 +533,18 @@ def test_sheet_cells_move_resize_and_style_by_keyboard_and_pointer(
         page.keyboard.press("ArrowUp")
         expect(tiles.nth(1)).to_have_attribute("aria-pressed", "true")
         expect(tiles.nth(1)).to_be_focused()
+
+        # A drag that leaves the canvas after finding free space must leave the cell in place.
+        slot = editor.locator('.sheet-slot[data-row="0"][data-column="2"]').bounding_box()
+        tile = tiles.nth(1).bounding_box()
+        assert slot and tile
+        page.mouse.move(tile["x"] + 10, tile["y"] + 10)
+        page.mouse.down()
+        page.mouse.move(slot["x"] + slot["width"] / 2, slot["y"] + slot["height"] / 2, steps=8)
+        expect(editor.locator(".sheet-drop-preview[data-valid='true']")).to_be_visible()
+        page.mouse.move(5, 5, steps=5)
+        page.mouse.up()
+        expect(action("column")).to_have_value("2")
 
         # Pointer: dragging the selected cell onto an empty slot moves it there.
         slot = editor.locator('.sheet-slot[data-row="0"][data-column="2"]').bounding_box()

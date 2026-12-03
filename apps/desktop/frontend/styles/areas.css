@@ -281,74 +281,165 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
   outline: 0;
   padding: clamp(12px, 3vw, 38px);
 }
-.sheet-editor,
-.sheet-control {
-  display: grid;
-  gap: var(--space-2, 8px);
-  min-width: 0;
+.sheet-document {
+  container-type: inline-size;
+}
+#sheet-document:not([hidden]) {
+  padding: clamp(12px, 2vw, 26px);
 }
 .sheet-editor {
-  max-inline-size: 80ch;
+  display: grid;
+  gap: var(--space-3, 12px);
+  max-inline-size: 80rem;
   margin-inline: auto;
-  gap: var(--space-4, 16px);
 }
-.sheet-control {
-  gap: var(--space-1, 4px);
-}
-.sheet-control :is(input, select, textarea) {
-  border: 1px solid var(--ui-border);
-  background: var(--ui-page);
-  color: var(--ui-text);
-  border-radius: 6px;
-  font: inherit;
-  padding: 7px 10px;
-}
-.sheet-control input {
-  inline-size: min(100%, 12ch);
-}
-.sheet-control input[type="number"] {
-  inline-size: 8ch;
-}
-.sheet-control textarea {
-  min-block-size: 10em;
-  resize: vertical;
-}
+.sheet-toolbar,
+.sheet-board-heading,
 .sheet-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
   gap: var(--space-2, 8px);
 }
-.sheet-grid-editor {
-  direction: ltr;
+.sheet-toolbar {
+  padding-block-end: var(--space-3, 12px);
+  border-block-end: 1px solid var(--ui-border);
+}
+.sheet-toolbar .sheet-control {
+  flex: 0 1 16rem;
+}
+.sheet-toolbar > .sheet-actions {
+  margin-inline-start: auto;
+  order: 1;
+}
+.sheet-workbench {
+  display: grid;
+  align-items: start;
+  gap: var(--space-3, 12px);
+  grid-template-columns: minmax(0, 1fr);
+}
+@container (min-width: 43rem) {
+  .sheet-workbench {
+    grid-template-columns: minmax(0, 1fr) clamp(17rem, 34cqi, 25rem);
+  }
+}
+.sheet-board,
+.sheet-inspector,
+.sheet-disclosure {
+  min-inline-size: 0;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md, 8px);
+  background: var(--ui-panel);
+}
+.sheet-board-heading,
+.sheet-inspector,
+.sheet-disclosure {
+  padding: var(--space-3, 12px);
+}
+.sheet-board-heading {
+  justify-content: space-between;
+  align-items: center;
+  border-block-end: 1px solid var(--ui-border);
+}
+.sheet-editor h2 {
+  margin: 0;
+  font-size: var(--ui-text-md);
+  font-weight: 600;
+}
+.sheet-context {
+  margin: 0;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-xs);
+  overflow-wrap: anywhere;
+}
+.sheet-inspector,
+.sheet-form,
+.sheet-heading,
+.sheet-control {
   display: grid;
   gap: var(--space-2, 8px);
+  min-inline-size: 0;
+}
+.sheet-form,
+.sheet-heading {
+  align-items: end;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+}
+.sheet-control {
+  gap: var(--space-1, 4px);
+  font-size: var(--ui-text-sm);
+  font-weight: 500;
+}
+.sheet-control :is(input, select, textarea) {
+  border: 1px solid var(--ui-border);
+  background: var(--ui-page);
+  color: var(--ui-text);
+  border-radius: var(--ui-radius-sm, 6px);
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 34px;
+  font: inherit;
+  padding: 7px 10px;
+}
+.sheet-control [aria-invalid="true"] {
+  border-color: var(--ui-danger);
+}
+.sheet-control :is(input, select, textarea):focus-visible,
+.sheet-disclosure > summary:focus-visible {
+  outline: var(--ui-focus-ring);
+  outline-offset: 2px;
+}
+.sheet-control textarea {
+  min-block-size: 11em;
+  resize: vertical;
+  font-weight: 400;
+  line-height: 1.65;
+}
+.sheet-grid-viewport {
+  direction: ltr;
   overflow: auto;
+  padding: var(--space-3, 12px);
+  background: var(--ui-panel-soft);
+  border-end-start-radius: inherit;
+  border-end-end-radius: inherit;
+}
+.sheet-grid-editor {
+  position: relative;
+  display: grid;
+  gap: var(--space-1, 4px);
+  inline-size: min(100%, var(--sheet-paper-width));
+  min-inline-size: var(--sheet-grid-min-width);
+  margin-inline: auto;
   min-block-size: 5rem;
   border: 1px solid var(--ui-border);
-  padding: var(--space-3, 12px);
+  padding: var(--space-2, 8px);
   background: var(--ui-page);
-  border-radius: 8px;
+  border-radius: var(--ui-radius-sm, 6px);
 }
 .sheet-cell-tile {
-  min-width: 0;
-  padding: 6px;
-  border: 1px solid var(--ui-border);
+  position: relative;
+  min-inline-size: 0;
+  padding: var(--space-2, 8px);
+  border: 1px solid var(--ui-border-strong);
   color: var(--ui-text);
-  background: var(--ui-page);
-  border-radius: 6px;
+  background: var(--ui-panel-soft);
+  border-radius: var(--ui-radius-sm, 6px);
+  font-size: var(--ui-text-sm);
+  font-weight: 500;
   text-align: start;
   overflow: hidden;
-  display: flex;
-  align-items: flex-start;
+  align-content: start;
+  cursor: pointer;
+  touch-action: pan-x pan-y;
+  user-select: none;
+}
+.sheet-cell-tile:not(:disabled):hover {
+  border-color: var(--ui-accent);
 }
 .sheet-cell-tile[aria-pressed="true"] {
   border-color: var(--ui-accent);
-  outline: 1px solid var(--ui-accent);
-}
-.sheet-cell-tile:focus-visible {
-  outline: 2px solid var(--ui-accent);
-  outline-offset: -2px;
+  background: var(--ui-accent-wash);
+  box-shadow: inset 0 0 0 1px var(--ui-accent);
 }
 .sheet-cell-tile span {
   display: block;
@@ -358,21 +449,34 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
   white-space: nowrap;
 }
 .sheet-slot {
-  border: 1px dashed var(--ui-border);
-  border-radius: 4px;
-  opacity: 0.55;
   min-inline-size: 0;
   min-block-size: 0;
+  padding: 0;
+  border: 1px dashed var(--ui-border);
+  border-radius: var(--ui-radius-sm, 6px);
+  color: var(--ui-muted);
+  background: transparent;
 }
-.sheet-grid-editor {
-  position: relative;
-  max-inline-size: 100%;
+button.sheet-slot {
+  cursor: pointer;
 }
-.sheet-cell-tile {
-  position: relative;
-  cursor: grab;
-  touch-action: pan-x pan-y;
-  user-select: none;
+button.sheet-slot::before {
+  content: "";
+  display: inline-block;
+  inline-size: 11px;
+  block-size: 11px;
+  background:
+    linear-gradient(currentColor, currentColor) center / 100% 1px no-repeat,
+    linear-gradient(currentColor, currentColor) center / 1px 100% no-repeat;
+}
+button.sheet-slot:is(:hover, :focus-visible) {
+  border-color: var(--ui-accent);
+  background: var(--ui-accent-wash);
+  color: var(--ui-accent);
+}
+:is(.sheet-cell-tile, button.sheet-slot):focus-visible {
+  outline: var(--ui-focus-ring);
+  outline-offset: -3px;
 }
 .sheet-grid-editor[data-dragging] {
   cursor: grabbing;
@@ -405,22 +509,28 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
   cursor: nwse-resize;
   touch-action: none;
 }
-.sheet-appearance {
-  border: 1px solid var(--ui-border);
-  border-radius: 8px;
-  padding: var(--space-2, 8px) var(--space-3, 12px);
-  display: grid;
-  gap: var(--space-2, 8px);
-}
-.sheet-appearance > summary {
+.sheet-disclosure > summary {
   cursor: pointer;
+  font-size: var(--ui-text-sm);
   font-weight: 600;
 }
-.sheet-appearance select {
-  max-inline-size: 18ch;
+.sheet-disclosure > :not(summary) {
+  margin-block-start: var(--space-3, 12px);
+}
+.sheet-disclosure > .sheet-control,
+.sheet-disclosure > .sheet-actions > .sheet-control {
+  max-inline-size: 18rem;
+}
+.sheet-disclosure > .sheet-actions:empty {
+  display: none;
 }
 .sheet-editor-status {
   margin: 0;
+  padding: var(--space-2, 8px) var(--space-3, 12px);
+  border-inline-start: 2px solid var(--ui-accent);
+  background: var(--ui-panel-soft);
+  color: var(--ui-text);
+  font-size: var(--ui-text-sm);
 }
 .sheet-editor-status:empty {
   display: none;

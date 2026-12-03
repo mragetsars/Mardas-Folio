@@ -22,6 +22,19 @@ export function newSheetPage(cells = [newSheetCell()]) {
   return { id: globalThis.crypto.randomUUID(), title: "", cells };
 }
 
+export function duplicateSheetCell(cell, position = {}) {
+  return { ...structuredClone(cell), ...position, id: globalThis.crypto.randomUUID() };
+}
+
+export function duplicateSheetPage(page) {
+  const { cells, ...properties } = page;
+  return {
+    ...structuredClone(properties),
+    id: globalThis.crypto.randomUUID(),
+    cells: cells.map((cell) => duplicateSheetCell(cell)),
+  };
+}
+
 export function newSheetSource() {
   return serializeSheet({
     type: SHEET_TYPE,
@@ -90,14 +103,18 @@ export function canPlaceCell(cell, cells, layout) {
     rect.right > rect.left &&
     rect.bottom <= layout.rows.length &&
     rect.right <= layout.columns.length &&
-    cells.every((other) => other.id === cell.id || !intersects(rect, rectangle(other)))
+    cells.every(
+      (other) => (cell.id != null && other.id === cell.id) || !intersects(rect, rectangle(other)),
+    )
   );
 }
 
 export function findCellPosition(cells, layout, cell = {}) {
+  const { row_span, column_span } = cellPlacement(cell);
   for (let row = 0; row < layout.rows.length; row++) {
     for (let column = 0; column < layout.columns.length; column++) {
-      if (canPlaceCell({ ...cell, row, column }, cells, layout)) return { row, column };
+      if (canPlaceCell({ row, column, row_span, column_span }, cells, layout))
+        return { row, column };
     }
   }
   return null;

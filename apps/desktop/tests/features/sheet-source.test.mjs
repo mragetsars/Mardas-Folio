@@ -3,11 +3,17 @@ import assert from "node:assert/strict";
 import {
   APPEARANCE_KEYS,
   APPEARANCE_PRESETS,
+  SHEET_TYPE,
+  duplicateSheetCell,
+  duplicateSheetPage,
+  editableSheet,
+  findCellPosition,
   inheritedAppearance,
   neighbourCell,
   pageDimensionsMm,
   resetAppearance,
   resizedPlacement,
+  serializeSheet,
   setAppearance,
   sheetThumbnail,
   shiftedPlacement,
@@ -100,6 +106,61 @@ test("keyboard moves and resizes stop at the grid edge and at other cells", () =
     "growing down hits the second cell",
   );
   assert.equal(resizedPlacement(first, cells, layout, 0, 1).column_span, 3);
+});
+
+test("the first free slot accounts for occupied cells and the full span of a copy", () => {
+  const source = cell("original", 0, 0, 1, 2);
+  const cells = [source, cell("second", 1, 1), { row: 0, column: 2 }];
+  assert.deepEqual(findCellPosition(cells, layout), { row: 1, column: 0 });
+  assert.deepEqual(findCellPosition(cells, layout, source), { row: 2, column: 0 });
+  assert.equal(findCellPosition(cells, layout, cell("wide", 0, 0, 2, 2)), null);
+});
+
+test("duplicated Sheet pages retain their configuration and reopen with unique IDs", () => {
+  const original = {
+    id: "original_page_1",
+    title: "جدول ماهانه",
+    layout: { ...layout, page_size: "A5 landscape" },
+    appearance: { border: false, fit: "none" },
+    cells: [
+      {
+        ...cell("C".repeat(64), 0, 0, 1, 2),
+        markdown: "| Product | Total |\n| --- | --- |\n| کتاب | 4 |",
+        appearance: { border: true, font_size_pt: 12 },
+      },
+      { id: "old-cell_2", column: 2 },
+    ],
+  };
+  const copied = duplicateSheetPage(original);
+  assert.notEqual(copied.id, original.id);
+  assert.deepEqual({ ...copied, id: original.id, cells: original.cells }, original);
+  for (const [index, originalCell] of original.cells.entries()) {
+    assert.notEqual(copied.cells[index].id, originalCell.id);
+    assert.deepEqual({ ...copied.cells[index], id: originalCell.id }, originalCell);
+  }
+  copied.layout.rows[0] = 2;
+  copied.cells[0].appearance.border = false;
+  assert.equal(original.layout.rows[0], 1);
+  assert.equal(original.cells[0].appearance.border, true);
+
+  const added = duplicateSheetCell(original.cells[0], { row: 2, column: 1 });
+  assert.notEqual(added.id, original.cells[0].id);
+  assert.deepEqual(added, { ...original.cells[0], id: added.id, row: 2, column: 1 });
+  assert.notEqual(added.appearance, original.cells[0].appearance);
+  const sheet = { type: SHEET_TYPE, version: 1, id: "sheet", pages: [original, copied] };
+  copied.cells.push(added);
+  assert.deepEqual(editableSheet(serializeSheet(sheet)), sheet);
+});
+
+test("malformed IDs are rejected before the visual editor can duplicate a page", () => {
+  const first = { id: "old_cell-1" };
+  const page = { id: "old_page-1", cells: [first] };
+  const sheet = { type: SHEET_TYPE, version: 1, id: "old_sheet-1", pages: [page] };
+  assert.ok(editableSheet(serializeSheet(sheet)));
+  for (const id of [null, "cell\n", "خانه", "C".repeat(65), { value: "cell" }]) {
+    first.id = id;
+    assert.equal(editableSheet(serializeSheet(sheet)), null);
+  }
 });
 
 test("arrow-key navigation picks the nearest cell in that direction", () => {
