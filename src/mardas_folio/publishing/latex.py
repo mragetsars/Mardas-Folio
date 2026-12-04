@@ -232,7 +232,14 @@ def build_latex(
             "XeLaTeX checks the Sheet grid at compile time. If a page cannot fit its grid, "
             "the compiler reports that page and lays out its cells in reading order."
         )
-    if result.fit_single_page:
+    if result.fit_single_page and resume and latex_resume.can_fit(body):
+        fit_setup, body = latex_resume.one_page_fit(body, size)
+        setup.append(fit_setup)
+        warnings.add(
+            "XeLaTeX fits this résumé on one page while it compiles and names the scale it "
+            "chose in its log. The fit is decided by the compiler, not confirmed by this export."
+        )
+    elif result.fit_single_page:
         warnings.add(
             "One-page fitting is measured only in PDF output; this LaTeX source keeps the "
             "template's normal size."

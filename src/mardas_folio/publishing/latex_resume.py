@@ -8,7 +8,10 @@ The composed résumé is ordinary semantic HTML (h1 name, h2 sections, h3 entrie
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
+
+from .resume_fit import MIN_FONT_PT
 
 # Paragraph classes the writer wraps in a macro of the same meaning.
 RESUME_LINES = {
@@ -65,6 +68,90 @@ _LAYOUTS = {
         muted="black",
     ),
 }
+
+
+# What the article class sets \small at for each class size. \small is the smallest line a
+# résumé prints (contacts, dates, keywords and the page number), so it is what must stay legible.
+_SMALL_PT = {10: 9.0, 11: 10.0, 12: 10.95}
+
+# Typesetting a résumé more than once needs a body that is ordinary tokens: verbatim material
+# changes category codes and a long table cannot sit in a box.
+_UNBOXABLE = (r"\begin{Verbatim", r"\begin{longtable", r"\verb", r"\Verb")
+
+_FIT_PREAMBLE = r"""
+% One-page fitting. While it compiles, XeLaTeX sets the résumé at full size and, when that runs
+% onto a second page, at smaller sizes, and keeps the largest at which it fits on one page. Type
+% and spacing shrink together; the margins stay. The smallest line stops at @MIN@ pt (scale
+% @FLOOR@/1000): a résumé that still needs more pages there keeps that size and runs on. The log
+% reports the scale chosen. To typeset at full size, replace \FolioFitOnePage{...} with its body.
+\makeatletter
+\newbox\Folio@trial
+\newcount\Folio@scale \newcount\Folio@low \newcount\Folio@high \newcount\Folio@mid
+\newif\ifFolio@fits
+\def\Folio@floor{@FLOOR@}
+\def\Folio@keep#1#2{\begingroup#1%
+  \expandafter\xdef\csname Folio@size@#2\endcsname{{\f@size}{\f@baselineskip}}\endgroup}
+\Folio@keep\normalsize{normalsize}\Folio@keep\small{small}\Folio@keep\large{large}%
+\Folio@keep\Large{Large}\Folio@keep\LARGE{LARGE}\Folio@keep\huge{huge}\Folio@keep\Huge{Huge}%
+\def\Folio@scaled#1#2{\expandafter\expandafter\expandafter\Folio@scaled@
+  \csname Folio@size@#2\endcsname#1}
+\def\Folio@scaled@#1#2#3{\edef#3{\noexpand\@setfontsize\noexpand#3%
+  {\strip@pt\dimexpr#1pt*\Folio@scale/1000\relax}%
+  {\strip@pt\dimexpr#2*\Folio@scale/1000\relax}}}
+\def\Folio@set#1{\Folio@scale=#1\relax
+  \Folio@scaled\normalsize{normalsize}\Folio@scaled\small{small}\Folio@scaled\large{large}%
+  \Folio@scaled\Large{Large}\Folio@scaled\LARGE{LARGE}\Folio@scaled\huge{huge}%
+  \Folio@scaled\Huge{Huge}}
+% Typeset the body in a box at scale #1, as the page would, and note whether it fits the page.
+\long\def\Folio@measure#1#2{\Folio@set{#1}%
+  \global\c@section\z@\global\c@subsection\z@\global\c@subsubsection\z@\global\@nobreakfalse
+  \setbox\Folio@trial\vbox{\hsize\textwidth\linewidth\hsize\normalsize#2\par}%
+  \ifdim\dimexpr\ht\Folio@trial+\dp\Folio@trial\relax>\dimexpr\textheight-\topskip\relax
+    \global\Folio@fitsfalse\else\global\Folio@fitstrue\fi}
+\long\def\Folio@search#1{%
+  \ifnum\numexpr\Folio@high-\Folio@low\relax>2
+    \Folio@mid=\numexpr(\Folio@low+\Folio@high)/2\relax
+    \Folio@measure{\Folio@mid}{#1}%
+    \ifFolio@fits\Folio@low=\Folio@mid\else\Folio@high=\Folio@mid\fi
+    \expandafter\Folio@search
+  \else\expandafter\@gobble\fi{#1}}
+\long\def\FolioFitOnePage#1{%
+  \Folio@measure{1000}{#1}%
+  \ifFolio@fits\Folio@low=1000\relax\else
+    \Folio@low=\Folio@floor\relax
+    \Folio@measure{\Folio@floor}{#1}%
+    \ifFolio@fits\Folio@high=1000\relax\Folio@search{#1}\fi
+  \fi
+  \Folio@measure{\Folio@low}{#1}%
+  \ifFolio@fits\typeout{Mardas Folio: the resume fits one page at scale \the\Folio@low/1000.}%
+  \else\@latex@warning@no@line{Mardas Folio: the resume needs more than one page even at
+    its @MIN@ pt minimum (scale \the\Folio@low/1000)}\fi
+  \unvbox\Folio@trial}
+% The box and the page are measured differently; say so if the page disagreed.
+\AtEndDocument{\ifFolio@fits\ifnum\c@page>\@ne\@latex@warning@no@line{Mardas Folio: the
+  resume was measured to fit one page but printed on more than one page}\fi\fi}
+\makeatother
+"""
+
+
+def fit_floor(class_size: int) -> int:
+    """The scale, in thousandths, at which the smallest line reaches the readable minimum."""
+    return min(1000, math.ceil(MIN_FONT_PT / _SMALL_PT.get(class_size, 10.0) * 1000))
+
+
+def can_fit(body: str) -> bool:
+    """Whether the compiler can typeset ``body`` at trial sizes to fit it on one page."""
+    return not any(marker in body for marker in _UNBOXABLE)
+
+
+def one_page_fit(body: str, class_size: int) -> tuple[str, str]:
+    """The preamble and the wrapped body that make XeLaTeX fit a résumé on one page."""
+    preamble = (
+        _FIT_PREAMBLE.replace("@FLOOR@", str(fit_floor(class_size)))
+        .replace("@MIN@", f"{MIN_FONT_PT:g}")
+        .strip()
+    )
+    return preamble, "\\FolioFitOnePage{%\n" + body + "\n}"
 
 
 def size_factor(template: str) -> float:

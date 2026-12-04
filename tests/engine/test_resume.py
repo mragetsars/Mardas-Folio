@@ -362,8 +362,22 @@ def test_latex_follows_the_page_number_policy(tmp_path):
     always = build(pageNumbers="always")
     assert "foliolast" not in always.source and r"\fancyfoot[C]" in always.source
     fitted = build(fit="one-page")
-    assert any("One-page fitting" in warning for warning in fitted.warnings)
-    assert not any("One-page fitting" in warning for warning in automatic.warnings)
+    # The compiler fits the page; the export says so instead of claiming a fit it cannot see.
+    assert "\\FolioFitOnePage{%\n" in fitted.source and fitted.source.rstrip().endswith(
+        "}\n\n\\end{document}"
+    )
+    assert any("decided by the compiler" in warning for warning in fitted.warnings)
+    assert "\\FolioFitOnePage" not in automatic.source
+    assert not any("compiler" in warning for warning in automatic.warnings)
+
+
+def test_latex_fit_floor_keeps_the_smallest_line_readable():
+    from mardas_folio.publishing.latex_resume import can_fit, fit_floor
+
+    # \small is 9, 10 and 10.95 pt in the 10, 11 and 12 pt classes; it may shrink to 8 pt.
+    assert [fit_floor(size) for size in (10, 11, 12)] == [889, 800, 731]
+    assert can_fit(r"\section{A}\folioresumedetail{x}")
+    assert not can_fit("\\begin{Verbatim}\nx\n\\end{Verbatim}")
 
 
 def _entries(count):
@@ -425,6 +439,97 @@ def test_one_page_fit_never_hides_content_it_cannot_fit(tmp_path):
     assert event["details"]["smallest_text_pt"] >= 8
     text = "\n".join(page.extract_text() for page in reader.pages)
     assert "Mentored engineers on topic 29" in text
+
+
+@pytest.mark.skipif(os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires Chromium")
+@pytest.mark.parametrize("lang", ["en", "fa"])
+def test_ats_pdf_text_reads_in_order_with_every_link_spelled_out(tmp_path, lang):
+    """What an applicant-tracking parser extracts from the PDF, not what the page looks like."""
+    fa = lang == "fa"
+    path = tmp_path / "ats.json"
+    path.write_text(
+        source(
+            lang=lang,
+            basics={
+                "name": "آوا ماتریس" if fa else "Ava Matrix",
+                "label": "مهندس ارشد" if fa else "Staff Engineer",
+                "email": "ava@example.com",
+                "profiles": [{"label": "GitHub", "url": "https://github.com/ava-example"}],
+            },
+            sections=[
+                {
+                    "id": "work",
+                    "kind": "work",
+                    "entries": [
+                        {
+                            "title": "مهندس نرم‌افزار" if fa else "Software Engineer",
+                            "organization": "Example Labs",
+                            "url": "https://example.com/labs",
+                            "startDate": "2021",
+                        }
+                    ],
+                },
+                {"id": "skills", "kind": "skills", "entries": [{"title": "Python"}]},
+            ],
+            publication={"template": "ats"},
+        ),
+        encoding="utf-8",
+    )
+    pdf = tmp_path / "ats.pdf"
+    render_document(PdfOptions(path, pdf))
+    reader = PdfReader(pdf)
+    assert len(reader.pages) == 1
+    text = unicodedata.normalize("NFKC", reader.pages[0].extract_text())
+    for url in ("https://github.com/ava-example", "https://example.com/labs", "ava@example.com"):
+        assert url in text, text
+    # Line by line; within one right-to-left line, extractors differ on the order of its parts.
+    order = ["ava@example.com", "Example Labs", "Python"]
+    assert [text.index(item) for item in order] == sorted(text.index(item) for item in order)
+    assert not re.search(r"Page \d|صفحه \d", text)
+    assert str(tmp_path) not in text and path.name not in text
+
+
+def _compile_latex(compiler, tex):
+    for _ in range(2):
+        run = subprocess.run(
+            [compiler, "-no-shell-escape", "-halt-on-error", "-interaction=nonstopmode", tex.name],
+            cwd=tex.parent,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=120,
+        )
+        assert run.returncode == 0, run.stdout[-2400:]
+    log = tex.with_suffix(".log").read_text(encoding="utf-8", errors="replace")
+    return PdfReader(tex.with_suffix(".pdf")), log
+
+
+@pytest.mark.skipif(
+    os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires Chromium and XeLaTeX"
+)
+@pytest.mark.parametrize(("entries", "fits"), [(2, True), (7, True), (30, False)])
+def test_latex_one_page_fit_agrees_with_the_pdf(tmp_path, entries, fits):
+    compiler = shutil.which("xelatex")
+    if not compiler:
+        pytest.skip("XeLaTeX is unavailable")
+    pdf, _events = _publish_pdf(tmp_path, entries, "one-page")
+    path = tmp_path / f"resume-{entries}-one-page.json"
+    tex = tmp_path / "latex" / "resume.tex"
+    tex.parent.mkdir()
+    render_document(PdfOptions(path, tex))
+    reader, log = _compile_latex(compiler, tex)
+    assert len(reader.pages) == len(pdf.pages) == (1 if fits else len(reader.pages))
+    chosen = re.search(r"Mardas Folio: the resume fits one page at scale (\d+)/1000", log)
+    if fits:
+        assert chosen, log[-2000:]
+        assert (int(chosen.group(1)) == 1000) == (entries == 2)
+        assert "printed on more than one page" not in log
+    else:
+        assert not chosen and "needs more than one page" in log
+        assert len(reader.pages) > 1
+    text = "\n".join(page.extract_text() for page in reader.pages)
+    assert f"Mentored engineers on topic {entries - 1}" in text
 
 
 def _measure(entries, fit):
