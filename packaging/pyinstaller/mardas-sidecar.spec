@@ -11,7 +11,7 @@ project_root = Path(os.environ["MARDAS_PROJECT_ROOT"]).resolve()
 entrypoint = project_root / "packaging" / "pyinstaller" / "entrypoint.py"
 
 sys.path.insert(0, str(project_root / "scripts"))
-from chromium_payload import chromium_datas, payload_summary  # noqa: E402
+from chromium_payload import chromium_datas, is_driver_tooling, payload_summary  # noqa: E402
 
 # Use assets from the same checkout as the modules being frozen. Collecting
 # by package name may resolve an older installation in the build environment.
@@ -89,6 +89,16 @@ a = Analysis(
     noarchive=False,
     optimize=1,
 )
+# The driver's trace viewer, recorder, reports and type declarations are
+# developer tools the engine never loads (see chromium_payload.py). Filter the
+# analysed data rather than the spec's own list: PyInstaller's Playwright hook
+# collects the driver as well.
+driver_tooling = [entry for entry in a.datas if is_driver_tooling(entry[1])]
+print(
+    f"Playwright driver tooling: dropped {len(driver_tooling)} files,"
+    f" {sum(Path(entry[1]).stat().st_size for entry in driver_tooling) / 1e6:.1f} MB"
+)
+a.datas = [entry for entry in a.datas if not is_driver_tooling(entry[1])]
 pyz = PYZ(a.pure)
 
 exe = EXE(

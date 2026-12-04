@@ -7,7 +7,8 @@ takes back a PDF. Two large pieces of that distribution serve a browser that
 has a user interface and a display, and this one has neither.
 
 Shipping them cost users about a quarter of the download for nothing, so the
-bundler asks this module what to copy. Everything not named here is kept —
+bundler asks this module what to copy. It answers the same question for the
+Playwright driver that controls the browser. Everything not named here is kept —
 the rule is an explicit exclusion list, not an inclusion list, so a future
 Chromium release that adds a file still ships it.
 """
@@ -57,6 +58,28 @@ def is_required(relative: PurePosixPath | str) -> bool:
         # inside locales/; only the .pak translations are dropped.
         return relative.suffix.casefold() != ".pak"
     return True
+
+
+# Playwright's Node driver ships its developer tools next to the code that
+# drives the browser: the trace viewer, recorder, HTML report and dashboard web
+# apps, TypeScript declarations, and the API description that only the
+# `print-api-json` command reads. The engine launches the browser and prints;
+# it loads none of these. The driver's own modules are all kept.
+DRIVER_TOOLING_DIRECTORIES = ("package/lib/vite", "package/types")
+DRIVER_TOOLING_FILES = frozenset({"package/api.json"})
+
+
+def is_driver_tooling(source: Path | str) -> bool:
+    """Whether a file of Playwright's bundled driver is a developer tool only."""
+
+    path = str(source).replace("\\", "/")
+    marker = "/playwright/driver/"
+    if marker not in path:
+        return False
+    relative = path.rsplit(marker, 1)[1]
+    return relative in DRIVER_TOOLING_FILES or any(
+        relative.startswith(f"{directory}/") for directory in DRIVER_TOOLING_DIRECTORIES
+    )
 
 
 def iter_payload(root: Path) -> Iterator[tuple[Path, str]]:

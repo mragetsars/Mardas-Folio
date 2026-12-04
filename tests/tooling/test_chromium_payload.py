@@ -13,6 +13,7 @@ from chromium_payload import (  # noqa: E402
     KEPT_LOCALES,
     chromium_datas,
     contains_symlinks,
+    is_driver_tooling,
     is_required,
     payload_summary,
 )
@@ -136,3 +137,36 @@ def test_the_summary_reports_what_the_exclusions_save(tmp_path: Path) -> None:
 @pytest.mark.parametrize("value", ["", "."])
 def test_an_empty_relative_path_is_not_treated_as_a_file(value: str) -> None:
     assert is_required(value) is False
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "/venv/site-packages/playwright/driver/package/lib/vite/traceViewer/index.html",
+        "/venv/site-packages/playwright/driver/package/lib/vite/recorder/assets/main.js",
+        "/venv/site-packages/playwright/driver/package/types/types.d.ts",
+        "/venv/site-packages/playwright/driver/package/api.json",
+        r"C:\venv\Lib\site-packages\playwright\driver\package\lib\vite\htmlReport\index.html",
+    ],
+)
+def test_driver_developer_tools_are_left_out(source: str) -> None:
+    assert is_driver_tooling(source)
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "/venv/site-packages/playwright/driver/node.exe",
+        "/venv/site-packages/playwright/driver/package/cli.js",
+        "/venv/site-packages/playwright/driver/package/package.json",
+        "/venv/site-packages/playwright/driver/package/browsers.json",
+        "/venv/site-packages/playwright/driver/package/lib/server/chromium/crBrowser.js",
+        "/venv/site-packages/playwright/driver/package/lib/vitest.js",
+        "/venv/site-packages/playwright/driver/package/lib/server/trace/viewer/traceViewer.js",
+        r"C:\venv\Lib\site-packages\playwright\driver\package\lib\cli\driver.js",
+        "/venv/site-packages/playwright/_impl/_api_structures.py",
+        "/elsewhere/package/types/types.d.ts",
+    ],
+)
+def test_driver_code_is_kept(source: str) -> None:
+    assert not is_driver_tooling(source)
