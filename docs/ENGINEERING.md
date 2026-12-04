@@ -311,6 +311,25 @@ files. An explicit `WEBVIEW2_USER_DATA_FOLDER`, `MARDAS_FOLIO_LIBRARY_DIR`
 or `TMP` override must already point to a directory inside that installation.
 The Stable identifier continues to use the usual platform storage.
 
+Only a shell built with the Trial identifier keeps its data there; one built from
+the plain `tauri.conf.json` is a Stable build and would share Stable's storage.
+Build the Trial shell with an override passed as
+`cargo tauri build --no-bundle --config trial.conf.json` (from Linux, add
+`--runner cargo-xwin --target x86_64-pc-windows-msvc`):
+
+```json
+{
+  "identifier": "io.github.mragetsars.mardas-folio.trial",
+  "productName": "Mardas Folio Trial",
+  "bundle": { "active": false, "createUpdaterArtifacts": false, "fileAssociations": [] },
+  "plugins": { "updater": { "pubkey": "", "endpoints": [] } }
+}
+```
+
+Its sidecar is `scripts/build_standalone_runtime.py` run on Windows; pass
+`--chromium-path` to a headless shell inside the permitted folders rather than
+relying on the per-user Playwright cache.
+
 Activate the project virtual environment first. Pyright receives that interpreter
 explicitly so the type check uses the same dependencies as the tests.
 

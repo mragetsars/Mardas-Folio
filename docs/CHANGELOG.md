@@ -18,7 +18,8 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 - Added a shared motion layer (`design/motion.css`): duration and easing tokens, state-change transitions for controls, and enter animations for menus, dialogs and toasts. Component-specific transitions keep precedence and everything collapses under `prefers-reduced-motion`.
 - Reused the engine's printed preview when the source, resolved settings, neighbouring files and external assets are unchanged, so returning to the Publishing Studio no longer re-renders. The Studio keeps that one preview for five idle minutes, then releases it. Sources that reference paths outside their own tree never reuse.
 - The Publishing rail button opens the saved document being edited instead of an empty source picker.
-- Resolved Playwright's headless shell in preference to the full Chromium build when no packaged browser is present, and excluded unused NumPy/lxml from the sidecar bundle (about 34 MB in the 2.1.0 Windows runtime; not yet measured in a rebuilt package).
+- Resolved Playwright's headless shell in preference to the full Chromium build when no packaged browser is present, and excluded unused NumPy/lxml from the sidecar bundle. The sidecar also leaves out Playwright's developer tools (trace viewer, recorder, HTML report and dashboard apps, type declarations, `api.json`: 34 files, 8.1 MB), which launching the browser and printing never load. A Windows rebuild of the runtime is 344.9 MiB in 679 files, against 399.9 MiB in 789 files for the previous Trial runtime; Chromium (209.7 MiB) and the driver's Node (87.2 MiB) are most of what remains.
+- The rebuilt Windows Trial (shell cross-compiled with the Trial identifier, sidecar frozen on Windows) was driven over WebView2's DevTools endpoint. On a second launch the engine was ready in 1.9 s and the guide's first printed page appeared in 4.7 s; the first launch after installing new binaries took 13.4 s. Pages were 480 px wide for 410 px shown, and 1000 px at 992 px when zoomed. Chromium used 0.00–0.05 CPU seconds per idle 20 s, and the app's own processes held about 295 MiB with the Studio open (WebView2 not counted). Closing the window left no engine scratch. With the frozen sidecar, two live engines kept each other's scratch, and a force-killed engine's scratch was reclaimed by the next start.
 
 ### Fixed
 
@@ -27,7 +28,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 - Article cards in the Library show the first line of real prose instead of raw Markdown such as callout markers, images, table rows or fences.
 - Sheet tiles caption a cell by its content: the first line of code, the formula, or the first table row ("Name · Value") instead of "```python", "$$" or pipes.
 - In a sheet, résumé or JSON form the status bar counts the words a reader sees (17 instead of the JSON source's 68 in the sample sheet) and hides the line/column position, which has no meaning there. The Markdown Format button is hidden for these and plain-text files again; a later toolbar rule had made it visible but disabled.
-- Document tabs keep their whole name whenever it fits the tab's maximum width (a name cut once used to stay cut) and show the document type's symbol.
+- Document tabs keep their whole name whenever it fits (a name cut once used to stay cut). A saved document gets the wide tab when its name, measured in the tab's font, does not fit the standard one, rather than when it has more than 21 characters: "ava.resume.json" no longer shows as "av…esume.json". Tabs show each type with the Library's symbol.
 
 ## 1.0.0-beta.8 - 2026-11-25
 
