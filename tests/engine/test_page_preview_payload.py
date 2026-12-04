@@ -280,6 +280,21 @@ def test_printed_preview_uses_export_page_count_and_never_writes_user_outputs(
     params = {"pdf_id": preview["pdf_id"], "page_number": preview["page_count"]}
     image = engine_service.dispatch("preview.pdf_page", params)
     assert base64.b64decode(image["png_base64"], validate=True).startswith(b"\x89PNG\r\n\x1a\n")
+    # Without a size, landscape A5 (595 pt wide) is drawn at the default 2.5x.
+    assert image["width_px"] == pytest.approx(595.28 * 2.5, abs=2)
+    # The viewer asks for the width it displays; the PNG header agrees.
+    sized = engine_service.dispatch("preview.pdf_page", {**params, "width_px": 640})
+    png = base64.b64decode(sized["png_base64"], validate=True)
+    assert sized["width_px"] == pytest.approx(640, abs=1)
+    assert int.from_bytes(png[16:20], "big") == sized["width_px"]
+    assert int.from_bytes(png[20:24], "big") == sized["height_px"]
+    # A small page at a large zoom stops at four pixels per point.
+    capped = engine_service.dispatch("preview.pdf_page", {**params, "width_px": 4000})
+    assert capped["width_px"] == pytest.approx(595.28 * 4, abs=2)
+    for invalid in (10, 5000, "640", True):
+        with pytest.raises(application.EngineError) as error:
+            engine_service.dispatch("preview.pdf_page", {**params, "width_px": invalid})
+        assert error.value.code == "MARDAS-INVALID-PARAMS"
 
     assert engine_service.dispatch("preview.pdf_release", {"pdf_id": "older"}) == {
         "released": False

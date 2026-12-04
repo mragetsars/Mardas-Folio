@@ -88,8 +88,11 @@ export function previewPdf({ path, options, requestId: id }) {
   return sidecar("preview.pdf", { input_path: path, options }, id);
 }
 
-export function previewPdfPage(pdfId, pageNumber) {
-  return sidecar("preview.pdf_page", { pdf_id: pdfId, page_number: pageNumber });
+/** One printed page as a PNG, `widthPx` wide when given (the width it is shown at). */
+export function previewPdfPage(pdfId, pageNumber, widthPx) {
+  const params = { pdf_id: pdfId, page_number: pageNumber };
+  if (Number.isInteger(widthPx)) params.width_px = widthPx;
+  return sidecar("preview.pdf_page", params);
 }
 
 export function listDocumentAssets(path) {

@@ -130,6 +130,25 @@ export function fitWidthZoom(availableWidthPx, pageWidthPx, gutterPx = 0) {
   return clampZoom(usable / width);
 }
 
+/**
+ * Widths, in device pixels, a printed page image is requested at.
+ *
+ * Drawing a page costs time in proportion to its pixels — a cover with soft
+ * masks takes seconds at the old fixed 2100 px — so the deck asks for the
+ * width it shows. Steps keep small zoom and resize changes from asking again;
+ * the engine accepts up to 4000 px and caps a small page at four pixels per point.
+ */
+export const PDF_IMAGE_WIDTHS = Object.freeze([
+  480, 640, 800, 1000, 1240, 1520, 1880, 2320, 2880, 3600,
+]);
+
+/** The narrowest requested width that is at least as sharp as the sheet shows. */
+export function pdfImageWidth(sheetWidthPx, zoom, devicePixelRatio = 1) {
+  const shown =
+    positiveNumber(sheetWidthPx, 0) * positiveNumber(zoom, 1) * positiveNumber(devicePixelRatio, 1);
+  return PDF_IMAGE_WIDTHS.find((width) => width >= Math.ceil(shown)) ?? PDF_IMAGE_WIDTHS.at(-1);
+}
+
 /** The zoom that makes one whole sheet visible at once. */
 export function fitPageZoom(availableWidthPx, availableHeightPx, geometry, gutterPx = 0) {
   const byWidth = fitWidthZoom(availableWidthPx, geometry.widthPx, gutterPx);

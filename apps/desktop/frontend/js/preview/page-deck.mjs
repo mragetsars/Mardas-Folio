@@ -32,6 +32,7 @@ import {
   lineSnapper,
   normalizePageGeometry,
   paginate,
+  pdfImageWidth,
   stepZoom,
   visiblePageRange,
 } from "../core/page-preview.mjs";
@@ -44,6 +45,14 @@ const FORBIDDEN_TAGS =
 /** Sheets kept in the DOM around the viewport; the rest stay blank paper. */
 const OVERSCAN_PAGES = 1;
 const PDF_PAGE_CACHE = 8;
+/** Zoom and resize settle for this long before sharper page images are fetched. */
+const SHARPEN_DELAY_MS = 180;
+/**
+ * How long a new printed preview waits for its visible pages before replacing
+ * the old one anyway. Until then the old pages stay on screen, so an edit never
+ * flashes blank paper.
+ */
+const SWAP_WAIT_MS = 2500;
 
 /** Space between sheets, and around the deck, in unscaled pixels. */
 const SHEET_GAP = 20;
@@ -199,6 +208,11 @@ body.pv-frame-body {
 .pv-page[data-rendered="true"] .pv-window { inset: 0; }
 .pv-page[data-rendered="true"] .pv-flow { bottom: 0; }
 .pv-pdf-image { display: block; width: 100%; height: 100%; }
+/* A page arriving on blank paper fades in; an image replacing another (a new
+   revision, a sharper zoom) swaps in place without one. */
+.pv-pdf-image--enter { animation: pv-page-in 180ms cubic-bezier(0.2, 0, 0, 1) both; }
+@keyframes pv-page-in { from { opacity: 0; } }
+html[data-reduced-motion="reduce"] .pv-pdf-image--enter { animation: none; }
 .pv-flow > .md2pdf-document { margin: 0; }
 .pv-footer {
   position: absolute;
@@ -354,11 +368,16 @@ export function createPageDeck(host, { onState, loadPdfPage, onPdfPageError } = 
       const value = styles.getPropertyValue(source).trim();
       if (value) root.style.setProperty(target, value);
     }
+    // The app resolves its motion preference (including "follow the system")
+    // onto its root; the frame is a separate document and follows the same.
+    const motion = owner.documentElement.dataset.reducedMotion;
+    if (motion) root.dataset.reducedMotion = motion;
+    else delete root.dataset.reducedMotion;
   }
   const themeObserver = new MutationObserver(syncDeskTheme);
   themeObserver.observe(host.ownerDocument.documentElement, {
     attributes: true,
-    attributeFilter: ["data-theme", "data-accent", "style", "class"],
+    attributeFilter: ["data-theme", "data-accent", "data-reduced-motion", "style", "class"],
   });
 
   function publish() {
@@ -379,31 +398,78 @@ export function createPageDeck(host, { onState, loadPdfPage, onPdfPageError } = 
     });
   }
 
+  const devicePixels = () => view()?.devicePixelRatio || globalThis.devicePixelRatio || 1;
+  const wantedImageWidth = (geometry = state.geometry, zoom = state.zoom) =>
+    pdfImageWidth(geometry.widthPx, zoom, devicePixels());
+
+  /** A page image at least `width` wide: the cached one if it is sharp enough. */
+  function pdfPageEntry(pdf, number, width, isWanted) {
+    const cached = pdf.images.get(number);
+    const entry =
+      cached && cached.width >= width
+        ? cached
+        : { width, request: loadPdfPage(pdf.id, number, isWanted, width) };
+    pdf.images.delete(number);
+    pdf.images.set(number, entry);
+    if (pdf.images.size > PDF_PAGE_CACHE) pdf.images.delete(pdf.images.keys().next().value);
+    return entry;
+  }
+
+  /** Decode off-screen, so putting the image on a sheet never shows it half-drawn. */
+  async function decodedPageImage(ownerDocument, png) {
+    const image = ownerDocument.createElement("img");
+    image.className = "pv-pdf-image";
+    image.alt = "";
+    image.decoding = "async";
+    image.src = `data:image/png;base64,${png}`;
+    if (typeof image.decode === "function") await image.decode().catch(() => {});
+    return image;
+  }
+
   function showPdfPage(sheet) {
     const pdf = state.pdf;
     const number = sheet.number;
-    const request =
-      pdf.images.get(number) ||
-      loadPdfPage(pdf.id, number, () => state.pdf === pdf && sheet.filled);
-    pdf.images.delete(number);
-    pdf.images.set(number, request);
-    if (pdf.images.size > PDF_PAGE_CACHE) pdf.images.delete(pdf.images.keys().next().value);
-    return request
-      .then(({ png_base64: png }) => {
-        if (!png && pdf.images.get(number) === request) pdf.images.delete(number);
-        if (state.pdf !== pdf || !sheet.filled) return;
+    const entry = pdfPageEntry(
+      pdf,
+      number,
+      wantedImageWidth(),
+      () => state.pdf === pdf && sheet.filled,
+    );
+    const current = () => state.pdf === pdf && sheet.filled;
+    return entry.request
+      .then(async ({ png_base64: png }) => {
+        if (!png && pdf.images.get(number) === entry) pdf.images.delete(number);
+        if (!current()) return;
         if (!png) throw new Error("The engine returned an empty PDF preview page.");
-        const image = sheet.flow.ownerDocument.createElement("img");
-        image.className = "pv-pdf-image";
-        image.alt = "";
-        image.src = `data:image/png;base64,${png}`;
+        // A sharper image for this sheet may already have arrived.
+        if ((sheet.imageWidth || 0) >= entry.width) return;
+        const image = await decodedPageImage(sheet.flow.ownerDocument, png);
+        if (!current() || (sheet.imageWidth || 0) >= entry.width) return;
+        if (!sheet.imageWidth && !sheet.replacing) image.classList.add("pv-pdf-image--enter");
+        sheet.imageWidth = entry.width;
         sheet.flow.replaceChildren(image);
       })
       .catch(() => {
-        if (pdf.images.get(number) === request) pdf.images.delete(number);
-        if (state.pdf === pdf && sheet.filled) onPdfPageError?.(pdf.id);
+        if (pdf.images.get(number) === entry) pdf.images.delete(number);
+        // A failed upgrade leaves the image already on the sheet in place.
+        if (current() && !sheet.imageWidth) onPdfPageError?.(pdf.id);
         return false;
       });
+  }
+
+  let sharpenTimer = 0;
+  /** Once zoom or size settles, fetch sharper images for sheets now shown larger. */
+  function scheduleSharpen() {
+    if (!state.pdf) return;
+    clearTimeout(sharpenTimer);
+    sharpenTimer = setTimeout(() => {
+      sharpenTimer = 0;
+      if (!state.pdf) return;
+      const width = wantedImageWidth();
+      for (const sheet of state.sheets) {
+        if (sheet.filled && (sheet.imageWidth || 0) < width) showPdfPage(sheet);
+      }
+    }, SHARPEN_DELAY_MS);
   }
 
   /** Attach or drop page contents so a long document stays light. */
@@ -425,6 +491,7 @@ export function createPageDeck(host, { onState, loadPdfPage, onPdfPageError } = 
       sheet.filled = wanted;
       if (!wanted) {
         sheet.flow.replaceChildren();
+        sheet.imageWidth = 0;
         continue;
       }
       if (state.pdf) {
@@ -475,18 +542,68 @@ export function createPageDeck(host, { onState, loadPdfPage, onPdfPageError } = 
     if (box) box.scrollTop = position * state.pitch * state.zoom;
   }
 
-  function recomputeFit(position = pagePosition()) {
+  /** The zoom the current mode gives a deck of `geometry` in the frame as it is now. */
+  function fittedZoom(geometry, hasCover) {
     const box = scroller();
-    if (!box) return;
-    const fitCover = state.zoomMode === "auto" && Boolean(state.coverSource || state.pdf?.hasCover);
+    if (!box) return state.zoom;
+    const fitCover = state.zoomMode === "auto" && hasCover;
     if (!fitCover && (state.zoomMode === "auto" || state.zoomMode === "fit-width")) {
-      state.zoom = fitWidthZoom(box.clientWidth, state.geometry.widthPx, SHEET_GAP * 2);
-      if (state.zoomMode === "auto") state.zoom = Math.min(1, state.zoom);
-    } else if (fitCover || state.zoomMode === "fit-page") {
-      state.zoom = fitPageZoom(box.clientWidth, box.clientHeight, state.geometry, SHEET_GAP * 2);
+      const zoom = fitWidthZoom(box.clientWidth, geometry.widthPx, SHEET_GAP * 2);
+      return state.zoomMode === "auto" ? Math.min(1, zoom) : zoom;
     }
+    if (fitCover || state.zoomMode === "fit-page") {
+      return fitPageZoom(box.clientWidth, box.clientHeight, geometry, SHEET_GAP * 2);
+    }
+    return state.zoom;
+  }
+
+  function recomputeFit(position = pagePosition()) {
+    if (!scroller()) return;
+    state.zoom = fittedZoom(state.geometry, Boolean(state.coverSource || state.pdf?.hasCover));
     applyZoom();
     restorePagePosition(position);
+  }
+
+  /**
+   * Fetch and decode the pages a new printed preview will show first.
+   *
+   * Called while the previous revision is still on screen: it stays there until
+   * these are ready (or `SWAP_WAIT_MS` passes), so editing a setting never
+   * blanks the deck. Returns decoded images by page number.
+   */
+  async function prepareVisiblePages(pdf, geometry, position, isWanted) {
+    const box = scroller();
+    const document_ = doc();
+    if (!box || !document_) return new Map();
+    const zoom = fittedZoom(geometry, Boolean(pdf.hasCover));
+    const stride = (geometry.heightPx + SHEET_GAP) * zoom;
+    const { first, last } = visiblePageRange(
+      position * stride,
+      box.clientHeight,
+      stride,
+      pdf.pageCount,
+      0,
+    );
+    const width = wantedImageWidth(geometry, zoom);
+    const jobs = [];
+    for (let index = first; index <= last; index += 1) {
+      const number = index + 1;
+      const entry = pdfPageEntry(pdf, number, width, isWanted);
+      jobs.push(
+        entry.request
+          .then(async ({ png_base64: png }) =>
+            png ? [number, { width, image: await decodedPageImage(document_, png) }] : null,
+          )
+          .catch(() => null),
+      );
+    }
+    let timer = 0;
+    const timeout = new Promise((resolve) => {
+      timer = setTimeout(() => resolve([]), SWAP_WAIT_MS);
+    });
+    const ready = await Promise.race([Promise.all(jobs), timeout]);
+    clearTimeout(timer);
+    return new Map(ready.filter(Boolean));
   }
 
   const resize =
@@ -494,6 +611,7 @@ export function createPageDeck(host, { onState, loadPdfPage, onPdfPageError } = 
       ? new ResizeObserver(() => {
           recomputeFit();
           materialise();
+          scheduleSharpen();
         })
       : null;
   resize?.observe(host);
@@ -616,6 +734,29 @@ export function createPageDeck(host, { onState, loadPdfPage, onPdfPageError } = 
     if (!document_ || !window_ || !isCurrent()) return;
 
     const geometry = normalizePageGeometry(payload?.page);
+    let prepared = new Map();
+    let pdfPosition = 0;
+    let pdf = null;
+    if (payload?.pdf_id) {
+      pdfPosition = pagePosition();
+      pdf = {
+        id: payload.pdf_id,
+        hasCover: payload.has_cover,
+        pageCount: payload.page_count,
+        images: new Map(),
+      };
+      // Replacing a printed deck: keep it on screen until the new one has
+      // something to show in its place.
+      if (state.pdf && state.sheets.length) {
+        prepared = await prepareVisiblePages(
+          pdf,
+          geometry,
+          pdfPosition,
+          () => sequence === state.drawSequence && isCurrent(),
+        );
+        if (sequence !== state.drawSequence || document_ !== doc() || !isCurrent()) return;
+      }
+    }
     const body = configureFrame(document_, payload, geometry);
     const canvas = document_.createElement("div");
     canvas.className = "pv-canvas";
@@ -623,14 +764,8 @@ export function createPageDeck(host, { onState, loadPdfPage, onPdfPageError } = 
     stage.className = "pv-stage";
     canvas.append(stage);
 
-    if (payload?.pdf_id) {
-      const position = pagePosition();
-      state.pdf = {
-        id: payload.pdf_id,
-        hasCover: payload.has_cover,
-        pageCount: payload.page_count,
-        images: new Map(),
-      };
+    if (pdf) {
+      state.pdf = pdf;
       state.coverSource = null;
       state.source = null;
       state.footerSource = null;
@@ -641,8 +776,17 @@ export function createPageDeck(host, { onState, loadPdfPage, onPdfPageError } = 
       state.lastDetails = [];
       body.replaceChildren(canvas);
       buildSheets(stage);
-      recomputeFit(position);
-      const loaded = await Promise.all(materialise() || []);
+      for (const sheet of state.sheets) sheet.replacing = prepared.size > 0;
+      recomputeFit(pdfPosition);
+      const loading = materialise() || [];
+      // Pages prepared off-screen go on in the same frame as the new deck.
+      for (const sheet of state.sheets) {
+        const ready = sheet.filled && prepared.get(sheet.number);
+        if (!ready) continue;
+        sheet.imageWidth = ready.width;
+        sheet.flow.replaceChildren(ready.image);
+      }
+      const loaded = await Promise.all(loading);
       if (loaded.includes(false)) throw new Error("A PDF preview page could not be loaded.");
       return;
     }
@@ -839,12 +983,14 @@ export function createPageDeck(host, { onState, loadPdfPage, onPdfPageError } = 
       applyZoom();
       restorePagePosition(position);
       materialise();
+      scheduleSharpen();
     },
 
     setZoomMode(mode) {
       state.zoomMode = mode === "fit-page" ? "fit-page" : "fit-width";
       recomputeFit();
       materialise();
+      scheduleSharpen();
     },
 
     toggleGuides(force) {
@@ -868,6 +1014,7 @@ export function createPageDeck(host, { onState, loadPdfPage, onPdfPageError } = 
 
     destroy() {
       state.drawSequence += 1;
+      clearTimeout(sharpenTimer);
       themeObserver.disconnect();
       view()?.removeEventListener("scroll", onScroll);
       resize?.disconnect();

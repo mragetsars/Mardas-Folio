@@ -28,6 +28,12 @@ from .source_documents import document_options
 # PDFium calls across independent EngineService instances must also serialize.
 _PDFIUM_LOCK = Lock()
 
+# Bounds of a requested page image width. The scale cap keeps a small page at a
+# high zoom from asking for a bitmap larger than the page could ever show.
+PAGE_IMAGE_MIN_WIDTH = 64
+PAGE_IMAGE_MAX_WIDTH = 4000
+PAGE_IMAGE_MAX_SCALE = 4.0
+
 
 # A printed preview is reused only while it is provably identical to what a new
 # conversion would produce. The limits keep that proof cheap and conservative.
@@ -237,7 +243,16 @@ class PdfPreview:
         self._payload = payload
         return payload
 
-    def page_image(self, preview_id: str, page_number: int) -> dict[str, str]:
+    def page_image(
+        self, preview_id: str, page_number: int, width_px: int | None = None
+    ) -> dict[str, Any]:
+        """Return one page as a PNG, ``width_px`` wide when the viewer asks for a size.
+
+        Without a width the page is drawn 2100 px on its long side. Drawing time
+        grows with the pixel count, and a cover with soft masks and blend modes
+        took 3.3 s at that size against 0.4 s at the 700 px a preview pane
+        shows, so the viewer asks for what it displays and upgrades on zoom.
+        """
         import pypdfium2
 
         if self._directory is None or preview_id != self._id:
@@ -251,7 +266,10 @@ class PdfPreview:
             if not 1 <= page_number <= len(pdf):
                 raise EngineError("PDF page is out of range.", code="MARDAS-INVALID-PARAMS")
             with closing(pdf[page_number - 1]) as page:
-                scale = min(2.5, 2100 / max(page.get_size()))
+                if width_px is None:
+                    scale = min(2.5, 2100 / max(page.get_size()))
+                else:
+                    scale = min(PAGE_IMAGE_MAX_SCALE, width_px / page.get_width())
                 with closing(
                     page.render(
                         scale=scale,
@@ -260,10 +278,15 @@ class PdfPreview:
                         draw_annots=True,
                     )
                 ) as bitmap:
+                    width, height = bitmap.width, bitmap.height
                     png = _rgb_png(
-                        bitmap.width,
-                        bitmap.height,
+                        width,
+                        height,
                         bitmap.stride,
                         memoryview(bitmap.buffer).cast("B"),
                     )
-        return {"png_base64": base64.b64encode(png).decode("ascii")}
+        return {
+            "png_base64": base64.b64encode(png).decode("ascii"),
+            "width_px": width,
+            "height_px": height,
+        }

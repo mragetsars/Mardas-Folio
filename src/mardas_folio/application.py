@@ -54,7 +54,12 @@ from .engine_errors import (
 from .file_io import atomic_write_text as _atomic_write_text
 from .library import read_index, write_index
 from .markdown import MarkdownInputError, MarkdownRenderResult
-from .pdf_preview import PdfPreview, pdf_preview_available
+from .pdf_preview import (
+    PAGE_IMAGE_MAX_WIDTH,
+    PAGE_IMAGE_MIN_WIDTH,
+    PdfPreview,
+    pdf_preview_available,
+)
 from .protocol import PROTOCOL_NAME, PROTOCOL_VERSION
 from .publishing.publication import publication_format, publish_text, requested_format
 from .quality import RenderQualityError
@@ -1047,10 +1052,19 @@ class EngineService:
             if not pdf_preview_available():
                 raise _unsupported_method(method)
             if method == "preview.pdf_page":
-                _validate_params(params, {"pdf_id", "page_number"})
+                _validate_params(params, {"pdf_id", "page_number", "width_px"})
                 return self._pdf_preview.page_image(
                     _required_string(params, "pdf_id"),
                     _optional_int(params, "page_number", default=0, minimum=1, maximum=2**31 - 1),
+                    None
+                    if params.get("width_px") is None
+                    else _optional_int(
+                        params,
+                        "width_px",
+                        default=0,
+                        minimum=PAGE_IMAGE_MIN_WIDTH,
+                        maximum=PAGE_IMAGE_MAX_WIDTH,
+                    ),
                 )
             _validate_params(params, {"input_path", "config_path", "discover_config", "options"})
             options = pdf_options_from_request(

@@ -10,7 +10,9 @@ import {
   fitWidthZoom,
   mmToPx,
   normalizePageGeometry,
+  PDF_IMAGE_WIDTHS,
   paginate,
+  pdfImageWidth,
   stepZoom,
   visiblePageRange,
 } from "../../frontend/js/core/page-preview.mjs";
@@ -107,6 +109,30 @@ test("zoom stays inside the offered range and steps predictably", () => {
   assert.equal(stepZoom(1, -1), 0.75);
   assert.equal(stepZoom(3, 1), 3);
   assert.equal(stepZoom(0.25, -1), 0.25);
+});
+
+test("printed pages are requested as sharp as they are shown, in steps", () => {
+  const a4 = normalizePageGeometry(A4).widthPx; // about 794 CSS px
+  // A sheet shown 600 device pixels wide is not drawn 2100 pixels wide.
+  assert.equal(pdfImageWidth(a4, 0.6, 1.25), 640);
+  // Every step is at least as sharp as what is on screen.
+  for (const [zoom, ratio] of [
+    [0.5, 1],
+    [1, 1],
+    [1, 1.5],
+    [1.25, 2],
+    [3, 1.5],
+  ]) {
+    const shown = a4 * zoom * ratio;
+    const width = pdfImageWidth(a4, zoom, ratio);
+    assert.ok(PDF_IMAGE_WIDTHS.includes(width));
+    assert.ok(width >= Math.min(shown, PDF_IMAGE_WIDTHS.at(-1)), `${zoom}x${ratio}`);
+  }
+  // A small change in zoom or panel width reuses the same image.
+  assert.equal(pdfImageWidth(a4, 0.9, 1), pdfImageWidth(a4, 0.95, 1));
+  // The largest step bounds what a huge zoom asks for; nonsense falls back.
+  assert.equal(pdfImageWidth(a4, 3, 3), PDF_IMAGE_WIDTHS.at(-1));
+  assert.equal(pdfImageWidth(a4, Number.NaN, undefined), pdfImageWidth(a4, 1, 1));
 });
 
 const block = (top, height, flags = {}) => ({ top, height, ...flags });

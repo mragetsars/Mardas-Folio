@@ -1533,7 +1533,7 @@ async function releasePreviewCache() {
   }
 }
 
-function loadExportPdfPage(id, page, isWanted) {
+function loadExportPdfPage(id, page, isWanted, widthPx) {
   const revision = printedPreviewRevision;
   if (!exportPreviewIsCurrent(revision) || id !== printedPreviewId || state.activeRequestId)
     return Promise.resolve({});
@@ -1547,7 +1547,7 @@ function loadExportPdfPage(id, page, isWanted) {
         !isWanted()
       )
         return {};
-      return previewPdfPage(id, page);
+      return previewPdfPage(id, page, widthPx);
     })
     .finally(() => {
       previewPageReadsPending -= 1;
