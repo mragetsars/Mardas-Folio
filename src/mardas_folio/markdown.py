@@ -565,7 +565,7 @@ def normalize_github_callouts(soup: BeautifulSoup, *, lang: str | None = None) -
             classes.add("callout-foldable")
         blockquote["class"] = sorted(classes)
         title_tag = soup.new_tag("strong")
-        title_tag["class"] = "callout-title"
+        title_tag["class"] = ["callout-title"]
         title_tag.string = custom_title or callout_titles.get(canonical, canonical.title())
         # Keep the paragraph's inline markup: only the marker line is replaced by the title.
         for node in consumed:
@@ -1015,6 +1015,17 @@ def add_heading_ids(
     source_lines: Sequence[int] | None = None,
 ) -> tuple[str, list[tuple[int, str, str, str]]]:
     soup = BeautifulSoup(html_text, "html.parser")
+    toc = add_heading_ids_soup(soup, toc_depth=toc_depth, source_lines=source_lines)
+    return str(soup), toc
+
+
+def add_heading_ids_soup(
+    soup: BeautifulSoup,
+    *,
+    toc_depth: int = 6,
+    source_lines: Sequence[int] | None = None,
+) -> list[tuple[int, str, str, str]]:
+    """Assign unique heading IDs and permalinks in place; return the TOC entries."""
     headings = soup.find_all(re.compile(r"^h[1-6]$"))
     used = {
         str(element["id"])
@@ -1040,15 +1051,17 @@ def add_heading_ids(
         source_line = next(line_iter, None)
         if source_line is not None:
             heading["data-source-line"] = str(max(1, int(source_line)))
-        plain = BeautifulSoup(content, "html.parser").get_text(" ", strip=True)
+        # The heading's own text, read before its permalink is appended; parsing
+        # its serialized contents again yields the same text at a far higher cost.
+        plain = heading.get_text(" ", strip=True)
         if level <= max_depth and plain:
             toc.append((level, plain, heading_id, content))
         anchor = soup.new_tag("a", href=f"#{quote(heading_id, safe='-._~')}")
-        anchor["class"] = "heading-anchor"
+        anchor["class"] = ["heading-anchor"]
         anchor["aria-label"] = f"Permalink to {plain}"
         anchor.string = "#"
         heading.append(anchor)
-    return str(soup), toc
+    return toc
 
 
 def _toc_tree(entries: list[tuple[int, str, str, str]]) -> list[TocItem]:
@@ -1402,7 +1415,7 @@ def _block_image_reference(soup: BeautifulSoup, img: Tag, src: str, *, reason: s
     detail = _short_blocked_image_source(src)
 
     placeholder = soup.new_tag("span")
-    placeholder["class"] = "md2pdf-image-placeholder md2pdf-image--blocked"
+    placeholder["class"] = ["md2pdf-image-placeholder", "md2pdf-image--blocked"]
     placeholder["role"] = "note"
     placeholder["data-md2pdf-blocked-src"] = src
     placeholder["data-md2pdf-blocked-reason"] = reason
@@ -1463,6 +1476,25 @@ def embed_local_images(
     be allowed explicitly by trusted callers. Existing data URIs are left unchanged.
     """
     soup = BeautifulSoup(body_html, "html.parser")
+    embed_local_images_soup(
+        soup,
+        base_dir,
+        document_root=document_root,
+        allow_remote_images=allow_remote_images,
+        max_embedded_image_chars=max_embedded_image_chars,
+    )
+    return str(soup)
+
+
+def embed_local_images_soup(
+    soup: BeautifulSoup,
+    base_dir: str | Path,
+    *,
+    document_root: str | Path | None = None,
+    allow_remote_images: bool = False,
+    max_embedded_image_chars: int | None = None,
+) -> None:
+    """In-place form of :func:`embed_local_images` for a tree the caller serializes."""
     root = Path(base_dir)
     image_cache: dict[Path, str | None] = {}
     remaining = max_embedded_image_chars
@@ -1494,7 +1526,6 @@ def embed_local_images(
             _block_image_reference(soup, img, src, reason="local")
         elif not allow_remote_images and _is_remote_image_reference(src):
             _block_image_reference(soup, img, src, reason="remote")
-    return str(soup)
 
 
 AUTOLINK_RE = re.compile(
@@ -1729,7 +1760,7 @@ def promote_image_caption_pairs(soup: BeautifulSoup) -> None:
             if caption_html:
                 next_sibling.decompose()
         figure = soup.new_tag("figure")
-        figure["class"] = "md2pdf-figure"
+        figure["class"] = ["md2pdf-figure"]
         figure["dir"] = "auto"
         paragraph.replace_with(figure)
         figure.append(images[0].extract())
@@ -2252,8 +2283,54 @@ def _heading_source_lines(markdown: str, *, line_offset: int = 0) -> tuple[int, 
     return tuple(lines)
 
 
+_PARSER_SPACES = " \n\t\f\r"
+_WHITESPACE_PRESERVING_TAGS = frozenset({"pre", "textarea"})
+
+
+def _settle_tree(soup: BeautifulSoup) -> None:
+    """Make a tree edited in place look as if its serialization were parsed again.
+
+    Passes that remove, unwrap or insert nodes leave text nodes side by side and
+    whitespace-only runs that a parse never produces: html.parser joins the
+    former, and BeautifulSoup collapses the latter to one newline (or one space)
+    outside ``<pre>`` and ``<textarea>``. A parse also lowercases tag and
+    attribute names (a pass may set SVG's ``preserveAspectRatio``) and splits
+    list-valued attributes such as ``class``. Later passes read text through
+    ``.string`` and ``get_text`` and classes as lists, and the serialized body
+    must stay byte for byte what it was when every pass parsed the document afresh.
+    """
+    soup.smooth()
+    list_attributes = soup.builder.cdata_list_attributes or {}
+    universal_list_attributes = tuple(list_attributes.get("*", ()))
+    for tag in soup.find_all(True):
+        lowered = tag.name.lower()
+        if lowered != tag.name:
+            tag.name = lowered
+        attrs = tag.attrs
+        if any(key != key.lower() or value is None for key, value in attrs.items()):
+            items = [(key.lower(), "" if value is None else value) for key, value in attrs.items()]
+            attrs.clear()
+            attrs.update(items)
+        for key in (*universal_list_attributes, *list_attributes.get(lowered, ())):
+            value = attrs.get(key)
+            if isinstance(value, str):
+                attrs[key] = value.split()
+    for text in soup.find_all(string=True):
+        if type(text) is not NavigableString or text.strip(_PARSER_SPACES) or text in ("\n", " "):
+            continue
+        if any(parent.name in _WHITESPACE_PRESERVING_TAGS for parent in text.parents):
+            continue
+        if not text:
+            text.extract()
+        else:
+            text.replace_with(NavigableString("\n" if "\n" in text else " "))
+
+
 def _source_map_from_html(html_text: str) -> tuple[dict[str, object], ...]:
-    soup = BeautifulSoup(html_text, "html.parser")
+    return _source_map_from_soup(BeautifulSoup(html_text, "html.parser"))
+
+
+def _source_map_from_soup(soup: BeautifulSoup) -> tuple[dict[str, object], ...]:
     items: list[dict[str, object]] = []
     for heading in soup.find_all(re.compile(r"^h[1-6]$")):
         raw_line = heading.get("data-source-line")
@@ -2275,7 +2352,17 @@ def _source_map_from_html(html_text: str) -> tuple[dict[str, object], ...]:
     return tuple(items)
 
 
-def render_markdown(
+def render_markdown(markdown: str, **options: Any) -> MarkdownRenderResult:
+    """Render Markdown to sanitized body HTML plus its TOC, references and citations.
+
+    Accepts the keyword options of :func:`render_markdown_tree`.
+    """
+    result, soup = render_markdown_tree(markdown, **options)
+    result.body_html = str(soup)
+    return result
+
+
+def render_markdown_tree(
     markdown: str,
     *,
     toc: bool = False,
@@ -2300,7 +2387,14 @@ def render_markdown(
     bibliography_library: BibliographyLibrary | None = None,
     defer_citation_resolution: bool = False,
     source_path: Path | None = None,
-) -> MarkdownRenderResult:
+) -> tuple[MarkdownRenderResult, BeautifulSoup]:
+    """Render Markdown and return the result with its body still as a parsed tree.
+
+    Every pass works on the one tree Markdown-it's output was parsed into; the
+    returned result's ``body_html`` is empty until the caller serializes the tree
+    once, after any further passes of its own. Parsing and serializing the whole
+    document between passes used to be most of the cost of rendering a long one.
+    """
     markdown = markdown.removeprefix("\ufeff")
     metadata, markdown_body = extract_frontmatter(markdown)
     source_prefix = markdown[: max(0, len(markdown) - len(markdown_body))]
@@ -2464,18 +2558,16 @@ def render_markdown(
 
     md.renderer.rules["heading_open"] = render_heading_open
 
-    # Three passes over one tree. Parsing and reserialising the whole document
-    # between them is the single largest cost in rendering a long one.
-    body_soup = BeautifulSoup(md.render(markdown_body), "html.parser")
-    append_footnotes_soup(body_soup, footnote_entries, md, lang=lang, text_hint=markdown_body)
+    soup = BeautifulSoup(md.render(markdown_body), "html.parser")
+    append_footnotes_soup(soup, footnote_entries, md, lang=lang, text_hint=markdown_body)
     if not unsafe_html:
-        sanitize_soup(body_soup)
-    block_local_file_links_soup(body_soup)
-    body_html, toc_entries = add_heading_ids(
-        str(body_soup),
-        toc_depth=toc_depth,
-    )
-    text_hint = BeautifulSoup(body_html, "html.parser").get_text(" ", strip=True)
+        sanitize_soup(soup)
+    block_local_file_links_soup(soup)
+    # Each _settle_tree stands where the document used to be serialized and
+    # parsed again between passes.
+    _settle_tree(soup)
+    toc_entries = add_heading_ids_soup(soup, toc_depth=toc_depth)
+    text_hint = soup.get_text(" ", strip=True)
     toc_html = build_toc(toc_entries, toc, lang=lang, text_hint=text_hint)
 
     raw_reference_metadata = metadata.get("references")
@@ -2524,9 +2616,9 @@ def render_markdown(
     else:
         resolved_citations_enabled = bool(citations_enabled)
 
-    post_soup = BeautifulSoup(body_html, "html.parser")
+    _settle_tree(soup)
     reference_diagnostics = postprocess_soup(
-        post_soup,
+        soup,
         code_style=code_style,
         lang=lang,
         references_enabled=resolved_references_enabled,
@@ -2536,8 +2628,7 @@ def render_markdown(
     if resolved_references_enabled and fence_reference_diagnostics:
         reference_diagnostics = tuple(fence_reference_diagnostics) + reference_diagnostics
     if not allow_remote_images:
-        block_remote_images_soup(post_soup)
-    body_html = str(post_soup)
+        block_remote_images_soup(soup)
 
     resolved_numbering_scope = str(
         numbering_scope
@@ -2549,32 +2640,33 @@ def render_markdown(
     reference_lists_html = ""
     reference_objects: tuple[dict[str, object], ...] = ()
     if resolved_references_enabled:
-        from .references import ReferenceOptions, resolve_cross_references
+        from .references import ReferenceOptions, resolve_cross_references_soup
 
         if not defer_reference_resolution:
-            resolved = resolve_cross_references(
-                body_html,
-                options=ReferenceOptions(
-                    enabled=True,
-                    numbering_scope=resolved_numbering_scope,
-                    list_of_figures=metadata_bool(list_of_figures, "list_of_figures"),
-                    list_of_tables=metadata_bool(list_of_tables, "list_of_tables"),
-                    list_of_equations=metadata_bool(list_of_equations, "list_of_equations"),
-                    list_of_listings=metadata_bool(list_of_listings, "list_of_listings"),
-                ),
-                lang=lang,
-                path=source_path,
+            _settle_tree(soup)
+            reference_lists_html, resolved_objects, resolved_diagnostics = (
+                resolve_cross_references_soup(
+                    soup,
+                    options=ReferenceOptions(
+                        enabled=True,
+                        numbering_scope=resolved_numbering_scope,
+                        list_of_figures=metadata_bool(list_of_figures, "list_of_figures"),
+                        list_of_tables=metadata_bool(list_of_tables, "list_of_tables"),
+                        list_of_equations=metadata_bool(list_of_equations, "list_of_equations"),
+                        list_of_listings=metadata_bool(list_of_listings, "list_of_listings"),
+                    ),
+                    lang=lang,
+                    path=source_path,
+                )
             )
-            body_html = resolved.body_html
-            reference_lists_html = resolved.lists_html
-            reference_objects = tuple(item.to_dict() for item in resolved.objects)
-            reference_diagnostics = reference_diagnostics + resolved.diagnostics
+            reference_objects = tuple(item.to_dict() for item in resolved_objects)
+            reference_diagnostics = reference_diagnostics + resolved_diagnostics
 
     bibliography_html = ""
     citation_entries: tuple[dict[str, object], ...] = ()
     cited_keys: tuple[str, ...] = ()
     if resolved_citations_enabled:
-        from .citations import BibliographyLibrary, CitationOptions, resolve_citations
+        from .citations import BibliographyLibrary, CitationOptions, resolve_citations_soup
 
         # An empty bibliography is only a problem for a document that actually
         # cites something, and resolution says so per key and per location.
@@ -2587,43 +2679,46 @@ def render_markdown(
             citation_metadata_style = citation_metadata.get(
                 "style", metadata.get("citation_style", "author-date")
             )
-            resolved_citations = resolve_citations(
-                body_html,
-                library=bibliography_library,
-                options=CitationOptions(
-                    enabled=True,
-                    style=str(citation_style or citation_metadata_style or "author-date"),
-                    title=(
-                        bibliography_title
-                        if bibliography_title is not None
-                        else citation_metadata.get(
-                            "bibliography_title", metadata.get("bibliography_title")
-                        )
-                    ),
-                    include_uncited=(
-                        bool(bibliography_include_uncited)
-                        if bibliography_include_uncited is not None
-                        else bool(
-                            citation_metadata.get(
-                                "include_uncited",
-                                metadata.get("bibliography_include_uncited", False),
+            _settle_tree(soup)
+            bibliography_html, cited_keys, selected_entries, citation_diagnostics = (
+                resolve_citations_soup(
+                    soup,
+                    library=bibliography_library,
+                    options=CitationOptions(
+                        enabled=True,
+                        style=str(citation_style or citation_metadata_style or "author-date"),
+                        title=(
+                            bibliography_title
+                            if bibliography_title is not None
+                            else citation_metadata.get(
+                                "bibliography_title", metadata.get("bibliography_title")
                             )
-                        )
+                        ),
+                        include_uncited=(
+                            bool(bibliography_include_uncited)
+                            if bibliography_include_uncited is not None
+                            else bool(
+                                citation_metadata.get(
+                                    "include_uncited",
+                                    metadata.get("bibliography_include_uncited", False),
+                                )
+                            )
+                        ),
                     ),
-                ),
-                lang=lang,
-                path=source_path,
+                    lang=lang,
+                    path=source_path,
+                )
             )
-            body_html = resolved_citations.body_html
-            bibliography_html = resolved_citations.bibliography_html
-            cited_keys = resolved_citations.cited_keys
-            citation_entries = tuple(item.to_dict() for item in resolved_citations.entries)
-            reference_diagnostics = reference_diagnostics + resolved_citations.diagnostics
+            citation_entries = tuple(item.to_dict() for item in selected_entries)
+            reference_diagnostics = reference_diagnostics + citation_diagnostics
 
     formatter = CodeHtmlFormatter(code_style)
     pygments_css = formatter.get_style_defs(".codehilite")
-    return MarkdownRenderResult(
-        body_html=body_html,
+    # Joining adjacent text nodes leaves the serialization unchanged and lets the
+    # source map read heading titles as a fresh parse would.
+    soup.smooth()
+    result = MarkdownRenderResult(
+        body_html="",
         metadata=metadata,
         title=title,
         pygments_css=pygments_css,
@@ -2638,8 +2733,9 @@ def render_markdown(
         citation_entries=citation_entries,
         cited_keys=cited_keys,
         diagnostics=reference_diagnostics,
-        source_map=_source_map_from_html(body_html),
+        source_map=_source_map_from_soup(soup),
     )
+    return result, soup
 
 
 def render_markdown_text(
@@ -2731,7 +2827,7 @@ def render_markdown_text(
         bibliography_library, bibliography_diagnostics = load_bibliography(resolved_sources)
         source_diagnostics += bibliography_diagnostics
 
-    result = render_markdown(
+    result, soup = render_markdown_tree(
         text,
         toc=toc,
         toc_depth=toc_depth,
@@ -2760,7 +2856,8 @@ def render_markdown_text(
     # Preserve filesystem identities before image embedding replaces the source
     # with a data URI. Output preflight must not overwrite an image it consumed.
     source_assets: set[Path] = set()
-    for image in BeautifulSoup(result.body_html, "html.parser").find_all("img"):
+    _settle_tree(soup)
+    for image in soup.find_all("img"):
         for candidate in _local_image_candidates(
             str(image.get("src") or ""),
             input_path.parent,
@@ -2770,13 +2867,14 @@ def render_markdown_text(
                 source_assets.add(candidate)
                 break
     result.source_assets = tuple(sorted(source_assets))
-    result.body_html = embed_local_images(
-        result.body_html,
+    embed_local_images_soup(
+        soup,
         input_path.parent,
         document_root=document_root,
         allow_remote_images=allow_remote_images,
         max_embedded_image_chars=max_embedded_image_chars,
     )
+    result.body_html = str(soup)
     return result
 
 

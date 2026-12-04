@@ -1068,8 +1068,28 @@ def resolve_citations(
 ) -> CitationProcessResult:
     if not options.enabled:
         return CitationProcessResult(body_html, "", (), (), ())
-    style = validate_citation_style(options.style)
+    validate_citation_style(options.style)
     soup = BeautifulSoup(body_html, "html.parser")
+    resolved = resolve_citations_soup(soup, library=library, options=options, lang=lang, path=path)
+    return CitationProcessResult(str(soup), *resolved)
+
+
+def resolve_citations_soup(
+    soup: BeautifulSoup,
+    *,
+    library: BibliographyLibrary,
+    options: CitationOptions,
+    lang: str | None = None,
+    path: Path | None = None,
+) -> tuple[str, tuple[str, ...], tuple[BibliographyEntry, ...], tuple[Diagnostic, ...]]:
+    """Resolve citations in ``soup`` in place.
+
+    Returns the bibliography HTML, cited keys, selected entries and diagnostics;
+    the caller owns the tree and serializes it once when every pass is done.
+    """
+    if not options.enabled:
+        return "", (), (), ()
+    style = validate_citation_style(options.style)
     diagnostics: list[Diagnostic] = []
     cited_order: list[str] = []
     citation_numbers: dict[str, int] = {}
@@ -1224,10 +1244,9 @@ def resolve_citations(
             f"{''.join(items_html)}</{list_tag}></section>"
         )
 
-    return CitationProcessResult(
-        body_html=str(soup),
-        bibliography_html=bibliography_html,
-        cited_keys=tuple(cited_order),
-        entries=tuple(selected_entries),
-        diagnostics=tuple(diagnostics),
+    return (
+        bibliography_html,
+        tuple(cited_order),
+        tuple(selected_entries),
+        tuple(diagnostics),
     )

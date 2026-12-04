@@ -12,6 +12,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Changed
 
+- Markdown composition runs every pass over one parsed tree instead of serializing and re-parsing the whole document between passes (and each heading once more). On the bundled guides, composing the body takes 0.39 s instead of 1.02 s (English) and 0.43 s instead of 1.17 s (Persian), median of five in WSL; a 41-file corpus under four option sets renders byte-identical output in 10.6 s instead of 23.8 s. Previews and every export share this step.
 - Added a shared motion layer (`design/motion.css`): duration and easing tokens, state-change transitions for controls, and enter animations for menus, dialogs and toasts. Component-specific transitions keep precedence and everything collapses under `prefers-reduced-motion`.
 - Reused the engine's printed preview when the source, resolved settings, neighbouring files and external assets are unchanged, so returning to the Publishing Studio no longer re-renders. The Studio keeps that one preview for five idle minutes, then releases it. Sources that reference paths outside their own tree never reuse.
 - The Publishing rail button opens the saved document being edited instead of an empty source picker.

@@ -559,9 +559,34 @@ def resolve_cross_references(
 ) -> ReferenceProcessResult:
     if not options.enabled:
         return ReferenceProcessResult(body_html, "", (), ())
-
-    scope = validate_numbering_scope(options.numbering_scope)
+    validate_numbering_scope(options.numbering_scope)
     soup = BeautifulSoup(body_html, "html.parser")
+    lists_html, objects, diagnostics = resolve_cross_references_soup(
+        soup, options=options, lang=lang, path=path
+    )
+    return ReferenceProcessResult(
+        body_html=str(soup),
+        lists_html=lists_html,
+        objects=objects,
+        diagnostics=diagnostics,
+    )
+
+
+def resolve_cross_references_soup(
+    soup: BeautifulSoup,
+    *,
+    options: ReferenceOptions,
+    lang: str | None = None,
+    path: Path | None = None,
+) -> tuple[str, tuple[NumberedObject, ...], tuple[Diagnostic, ...]]:
+    """Number and link references in ``soup`` in place.
+
+    Returns the lists HTML, the numbered objects and the diagnostics; the
+    caller owns the tree and serializes it once when every pass is done.
+    """
+    if not options.enabled:
+        return "", (), ()
+    scope = validate_numbering_scope(options.numbering_scope)
     diagnostics: list[Diagnostic] = []
     seen: dict[str, NumberedObject] = {}
     counters = {kind: 0 for kind in REFERENCE_KINDS}
@@ -714,9 +739,4 @@ def resolve_cross_references(
         lang=lang,
         text_hint=text_hint,
     )
-    return ReferenceProcessResult(
-        body_html=str(soup),
-        lists_html=lists_html,
-        objects=tuple(objects),
-        diagnostics=tuple(diagnostics),
-    )
+    return lists_html, tuple(objects), tuple(diagnostics)
