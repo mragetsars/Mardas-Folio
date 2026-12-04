@@ -5,6 +5,14 @@ import { normalizedTabOrder, moveTab } from "./tab-order.mjs";
 import { compactTabTitle, tabLocations } from "./tab-label.mjs";
 import { positionHeaderPopup } from "../workspace/header-popup.mjs";
 
+/** Each document type keeps the symbol it has elsewhere, so tabs are told apart at a glance. */
+const TAB_ICONS = Object.freeze({
+  book: "book",
+  sheet: "table",
+  note: "pencil",
+  resume: "metadata",
+});
+
 export function createDocumentTabs({
   state,
   query: $,
@@ -26,10 +34,28 @@ export function createDocumentTabs({
   let labelsFrame;
   const pendingLabels = new Set();
 
+  /**
+   * The room a tab's name may take. The tab sizes itself to its name, so the
+   * name's current width is only the result of the last shortening: measuring
+   * it kept a name cut once (before the UI font loaded, say) cut for good.
+   */
+  function labelRoom(name, style) {
+    const tab = name.closest(".document-tab");
+    const own = Number.parseFloat(style.maxWidth);
+    const tabMax = tab ? Number.parseFloat(getComputedStyle(tab).maxWidth) : Number.NaN;
+    const chrome = tab ? tab.getBoundingClientRect().width - name.getBoundingClientRect().width : 0;
+    const limit = Math.min(
+      Number.isFinite(own) ? own : Infinity,
+      Number.isFinite(tabMax) ? tabMax - chrome : Infinity,
+    );
+    return Number.isFinite(limit) ? Math.max(0, limit) : name.clientWidth;
+  }
+
   function drawLabel(name) {
-    const width = name.clientWidth;
-    if (!width || !labelMeasure) return;
+    if (!labelMeasure || !name.isConnected) return;
     const style = getComputedStyle(name);
+    const width = labelRoom(name, style);
+    if (!width) return;
     labelMeasure.font = style.fontWeight + " " + style.fontSize + " " + style.fontFamily;
     labelMeasure.direction = style.direction;
     const visible = compactTabTitle(
@@ -250,7 +276,10 @@ export function createDocumentTabs({
       tab.classList.toggle("active", active);
       tab.classList.toggle("dirty", dirty);
       const [button, close] = tab.children;
-      const [, name, location] = button.children;
+      const [icon, name, location] = button.children;
+      const symbol = `#icon-${TAB_ICONS[model.libraryType] || "file"}`;
+      const use = icon.firstElementChild;
+      if (use && use.getAttribute("href") !== symbol) use.setAttribute("href", symbol);
       const label = title(model);
       if (label !== name.dataset.fullTitle) {
         tab.toggleAttribute("data-wide", Boolean(model.path && label.length > 21));
