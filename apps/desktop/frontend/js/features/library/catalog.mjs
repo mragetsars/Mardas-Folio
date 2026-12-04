@@ -19,6 +19,43 @@ export const newId = () => globalThis.crypto.randomUUID();
 const short = (value, max = 240) =>
   typeof value === "string" ? Array.from(value.trim()).slice(0, max).join("") : "";
 
+/**
+ * The first line of running prose, as plain text.
+ *
+ * A card shows this under the title. Markdown structure (callout markers, fences,
+ * images, tables, rules, raw HTML, definitions) is not prose, and inline markup
+ * would show as stray punctuation, so both are removed. Returns "" when the
+ * excerpt holds no prose.
+ */
+export function proseExcerpt(body, max = 110) {
+  let fence = "";
+  for (const raw of String(body || "").split(/\r?\n/)) {
+    let line = raw.trim();
+    const marker = line.match(/^(`{3,}|~{3,})/);
+    if (marker) {
+      if (!fence) fence = marker[1][0];
+      else if (marker[1][0] === fence) fence = "";
+      continue;
+    }
+    if (fence || !line || line.startsWith("#") || line.startsWith("|")) continue;
+    line = line.replace(/^(?:>\s*)+/, "").trim();
+    line = line.replace(/^(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/, "");
+    if (!line || /^\[!\w+\][+-]?/.test(line) || /^:{3,}/.test(line)) continue;
+    if (/^(?:[-*_=]\s*){3,}$/.test(line) || /^\|?[\s:|-]+\|[\s:|-]*$/.test(line)) continue;
+    if (/^\[\^?[^\]]+\]:/.test(line) || /^<[^>]+>$/.test(line) || /^<\/?\w+[^>]*>$/.test(line))
+      continue;
+    line = line
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+      .replace(/<[^>]+>/g, "")
+      .replace(/(\*\*|__|~~|[*_`])/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (/[\p{L}\p{N}]/u.test(line)) return short(line, max);
+  }
+  return "";
+}
+
 export function draftFor(type, t) {
   const kind = { article: "markdown", note: "text", resume: "json", sheet: "json" }[type];
   if (!kind) throw new Error("Invalid document type");
@@ -78,11 +115,7 @@ export function describe(model, stored) {
     if (type === "document")
       extra.organization = short(fields.organization || fields.institution, 110);
     title = short(fields.title) || short(body.match(/^#\s+(.+)$/m)?.[1]);
-    detail = short(
-      (type === "article" && fields.journal) ||
-        body.split(/\r?\n/).find((line) => line.trim() && !line.startsWith("#")),
-      110,
-    );
+    detail = short((type === "article" && fields.journal) || proseExcerpt(body), 110);
     author = short(
       [
         short(fields.author),

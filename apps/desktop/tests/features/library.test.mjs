@@ -7,6 +7,7 @@ import {
   moveVisible,
   packNotes,
   primaryType,
+  proseExcerpt,
   resumeData,
   searchKey,
   shelfTypeLabel,
@@ -146,4 +147,29 @@ test("draft recovery retains the source kind and valid appearance in older stora
     assert.equal(entry.kind || "markdown", seed.kind);
     assert.deepEqual(entry.libraryAppearance, { material: "cotton" });
   }
+});
+
+test("a card excerpt is plain prose, not Markdown structure", () => {
+  const body = [
+    "# Title",
+    "",
+    "> [!NOTE]",
+    "> This guide is **the** [complete](https://x.test) reference.",
+  ].join("\n");
+  assert.equal(proseExcerpt(body), "This guide is the complete reference.");
+  const skipped = [
+    "---",
+    "![fig](a.png)",
+    "```py",
+    "print(1)",
+    "```",
+    "| a | b |",
+    "|---|---|",
+    "<div>",
+    "",
+    "- [x] First `item`",
+  ];
+  assert.equal(proseExcerpt(skipped.join("\n")), "First item");
+  assert.equal(proseExcerpt("متن *فارسی* و English"), "متن فارسی و English");
+  assert.equal(proseExcerpt("![only](image.png)\n\n---"), "");
 });
