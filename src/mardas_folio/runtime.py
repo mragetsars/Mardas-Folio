@@ -171,7 +171,30 @@ def playwright_chromium_path() -> Path | None:
         candidate = Path(asyncio.run(probe())).resolve(strict=False)
     except Exception:
         return None
-    return candidate if candidate.is_file() else None
+    return _prefer_headless_shell(candidate) if candidate.is_file() else None
+
+
+def _prefer_headless_shell(full_browser: Path) -> Path:
+    """Prefer Playwright's sibling headless shell over the full browser.
+
+    PDF printing does not need the browser UI stack. The shell starts faster, uses
+    less memory and, unlike full Chromium in new-headless mode, also starts on
+    hosts without the libraries a display-capable build expects.
+    """
+
+    for browsers_root in (full_browser.parent, *full_browser.parents):
+        if not browsers_root.name.startswith("chromium-"):
+            continue
+        suffix = browsers_root.name.removeprefix("chromium-")
+        shell_root = browsers_root.parent / f"chromium_headless_shell-{suffix}"
+        for name in _candidate_chromium_names():
+            if "headless" not in name:
+                continue
+            for found in shell_root.rglob(name) if shell_root.is_dir() else ():
+                if found.is_file():
+                    return found.resolve(strict=False)
+        break
+    return full_browser
 
 
 def resolved_chromium_path() -> Path | None:
