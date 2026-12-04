@@ -1,0 +1,101 @@
+/* Motion system.
+ *
+ * One vocabulary of durations and easings, applied to the surfaces that appear and
+ * disappear (views, dialogs, menus, toasts) and to interactive state changes.
+ * Everything is declared with :where() so a component's own transition or animation
+ * always wins; this file only supplies the default for surfaces that had none.
+ *
+ * Motion explains where something came from and confirms that input was received.
+ * It never blocks input: animations are short, run on opacity/transform only, and
+ * collapse to an instant change under prefers-reduced-motion.
+ */
+:root {
+  --motion-fast: 110ms;
+  --motion-base: 170ms;
+  --motion-slow: 240ms;
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --motion-shift: 6px;
+}
+
+/* State changes: hover, press, selection, focus ring. */
+:where(
+  button,
+  .button,
+  [role="tab"],
+  [role="menuitem"],
+  [role="radio"],
+  summary,
+  select,
+  input,
+  textarea
+) {
+  transition:
+    background-color var(--motion-fast) var(--ease-in-out),
+    border-color var(--motion-fast) var(--ease-in-out),
+    color var(--motion-fast) var(--ease-in-out),
+    box-shadow var(--motion-fast) var(--ease-in-out),
+    opacity var(--motion-fast) var(--ease-in-out);
+}
+
+:where(.button):active:not(:disabled) {
+  scale: 0.98;
+}
+
+/* Floating menus grow out of their trigger edge. */
+:where(
+  .popover-menu,
+  .context-menu,
+  .insert-menu,
+  .format-overflow-menu,
+  .workspace-view-menu,
+  .workspace-layout-menu,
+  .editor-context-menu,
+  .document-actions-popover
+):not(.hidden) {
+  animation: motion-pop var(--motion-fast) var(--ease-out) both;
+  transform-origin: top center;
+}
+
+/* Dialogs rise over a fading scrim. */
+:where(.modal):not(.hidden) {
+  animation: motion-fade var(--motion-base) var(--ease-out) both;
+}
+:where(.modal):not(.hidden) > :where(.modal-card) {
+  animation: motion-rise var(--motion-base) var(--ease-out) both;
+}
+
+/* Toasts slide in from the bottom edge; repeated ones restart the cue. */
+:where(.toast) {
+  animation: motion-rise var(--motion-base) var(--ease-out) both;
+}
+
+@keyframes motion-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes motion-pop {
+  from {
+    opacity: 0;
+    translate: 0 calc(var(--motion-shift) * -0.6);
+  }
+}
+@keyframes motion-rise {
+  from {
+    opacity: 0;
+    translate: 0 var(--motion-shift);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 1ms;
+    --motion-base: 1ms;
+    --motion-slow: 1ms;
+    --motion-shift: 0px;
+  }
+  :where(.button):active:not(:disabled) {
+    scale: none;
+  }
+}

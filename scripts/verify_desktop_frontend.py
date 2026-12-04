@@ -62,6 +62,7 @@ def verify_frontend(root: Path, *, expected_version: str | None = None) -> dict[
         "THIRD_PARTY_NOTICES.md",
         "assets/app-icon.svg",
         "design/components.css",
+        "design/motion.css",
         "design/tokens.css",
         "index.html",
         "js/features/settings/settings-panel.mjs",
