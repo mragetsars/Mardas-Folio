@@ -301,3 +301,41 @@ def test_preview_rejects_margins_that_leave_no_printable_space(
             "preview.pdf",
             {"input_path": "note.md", "options": {"page_size": "A5", "margin_x": "74mm"}},
         )
+
+
+def test_printed_preview_is_reused_only_while_its_inputs_are_unchanged(
+    tmp_path: Path, engine_service: EngineService
+) -> None:
+    pytest.importorskip("pypdfium2")
+    if renderer.resolved_chromium_path() is None:
+        pytest.skip("Chromium is required for PDF previews")
+    source = tmp_path / "doc.md"
+    source.write_text("# Title\n\nBody text.\n", encoding="utf-8")
+
+    def preview(**options: object) -> dict[str, object]:
+        return engine_service.dispatch(
+            "preview.pdf", {"input_path": str(source), "options": {"cover": False, **options}}
+        )
+
+    first = preview()
+    assert not first.get("reused")
+    again = preview()
+    assert again["reused"] is True and again["pdf_id"] == first["pdf_id"]
+    assert engine_service.dispatch(
+        "preview.pdf_page", {"pdf_id": first["pdf_id"], "page_number": 1}
+    )
+
+    # Content, settings and neighbouring assets each invalidate the preview.
+    source.write_text("# Title\n\nBody text, edited.\n", encoding="utf-8")
+    edited = preview()
+    assert not edited.get("reused") and edited["pdf_id"] != first["pdf_id"]
+    changed = preview(page_size="A5")
+    assert not changed.get("reused") and changed["pdf_id"] != edited["pdf_id"]
+    (tmp_path / "figure.png").write_bytes(b"x")
+    assert not preview(page_size="A5").get("reused")
+    assert preview(page_size="A5")["reused"] is True
+
+    # References that leave the source tree cannot be fingerprinted, so they never reuse.
+    source.write_text("![x](../outside.png)\n\ntext\n", encoding="utf-8")
+    preview(page_size="A5")
+    assert not preview(page_size="A5").get("reused")

@@ -1163,3 +1163,37 @@ def test_document_block_controls_keep_working_at_edges(
         expect(picker).to_have_count(0)
         page.keyboard.press("Control+z")
         expect(mirror).to_have_value(content)
+
+
+def test_publishing_rail_follows_the_document_being_edited(
+    component_browser, frontend_url, tmp_path, monkeypatch
+):
+    monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "profile"))
+    engine = EngineService()
+    source = tmp_path / "carried.md"
+    source.write_text("# Carried over\n\nBody.\n", encoding="utf-8")
+
+    def native(command, args):
+        if command == "sidecar_request":
+            if args["method"] == "system.capabilities":
+                return engine.capabilities()
+            return engine.dispatch(args["method"], args.get("params", {}))
+        if command == "take_launch_files":
+            return [str(source)]
+        return None
+
+    with component_browser.new_context(viewport={"width": 1200, "height": 730}) as context:
+        page = context.new_page()
+        page.expose_function("nativeInvoke", native)
+        page.add_init_script(
+            """localStorage.setItem('mardas.desktop.locale', 'en');
+            localStorage.setItem('mardas.desktop.preferences.v1', JSON.stringify({
+              onboardingComplete:true, autoPreview:false}));
+            globalThis.__TAURI__={core:{invoke:(c,a={})=>nativeInvoke(c,a)},
+              event:{listen:async()=>()=>{}}};"""
+        )
+        page.goto(frontend_url)
+        expect(page.locator("#markdown-editor")).to_have_value("# Carried over\n\nBody.\n")
+        page.locator('.area-nav [data-area="export"]').click()
+        expect(page.locator("body")).to_have_attribute("data-view", "export")
+        expect(page.locator("#export-source-name, #export-source")).to_contain_text("carried.md")

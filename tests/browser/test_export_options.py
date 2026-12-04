@@ -209,7 +209,7 @@ def test_profile_switch_keeps_explicit_values_and_explicit_inheritance(export_pa
     assert page.evaluate("window.panel.overrides()") == {"style": "textbook", "palette": "rose"}
 
 
-def test_preview_serializes_lazy_pages_and_releases_latest_print_on_close(
+def test_preview_serializes_lazy_pages_and_releases_latest_print_when_idle(
     component_browser, frontend_url
 ):
     with component_browser.new_context(viewport={"width": 1440, "height": 960}) as context:
@@ -266,7 +266,13 @@ def test_preview_serializes_lazy_pages_and_releases_latest_print_on_close(
         expect(sheets).to_have_count(3)
         expect(sheets.first.locator("img")).to_be_visible()
         expect(page.locator("#export-preview-state")).to_be_empty()
+        page.clock.install()
         page.locator("#export-back").click()
+        # The engine keeps its preview so an unchanged document returns instantly...
+        page.clock.run_for(60_000)
+        assert page.evaluate("calls.filter(([method]) => method === 'preview.pdf_release')") == []
+        # ...and gives the memory and temporary file back once the Studio stays closed.
+        page.clock.run_for(5 * 60_000)
         page.wait_for_function("() => calls.some(([method]) => method === 'preview.pdf_release')")
         assert page.evaluate("calls.filter(([method]) => method === 'preview.pdf_release')") == [
             ["preview.pdf_release", {"pdf_id": "latest"}]

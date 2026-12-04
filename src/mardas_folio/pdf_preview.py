@@ -3,7 +3,12 @@
 from __future__ import annotations
 
 import base64
+import dataclasses
+import hashlib
+import os
+import re
 import struct
+import time
 import zlib
 from contextlib import closing
 from importlib.util import find_spec
@@ -22,6 +27,100 @@ from .source_documents import document_options
 
 # PDFium calls across independent EngineService instances must also serialize.
 _PDFIUM_LOCK = Lock()
+
+
+# A printed preview is reused only while it is provably identical to what a new
+# conversion would produce. The limits keep that proof cheap and conservative.
+_REUSE_SECONDS = 600
+_TREE_ENTRY_LIMIT = 4000
+_TREE_DEPTH_LIMIT = 4
+_SKIPPED_DIRECTORIES = frozenset({".git", "node_modules", "__pycache__", ".venv"})
+# References that leave the source tree cannot be fingerprinted from the tree.
+_ESCAPING_REFERENCE = re.compile(r"\.\./|\.\.\\|file:|\b[A-Za-z]:[\\/]|^/|\(/")
+_VOLATILE_FIELDS = frozenset(
+    {
+        "output_path",
+        "debug_html",
+        "quality_report",
+        "quality_log",
+        "progress",
+        "cancelled",
+        "protected_inputs",
+    }
+)
+
+
+def _tree_signature(root: Path, digest: Any) -> bool:
+    """Hash names, sizes and mtimes below ``root``; False when it is too large."""
+
+    entries = 0
+    stack = [(root, 0)]
+    while stack:
+        directory, depth = stack.pop()
+        try:
+            children = sorted(os.scandir(directory), key=lambda entry: entry.name)
+        except OSError:
+            return False
+        for entry in children:
+            try:
+                info = entry.stat()
+                is_directory = entry.is_dir(follow_symlinks=False)
+            except OSError:
+                return False
+            entries += 1
+            if entries > _TREE_ENTRY_LIMIT:
+                return False
+            digest.update(f"{entry.path}\0{info.st_size}\0{info.st_mtime_ns}\n".encode())
+            if (
+                is_directory
+                and entry.name not in _SKIPPED_DIRECTORIES
+                and depth < _TREE_DEPTH_LIMIT
+            ):
+                stack.append((Path(entry.path), depth + 1))
+    return True
+
+
+def preview_fingerprint(options: PdfOptions) -> str | None:
+    """Identify every input of a preview, or None when that cannot be proven."""
+
+    if options.allow_remote_assets or options.unsafe_html:
+        return None
+    try:
+        source = options.input_path.read_bytes()
+    except OSError:
+        return None
+    if _ESCAPING_REFERENCE.search(source.decode("utf-8", "replace")):
+        return None
+    digest = hashlib.sha256()
+    digest.update(source)
+    for field in dataclasses.fields(options):
+        if field.name in _VOLATILE_FIELDS:
+            continue
+        digest.update(f"{field.name}={getattr(options, field.name)!r}\n".encode())
+    external: list[Path] = [
+        value
+        for value in (
+            options.cover_logo,
+            options.brand_logo,
+            options.watermark_image,
+            options.font_dir,
+            *options.bibliography_sources,
+        )
+        if isinstance(value, Path)
+    ]
+    for path in external:
+        if path.is_dir():
+            if not _tree_signature(path, digest):
+                return None
+        else:
+            try:
+                info = path.stat()
+            except OSError:
+                return None
+            digest.update(f"{path}\0{info.st_size}\0{info.st_mtime_ns}\n".encode())
+    if not _tree_signature(options.input_path.parent, digest):
+        return None
+    return digest.hexdigest()
 
 
 def pdf_preview_available() -> bool:
@@ -50,12 +149,18 @@ class PdfPreview:
     def __init__(self) -> None:
         self._directory: TemporaryDirectory[str] | None = None
         self._id: str | None = None
+        self._fingerprint: str | None = None
+        self._payload: dict[str, Any] | None = None
+        self._rendered_at = 0.0
+        self.reuse_count = 0
 
     def close(self) -> None:
         if self._directory is not None:
             self._directory.cleanup()
             self._directory = None
         self._id = None
+        self._fingerprint = None
+        self._payload = None
 
     def release(self, preview_id: str) -> bool:
         if self._id != preview_id:
@@ -67,12 +172,23 @@ class PdfPreview:
         import pypdfium2
 
         options = document_options(options)
-        directory = TemporaryDirectory(prefix="folio-pdf-preview-")
-        path = Path(directory.name) / "preview.pdf"
-        options.output_path = path
         # Preview writes only to its own temporary directory.
         options.debug_html = None
         options.quality_report = None
+        fingerprint = preview_fingerprint(options)
+        if (
+            fingerprint is not None
+            and fingerprint == self._fingerprint
+            and self._payload is not None
+            and self._directory is not None
+            and time.monotonic() - self._rendered_at < _REUSE_SECONDS
+            and (Path(self._directory.name) / "preview.pdf").is_file()
+        ):
+            self.reuse_count += 1
+            return {**self._payload, "reused": True}
+        directory = TemporaryDirectory(prefix="folio-pdf-preview-")
+        path = Path(directory.name) / "preview.pdf"
+        options.output_path = path
         try:
             convert(options, session=session)
             _check_cancel(options)
@@ -87,7 +203,9 @@ class PdfPreview:
         self.close()
         self._directory = directory
         self._id = uuid4().hex
-        return {
+        self._fingerprint = fingerprint
+        self._rendered_at = time.monotonic()
+        payload = {
             "pdf_id": self._id,
             "page_count": count,
             "has_cover": bool(options.cover),
@@ -105,6 +223,8 @@ class PdfPreview:
                 for key in BODY_TYPOGRAPHY_FIELDS
             },
         }
+        self._payload = payload
+        return payload
 
     def page_image(self, preview_id: str, page_number: int) -> dict[str, str]:
         import pypdfium2

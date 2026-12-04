@@ -620,7 +620,12 @@ function showView(name) {
   toggleWorkspaceLayoutMenu(false);
   toggleWorkspaceExportMenu(false);
   if (name !== "export" && document.body.dataset.view === "export") {
-    previewExit = Promise.all([previewExit, releaseEngineForJob()]).then(releasePreviewCache);
+    // The engine keeps its one printed preview for a while after the Studio closes: it
+    // reuses it when the same source and settings come back, and replaces it otherwise.
+    // An idle timer returns the memory and temporary file if neither happens.
+    previewExit = Promise.all([previewExit, releaseEngineForJob()]);
+    clearTimeout(previewIdleTimer);
+    previewIdleTimer = setTimeout(() => void releasePreviewCache(), PREVIEW_IDLE_RELEASE_MS);
   }
   // Leaving the workspace is a newer intent than any pending file activation.
   if (name !== "workspace") state.documentActivationSequence += 1;
@@ -1475,6 +1480,8 @@ let printedPreviewRevision = -1;
 let previewPageRead = Promise.resolve();
 let previewPageReadsPending = 0;
 let previewExit = Promise.resolve();
+const PREVIEW_IDLE_RELEASE_MS = 5 * 60 * 1000;
+let previewIdleTimer = 0;
 // The engine takes one job at a time, so previews queue behind each other
 // rather than compete for it.
 const exportPreviewFlight = createSingleFlight(() => drawExportPreview());
@@ -1594,6 +1601,7 @@ function schedulePdfPreview(delay = 450) {
   exportOptions.setEffectiveTypography(null);
   exportPreviewDirty = true;
   exportPreviewSequence += 1;
+  clearTimeout(previewIdleTimer);
   if (exportPreviewTimer) clearTimeout(exportPreviewTimer);
   exportPreviewTimer = null;
   if (document.body.dataset.view !== "export" || state.activeRequestId) return;
@@ -4601,6 +4609,14 @@ function bindEvents() {
     if (name === document.body.dataset.view) return;
     if (editorAdapter?.commitPendingDrafts?.() === false) return;
     if (name === "export" && !state.sourcePath && !state.activeRequestId) {
+      // Publishing follows the document being edited. Only a document that
+      // already lives on disk is carried over; an unsaved draft would otherwise
+      // raise a Save As dialog from a plain navigation click.
+      const active = activeDocument();
+      if (active?.path && canPublishWorkspaceDocument(active)) {
+        void openWorkspaceExport("pdf");
+        return;
+      }
       openExportSource("");
       return;
     }
