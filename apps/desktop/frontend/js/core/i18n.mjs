@@ -1991,12 +1991,12 @@ Object.assign(en, {
   sheetCheckFit: "Check print fit",
   sheetFitChecking: "Checking how each cell prints…",
   sheetFitPrintOk: "Print check: every cell fits at its own size.",
-  sheetFitPrintShrunk: "Print check: everything fits; %s cells on this page print smaller.",
+  sheetFitPrintShrunk: "Print check: everything fits. Cells on this page printed smaller: %s.",
   sheetFitPrintOverflow:
-    "Print check: %s cells in this Sheet do not fit their area. Export stops until they do.",
+    "Print check: cells in this Sheet that do not fit their area: %s. Export stops until they fit.",
   sheetFitEstimateNote:
     "This page view estimates the print. The print check confirms it when you pause.",
-  sheetFitEstimateOverflow: "Estimate: %s cells on this page may not fit their area.",
+  sheetFitEstimateOverflow: "Estimate: cells on this page that may not fit their area: %s.",
   sheetFitEstimate: "Estimate",
   sheetFitOverflow: "Does not fit",
   sheetFitShrunk: "Prints at %s pt",
