@@ -40,8 +40,20 @@ def test_resume_editor_edits_and_reopens_a_profile(
         {
             "expected_revision": 0,
             "items": [
-                {"id": "current", "path": str(source), "type": "resume", "title": "Ava", "appearance": {}},
-                {"id": "legacy", "path": str(legacy), "type": "resume", "title": "Legacy", "appearance": {}},
+                {
+                    "id": "current",
+                    "path": str(source),
+                    "type": "resume",
+                    "title": "Ava",
+                    "appearance": {},
+                },
+                {
+                    "id": "legacy",
+                    "path": str(legacy),
+                    "type": "resume",
+                    "title": "Legacy",
+                    "appearance": {},
+                },
             ],
         },
     )
@@ -60,10 +72,18 @@ def test_resume_editor_edits_and_reopens_a_profile(
         page.expose_function("nativeInvoke", native)
         page.add_init_script(
             "localStorage.setItem('mardas.desktop.locale'," + json.dumps(locale) + ");"
-            "localStorage.setItem('mardas.desktop.preferences.v1'," + json.dumps(json.dumps({
-                "onboardingComplete": True, "autoPreview": False, "viewMode": "source",
-                "theme": "light" if locale == "en" else "dark",
-            })) + ");"
+            "localStorage.setItem('mardas.desktop.preferences.v1',"
+            + json.dumps(
+                json.dumps(
+                    {
+                        "onboardingComplete": True,
+                        "autoPreview": False,
+                        "viewMode": "source",
+                        "theme": "light" if locale == "en" else "dark",
+                    }
+                )
+            )
+            + ");"
             """globalThis.__TAURI__={core:{invoke:(c,a={})=>nativeInvoke(c,a)},
             event:{listen:async()=>()=>{}}};"""
         )
@@ -121,7 +141,9 @@ def test_resume_editor_edits_and_reopens_a_profile(
         assert control("page-fit").get_attribute("aria-describedby") == "resume-fit-help"
         assert "HTML" in editor.locator("#resume-fit-help").inner_text()
         control("page-numbers").select_option("never")
-        editor.get_by_role("checkbox", name="Experience" if locale == "en" else "سوابق کاری").uncheck()
+        editor.get_by_role(
+            "checkbox", name="Experience" if locale == "en" else "سوابق کاری"
+        ).uncheck()
 
         save = page.locator("#workspace-save")
         expect(save).to_have_attribute("data-state", "dirty")

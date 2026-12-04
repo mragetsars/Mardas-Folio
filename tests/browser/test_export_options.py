@@ -8,10 +8,10 @@ from playwright.sync_api import expect
 pytestmark = pytest.mark.browser
 
 
-@pytest.mark.parametrize(
-    ("locale", "theme", "width"), [("en", "light", 1240), ("fa", "dark", 840)]
-)
-def test_export_setup_shortcuts_and_error_recovery(component_browser, frontend_url, locale, theme, width):
+@pytest.mark.parametrize(("locale", "theme", "width"), [("en", "light", 1240), ("fa", "dark", 840)])
+def test_export_setup_shortcuts_and_error_recovery(
+    component_browser, frontend_url, locale, theme, width
+):
     with component_browser.new_context(viewport={"width": width, "height": 820}) as context:
         page = context.new_page()
         errors: list[str] = []
@@ -59,10 +59,12 @@ def test_export_setup_shortcuts_and_error_recovery(component_browser, frontend_u
         expect(page.locator("#option-category-title")).to_be_focused()
         size = page.locator("#adv-page-size")
         size.select_option("A4 landscape")
-        expect(page.locator(".export-paper-sample")).to_have_attribute("data-orientation", "landscape")
-        expect(page.locator('[data-option-key="page_size"] [data-option-source]')).to_have_attribute(
-            "data-origin", "override"
+        expect(page.locator(".export-paper-sample")).to_have_attribute(
+            "data-orientation", "landscape"
         )
+        expect(
+            page.locator('[data-option-key="page_size"] [data-option-source]')
+        ).to_have_attribute("data-origin", "override")
         top = page.locator("#adv-margin-top")
         bottom = page.locator("#adv-margin-bottom")
         top.fill("21mm")

@@ -586,7 +586,9 @@ def test_sheet_cells_move_resize_and_style_by_keyboard_and_pointer(
         expect(action("sheetChoosePosition")).to_be_focused()
         expect(action("column")).to_have_value("3")
         action("sheetChoosePosition").click()
-        expect(editor.locator('button[data-move-target][data-row="1"][data-column="0"]')).to_have_count(0)
+        expect(
+            editor.locator('button[data-move-target][data-row="1"][data-column="0"]')
+        ).to_have_count(0)
         editor.locator('button[data-move-target][data-row="0"][data-column="1"]').press("Enter")
         expect(action("column")).to_have_value("2")
         action("sheetChoosePosition").click()
