@@ -1,17 +1,16 @@
 import { documentDirty } from "../../core/documents.mjs";
 import { compactDocumentLocation } from "../../core/path-display.mjs";
 import { spriteIcon } from "../../ui/icons.mjs";
+import { libraryIcon, TYPE_ICONS } from "../library/objects.mjs";
 import { normalizedTabOrder, moveTab } from "./tab-order.mjs";
 import { compactTabTitle, tabLocations } from "./tab-label.mjs";
 import { positionHeaderPopup } from "../workspace/header-popup.mjs";
 
-/** Each document type keeps the symbol it has elsewhere, so tabs are told apart at a glance. */
-const TAB_ICONS = Object.freeze({
-  book: "book",
-  sheet: "table",
-  note: "pencil",
-  resume: "metadata",
-});
+/** A tab shows its document type with the symbol the Library uses for it. */
+function tabIcon(model) {
+  const type = model.libraryType === "document" ? "article" : model.libraryType;
+  return Object.hasOwn(TYPE_ICONS, type || "") ? TYPE_ICONS[type] : "file";
+}
 
 export function createDocumentTabs({
   state,
@@ -51,18 +50,37 @@ export function createDocumentTabs({
     return Number.isFinite(limit) ? Math.max(0, limit) : name.clientWidth;
   }
 
+  /**
+   * A saved document whose name does not fit the standard tab gets the wide
+   * one. Deciding by measured width rather than by character count keeps
+   * "ava.resume.json" whole while "illustrations.md" still fits the narrow tab.
+   */
+  function fitTab(name, fullWidth) {
+    const tab = name.closest(".document-tab");
+    if (!tab || tab.hasAttribute("data-location")) return false;
+    const narrow = Number.parseFloat(
+      getComputedStyle(tab).getPropertyValue("--document-tab-width"),
+    );
+    if (!Number.isFinite(narrow)) return false;
+    const chrome = tab.getBoundingClientRect().width - name.getBoundingClientRect().width;
+    const wide = name.dataset.widenable === "true" && fullWidth > narrow - chrome + 0.5;
+    if (tab.hasAttribute("data-wide") === wide) return false;
+    tab.toggleAttribute("data-wide", wide);
+    return true;
+  }
+
   function drawLabel(name) {
     if (!labelMeasure || !name.isConnected) return;
     const style = getComputedStyle(name);
-    const width = labelRoom(name, style);
-    if (!width) return;
     labelMeasure.font = style.fontWeight + " " + style.fontSize + " " + style.fontFamily;
     labelMeasure.direction = style.direction;
-    const visible = compactTabTitle(
-      name.dataset.fullTitle,
-      width,
-      (value) => labelMeasure.measureText(value).width,
-    );
+    const measure = (value) => labelMeasure.measureText(value).width;
+    // The tab changed width: draw once the new width is laid out, not inside
+    // this ResizeObserver delivery.
+    if (fitTab(name, measure(name.dataset.fullTitle))) return scheduleLabel(name);
+    const width = labelRoom(name, style);
+    if (!width) return;
+    const visible = compactTabTitle(name.dataset.fullTitle, width, measure);
     if (name.firstElementChild.textContent !== visible)
       name.firstElementChild.textContent = visible;
   }
@@ -71,8 +89,9 @@ export function createDocumentTabs({
     pendingLabels.add(name);
     labelsFrame ??= requestAnimationFrame(() => {
       labelsFrame = undefined;
-      for (const pending of pendingLabels) drawLabel(pending);
+      const names = [...pendingLabels];
       pendingLabels.clear();
+      for (const pending of names) drawLabel(pending);
     });
   }
 
@@ -277,12 +296,16 @@ export function createDocumentTabs({
       tab.classList.toggle("dirty", dirty);
       const [button, close] = tab.children;
       const [icon, name, location] = button.children;
-      const symbol = `#icon-${TAB_ICONS[model.libraryType] || "file"}`;
-      const use = icon.firstElementChild;
-      if (use && use.getAttribute("href") !== symbol) use.setAttribute("href", symbol);
+      const symbol = tabIcon(model);
+      if (icon.dataset.icon !== symbol) {
+        const next = symbol === "file" ? spriteIcon("file") : libraryIcon(symbol);
+        next.setAttribute("class", "ui-icon");
+        next.dataset.icon = symbol;
+        icon.replaceWith(next);
+      }
       const label = title(model);
+      name.dataset.widenable = String(Boolean(model.path));
       if (label !== name.dataset.fullTitle) {
-        tab.toggleAttribute("data-wide", Boolean(model.path && label.length > 21));
         name.dataset.fullTitle = label;
         name.firstElementChild.textContent = label;
         scheduleLabel(name);

@@ -20,6 +20,14 @@ export function element(tag, className = "", text = "") {
 
 const part = (name, text) => element("span", "folio-" + name, text);
 const ns = "http://www.w3.org/2000/svg";
+/** The symbol of each document type, wherever the type is shown (Library, tabs). */
+export const TYPE_ICONS = Object.freeze({
+  book: "book",
+  sheet: "table",
+  note: "note",
+  resume: "resume",
+  article: "article",
+});
 export function libraryIcon(name) {
   const vector = document.createElementNS(ns, "svg");
   vector.setAttribute("class", "library-icon");

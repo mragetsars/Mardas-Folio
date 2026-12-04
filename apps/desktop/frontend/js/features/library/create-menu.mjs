@@ -1,13 +1,6 @@
 import { TYPES } from "./catalog.mjs";
-import { element, libraryIcon } from "./objects.mjs";
+import { element, libraryIcon, TYPE_ICONS as icons } from "./objects.mjs";
 
-const icons = {
-  book: "book",
-  sheet: "table",
-  note: "note",
-  resume: "resume",
-  article: "article",
-};
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 export function createTypeMenu({ t, create, boundary }) {
