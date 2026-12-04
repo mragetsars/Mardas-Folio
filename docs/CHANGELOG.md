@@ -20,6 +20,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Fixed
 
 - On Windows the engine's reused Chromium no longer busy-loops while idle. Without a GPU it retried a software GL fallback on every frame: one core spent 20 CPU seconds per 20 idle seconds and its debug log grew by about 700 KB/s (463 MB in one Trial profile). Both are now zero; PDF output is drawn on the CPU and is unaffected.
+- Temporary files of an engine that was killed or crashed are reclaimed when the next engine starts. Each engine works in its own locked scratch directory inside the app's temp root and removes it on exit; a directory whose lock is free belongs to no running engine. Previously browser profiles and intermediate PDFs from interrupted runs stayed behind (634 MB in one Trial profile).
 - Article cards in the Library show the first line of real prose instead of raw Markdown such as callout markers, images, table rows or fences.
 
 ## 1.0.0-beta.8 - 2026-11-25

@@ -14,6 +14,7 @@ from typing import Any, BinaryIO, TextIO
 
 from . import __version__
 from .application import EngineError, EngineService
+from .engine_scratch import EngineScratch
 from .protocol import (
     APPLICATION_ERROR,
     INTERNAL_ERROR,
@@ -456,8 +457,20 @@ def main(argv: list[str] | None = None) -> int:
     if args.capabilities:
         print(json.dumps(service.capabilities(), ensure_ascii=False, indent=2, sort_keys=True))
         return 0
-    server = SidecarServer(stdin=sys.stdin.buffer, stdout=sys.stdout)
-    return server.run()
+    # Chromium profiles, Playwright artifacts and printed previews live in a
+    # locked per-engine directory, so one left by a killed engine is reclaimed
+    # here instead of accumulating in the user's temporary folder.
+    scratch = EngineScratch()
+    try:
+        scratch.open()
+        scratch.adopt_process_environment()
+    except OSError:
+        LOGGER.warning("Engine scratch directory unavailable; using the temp root", exc_info=True)
+    try:
+        server = SidecarServer(stdin=sys.stdin.buffer, stdout=sys.stdout)
+        return server.run()
+    finally:
+        scratch.close()
 
 
 if __name__ == "__main__":
