@@ -35,8 +35,19 @@ _REUSE_SECONDS = 600
 _TREE_ENTRY_LIMIT = 4000
 _TREE_DEPTH_LIMIT = 4
 _SKIPPED_DIRECTORIES = frozenset({".git", "node_modules", "__pycache__", ".venv"})
-# References that leave the source tree cannot be fingerprinted from the tree.
-_ESCAPING_REFERENCE = re.compile(r"\.\./|\.\.\\|file:|\b[A-Za-z]:[\\/]|^/|\(/")
+# Local files the renderer reads on behalf of the source: image destinations, HTML
+# asset attributes, CSS url() and path-valued metadata. Prose that merely mentions a
+# path does not count. A target outside the source tree cannot be fingerprinted
+# from the tree, so such a document is never reused.
+_OUTSIDE = r"(?:\.\.[\\/]|[\\/]|file:|[A-Za-z]:[\\/])"
+_ESCAPING_REFERENCE = re.compile(
+    rf"!\[[^\]]*\]\(\s*<?{_OUTSIDE}"
+    rf"|\b(?:src|srcset|poster|data|href)\s*=\s*[\"']\s*{_OUTSIDE}"
+    rf"|url\(\s*[\"']?{_OUTSIDE}"
+    rf"|^[ \t]*[\w.-]+:[ \t]*[\"']?{_OUTSIDE}"
+    rf"|^[ \t]*\[[^\]]+\]:[ \t]*<?{_OUTSIDE}",
+    re.MULTILINE,
+)
 _VOLATILE_FIELDS = frozenset(
     {
         "output_path",
