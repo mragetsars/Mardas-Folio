@@ -571,18 +571,57 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
 .sheet-cell-tile:not(:disabled):hover {
   border-color: var(--ui-accent);
 }
-.sheet-cell-tile[aria-pressed="true"] {
-  border-color: var(--ui-accent);
-  background: color-mix(in srgb, var(--ui-accent-wash) 55%, transparent);
-  box-shadow: inset 0 0 0 1px var(--ui-accent);
+/* The selected cell is framed in the selection blue with a handle at each corner, so it reads
+   as the object being arranged, not as one more outlined box. The handles sit inside the
+   corners: the tile clips its content, and they must not cover the neighbouring cell. */
+.sheet-cell-tile[aria-pressed="true"],
+.sheet-cell-tile[aria-pressed="true"]:not(:disabled):hover {
+  --sheet-selection: var(--ui-info);
+  border: 1px solid var(--sheet-selection);
+  background: color-mix(in srgb, var(--sheet-selection) 7%, transparent);
+  box-shadow: inset 0 0 0 1px var(--sheet-selection);
+}
+.sheet-cell-tile[aria-pressed="true"]::after {
+  --handle: 7px;
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--ui-page), var(--ui-page)) 1px 1px / calc(var(--handle) - 2px)
+      calc(var(--handle) - 2px) no-repeat,
+    linear-gradient(var(--ui-page), var(--ui-page)) calc(100% - 1px) 1px / calc(var(--handle) - 2px)
+      calc(var(--handle) - 2px) no-repeat,
+    linear-gradient(var(--ui-page), var(--ui-page)) 1px calc(100% - 1px) / calc(var(--handle) - 2px)
+      calc(var(--handle) - 2px) no-repeat,
+    linear-gradient(var(--ui-page), var(--ui-page)) calc(100% - 1px) calc(100% - 1px) /
+      calc(var(--handle) - 2px) calc(var(--handle) - 2px) no-repeat,
+    linear-gradient(var(--sheet-selection), var(--sheet-selection)) 0 0 / var(--handle)
+      var(--handle) no-repeat,
+    linear-gradient(var(--sheet-selection), var(--sheet-selection)) 100% 0 / var(--handle)
+      var(--handle) no-repeat,
+    linear-gradient(var(--sheet-selection), var(--sheet-selection)) 0 100% / var(--handle)
+      var(--handle) no-repeat,
+    linear-gradient(var(--sheet-selection), var(--sheet-selection)) 100% 100% / var(--handle)
+      var(--handle) no-repeat;
+}
+@media (forced-colors: active) {
+  .sheet-cell-tile[aria-pressed="true"] {
+    --sheet-selection: Highlight;
+  }
+  .sheet-cell-tile[aria-pressed="true"]::after {
+    display: none;
+  }
 }
 .sheet-cell-tile[data-fit="overflow"] {
   border-color: var(--ui-danger);
   box-shadow: inset 0 -3px 0 var(--ui-danger);
 }
 .sheet-cell-tile[data-fit="overflow"][aria-pressed="true"] {
+  border-color: var(--sheet-selection);
   box-shadow:
-    inset 0 0 0 1px var(--ui-accent),
+    inset 0 0 0 1px var(--sheet-selection),
     inset 0 -3px 0 var(--ui-danger);
 }
 .sheet-cell-content {
