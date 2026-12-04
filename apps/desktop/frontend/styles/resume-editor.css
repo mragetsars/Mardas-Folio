@@ -5,10 +5,107 @@
 .resume-document {
   position: absolute;
   inset: 0;
-  overflow: auto;
+  overflow: hidden;
   min-block-size: 0;
+  container: resume-document / inline-size;
+}
+
+/* The form and, beside it, the page it prints. The page column is a sibling of the form rather
+   than part of it, so redrawing the form never reloads the page. */
+.resume-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  block-size: 100%;
+  min-block-size: 0;
+}
+
+.resume-split[data-output="open"] {
+  grid-template-columns: minmax(0, 1fr) clamp(20rem, 42%, 38rem);
+}
+
+.resume-editor-column {
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: auto;
   padding: clamp(12px, 2vw, 28px);
   container-type: inline-size;
+}
+
+.resume-output {
+  --export-desk: color-mix(in srgb, var(--ui-desk) 75%, var(--ui-border));
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  min-block-size: 0;
+  min-inline-size: 0;
+  border-inline-start: 1px solid var(--ui-border);
+  background: var(--export-desk);
+}
+
+.resume-output[hidden] {
+  display: none;
+}
+
+.resume-output-header {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-2) var(--ui-space-3);
+  border-block-end: 1px solid var(--ui-border);
+  background: var(--ui-panel);
+}
+
+.resume-output-header h2 {
+  margin: 0;
+  font-size: var(--ui-text-sm);
+  font-weight: 600;
+}
+
+.resume-output-status {
+  margin: 0;
+  padding: var(--ui-space-2) var(--ui-space-3);
+  border-block-end: 1px solid var(--ui-border);
+  background: var(--ui-panel-soft);
+  color: var(--ui-muted);
+  font-size: var(--ui-text-xs);
+  line-height: 1.5;
+}
+
+.resume-output-status:empty {
+  display: none;
+}
+
+.resume-output-status[data-tone="ok"],
+.resume-output-status[data-tone="warning"],
+.resume-output-status[data-tone="error"] {
+  color: var(--ui-text);
+  border-inline-start: 2px solid var(--ui-success);
+}
+
+.resume-output-status[data-tone="warning"] {
+  border-inline-start-color: var(--ui-warning);
+}
+
+.resume-output-status[data-tone="error"] {
+  border-inline-start-color: var(--ui-danger);
+}
+
+.resume-output-stage {
+  position: relative;
+  min-block-size: 0;
+  overflow: hidden;
+}
+
+/* Narrow windows keep the page under the form instead of squeezing both. */
+@container resume-document (max-width: 56rem) {
+  .resume-split[data-output="open"] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(14rem, 42%);
+  }
+
+  .resume-output {
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--ui-border);
+  }
 }
 
 .resume-workspace {
@@ -78,14 +175,13 @@
   align-items: start;
 }
 
+/* Above the form in a narrow column the rail scrolls with it: it lists every section and the
+   chosen section's entries, and pinned it would cover the fields being edited. */
 .resume-navigation {
   display: flex;
   flex-wrap: wrap;
   align-self: start;
   gap: var(--ui-space-2);
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 1;
   padding-block: var(--ui-space-1);
   background: var(--ui-bg);
 }
@@ -95,14 +191,94 @@
   white-space: normal;
 }
 
+/* A section's entries sit under it in the rail, indented like an outline. */
+.resume-rail-entries {
+  display: grid;
+  flex-basis: 100%;
+  gap: 2px;
+  margin-inline-start: var(--ui-space-3);
+  padding-inline-start: var(--ui-space-2);
+  border-inline-start: 1px solid var(--ui-border);
+}
+
+.resume-rail-entries .resume-choice {
+  min-block-size: 32px;
+  font-size: var(--ui-text-xs);
+}
+
+.resume-review-count {
+  min-inline-size: 1.5em;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--ui-accent-wash);
+  color: var(--ui-text);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.resume-review-count[hidden] {
+  display: none;
+}
+
+.resume-entry-heading {
+  display: grid;
+  gap: var(--ui-space-1);
+}
+
+.resume-entry[data-hidden="true"] {
+  border-style: dashed;
+}
+
+.resume-review-list {
+  display: grid;
+  gap: var(--ui-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.resume-review-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-2) var(--ui-space-3);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-panel-soft);
+  font-size: var(--ui-text-sm);
+}
+
+.resume-review-item p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.resume-review-item[data-severity="missing"] > .ui-icon {
+  color: var(--ui-danger);
+}
+
+.resume-review-item[data-severity="note"] > .ui-icon {
+  color: var(--ui-muted);
+}
+
+.resume-review-clear {
+  margin: 0;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-sm);
+}
+
 @container (min-width: 46rem) {
   .resume-body {
-    grid-template-columns: minmax(10rem, 0.26fr) minmax(0, 1fr);
+    grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr);
     gap: var(--ui-space-5);
   }
 
   .resume-navigation {
     display: grid;
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
   }
 }
 
@@ -232,29 +408,60 @@
   flex-shrink: 0;
 }
 
+/* Name first, its detail on a quieter second line: the rail is narrow, and a count squeezed
+   beside a name used to break the name one letter per line. */
 .resume-choice {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(0, auto);
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--ui-space-2);
+  row-gap: 0;
   align-items: center;
   justify-items: start;
   inline-size: 100%;
+  block-size: auto;
+  padding-block: 6px;
   text-align: start;
+}
+
+.resume-choice:not(:has(> .ui-icon)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.resume-choice:has(> .resume-review-count) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
 }
 
 .resume-choice-name,
 .resume-choice-detail {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  min-inline-size: 0;
 }
 
 .resume-choice-detail {
-  justify-self: end;
+  grid-column: -2;
   color: var(--ui-muted);
-  text-align: end;
+  text-align: start;
   font-size: var(--ui-text-xs);
+  font-weight: 450;
+  line-height: 1.35;
 }
 
+.resume-choice:has(> .ui-icon) > .resume-choice-detail:not(.resume-review-count) {
+  grid-column: 2;
+}
+
+.resume-choice > .resume-review-count {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+}
+
+/* Selected stays visibly selected under the pointer too: the item just clicked is the one the
+   pointer is still over. */
 .resume-navigation [aria-current="true"],
-.resume-choice[aria-pressed="true"] {
+.resume-navigation [aria-current="true"]:hover,
+.resume-choice[aria-pressed="true"],
+.resume-choice[aria-pressed="true"]:hover {
   border-color: var(--ui-accent);
   background: var(--ui-accent-wash);
   color: var(--ui-text);

@@ -81,11 +81,17 @@ export function previewDocumentText({
  * printed on — cover, contents, watermark, running footer, every stylesheet
  * and the sheet geometry — which is what the export screen has to show.
  */
-export function previewDocumentPage({ path, content, options = {}, requestId: id } = {}) {
+export function previewDocumentPage({
+  path,
+  content,
+  options = {},
+  requestId: id,
+  untitled = "untitled.md",
+} = {}) {
   return sidecar(
     "preview.document_page",
     {
-      input_path: path || "untitled.md",
+      input_path: path || untitled,
       content,
       discover_config: Boolean(path),
       options,
@@ -114,6 +120,19 @@ export function continueSheetCell({ path, content, pageId, cellId, options = {} 
     content,
     page_id: pageId,
     cell_id: cellId,
+    discover_config: Boolean(path),
+    options,
+  });
+}
+
+/**
+ * Print a résumé as the PDF export does and report its page count and, with one-page fitting,
+ * the scale and type size it prints at.
+ */
+export function measureResume({ path, content, options = {} }) {
+  return sidecar("resume.measure", {
+    input_path: path || "untitled.json",
+    content,
     discover_config: Boolean(path),
     options,
   });

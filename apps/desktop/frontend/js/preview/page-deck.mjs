@@ -193,20 +193,25 @@ body.pv-frame-body {
   box-shadow: 0 0 0 1px var(--pv-sheet-edge, transparent), 0 2px 12px rgba(0, 0, 0, 0.22);
   overflow: hidden;
 }
+/* The window cuts the flow where the page breaks, top and bottom. Across, it spans the
+   sheet and the flow sits inside the side margins: printed content that overflows its
+   measure runs into the margin on paper too, and an outline drawn around a full-width
+   block must not be cut off at the text edge. */
 .pv-window {
   position: absolute;
   overflow: hidden;
   top: var(--pv-margin-top);
   bottom: var(--pv-margin-bottom);
-  left: var(--pv-margin-x);
-  right: var(--pv-margin-x);
+  left: 0;
+  right: 0;
 }
+.pv-flow { position: absolute; left: var(--pv-margin-x); right: var(--pv-margin-x); top: 0; }
 /* The exporter prints the cover full bleed as its own PDF: no margin box, no
    running footer, no page furniture. */
 .pv-page[data-kind="cover"] .pv-window { inset: 0; }
-.pv-flow { position: absolute; left: 0; right: 0; top: 0; }
+.pv-page[data-kind="cover"] .pv-flow { left: 0; right: 0; }
 .pv-page[data-rendered="true"] .pv-window { inset: 0; }
-.pv-page[data-rendered="true"] .pv-flow { bottom: 0; }
+.pv-page[data-rendered="true"] .pv-flow { left: 0; right: 0; bottom: 0; }
 .pv-pdf-image { display: block; width: 100%; height: 100%; }
 /* A page arriving on blank paper fades in; an image replacing another (a new
    revision, a sharper zoom) swaps in place without one. */
@@ -294,6 +299,19 @@ body[data-guides="true"] .pv-page:not([data-kind="cover"]) .pv-guide { display: 
 .md2pdf-watermark { position: absolute !important; inset: 0 !important; }
 /* Heading anchors are an authoring affordance; printed paper has none. */
 .heading-anchor, a.heading-anchor { display: none !important; }
+/* What the editor has selected. An outline, never a border or padding: marking
+   a block must not move a single line of the page it marks. The colour is fixed
+   rather than the interface accent, which is near-white in the dark theme and
+   would vanish on white paper. */
+.pv-revealed {
+  outline: 2px solid #0070f3;
+  outline-offset: 6px;
+  border-radius: 3px;
+  animation: pv-reveal-in 220ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+@keyframes pv-reveal-in { from { outline-color: transparent; } }
+html[data-reduced-motion="reduce"] .pv-revealed { animation: none; }
+@media (forced-colors: active) { .pv-revealed { outline-color: Highlight; } }
 img, svg { max-width: 100%; }
 `;
 
@@ -1006,6 +1024,59 @@ export function createPageDeck(host, { onState, loadPdfPage, onPdfPageError } = 
       const index = Math.min(Math.max(1, Math.trunc(Number(number) || 1)), state.sheets.length) - 1;
       box.scrollTop = index * state.pitch * state.zoom;
       materialise();
+    },
+
+    /**
+     * Mark the first element matching `selector` on the pages and, unless `scroll` is false,
+     * bring it into view. Returns the 1-based page it starts on, or 0 when nothing matches.
+     *
+     * The mark goes on the measured source too, so sheets drawn later carry it. Only drawn
+     * documents can be marked: a printed (PDF image) deck has no elements to find.
+     */
+    reveal(selector, { scroll = true } = {}) {
+      const document_ = doc();
+      if (!document_ || state.pdf || !state.source) return 0;
+      const roots = [state.source, ...state.sheets.map((sheet) => sheet.flow)];
+      for (const root of roots) {
+        for (const node of root.querySelectorAll(".pv-revealed")) {
+          node.classList.remove("pv-revealed");
+        }
+      }
+      let target = null;
+      try {
+        target = selector ? state.source.querySelector(selector) : null;
+      } catch {
+        return 0;
+      }
+      if (!target) return 0;
+      target.classList.add("pv-revealed");
+      let shown = null;
+      for (const sheet of state.sheets) {
+        if (sheet.kind === "cover" || !sheet.filled) continue;
+        const copy = sheet.flow.querySelector(selector);
+        copy?.classList.add("pv-revealed");
+        shown ||= copy && { sheet, copy };
+      }
+      if (!shown) return 0;
+      // Every sheet holds the whole flow shifted up by its own offset, so the element's
+      // distance from the top of the flow is the same on all of them.
+      const flowRoot = shown.sheet.flow.firstElementChild;
+      const top =
+        (shown.copy.getBoundingClientRect().top - flowRoot.getBoundingClientRect().top) /
+        (state.zoom || 1);
+      const content = state.sheets.filter((sheet) => sheet.kind !== "cover");
+      let sheet = content[0];
+      for (const candidate of content) if (candidate.offset <= top + 1) sheet = candidate;
+      const box = scroller();
+      if (scroll && box) {
+        const sheetTop = state.sheets.indexOf(sheet) * state.pitch;
+        const y = (sheetTop + state.geometry.marginTopPx + top - sheet.offset) * state.zoom;
+        if (y < box.scrollTop || y > box.scrollTop + box.clientHeight - 48) {
+          const reduce = document_.documentElement.dataset.reducedMotion === "reduce";
+          box.scrollTo({ top: Math.max(0, y - 24), behavior: reduce ? "auto" : "smooth" });
+        }
+      }
+      return sheet.number;
     },
 
     get pageCount() {

@@ -119,6 +119,7 @@ import {
   previewPdfPage,
   previewDocumentText,
   measureSheet,
+  measureResume,
   continueSheetCell,
   readDocument,
   readTextDocument,
@@ -226,6 +227,23 @@ const resumeView = createResumeView($("#resume-document"), {
       confirmLabel: title,
       danger: true,
     }),
+  // The page beside the form: the engine's published page, at the scale the PDF prints it.
+  output: {
+    preview: (content) =>
+      previewDocumentPage({
+        path: activeDocument()?.path,
+        untitled: "untitled.json",
+        content,
+        options: previewOptions(),
+      }),
+    measure: (content) =>
+      measureResume({ path: activeDocument()?.path, content, options: previewOptions() }),
+    supports: (method) => engineSupports(method),
+    failure: (error) => {
+      const payload = errorPayload(error);
+      return { message: payload?.message, details: diagnosticLines(payload) };
+    },
+  },
 });
 const sheetView = createSheetView($("#sheet-document"), {
   t,

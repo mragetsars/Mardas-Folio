@@ -1,6 +1,7 @@
 """Exercise the inline Résumé editor with the production shell and real storage engine."""
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -8,6 +9,32 @@ from playwright.sync_api import expect
 
 from mardas_folio.application import EngineService
 from mardas_folio.resume import parse_resume
+
+MATHJAX = Path(__file__).parents[2] / "src" / "mardas_folio" / "assets" / "mathjax"
+
+
+def serve_mathjax(route) -> None:
+    """The packaged app ships MathJax beside the frontend; the source tree keeps it in the engine."""
+    route.fulfill(path=MATHJAX / "tex-svg-full.js", content_type="text/javascript")
+
+
+class PrintWorker:
+    """Run print measurements on a thread of their own, as the sidecar's job worker does.
+
+    Chromium cannot be driven from inside a Playwright callback, which is where the page's
+    engine calls arrive in these tests.
+    """
+
+    def __init__(self) -> None:
+        self.engine = EngineService()
+        self.pool = ThreadPoolExecutor(max_workers=1)
+
+    def dispatch(self, method, params):
+        return self.pool.submit(self.engine.dispatch, method, params).result()
+
+    def close(self) -> None:
+        self.pool.submit(self.engine.close).result()
+        self.pool.shutdown()
 
 
 @pytest.mark.parametrize("locale", ["en", "fa"])
@@ -58,9 +85,14 @@ def test_resume_editor_edits_and_reopens_a_profile(
         },
     )
 
+    printer = PrintWorker()
+
     def native(command, args):
         if command == "sidecar_request":
-            return engine_service.dispatch(args["method"], args.get("params", {}))
+            method, params = args["method"], args.get("params", {})
+            if method.startswith("resume."):
+                return printer.dispatch(method, params)
+            return engine_service.dispatch(method, params)
         return [] if command == "take_launch_files" else None
 
     width = 1150 if locale == "en" else 760
@@ -69,6 +101,7 @@ def test_resume_editor_edits_and_reopens_a_profile(
         page.set_default_timeout(7000)
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
+        page.route("**/js/vendor/mathjax/tex-svg-full.js", serve_mathjax)
         page.expose_function("nativeInvoke", native)
         page.add_init_script(
             "localStorage.setItem('mardas.desktop.locale'," + json.dumps(locale) + ");"
@@ -100,8 +133,8 @@ def test_resume_editor_edits_and_reopens_a_profile(
         expect(control("name")).to_have_value("Ava")
         control("name").fill("آوا مهندس")
         control("summary").fill("تجربهٔ آزمایشی / Test experience")
-        control("pane-sections").press("Enter")
-        expect(control("panel")).to_be_focused()
+        control("pane-add-section").press("Enter")
+        expect(control("add-kind")).to_be_focused()
         control("add-kind").select_option("work")
         control("add-section").click()
         expect(control("add-entry")).to_be_focused()
@@ -185,3 +218,147 @@ def test_resume_editor_edits_and_reopens_a_profile(
         assert legacy_result.legacy and legacy_result.basics["location"] == "Tehran"
         assert legacy_result.sections[0].entries[0].title == "Engineer"
         assert not errors, errors
+    printer.close()
+
+
+FICTIONAL_RESUME = {
+    "kind": "mardas-resume",
+    "version": 1,
+    "basics": {"name": "Ava Matrix", "label": "Staff Engineer", "email": "ava@example.com"},
+    "sections": [
+        {
+            "id": "work",
+            "kind": "work",
+            "entries": [
+                {"title": "Engineer", "organization": "Example Labs", "startDate": "2021-04"},
+                {"title": "Intern", "organization": "Sample Co", "startDate": "2019-06"},
+            ],
+        },
+        {"id": "skills", "kind": "skills", "entries": [{"title": "Go"}, {"title": "SQL"}]},
+    ],
+    "publication": {"fit": "one-page"},
+}
+
+
+@pytest.mark.parametrize("locale", ["en", "fa"])
+def test_resume_editor_shows_the_printed_page_beside_the_form(
+    component_browser,
+    frontend_url,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    locale: str,
+    engine_service: EngineService,
+):
+    monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "shelf"))
+    source = tmp_path / "Ava.json"
+    source.write_text(json.dumps(FICTIONAL_RESUME, indent=2), encoding="utf-8")
+    engine_service.dispatch(
+        "library.write",
+        {
+            "expected_revision": 0,
+            "items": [
+                {
+                    "id": "ava",
+                    "path": str(source),
+                    "type": "resume",
+                    "title": "Ava",
+                    "appearance": {},
+                },
+            ],
+        },
+    )
+    printer = PrintWorker()
+
+    def native(command, args):
+        if command == "sidecar_request":
+            method, params = args["method"], args.get("params", {})
+            if method.startswith("resume."):
+                return printer.dispatch(method, params)
+            return engine_service.dispatch(method, params)
+        return [] if command == "take_launch_files" else None
+
+    width = 1360 if locale == "en" else 820
+    with component_browser.new_context(viewport={"width": width, "height": 900}) as context:
+        page = context.new_page()
+        page.set_default_timeout(10000)
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.route("**/js/vendor/mathjax/tex-svg-full.js", serve_mathjax)
+        page.expose_function("nativeInvoke", native)
+        page.add_init_script(
+            "localStorage.setItem('mardas.desktop.locale'," + json.dumps(locale) + ");"
+            "localStorage.setItem('mardas.desktop.preferences.v1',"
+            + json.dumps(json.dumps({"onboardingComplete": True, "autoPreview": False}))
+            + ");"
+            """globalThis.__TAURI__={core:{invoke:(c,a={})=>nativeInvoke(c,a)},
+            event:{listen:async()=>()=>{}}};"""
+        )
+        page.goto(frontend_url)
+        page.locator('.library-item[data-id="ava"] .library-open').click()
+        editor = page.locator("#resume-document")
+        output = page.locator("#resume-output")
+        printed = page.frame_locator("#resume-output iframe")
+        status = page.locator("#resume-output-status")
+
+        def control(key):
+            return editor.locator(f'[data-resume-focus="{key}"]')
+
+        # The page beside the form is the engine's page, confirmed by printing it.
+        expect(output).to_be_visible()
+        expect(printed.locator("#resume-name").first).to_have_text("Ava Matrix")
+        expect(status).to_contain_text(
+            "Print check" if locale == "en" else "بررسی چاپ", timeout=60000
+        )
+        expect(status).to_have_attribute("data-tone", "ok")
+        assert str(tmp_path) not in printed.locator("body").inner_html()
+
+        # The rail lists sections and, under the selected one, its entries; choosing marks the page.
+        control("section-0").click()
+        revealed = printed.locator(".pv-revealed")
+        expect(revealed.first).to_have_attribute("aria-labelledby", "resume-section-work")
+        control("entry-1").click()
+        expect(revealed.first).to_contain_text("Intern")
+        expect(control("entry-1")).to_have_attribute("aria-pressed", "true")
+
+        entries = printed.locator(
+            'section[aria-labelledby="resume-section-work"] .folio-resume-entry'
+        )
+        expect(entries).to_have_count(2)
+        control("duplicate-entry").click()
+        expect(control("entry-title")).to_be_focused()
+        expect(control("entry-2")).to_contain_text("Intern")
+        expect(entries).to_have_count(3)
+        control("entry-visibility").click()
+        expect(control("entry-visibility")).to_have_attribute("aria-pressed", "true")
+        expect(control("entry-2")).to_contain_text(
+            "Hidden in export" if locale == "en" else "پنهان در خروجی"
+        )
+        expect(entries).to_have_count(2)
+
+        # The review names the hidden entry and goes straight to the control that shows it again.
+        control("pane-review").click()
+        notes = editor.locator(".resume-review-item")
+        expect(notes).to_have_count(1)
+        expect(notes.first).to_have_attribute("data-severity", "note")
+        notes.first.get_by_role("button").click()
+        expect(control("entry-visibility")).to_be_focused()
+
+        control("output-toggle").click()
+        expect(output).to_be_hidden()
+        expect(control("output-toggle")).to_have_attribute("aria-expanded", "false")
+        control("output-toggle").click()
+        expect(output).to_be_visible()
+        assert editor.evaluate("view => view.scrollWidth <= view.clientWidth")
+
+        save = page.locator("#workspace-save")
+        save.click()
+        expect(save).to_have_attribute("data-state", "saved")
+        parsed = parse_resume(source.read_text(encoding="utf-8"))
+        work = parsed.sections[0].entries
+        assert [(entry.title, entry.hidden) for entry in work] == [
+            ("Engineer", False),
+            ("Intern", False),
+            ("Intern", True),
+        ]
+        assert not errors, errors
+    printer.close()

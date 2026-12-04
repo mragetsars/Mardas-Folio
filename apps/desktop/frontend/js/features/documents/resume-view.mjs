@@ -1,6 +1,8 @@
 import { labels, RESUME_TEMPLATES, resumeEntryLabels, sectionLabels } from "../library/resume.mjs";
 import { spriteIcon } from "../../ui/icons.mjs";
 import { createJsonView } from "./json-view.mjs";
+import { createResumeOutput } from "./resume-output.mjs";
+import { entrySelector, resumeReview, sectionSelector } from "./resume-review.mjs";
 import {
   editResumeItems,
   isVersionedResume,
@@ -14,6 +16,16 @@ const basicKeys = ["name", "label", "summary", "email"];
 const dates = {
   startDate: ["Start date", "تاریخ شروع"],
   endDate: ["End date", "تاریخ پایان"],
+};
+/** Where each personal field prints, so focusing it marks that line on the page. */
+const profileTargets = {
+  name: "#resume-name",
+  label: ".folio-resume-role",
+  summary: 'section[aria-labelledby="resume-summary"]',
+  email: ".folio-resume-contacts",
+  phone: ".folio-resume-contacts",
+  location: ".folio-resume-contacts",
+  url: ".folio-resume-contacts",
 };
 
 function node(tag, className = "", text) {
@@ -62,31 +74,85 @@ function webLink(value) {
 }
 
 function digits(value) {
-  return value.replace(/[\u0660-\u0669\u06f0-\u06f9]/gu, (digit) =>
-    String(digit.charCodeAt(0) % 16),
-  );
+  return value.replace(/[٠-٩۰-۹]/gu, (digit) => String(digit.charCodeAt(0) % 16));
 }
 
-export function createResumeView(host, { t, current, editable, apply, undo, sourceMode, confirm }) {
+/**
+ * The structured Résumé editor and, beside it, the page it prints.
+ *
+ * The editor column is redrawn on every structural change; the page column is built once and
+ * kept, so the printed page keeps its scroll and zoom while the form beside it changes.
+ * `output` supplies the engine calls the page needs; without it only the form is shown.
+ */
+export function createResumeView(
+  host,
+  { t, current, editable, apply, undo, sourceMode, confirm, output },
+) {
   const viewStates = new WeakMap();
   let mounted;
+  const split = node("div", "resume-split");
+  const column = node("div", "resume-editor-column");
+  const aside = node("aside", "resume-output");
+  aside.id = "resume-output";
+  split.append(column, aside);
+  host.replaceChildren(split);
+  let outputOpen = Boolean(output);
+  let outputView = null;
+  let outputLocale = "";
 
-  function render(model, locale, focus) {
+  function syncOutput() {
+    split.dataset.output = outputOpen ? "open" : "closed";
+    aside.hidden = !outputOpen;
+    outputView?.setActive(outputOpen && !host.hidden);
+  }
+  syncOutput();
+  new MutationObserver(syncOutput).observe(host, { attributes: true, attributeFilter: ["hidden"] });
+
+  function measured() {
+    if (!mounted || current() !== mounted.model) return;
+    if (viewStates.get(mounted.model)?.pane === "review")
+      render(mounted.model, mounted.locale, undefined, true);
+    else mounted.refreshReview?.();
+  }
+
+  function outputFor(locale) {
+    if (!output) return null;
+    if (outputView && outputLocale === locale) return outputView;
+    outputView?.destroy();
+    outputLocale = locale;
+    outputView = createResumeOutput(aside, { t, locale, ...output, onMeasure: measured });
+    outputView.setActive(outputOpen && !host.hidden);
+    return outputView;
+  }
+
+  // Focus anywhere in the form marks the part of the page it edits.
+  column.addEventListener("focusin", (event) => {
+    const target = event.target.closest?.("[data-resume-reveal]");
+    if (target && outputView) outputView.reveal(target.dataset.resumeReveal);
+  });
+
+  function render(model, locale, focus, force = false) {
     const writable = editable();
     if (
       !focus &&
+      !force &&
       mounted?.model === model &&
       mounted.source === model.content &&
       mounted.writable === writable &&
       mounted.locale === locale
     )
       return;
-    const state = viewStates.get(model) || { pane: "profile", sectionIndex: 0, entryIndex: 0 };
+    const state = viewStates.get(model) || {
+      pane: "profile",
+      sectionIndex: 0,
+      entryIndex: 0,
+      level: "section",
+    };
     viewStates.set(model, state);
     const sameDocument = mounted?.model === model;
-    const scroll = sameDocument ? host.scrollTop : 0;
+    const scroll = sameDocument ? column.scrollTop : 0;
     const priorFocus =
-      sameDocument && host.contains(document.activeElement)
+      sameDocument && column.contains(document.activeElement)
         ? document.activeElement.dataset.resumeFocus
         : "";
     mounted = { model, source: model.content, writable, locale };
@@ -99,10 +165,13 @@ export function createResumeView(host, { t, current, editable, apply, undo, sour
     const count = (amount) => number.format(amount);
     const sectionName = (section) =>
       section.title?.trim?.() || sectionLabels[section.kind]?.[language] || local("section");
+    const entryName = (entry, index) =>
+      entry.title?.trim?.() || `${local("entry")} ${count(index + 1)}`;
     const newFocus = (element, id) => {
       element.dataset.resumeFocus = id;
       return element;
     };
+    const page = outputFor(locale);
     const panel = newFocus(node("section", "resume-panel"), "panel");
     panel.tabIndex = -1;
     const status = node("p", "resume-status");
@@ -127,6 +196,8 @@ export function createResumeView(host, { t, current, editable, apply, undo, sour
       if (next === view.source) return true;
       if (apply(next, isolate) === false) return false;
       view.source = model.content;
+      page?.update(view.source);
+      view.refreshReview?.();
       return true;
     }
 
@@ -205,6 +276,7 @@ export function createResumeView(host, { t, current, editable, apply, undo, sour
       });
       field.append(caption, input, help, error);
       parent.append(field);
+      return field;
     }
 
     function choice(parent, label, entries, value, change, id) {
@@ -282,18 +354,25 @@ export function createResumeView(host, { t, current, editable, apply, undo, sour
             placeholder: key === "summary" ? t("resumeSummaryExample") : undefined,
             id: key,
           },
-        );
+        ).dataset.resumeReveal = profileTargets[key];
       }
       if (versioned && writable) {
         buttons(profile).append(
           action(t("resumeContinueSections"), "contents", () => {
-            state.pane = "sections";
-            host.scrollTop = 0;
-            redraw(sections?.length ? `section-${state.sectionIndex}` : "add-kind");
+            column.scrollTop = 0;
+            if (sections?.length) {
+              state.pane = "sections";
+              state.level = "section";
+              redraw(`section-${state.sectionIndex}`);
+            } else {
+              state.pane = "add-section";
+              redraw("add-kind");
+            }
           }),
         );
       }
       const contact = card(t("resumeContact"));
+      contact.dataset.resumeReveal = profileTargets.email;
       panel.append(contact);
       const details = fields(contact);
       const location = data.basics.location;
@@ -406,7 +485,16 @@ export function createResumeView(host, { t, current, editable, apply, undo, sour
       }
     }
 
-    function listActions(parent, path, index, length, removeLabel, update, removeSectionId) {
+    function listActions(
+      parent,
+      path,
+      index,
+      length,
+      removeLabel,
+      update,
+      removeSectionId,
+      extras = [],
+    ) {
       if (!writable) return;
       const actions = buttons(parent);
       const move = (offset) => {
@@ -419,6 +507,7 @@ export function createResumeView(host, { t, current, editable, apply, undo, sour
       actions.append(
         action(local("up"), "chevron-up", () => move(-1), { disabled: index === 0 }),
         action(local("down"), "chevron-down", () => move(1), { disabled: index >= length - 1 }),
+        ...extras,
         action(
           removeLabel,
           "trash",
@@ -458,91 +547,81 @@ export function createResumeView(host, { t, current, editable, apply, undo, sour
       (sum, section) => sum + (Array.isArray(section.entries) ? section.entries.length : 0),
       0,
     );
+    const hiddenIds = Array.isArray(data?.publication?.hiddenSections)
+      ? data.publication.hiddenSections
+      : [];
+    if (sections && state.sectionIndex >= sections.length)
+      state.sectionIndex = Math.max(0, sections.length - 1);
 
-    function sectionBuilder() {
-      const workspace = node("div", "resume-section-workspace");
-      const group = card(t("resumeSectionList"), t("resumeSectionsHelp"));
-      workspace.append(group);
-      panel.append(workspace);
+    function addSection() {
+      const group = card(local("addSection"), t("resumeSectionsHelp"));
+      panel.append(group);
       if (!sections) {
         error(group);
         return;
       }
-      if (state.sectionIndex >= sections.length)
-        state.sectionIndex = Math.max(0, sections.length - 1);
-      const list = node("div", "resume-list");
-      group.append(list);
-      const sectionIndex = state.sectionIndex;
-      const section = sections[sectionIndex];
-      const activeHeading = newFocus(
-        node("h2", "", section ? sectionName(section) : ""),
-        "section-heading",
-      );
-      for (const [index, item] of sections.entries()) {
-        const countLabel = t("resumeEntryCount").replace("%s", count(item.entries?.length || 0));
-        const hidden =
-          Array.isArray(data.publication?.hiddenSections) &&
-          data.publication.hiddenSections.includes(item.id);
-        selector(
-          list,
-          sectionName(item),
-          hidden ? `${countLabel} · ${t("resumeSectionHidden")}` : countLabel,
-          "contents",
-          index === sectionIndex,
-          `section-${index}`,
-          () => {
-            state.sectionIndex = index;
-            state.entryIndex = 0;
-            redraw(`section-${index}`);
-          },
-        );
+      if (!writable) {
+        group.append(node("p", "resume-help", t("resumeNoSections")));
+        return;
       }
-      if (writable) {
-        const add = node("details", "resume-extra");
-        add.append(node("summary", "", local("addSection")));
-        const addFields = fields(add);
-        const kind = choice(addFields, t("resumeSectionType"), kinds, "work", () => {}, "add-kind");
-        const addButtons = buttons(add);
-        addButtons.append(
-          newFocus(
-            action(
-              local("addSection"),
-              "plus",
-              () => {
-                const section = { id: crypto.randomUUID(), kind: kind.value, entries: [] };
-                if (kind.value === "custom") section.title = local("sectionTitle");
-                if (
-                  commit(
-                    editResumeItems(view.source, ["sections"], (items) => [
-                      ...items,
-                      JSON.stringify(section),
-                    ]),
-                    true,
-                  )
-                ) {
-                  state.sectionIndex = sections.length;
-                  state.entryIndex = 0;
-                  redraw("add-entry");
-                }
-              },
-              { primary: true, disabled: sections.length >= 100 },
-            ),
-            "add-section",
+      const addFields = fields(group);
+      const kind = choice(addFields, t("resumeSectionType"), kinds, "work", () => {}, "add-kind");
+      buttons(group).append(
+        newFocus(
+          action(
+            local("addSection"),
+            "plus",
+            () => {
+              const section = { id: crypto.randomUUID(), kind: kind.value, entries: [] };
+              if (kind.value === "custom") section.title = local("sectionTitle");
+              if (
+                commit(
+                  editResumeItems(view.source, ["sections"], (items) => [
+                    ...items,
+                    JSON.stringify(section),
+                  ]),
+                  true,
+                )
+              ) {
+                state.pane = "sections";
+                state.sectionIndex = sections.length;
+                state.entryIndex = 0;
+                state.level = "section";
+                redraw("add-entry");
+              }
+            },
+            { primary: true, disabled: sections.length >= 100 },
           ),
-        );
-        add.open = !sections.length;
-        group.append(add);
-      } else if (!sections.length) group.append(node("p", "resume-help", t("resumeNoSections")));
-      if (!section) return;
+          "add-section",
+        ),
+      );
+    }
 
+    function sectionEditor() {
+      const sectionIndex = state.sectionIndex;
+      const section = sections?.[sectionIndex];
+      if (!sections) {
+        const group = card(t("resumeSectionList"));
+        panel.append(group);
+        error(group);
+        return;
+      }
+      if (!section) {
+        addSection();
+        return;
+      }
       const editor = node("section", "resume-card");
       const headline = node("header", "resume-card-heading");
+      const activeHeading = newFocus(node("h2", "", sectionName(section)), "section-heading");
       activeHeading.tabIndex = -1;
       headline.append(activeHeading);
+      if (hiddenIds.includes(section.id))
+        headline.append(node("p", "resume-help", t("resumeSectionHiddenHelp")));
       editor.append(headline);
-      workspace.append(editor);
+      panel.append(editor);
       const path = ["sections", sectionIndex];
       const sectionSettings = node("details", "resume-extra");
+      sectionSettings.dataset.resumeReveal = sectionSelector(data, section);
       sectionSettings.append(node("summary", "", t("resumeSectionSettings")));
       editor.append(sectionSettings);
       const sectionFields = fields(sectionSettings);
@@ -567,9 +646,10 @@ export function createResumeView(host, { t, current, editable, apply, undo, sour
           if (!edit([...path, "title"], value)) return false;
           const changed = latest().sections[sectionIndex];
           activeHeading.textContent = sectionName(changed);
-          list.querySelector(
+          const label = navigation.querySelector(
             `[data-resume-focus="section-${sectionIndex}"] .resume-choice-name`,
-          ).textContent = activeHeading.textContent;
+          );
+          if (label) label.textContent = activeHeading.textContent;
           return true;
         },
         {
@@ -577,6 +657,39 @@ export function createResumeView(host, { t, current, editable, apply, undo, sour
           validate: (name) =>
             section.kind === "custom" && !name.trim() ? t("resumeCustomTitle") : "",
         },
+      );
+      const duplicate = newFocus(
+        action(
+          t("resumeDuplicateSection"),
+          "duplicate",
+          () => {
+            let next = editResumeItems(view.source, ["sections"], (items) => {
+              items.splice(sectionIndex + 1, 0, items[sectionIndex]);
+              return items;
+            });
+            // The copy is a section of its own: it must not share the original's identity.
+            if (next)
+              next = setResumeField(
+                next,
+                ["sections", sectionIndex + 1, "id"],
+                crypto.randomUUID(),
+              );
+            if (commit(next, true)) {
+              state.sectionIndex = sectionIndex + 1;
+              state.entryIndex = 0;
+              state.level = "section";
+              announce(t("resumeDuplicated"));
+              redraw(`section-${sectionIndex + 1}`);
+            }
+          },
+          {
+            disabled:
+              sections.length >= 100 ||
+              entryCount + (section.entries?.length || 0) > 1000 ||
+              typeof section.id !== "string",
+          },
+        ),
+        "duplicate-section",
       );
       listActions(
         sectionSettings,
@@ -587,24 +700,14 @@ export function createResumeView(host, { t, current, editable, apply, undo, sour
         (next) => {
           state.sectionIndex = next;
           state.entryIndex = 0;
-          redraw(
-            sections.length === 1 && !latest()?.sections?.length ? "add-kind" : `section-${next}`,
-          );
+          state.level = "section";
+          if (!latest()?.sections?.length) state.pane = "add-section";
+          redraw(latest()?.sections?.length ? `section-${next}` : "add-kind");
         },
         section.id,
+        [duplicate],
       );
       entryBuilder(editor, section, path, sectionIndex);
-    }
-
-    function selector(parent, title, detail, icon, selected, id, choose) {
-      const button = newFocus(action(title, icon, choose, { className: "resume-choice" }), id);
-      const content = button.lastElementChild;
-      content.classList.add("resume-choice-name");
-      content.dir = "auto";
-      button.setAttribute("aria-pressed", String(selected));
-      if (detail) button.append(node("small", "resume-choice-detail", detail));
-      parent.append(button);
-      return content;
     }
 
     function entryBuilder(editor, section, path, sectionIndex) {
@@ -616,27 +719,7 @@ export function createResumeView(host, { t, current, editable, apply, undo, sour
       if (state.entryIndex >= entries.length) state.entryIndex = Math.max(0, entries.length - 1);
       const entryIndex = state.entryIndex;
       const entriesPath = [...path, "entries"];
-      const list = node("div", "resume-list");
-      editor.append(list);
       if (!entries.length) editor.append(node("p", "resume-help", t("resumeEmptySection")));
-      const entryName = (entry, index) =>
-        entry.title?.trim?.() || `${local("entry")} ${count(index + 1)}`;
-      let selected;
-      for (const [index, item] of entries.entries()) {
-        const label = selector(
-          list,
-          entryName(item, index),
-          item.organization || "",
-          "file",
-          index === entryIndex,
-          `entry-${index}`,
-          () => {
-            state.entryIndex = index;
-            redraw(`entry-${index}`);
-          },
-        );
-        if (index === entryIndex) selected = label;
-      }
       const vocabulary = resumeEntryLabels[section.kind];
       if (writable)
         buttons(editor).append(
@@ -655,6 +738,7 @@ export function createResumeView(host, { t, current, editable, apply, undo, sour
                   )
                 ) {
                   state.entryIndex = entries.length;
+                  state.level = "entry";
                   redraw("entry-title");
                 }
               },
@@ -667,20 +751,28 @@ export function createResumeView(host, { t, current, editable, apply, undo, sour
       if (!entry) return;
 
       const group = node("section", "resume-entry");
+      group.dataset.resumeReveal = entrySelector(data, section, entryIndex) || "";
       const specific = vocabulary?.title?.[language] || local("title");
-      group.append(node("h3", "", t("resumeEntryDetails")));
+      const entryHeading = node("header", "resume-entry-heading");
+      entryHeading.append(node("h3", "", t("resumeEntryDetails")));
+      if (entry.hidden === true)
+        entryHeading.append(node("p", "resume-help", t("resumeEntryHiddenHelp")));
+      group.append(entryHeading);
+      group.dataset.hidden = String(entry.hidden === true);
       editor.append(group);
       const entryPath = [...entriesPath, entryIndex];
       const entryFields = fields(group);
       const latestEntry = () => latest()?.sections?.[sectionIndex]?.entries?.[entryIndex];
       const set = (key) => (value) => edit([...entryPath, key], value);
+      const railLabel = () => navigation.querySelector(`[data-resume-focus="entry-${entryIndex}"]`);
       field(
         entryFields,
         specific,
         entry.title,
         (value) => {
           if (!set("title")(value)) return false;
-          selected.textContent = entryName({ title: value }, entryIndex);
+          const label = railLabel()?.querySelector(".resume-choice-name");
+          if (label) label.textContent = entryName({ title: value }, entryIndex);
           return true;
         },
         { id: "entry-title" },
@@ -694,7 +786,8 @@ export function createResumeView(host, { t, current, editable, apply, undo, sour
           entry.organization,
           (value) => {
             if (!set("organization")(value)) return false;
-            const button = selected.parentElement;
+            const button = railLabel();
+            if (!button || entry.hidden === true) return true;
             let detail = button.querySelector(".resume-choice-detail");
             if (!detail) {
               detail = node("small", "resume-choice-detail");
@@ -768,11 +861,51 @@ export function createResumeView(host, { t, current, editable, apply, undo, sour
             key === "url" ? (value) => (webLink(value) ? "" : t("resumeUrlInvalid")) : undefined,
         });
       }
-      listActions(group, entriesPath, entryIndex, entries.length, local("removeEntry"), (next) => {
-        state.entryIndex = next;
-        const remaining = latest()?.sections?.[sectionIndex]?.entries?.length;
-        redraw(remaining ? `entry-${next}` : "add-entry");
-      });
+      const hiddenNow = entry.hidden === true;
+      const visibility = newFocus(
+        action(hiddenNow ? t("resumeEntryShow") : t("resumeEntryHide"), "preview", () => {
+          if (commit(setResumeField(view.source, [...entryPath, "hidden"], !hiddenNow), true)) {
+            announce(hiddenNow ? t("resumeEntryShown") : t("resumeEntryHidden"));
+            redraw("entry-visibility");
+          }
+        }),
+        "entry-visibility",
+      );
+      visibility.setAttribute("aria-pressed", String(hiddenNow));
+      const duplicate = newFocus(
+        action(
+          t("resumeDuplicateEntry"),
+          "duplicate",
+          () => {
+            const next = editResumeItems(view.source, entriesPath, (items) => {
+              items.splice(entryIndex + 1, 0, items[entryIndex]);
+              return items;
+            });
+            if (commit(next, true)) {
+              state.entryIndex = entryIndex + 1;
+              state.level = "entry";
+              announce(t("resumeDuplicated"));
+              redraw("entry-title");
+            }
+          },
+          { disabled: entryCount >= 1000 },
+        ),
+        "duplicate-entry",
+      );
+      listActions(
+        group,
+        entriesPath,
+        entryIndex,
+        entries.length,
+        local("removeEntry"),
+        (next) => {
+          state.entryIndex = next;
+          const remaining = latest()?.sections?.[sectionIndex]?.entries?.length;
+          redraw(remaining ? `entry-${next}` : "add-entry");
+        },
+        undefined,
+        [visibility, duplicate],
+      );
     }
 
     function publicationDetails() {
@@ -848,6 +981,8 @@ export function createResumeView(host, { t, current, editable, apply, undo, sour
       );
       if (!sections?.length) return;
       const visibility = card(t("resumeVisibility"), t("resumeVisibilityHelp"));
+      visibility.querySelector("h2").tabIndex = -1;
+      newFocus(visibility.querySelector("h2"), "visibility");
       panel.append(visibility);
       const hidden = settings.hiddenSections ?? [];
       if (!Array.isArray(hidden)) {
@@ -877,7 +1012,80 @@ export function createResumeView(host, { t, current, editable, apply, undo, sour
       }
     }
 
-    host.replaceChildren();
+    const review = () =>
+      resumeReview(resumeData(view.source), { language, t, measured: page?.measured ?? null });
+
+    function goTo(target) {
+      state.pane = target.pane;
+      if (target.sectionIndex !== undefined) state.sectionIndex = target.sectionIndex;
+      if (target.entryIndex !== undefined) {
+        state.entryIndex = target.entryIndex;
+        state.level = "entry";
+      }
+      column.scrollTop = 0;
+      redraw(target.focus || "panel");
+    }
+
+    function reviewPane() {
+      const items = review();
+      const group = card(t("resumeReview"), t("resumeReviewHelp"));
+      panel.append(group);
+      if (!items.length) {
+        group.append(node("p", "resume-review-clear", t("resumeReviewClear")));
+        return;
+      }
+      const list = node("ul", "resume-review-list");
+      for (const [index, item] of items.entries()) {
+        const row = node("li", "resume-review-item");
+        row.dataset.severity = item.severity;
+        row.append(spriteIcon(item.severity === "missing" ? "alert" : "info"));
+        const text = node("p", "");
+        text.append(
+          node(
+            "strong",
+            "",
+            item.severity === "missing" ? t("resumeReviewMissing") : t("resumeReviewNote"),
+          ),
+          " ",
+          node("span", "", item.text),
+        );
+        text.lastElementChild.dir = "auto";
+        row.append(text);
+        const go = newFocus(
+          action(t("resumeReviewGo"), "chevron-right", () => goTo(item.target), {
+            className: "resume-review-go",
+          }),
+          `review-${index}`,
+        );
+        go.setAttribute("aria-label", `${t("resumeReviewGo")}: ${item.text}`);
+        row.append(go);
+        list.append(row);
+      }
+      group.append(list);
+    }
+
+    // The rail: personal details, each section with its entries, then the whole document.
+    const navigation = node("nav", "resume-navigation");
+    navigation.setAttribute("aria-label", t("resumeNavigate"));
+    const railItem = (id, label, icon, open, options = {}) => {
+      const item = newFocus(action(label, icon, open, { className: "resume-choice" }), id);
+      const name = item.lastElementChild;
+      name.classList.add("resume-choice-name");
+      name.dir = "auto";
+      if (options.detail) item.append(node("small", "resume-choice-detail", options.detail));
+      if (options.current) item.setAttribute("aria-current", "true");
+      if (options.pressed !== undefined) item.setAttribute("aria-pressed", String(options.pressed));
+      if (options.reveal) item.dataset.resumeReveal = options.reveal;
+      return item;
+    };
+    const showPane = (id, nextFocus) => () => {
+      if (state.pane === id) return;
+      state.pane = id;
+      column.scrollTop = 0;
+      redraw(nextFocus || "panel");
+    };
+
+    column.replaceChildren();
     const shell = node("div", "resume-workspace");
     const header = node("header", "resume-header");
     header.append(node("h1", "", t("shelfresume")));
@@ -893,65 +1101,184 @@ export function createResumeView(host, { t, current, editable, apply, undo, sour
           ),
         );
       }
+    if (output) {
+      const toggle = newFocus(
+        action(outputOpen ? t("resumeOutputHide") : t("resumeOutputShow"), "panel-right", () => {
+          outputOpen = !outputOpen;
+          syncOutput();
+          toggle.lastElementChild.textContent = outputOpen
+            ? t("resumeOutputHide")
+            : t("resumeOutputShow");
+          toggle.setAttribute("aria-expanded", String(outputOpen));
+        }),
+        "output-toggle",
+      );
+      toggle.setAttribute("aria-controls", aside.id);
+      toggle.setAttribute("aria-expanded", String(outputOpen));
+      history.append(toggle);
+    }
     header.append(history);
     shell.append(header, status);
-    host.append(shell);
+    column.append(shell);
     if (!data) {
       shell.append(
         node("p", "resume-help", t("shelfResumeInvalid")),
         action(t("viewSource"), "source", sourceMode),
       );
+      page?.update(view.source);
       return;
     }
-    const panes = [["profile", local("personal"), "metadata", personalDetails]];
+    const panes = { profile: personalDetails };
     if (versioned)
-      panes.push(
-        ["sections", t("resumeSectionList"), "contents", sectionBuilder],
-        ["publication", t("resumePublication"), "export", publicationDetails],
-      );
+      Object.assign(panes, {
+        sections: sectionEditor,
+        "add-section": addSection,
+        publication: publicationDetails,
+        review: reviewPane,
+      });
     else
-      panes.push([
-        "legacy",
-        t("resumeLegacyFields"),
-        "outline",
-        () => {
-          const legacy = card(t("resumeLegacyFields"), t("resumeLegacyHelp"));
-          const legacyHost = node("div", "resume-legacy-fields");
-          legacy.append(legacyHost);
-          panel.append(legacy);
-          createJsonView(legacyHost, {
-            t,
-            current,
-            editable,
-            apply: (next) => commit(next, true),
-            sourceMode,
-          }).render(model, locale);
-        },
-      ]);
-    if (!panes.some(([id]) => id === state.pane)) state.pane = "profile";
-    const navigation = node("nav", "resume-navigation");
-    navigation.setAttribute("aria-label", t("resumeNavigate"));
-    for (const [id, label, icon] of panes) {
-      const item = newFocus(
-        action(label, icon, () => {
-          if (state.pane === id) return;
-          state.pane = id;
-          host.scrollTop = 0;
-          redraw("panel");
-        }),
-        `pane-${id}`,
-      );
-      if (state.pane === id) item.setAttribute("aria-current", "true");
-      navigation.append(item);
+      panes.legacy = () => {
+        const legacy = card(t("resumeLegacyFields"), t("resumeLegacyHelp"));
+        const legacyHost = node("div", "resume-legacy-fields");
+        legacy.append(legacyHost);
+        panel.append(legacy);
+        createJsonView(legacyHost, {
+          t,
+          current,
+          editable,
+          apply: (next) => commit(next, true),
+          sourceMode,
+        }).render(model, locale);
+      };
+    if (!panes[state.pane] || (state.pane === "sections" && !sections?.length))
+      state.pane = state.pane === "sections" && versioned ? "add-section" : "profile";
+
+    navigation.append(
+      railItem("pane-profile", local("personal"), "metadata", showPane("profile"), {
+        current: state.pane === "profile",
+        reveal: profileTargets.name,
+      }),
+    );
+    if (versioned && sections) {
+      for (const [index, section] of sections.entries()) {
+        const selected = state.pane === "sections" && state.sectionIndex === index;
+        const entries = Array.isArray(section.entries) ? section.entries : [];
+        const countLabel = t("resumeEntryCount").replace("%s", count(entries.length));
+        navigation.append(
+          railItem(
+            `section-${index}`,
+            sectionName(section),
+            "contents",
+            () => {
+              if (state.sectionIndex !== index) state.entryIndex = 0;
+              state.pane = "sections";
+              state.sectionIndex = index;
+              state.level = "section";
+              column.scrollTop = 0;
+              redraw(`section-${index}`);
+            },
+            {
+              current: selected,
+              detail: hiddenIds.includes(section.id)
+                ? `${countLabel} · ${t("resumeSectionHidden")}`
+                : countLabel,
+              reveal: sectionSelector(data, section),
+            },
+          ),
+        );
+        if (!selected || !entries.length || !entries.every(isObject)) continue;
+        const group = node("div", "resume-rail-entries");
+        group.setAttribute("role", "group");
+        group.setAttribute("aria-label", sectionName(section));
+        for (const [entryIndex, entry] of entries.entries()) {
+          group.append(
+            railItem(
+              `entry-${entryIndex}`,
+              entryName(entry, entryIndex),
+              null,
+              () => {
+                state.entryIndex = entryIndex;
+                state.level = "entry";
+                redraw(`entry-${entryIndex}`);
+              },
+              {
+                pressed: entryIndex === state.entryIndex,
+                detail: entry.hidden === true ? t("resumeSectionHidden") : entry.organization || "",
+                reveal: entrySelector(data, section, entryIndex),
+              },
+            ),
+          );
+        }
+        navigation.append(group);
+      }
     }
+    if (versioned && writable && sections)
+      navigation.append(
+        railItem(
+          "pane-add-section",
+          local("addSection"),
+          "plus",
+          showPane("add-section", "add-kind"),
+          {
+            current: state.pane === "add-section",
+          },
+        ),
+      );
+    if (versioned) {
+      navigation.append(
+        railItem(
+          "pane-publication",
+          t("resumePublication"),
+          "appearance",
+          showPane("publication"),
+          {
+            current: state.pane === "publication",
+          },
+        ),
+      );
+      const reviewItem = railItem("pane-review", t("resumeReview"), "check", showPane("review"), {
+        current: state.pane === "review",
+      });
+      const badge = node("small", "resume-choice-detail resume-review-count");
+      reviewItem.append(badge);
+      view.refreshReview = () => {
+        const missing = review().filter((item) => item.severity === "missing").length;
+        badge.textContent = missing ? count(missing) : "";
+        badge.setAttribute("aria-label", t("resumeReviewCount").replace("%s", count(missing)));
+        badge.hidden = !missing;
+      };
+      view.refreshReview();
+      navigation.append(reviewItem);
+    } else {
+      navigation.append(
+        railItem("pane-legacy", t("resumeLegacyFields"), "outline", showPane("legacy"), {
+          current: state.pane === "legacy",
+        }),
+      );
+    }
+
     const body = node("div", "resume-body");
     body.append(navigation, panel);
     shell.append(body);
-    panes.find(([id]) => id === state.pane)[3]();
-    host.scrollTop = scroll;
+    panes[state.pane]();
+    column.scrollTop = scroll;
+
+    // Mark on the page what the form is showing.
+    const shownSection = state.pane === "sections" ? sections?.[state.sectionIndex] : null;
+    const target =
+      state.pane === "profile"
+        ? profileTargets.name
+        : shownSection
+          ? (state.level === "entry" && entrySelector(data, shownSection, state.entryIndex)) ||
+            sectionSelector(data, shownSection)
+          : "";
+    if (page) {
+      page.update(view.source);
+      page.reveal(target);
+    }
     const nextFocus = focus || priorFocus;
     if (nextFocus)
-      host.querySelector(`[data-resume-focus="${nextFocus}"]`)?.focus({
+      column.querySelector(`[data-resume-focus="${nextFocus}"]`)?.focus({
         preventScroll: nextFocus === "panel",
       });
   }
