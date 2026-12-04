@@ -10,6 +10,17 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 - Introduced Sheet and Résumé source documents and text publication formats.
 
+### Changed
+
+- Added a shared motion layer (`design/motion.css`): duration and easing tokens, state-change transitions for controls, and enter animations for menus, dialogs and toasts. Component-specific transitions keep precedence and everything collapses under `prefers-reduced-motion`.
+- Reused the engine's printed preview when the source, resolved settings, neighbouring files and external assets are unchanged, so returning to the Publishing Studio no longer re-renders. The Studio keeps that one preview for five idle minutes, then releases it. Sources that reference paths outside their own tree never reuse.
+- The Publishing rail button opens the saved document being edited instead of an empty source picker.
+- Resolved Playwright's headless shell in preference to the full Chromium build when no packaged browser is present, and excluded unused NumPy/lxml from the sidecar bundle (about 34 MB in the 2.1.0 Windows runtime; not yet measured in a rebuilt package).
+
+### Fixed
+
+- Article cards in the Library show the first line of real prose instead of raw Markdown such as callout markers, images, table rows or fences.
+
 ## 1.0.0-beta.8 - 2026-11-25
 
 ### Added

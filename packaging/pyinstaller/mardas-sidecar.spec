@@ -71,6 +71,12 @@ a = Analysis(
     # into a published installer.
     excludes=[
         "PIL",
+        # Optional accelerators that no code path asks for: Beautiful Soup runs on
+        # html.parser (see markdown.py) and PDFium output is encoded without NumPy.
+        # A build machine that happens to have them installed would otherwise
+        # ship them, which the 2.1.0 Windows runtime did (about 34 MB).
+        "numpy",
+        "lxml",
         "tkinter",
         "test",
         "unittest",
