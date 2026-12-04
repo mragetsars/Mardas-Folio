@@ -859,7 +859,9 @@ def _mathjax_block(options: PdfOptions) -> str:
             packages: {'[+]': ['ams', 'noerrors', 'noundefined']}
           },
           svg: { fontCache: 'global' },
-          options: { enableMenu: false }
+          // TeX is only what the engine wrapped as math, as on screen: a dollar sign
+          // in prose (\\$5 and \\$6) or in a code-free caption stays text.
+          options: { enableMenu: false, ignoreHtmlClass: '.*', processHtmlClass: 'math' }
         };
       </script>
     """

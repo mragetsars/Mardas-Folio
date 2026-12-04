@@ -67,3 +67,28 @@ def test_rendered_pdf_contains_metadata_and_outline(tmp_path):
     assert metadata_stream.get("/Subtype") == "/XML"
     assert "First Section" in outline_titles
     assert "Nested Section" in outline_titles
+
+
+@pytest.mark.skipif(
+    os.environ.get("MARDAS_RENDER_SMOKE") != "1",
+    reason="set MARDAS_RENDER_SMOKE=1 to run Chromium PDF output smoke tests",
+)
+def test_pdf_typesets_only_math_and_leaves_prose_dollars_as_text(tmp_path):
+    input_path = tmp_path / "dollars.md"
+    output_path = tmp_path / "dollars.pdf"
+    input_path.write_text(
+        "Prices rose from \\$5 to \\$6 while $x^2$ stayed $\\{1\\}$.\n", encoding="utf-8"
+    )
+    convert(
+        PdfOptions(
+            input_path=input_path,
+            output_path=output_path,
+            cover=False,
+            toc=False,
+            timeout_ms=int(os.environ.get("MARDAS_TIMEOUT_MS", "180000")),
+        )
+    )
+    text = " ".join((PdfReader(str(output_path)).pages[0].extract_text() or "").split())
+    # The escaped dollars are prose; only the two formulas become drawn math.
+    assert "from $5 to $6 while" in text
+    assert "x^2" not in text and "\\{1\\}" not in text

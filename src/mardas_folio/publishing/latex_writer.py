@@ -501,6 +501,9 @@ class LatexWriter:
             )
             literal = self._inline_code(source)
             return "\n\n" + literal + "\n\n" if display else literal
+        if display and node.name == "span":
+            # `$$...$$` inside a sentence: display style without ending the paragraph.
+            return f"\\[{self.flush()}{expression}\\]"
         if display:
             return f"\n\n\\[\n{self.flush()}{expression}\n\\]\n\n"
         return rf"\({expression}\)"

@@ -777,6 +777,55 @@ def test_display_math_uses_mathjax_display_delimiters_without_double_escaping():
     assert "\\[" not in result.body_html
 
 
+def _math_sources(markdown: str) -> list[tuple[str, str]]:
+    soup = BeautifulSoup(render_markdown(markdown).body_html, "html.parser")
+    return [(" ".join(node["class"]), node.get_text()) for node in soup.select(".math")]
+
+
+def test_inline_math_keeps_tex_punctuation_that_markdown_would_consume():
+    source = (
+        r"Set $\{x \mid x > 0\}$, space $a\,b$, $a\_b$, $\#n$, prime $f'(x)$, "
+        r"stars $a*b*c$, $a < b \& c$ and $x_1 + y_1$."
+    )
+    assert _math_sources(source) == [
+        ("math inline", r"\(\{x \mid x > 0\}\)"),
+        ("math inline", r"\(a\,b\)"),
+        ("math inline", r"\(a\_b\)"),
+        ("math inline", r"\(\#n\)"),
+        ("math inline", r"\(f'(x)\)"),
+        ("math inline", r"\(a*b*c\)"),
+        ("math inline", r"\(a < b \& c\)"),
+        ("math inline", r"\(x_1 + y_1\)"),
+    ]
+
+
+def test_inline_math_with_a_bar_stays_in_its_table_cell():
+    html = render_markdown("| a | b |\n| --- | --- |\n| $|x|$ | $\\{1\\}$ |\n").body_html
+    cells = BeautifulSoup(html, "html.parser").select("tbody td")
+    assert [cell.get_text() for cell in cells] == [r"\(|x|\)", r"\(\{1\}\)"]
+
+
+def test_display_math_on_one_line_or_inside_prose_is_display_math():
+    assert _math_sources("Intro\n$$\\int_0^1 x^2\\,dx$$\nAfter") == [
+        ("math display", r"$$\int_0^1 x^2\,dx$$")
+    ]
+    html = render_markdown("Intro\n$$x$$\nAfter **bold**\n").body_html
+    # The paragraph after the equation is Markdown again, not raw HTML.
+    assert "<strong>bold</strong>" in html
+    assert _math_sources("Text $$\\sum_i i$$ and $y$.") == [
+        ("math display", r"\[\sum_i i\]"),
+        ("math inline", r"\(y\)"),
+    ]
+    listed = render_markdown("- item\n\n  $$a+b$$\n\n  more\n").body_html
+    item = BeautifulSoup(listed, "html.parser").select_one("li")
+    assert item is not None and item.select_one(".math.display") is not None
+    assert "more" in item.get_text()
+
+
+def test_escaped_dollars_stay_prose():
+    assert _math_sources(r"Price \$5 and \$6.") == []
+
+
 def test_tall_mermaid_flowchart_gets_print_scaling_class():
     md = (
         "```mermaid\n"

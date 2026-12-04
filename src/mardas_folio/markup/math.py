@@ -9,7 +9,26 @@ from typing import Any
 from markdown_it import MarkdownIt
 
 INLINE_MATH_RE = re.compile(r"(?<!\\)\$(?![\s$])(.+?)(?<!\\)\$(?!\d)")
+# `$$ ... $$` inside a line of prose: display style, kept in its paragraph.
+INLINE_DISPLAY_MATH_RE = re.compile(r"(?<![\\$])\$\$(?![\s$])((?:(?!\$\$).)+?)(?<![\\\s])\$\$")
 DISPLAY_MATH_FENCE_RE = re.compile(r"^\s*\$\$\s*$")
+# A line holding nothing but `$$ ... $$` is a display equation, like the fenced form.
+DISPLAY_MATH_LINE_RE = re.compile(
+    r"^(?P<indent>[ \t]*)\$\$(?P<expr>(?:(?!\$\$).)*\S(?:(?!\$\$).)*?)(?<!\\)\$\$[ \t]*(?P<end>\r?\n)?$"
+)
+_MARKDOWN_PUNCTUATION_RE = re.compile(r"([!-/:-@\[-`{-~])")
+
+
+def _literal_markdown(text: str) -> str:
+    """Escape every ASCII punctuation mark so Markdown passes TeX through unchanged.
+
+    Inline math sits in Markdown text: without this, ``\\{`` loses its backslash, ``\\,``
+    becomes a comma, ``*`` and ``_`` pair into emphasis and the typographer curls primes.
+    Markdown also escapes ``<``, ``>``, ``&`` and quotes for HTML when it renders the text.
+    """
+    return _MARKDOWN_PUNCTUATION_RE.sub(r"\\\1", text)
+
+
 FENCE_RE = re.compile(r"^\s*(```+|~~~+)")
 PROTECTED_CODE_TOKEN_PREFIX = "\ue000FOLIOCODE"  # nosec B105
 PROTECTED_CODE_TOKEN_SUFFIX = "\ue001"  # nosec B105
@@ -155,13 +174,27 @@ def protect_and_transform_math(markdown: str) -> str:
     fence_char = ""
     fence_len = 0
     in_display_math = False
+    display_indent = ""
     display_buffer: list[str] = []
 
     def repl_inline(match: re.Match[str]) -> str:
         expr = match.group(1).strip()
         if not expr:
             return match.group(0)
-        return f'<span class="math inline">\\\\({html.escape(expr)}\\\\)</span>'
+        return f'<span class="math inline">\\\\({_literal_markdown(expr)}\\\\)</span>'
+
+    def repl_inline_display(match: re.Match[str]) -> str:
+        expr = match.group(1).strip()
+        # `\\\[` reaches HTML as `\[`; the escaped bracket cannot start a link.
+        return f'<span class="math display">\\\\\\[{_literal_markdown(expr)}\\\\\\]</span>'
+
+    def repl_prose(text: str) -> str:
+        text = _replace_outside_inline_code(text, INLINE_DISPLAY_MATH_RE, repl_inline_display)
+        return _replace_outside_inline_code(text, INLINE_MATH_RE, repl_inline)
+
+    def display_block(indent: str, expr: str) -> str:
+        # The blank line closes the HTML block, so the next line is Markdown again.
+        return f'{indent}<div class="math display">$${html.escape(expr)}$$</div>\n\n'
 
     for line in markdown.splitlines(keepends=True):
         next_in_fence, next_fence_char, next_fence_len = _fence_transition(
@@ -184,11 +217,12 @@ def protect_and_transform_math(markdown: str) -> str:
         if DISPLAY_MATH_FENCE_RE.match(line):
             if in_display_math:
                 expr = "".join(display_buffer).strip()
-                output.append(f'<div class="math display">$${html.escape(expr)}$$</div>\n')
+                output.append(display_block(display_indent, expr))
                 display_buffer.clear()
                 in_display_math = False
             else:
                 in_display_math = True
+                display_indent = line[: len(line) - len(line.lstrip(" \t"))]
                 display_buffer.clear()
             continue
 
@@ -196,7 +230,12 @@ def protect_and_transform_math(markdown: str) -> str:
             display_buffer.append(line)
             continue
 
-        output.append(_replace_outside_inline_code(line, INLINE_MATH_RE, repl_inline))
+        single = DISPLAY_MATH_LINE_RE.match(line)
+        if single:
+            output.append(display_block(single["indent"], single["expr"].strip()))
+            continue
+
+        output.append(repl_prose(line))
 
     if in_display_math:
         output.append("$$\n")
