@@ -66,6 +66,8 @@ class ResumeEntry:
     highlights: tuple[str, ...]
     keywords: tuple[str, ...]
     url: str
+    # Kept in the source but left out of every output, like a hidden section.
+    hidden: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -184,6 +186,9 @@ def _entry(raw: dict[str, Any], path: str, *, legacy: bool) -> ResumeEntry:
     current = raw.get("current", False)
     if not isinstance(current, bool):
         raise ResumeValidationError(f"{path}.current", "expected true or false.")
+    hidden = False if legacy else raw.get("hidden", False)
+    if not isinstance(hidden, bool):
+        raise ResumeValidationError(f"{path}.hidden", "expected true or false.")
     if not legacy:
         for key in ("startDate", "endDate"):
             _partial_date(text[key], f"{path}.{key}")
@@ -205,6 +210,7 @@ def _entry(raw: dict[str, Any], path: str, *, legacy: bool) -> ResumeEntry:
         _text_array(raw.get("highlights", []), f"{path}.highlights"),
         _text_array(raw.get("keywords", []), f"{path}.keywords"),
         _url(text["url"], f"{path}.url", strict=not legacy),
+        hidden,
     )
 
 
@@ -509,6 +515,7 @@ def render_resume(text: str, *, source_path: str | Path) -> MarkdownRenderResult
         entries = "".join(
             _render_entry(entry, persian=persian, expose=plain, direction=direction)
             for entry in section.entries
+            if not entry.hidden
         )
         if not entries:
             continue

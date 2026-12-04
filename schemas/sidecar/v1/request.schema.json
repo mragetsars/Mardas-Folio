@@ -67,7 +67,8 @@
         "validate.document_text",
         "validate.book",
         "sheet.measure",
-        "sheet.continue_cell"
+        "sheet.continue_cell",
+        "resume.measure"
       ]
     },
     "params": {

@@ -62,6 +62,7 @@ from .pdf_preview import (
 )
 from .protocol import PROTOCOL_NAME, PROTOCOL_VERSION
 from .publishing.publication import publication_format, publish_text, requested_format
+from .publishing.resume_measure import resume_layout_request
 from .publishing.sheet_measure import sheet_layout_request
 from .quality import RenderQualityError
 from .render_requests import (
@@ -133,7 +134,8 @@ from .workspace import (
 ProgressCallback = Callable[[str, float], None]
 CancellationCallback = Callable[[], bool]
 # 1.8.0 adds portable HTML and XeLaTeX publication.
-# 1.9.0 adds Sheet print measurement (sheet.measure) and continuation (sheet.continue_cell).
+# 1.9.0 adds Sheet print measurement (sheet.measure) and continuation (sheet.continue_cell),
+# and résumé print measurement (resume.measure).
 ENGINE_API_VERSION = "1.9.0"
 
 
@@ -589,6 +591,7 @@ class EngineService:
                 "validate.book",
                 "sheet.measure",
                 "sheet.continue_cell",
+                "resume.measure",
             ],
             "render_options": sorted(_OPTION_FIELDS),
             "output_formats": ["pdf", "html", "latex"],
@@ -617,6 +620,7 @@ class EngineService:
             "render": self._dispatch_publication,
             "preview": self._dispatch_publication,
             "sheet": self._dispatch_publication,
+            "resume": self._dispatch_publication,
             "validate": self._dispatch_publication,
         }
         handler = handlers.get(method.partition(".")[0])
@@ -1083,6 +1087,20 @@ class EngineService:
                 return self._pdf_preview.render(options, session=self._render_session())
             except (MarkdownInputError, OutputPathError, RenderQualityError, OSError) as exc:
                 raise EngineError(str(exc), code="MARDAS-PDF-PREVIEW-FAILED") from exc
+        if method == "resume.measure":
+            _validate_params(
+                params, {"input_path", "content", "config_path", "discover_config", "options"}
+            )
+            options = pdf_options_from_request(
+                input_path=_required_string(params, "input_path"),
+                config_path=_optional_string(params, "config_path"),
+                discover_config=_optional_bool(params, "discover_config", default=True),
+                options=_mapping(params.get("options", {}), "options"),
+                cancelled=cancelled,
+            )
+            return resume_layout_request(
+                options, _required_content(params), session=self._render_session()
+            )
         if method in {"sheet.measure", "sheet.continue_cell"}:
             allowed = {"input_path", "content", "config_path", "discover_config", "options"}
             if method == "sheet.continue_cell":

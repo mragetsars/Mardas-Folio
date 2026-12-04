@@ -427,6 +427,66 @@ def test_one_page_fit_never_hides_content_it_cannot_fit(tmp_path):
     assert "Mentored engineers on topic 29" in text
 
 
+def _measure(entries, fit):
+    service = EngineService()
+    try:
+        return service.dispatch(
+            "resume.measure",
+            {
+                "input_path": "untitled.json",
+                "content": source(
+                    basics={"name": "Ava Fit", "label": "Engineer", "email": "ava@example.org"},
+                    sections=[{"id": "work", "kind": "work", "entries": _entries(entries)}],
+                    publication={"template": "professional", "fit": fit},
+                ),
+                "discover_config": False,
+            },
+        )
+    finally:
+        service.close()
+
+
+@pytest.mark.skipif(os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires Chromium")
+def test_measure_reports_the_pages_and_scale_the_pdf_prints(tmp_path):
+    flowing = _measure(7, "none")
+    assert flowing["fit"] == "none" and flowing["pages"] == 2 and flowing["scale"] == 1
+    assert not flowing["fits"]
+
+    fitted = _measure(7, "one-page")
+    reader, (event,) = _publish_pdf(tmp_path, 7, "one-page")
+    # The editor's answer is the export's: same pages, same scale, same type size.
+    assert fitted["fits"] and fitted["pages"] == len(reader.pages) == 1
+    assert fitted["scale"] == event["details"]["scale"]
+    assert fitted["font_pt"] == event["details"]["font_pt"]
+
+    crowded = _measure(30, "one-page")
+    assert not crowded["fits"] and crowded["pages"] > 1
+    assert crowded["smallest_text_pt"] >= crowded["minimum_text_pt"] == 8
+
+
+def test_hidden_entries_stay_in_the_source_and_out_of_the_output(tmp_path):
+    text = source(
+        sections=[
+            {
+                "id": "work",
+                "kind": "work",
+                "entries": [
+                    {"title": "Shown role"},
+                    {"title": "Draft role", "summary": "Private draft", "hidden": True},
+                ],
+            }
+        ]
+    )
+    result = render_resume(text, source_path=tmp_path / "r.json")
+    assert "Shown role" in result.body_html
+    assert "Draft role" not in result.body_html and "Private draft" not in result.body_html
+    assert parse_resume(text).sections[0].entries[1].hidden
+    latex = build_latex(result, PdfOptions(tmp_path / "r.json", tmp_path / "r.tex")).source
+    assert "Draft role" not in latex
+    with pytest.raises(ResumeValidationError, match=r"entries\[0\]\.hidden"):
+        parse_resume(source(sections=[{"id": "w", "kind": "work", "entries": [{"hidden": 1}]}]))
+
+
 @pytest.mark.skipif(
     os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires Chromium and XeLaTeX"
 )

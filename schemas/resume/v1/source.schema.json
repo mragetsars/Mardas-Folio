@@ -101,7 +101,11 @@
         "summary": { "type": "string" },
         "highlights": { "$ref": "#/$defs/textArray" },
         "keywords": { "$ref": "#/$defs/textArray" },
-        "url": { "$ref": "#/$defs/url" }
+        "url": { "$ref": "#/$defs/url" },
+        "hidden": {
+          "type": "boolean",
+          "description": "Kept in the source but left out of every output."
+        }
       },
       "if": { "required": ["current"], "properties": { "current": { "const": true } } },
       "then": { "properties": { "endDate": { "const": "" } } }

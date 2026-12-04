@@ -130,6 +130,8 @@ Desktop runtimes with PDFium advertise `preview.pdf`, `preview.pdf_page` and `pr
 
 Engine API 1.9.0 adds two Sheet methods that lay a Sheet out in Chromium exactly as the PDF does, without writing a file. Both take `input_path`, `content`, `discover_config` and `options` like `preview.document_text`. `sheet.measure` returns `cells` (one entry per cell with `page`, `cell`, `page_id`, `base_pt`, `fitted_pt`, `fill` and `fits`), `pages`, `overflowing` and `shrunk`. `sheet.continue_cell` also takes `page_id` and `cell_id` and returns `pieces`, the cell's Markdown cut at block boundaries so that each piece fits the cell's area at its own size, and `oversized`, the indices of pieces that are one block too large to fit. The pieces always join to the original text. Neither method changes the source; the desktop applies the pieces as one undoable edit.
 
+`resume.measure` takes the same parameters for a résumé and prints it in Chromium as the PDF export does, without writing a file. It returns `fit` (`none` or `one-page`), `pages`, `scale` (the factor applied to type and spacing; 1 unless one-page fitting shrank it), `base_pt`, `font_pt`, `smallest_text_pt`, `minimum_text_pt` (the readable floor the fitting stops at) and `fits`. With one-page fitting the search is the export's own, so a result that fits is the page the PDF will print.
+
 Progress notification:
 
 ```json
