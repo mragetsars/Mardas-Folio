@@ -65,7 +65,9 @@
         "preview.pdf_release",
         "validate.document",
         "validate.document_text",
-        "validate.book"
+        "validate.book",
+        "sheet.measure",
+        "sheet.continue_cell"
       ]
     },
     "params": {

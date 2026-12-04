@@ -62,6 +62,7 @@ from .pdf_preview import (
 )
 from .protocol import PROTOCOL_NAME, PROTOCOL_VERSION
 from .publishing.publication import publication_format, publish_text, requested_format
+from .publishing.sheet_measure import sheet_layout_request
 from .quality import RenderQualityError
 from .render_requests import (
     OPTION_FIELDS as _OPTION_FIELDS,
@@ -132,7 +133,8 @@ from .workspace import (
 ProgressCallback = Callable[[str, float], None]
 CancellationCallback = Callable[[], bool]
 # 1.8.0 adds portable HTML and XeLaTeX publication.
-ENGINE_API_VERSION = "1.8.0"
+# 1.9.0 adds Sheet print measurement (sheet.measure) and continuation (sheet.continue_cell).
+ENGINE_API_VERSION = "1.9.0"
 
 
 def _paths_refer_to_same_file(left: Path, right: Path) -> bool:
@@ -585,6 +587,8 @@ class EngineService:
                 "validate.document",
                 "validate.document_text",
                 "validate.book",
+                "sheet.measure",
+                "sheet.continue_cell",
             ],
             "render_options": sorted(_OPTION_FIELDS),
             "output_formats": ["pdf", "html", "latex"],
@@ -612,6 +616,7 @@ class EngineService:
             "publication": self._dispatch_publication,
             "render": self._dispatch_publication,
             "preview": self._dispatch_publication,
+            "sheet": self._dispatch_publication,
             "validate": self._dispatch_publication,
         }
         handler = handlers.get(method.partition(".")[0])
@@ -1078,6 +1083,27 @@ class EngineService:
                 return self._pdf_preview.render(options, session=self._render_session())
             except (MarkdownInputError, OutputPathError, RenderQualityError, OSError) as exc:
                 raise EngineError(str(exc), code="MARDAS-PDF-PREVIEW-FAILED") from exc
+        if method in {"sheet.measure", "sheet.continue_cell"}:
+            allowed = {"input_path", "content", "config_path", "discover_config", "options"}
+            if method == "sheet.continue_cell":
+                allowed |= {"page_id", "cell_id"}
+            _validate_params(params, allowed)
+            options = pdf_options_from_request(
+                input_path=_required_string(params, "input_path"),
+                config_path=_optional_string(params, "config_path"),
+                discover_config=_optional_bool(params, "discover_config", default=True),
+                options=_mapping(params.get("options", {}), "options"),
+                cancelled=cancelled,
+            )
+            return sheet_layout_request(
+                method,
+                options,
+                _required_content(params),
+                page_id=_optional_string(params, "page_id"),
+                cell_id=_optional_string(params, "cell_id"),
+                session=self._render_session(),
+                cancelled=cancelled,
+            )
         if method == "publication.inspect_output":
             _validate_params(params, {"output_path"})
             candidate = Path(_required_string(params, "output_path")).expanduser()

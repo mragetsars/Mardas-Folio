@@ -72,6 +72,8 @@ _HEAVY_METHODS = {
     "validate.document",
     "validate.document_text",
     "validate.book",
+    "sheet.measure",
+    "sheet.continue_cell",
 }
 
 

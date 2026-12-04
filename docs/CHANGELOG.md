@@ -9,6 +9,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Added
 
 - Introduced Sheet and Résumé source documents and text publication formats.
+- Added measurement and continuation controls for Sheet cells.
 
 ### Changed
 

@@ -128,6 +128,8 @@ LaTeX output may reference files in an adjacent companion directory. The engine 
 
 Desktop runtimes with PDFium advertise `preview.pdf`, `preview.pdf_page` and `preview.pdf_release`. The first method prints the saved source with the supplied export options into a private temporary PDF and returns its `pdf_id`, `page_count`, and geometry. The second returns `png_base64`, with its `width_px` and `height_px`, for a one-based `page_number` and the matching `pdf_id`; an optional integer `width_px` (64–4000, at most four pixels per PDF point) asks for the width the viewer displays, and without it the page is drawn 2100 px on its long side. The release method accepts a `pdf_id` and removes the cache only when it matches the most recent preview. The engine retains at most one successful preview per session. Preview requests write only in the temporary directory.
 
+Engine API 1.9.0 adds two Sheet methods that lay a Sheet out in Chromium exactly as the PDF does, without writing a file. Both take `input_path`, `content`, `discover_config` and `options` like `preview.document_text`. `sheet.measure` returns `cells` (one entry per cell with `page`, `cell`, `page_id`, `base_pt`, `fitted_pt`, `fill` and `fits`), `pages`, `overflowing` and `shrunk`. `sheet.continue_cell` also takes `page_id` and `cell_id` and returns `pieces`, the cell's Markdown cut at block boundaries so that each piece fits the cell's area at its own size, and `oversized`, the indices of pieces that are one block too large to fit. The pieces always join to the original text. Neither method changes the source; the desktop applies the pieces as one undoable edit.
+
 Progress notification:
 
 ```json
