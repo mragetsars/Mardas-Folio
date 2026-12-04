@@ -5,11 +5,19 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
-from lib.audit.desktop import DEFAULT_DIST, INIT_SCRIPT, open_template, serve
+from lib.audit.desktop import (
+    DEFAULT_DIST,
+    INIT_SCRIPT,
+    choose_new_article,
+    create_article,
+    open_files_from_editor,
+    serve,
+)
 
 
 def run_audit(dist: Path, output: Path) -> dict[str, object]:
@@ -30,7 +38,7 @@ def run_audit(dist: Path, output: Path) -> dict[str, object]:
                     f"JSON.stringify({{theme: {json.dumps(theme)}, onboardingComplete: true, viewMode: 'source'}}));"
                 )
                 page.goto(url, wait_until="networkidle")
-                open_template(page, "report")
+                create_article(page)
                 editor = page.locator(".cm-content")
                 mirror = page.locator("#markdown-editor")
                 expect(editor).to_be_visible()
@@ -49,9 +57,7 @@ def run_audit(dist: Path, output: Path) -> dict[str, object]:
                 cursor_a = page.locator("#cursor-status").inner_text()
                 scroll_a = page.locator(".cm-scroller").evaluate("node => node.scrollTop")
 
-                page.locator("#tab-new-document").click()
-                expect(page.locator(".document-tab")).to_have_count(2)
-                page.locator("#workflow-new").click()
+                create_article(page)
                 expect(page.locator(".document-tab")).to_have_count(2)
                 base_b = mirror.input_value()
                 editor.click()
@@ -74,15 +80,23 @@ def run_audit(dist: Path, output: Path) -> dict[str, object]:
                 page.keyboard.press("Control+Shift+Z")
                 expect(mirror).to_have_value(source + "\n\nMARKER_A")
 
-                # Tab navigation must focus the replacement DOM node, even
-                # though activating a document rebuilds the entire tab strip.
-                page.locator(".tab-activate[aria-selected='true']").focus()
+                # Tabs use manual activation: arrow keys and Home move focus
+                # without switching documents, and Enter opens the focused tab
+                # and hands focus to its editor.
+                tabs = page.locator(".tab-activate")
+                tabs.first.focus()
                 page.keyboard.press("ArrowLeft" if locale == "fa" else "ArrowRight")
-                page.wait_for_function(
-                    "document.activeElement?.matches('.tab-activate[aria-selected=\"true\"]')"
-                )
+                expect(tabs.nth(1)).to_be_focused()
+                expect(tabs.first).to_have_attribute("aria-selected", "true")
+                expect(mirror).to_have_value(source + "\n\nMARKER_A")
+                page.keyboard.press("Enter")
                 expect(mirror).to_have_value(base_b)
+                expect(tabs.nth(1)).to_have_attribute("aria-selected", "true")
+                expect(editor).to_be_focused()
+                tabs.nth(1).focus()
                 page.keyboard.press("Home")
+                expect(tabs.first).to_be_focused()
+                page.keyboard.press("Enter")
                 expect(mirror).to_have_value(source + "\n\nMARKER_A")
 
                 yaml = "---\ntitle: >-\n  A long\n  title\nauthor:\n  name: Jane\ncustom:\n  keep: true\n---\n\n# Body\n"
@@ -106,7 +120,7 @@ def run_audit(dist: Path, output: Path) -> dict[str, object]:
 
                 shell = page.evaluate("""() => ({
                     scroll: document.scrollingElement.scrollTop,
-                    top: document.querySelector('.topbar').getBoundingClientRect().top,
+                    top: document.querySelector('.editor-header').getBoundingClientRect().top,
                     overflow: document.documentElement.scrollHeight > window.innerHeight
                 })""")
                 if errors or shell["scroll"] != 0 or shell["top"] < 0 or shell["overflow"]:
@@ -152,14 +166,14 @@ def run_delayed_image_scope_audit(dist: Path) -> dict[str, object]:
             };
         """)
         page.goto(url, wait_until="networkidle")
-        open_template(page, "report")
+        create_article(page)
         editor = page.locator(".cm-content")
         mirror = page.locator("#markdown-editor")
         editor.click()
         page.keyboard.press("Control+a")
         page.keyboard.insert_text("# Document A\n")
-        page.locator("#navigator-open").click()
-        page.wait_for_function("globalThis.__scopeResolvers.length > 0")
+        open_files_from_editor(page)
+        page.wait_for_function("() => globalThis.__scopeResolvers.length > 0")
         expect(mirror).to_have_value("# Document A\n")
         editor.click()
         page.keyboard.press("Control+End")
@@ -176,9 +190,9 @@ def run_delayed_image_scope_audit(dist: Path) -> dict[str, object]:
         # A newer tab activation takes precedence over the earlier grant.
         page.evaluate("globalThis.__scopeBlocked = true")
         page.locator(".tab-activate").last.click()
-        page.wait_for_function("globalThis.__scopeResolvers.length > 0")
+        page.wait_for_function("() => globalThis.__scopeResolvers.length > 0")
         page.locator(".tab-activate").first.focus()
-        page.keyboard.press("Home")
+        page.keyboard.press("Enter")
         page.evaluate("""() => {
             globalThis.__scopeBlocked = false;
             globalThis.__scopeResolvers.splice(0).forEach(resolve => resolve(null));
@@ -192,13 +206,13 @@ def run_delayed_image_scope_audit(dist: Path) -> dict[str, object]:
             globalThis.__pickedFiles = ['/fixtures/multi-c.md', '/fixtures/multi-d.md'];
             globalThis.__scopeBlocked = true;
         }""")
-        page.locator("#navigator-open").click()
-        page.wait_for_function("globalThis.__scopeResolvers.length > 0")
+        open_files_from_editor(page)
+        page.wait_for_function("() => globalThis.__scopeResolvers.length > 0")
         editor.click()
         page.keyboard.press("Control+End")
         page.keyboard.insert_text("_DURING_C")
         page.evaluate("globalThis.__scopeResolvers.shift()(null)")
-        page.wait_for_function("globalThis.__scopeResolvers.length > 0")
+        page.wait_for_function("() => globalThis.__scopeResolvers.length > 0")
         expect(mirror).to_have_value(edited_a + "_DURING_C")
         editor.click()
         page.keyboard.press("Control+End")
@@ -219,7 +233,9 @@ def run_delayed_image_scope_audit(dist: Path) -> dict[str, object]:
         # keep the currently visible document and discard the pending intent.
         page.evaluate("globalThis.__scopeBlocked = true")
         page.locator(".tab-activate").last.click()
-        page.wait_for_function("globalThis.__scopeResolvers.length > 0")
+        page.wait_for_function("() => globalThis.__scopeResolvers.length > 0")
+        # An inactive tab shows its close button on hover.
+        page.locator(".document-tab").last.hover()
         page.locator(".document-tab").last.locator(".tab-close").click()
         page.evaluate("""() => {
             globalThis.__scopeBlocked = false;
@@ -231,17 +247,20 @@ def run_delayed_image_scope_audit(dist: Path) -> dict[str, object]:
 
         page.evaluate("globalThis.__scopeBlocked = true")
         page.locator(".tab-activate").nth(1).click()
-        page.wait_for_function("globalThis.__scopeResolvers.length > 0")
+        page.wait_for_function("() => globalThis.__scopeResolvers.length > 0")
+        # New document opens the Library's New menu; leaving the editor supersedes
+        # the suspended activation, so its late grant must not bring the editor back.
         page.locator("#tab-new-document").click()
         page.evaluate("""() => {
             globalThis.__scopeBlocked = false;
             globalThis.__scopeResolvers.splice(0).forEach(resolve => resolve(null));
         }""")
-        expect(page.locator("#workspace-view")).to_have_class("view workspace-view active")
+        expect(page.locator("#library-view")).to_have_class(re.compile(r"\bactive\b"))
+        choose_new_article(page)
         expect(page.locator(".document-tab")).to_have_count(4)
         expect(page.locator(".tab-activate").last).to_have_attribute("aria-selected", "true")
         expect(mirror).to_have_value("")
-        # Closing the only starter must invalidate an in-flight file read.
+        # Closing the only open document must invalidate an in-flight file read.
         pending_context = browser.new_context(viewport={"width": 1280, "height": 900})
         pending_page = pending_context.new_page()
         pending_page.add_init_script(INIT_SCRIPT)
@@ -260,17 +279,17 @@ def run_delayed_image_scope_audit(dist: Path) -> dict[str, object]:
             };
         """)
         pending_page.goto(url, wait_until="networkidle")
-        pending_page.locator("#tab-new-document").click()
-        pending_page.locator("#workflow-open").click()
-        pending_page.wait_for_function("typeof globalThis.__pendingRead === 'function'")
+        create_article(pending_page)
+        open_files_from_editor(pending_page)
+        pending_page.wait_for_function("() => typeof globalThis.__pendingRead === 'function'")
         pending_page.locator(".document-tab.active .tab-close").click()
-        expect(pending_page.locator("#workspace-empty")).to_be_visible()
+        expect(pending_page.locator("#editor-empty")).to_be_visible()
         pending_page.evaluate(r"""() => globalThis.__pendingRead({
             path: '/fixtures/late.md', content: '# Late document\n',
             revision: 'late', kind: 'markdown', read_only: false
         })""")
         expect(pending_page.locator(".document-tab")).to_have_count(1)
-        expect(pending_page.locator("#workspace-empty")).to_be_visible()
+        expect(pending_page.locator("#editor-empty")).to_be_visible()
         expect(pending_page.locator(".document-tab.active")).to_have_count(0)
         pending_context.close()
         context.close()
@@ -279,7 +298,7 @@ def run_delayed_image_scope_audit(dist: Path) -> dict[str, object]:
 
 
 def run_tab_overflow_audit(dist: Path) -> dict[str, object]:
-    """Keyboard navigation keeps the selected tab visible in either direction."""
+    """Keyboard navigation keeps the focused tab visible in either direction."""
     with serve(dist) as url, sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True)
         for locale in ("en", "fa"):
@@ -292,9 +311,10 @@ def run_tab_overflow_audit(dist: Path) -> dict[str, object]:
                 "JSON.stringify({onboardingComplete: true, viewMode: 'source'}));"
             )
             page.goto(url, wait_until="networkidle")
-            page.locator("#workflow-new").click()
+            create_article(page)
             for _ in range(8):
-                page.locator("#tab-new-document").click()
+                page.keyboard.press("Control+n")
+            expect(page.locator(".document-tab")).to_have_count(9)
             tabs = page.locator("#document-tabs")
             assert tabs.evaluate("node => node.scrollWidth > node.clientWidth")
             page.wait_for_function("""() => {
@@ -309,13 +329,14 @@ def run_tab_overflow_audit(dist: Path) -> dict[str, object]:
                 return tab.left >= strip.left - 1 && tab.right <= strip.right + 1;
             }""")
             page.locator(".tab-activate[aria-selected='true']").focus()
-            for key in ("Home", "End", "Home"):
+            for key, position in (("Home", "first"), ("End", "last"), ("Home", "first")):
                 page.keyboard.press(key)
+                expect(getattr(page.locator(".tab-activate"), position)).to_be_focused()
                 page.wait_for_function("""() => {
-                    const active = document.querySelector('.tab-activate[aria-selected="true"]');
+                    const focused = document.activeElement;
                     const container = document.querySelector('#document-tabs');
-                    if (!active || document.activeElement !== active) return false;
-                    const tab = active.getBoundingClientRect();
+                    if (!focused?.matches('.tab-activate')) return false;
+                    const tab = focused.getBoundingClientRect();
                     const strip = container.getBoundingClientRect();
                     return tab.left >= strip.left - 1 && tab.right <= strip.right + 1;
                 }""")
@@ -333,11 +354,11 @@ def run_local_markdown_link_audit(dist: Path) -> dict[str, object]:
         page.add_init_script(INIT_SCRIPT)
         page.add_init_script(r"""
             localStorage.setItem('mardas.desktop.preferences.v1', JSON.stringify({
-                onboardingComplete: true, viewMode: 'read'
+                onboardingComplete: true, sidePreview: true
             }));
             const baseInvoke = globalThis.__TAURI__.core.invoke;
             globalThis.__TAURI__.core.invoke = async (command, args = {}) => {
-                if (command === 'pick_markdown_files') return ['/fixtures/first.md'];
+                if (command === 'pick_library_files') return ['/fixtures/first.md'];
                 if (command === 'sidecar_request') {
                     const path = args.params?.path || args.params?.input_path;
                     if (args.method === 'document.read') return {
@@ -363,17 +384,27 @@ def run_local_markdown_link_audit(dist: Path) -> dict[str, object]:
             };
         """)
         page.goto(url, wait_until="networkidle")
-        page.locator("#workflow-open").click()
-        link = page.locator('#reading-document a[data-mardas-markdown-href="next.md#destination"]')
+        # Rendered Markdown, and so its links, is shown in the side preview.
+        page.locator("#shelf-import").click()
+        link = page.locator('#preview-document a[data-mardas-markdown-href="next.md#destination"]')
         expect(link).to_be_visible()
         expect(link).to_have_attribute("role", "link")
-        expect(page.locator('#reading-document a[aria-disabled="true"]')).to_have_count(1)
+        expect(page.locator('#preview-document a[aria-disabled="true"]')).to_have_count(1)
         link.focus()
         page.keyboard.press("Enter")
         expect(page.locator("#editor-title")).to_have_text("next.md")
         expect(page.locator(".document-tab")).to_have_count(2)
-        page.wait_for_timeout(350)
-        assert page.locator("#reading-document").evaluate("node => node.scrollTop") > 100
+        # The linked heading sits below 120 paragraphs; following the link scrolls
+        # the preview until the heading is inside the pane.
+        page.wait_for_function("""() => {
+            const preview = document.querySelector('#preview-document');
+            const pane = preview.getBoundingClientRect();
+            const heading = [...preview.querySelectorAll('[data-preview-source-id]')]
+                .find(node => node.dataset.previewSourceId === 'destination');
+            if (!heading || preview.scrollTop <= 100) return false;
+            const box = heading.getBoundingClientRect();
+            return box.top >= pane.top - 1 && box.bottom <= pane.bottom + 1;
+        }""")
         assert page.evaluate("globalThis.__resolvedLink.href") == "next.md#destination"
         assert not page.evaluate("location.pathname.endsWith('next.md')")
         context.close()

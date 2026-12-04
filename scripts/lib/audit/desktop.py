@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import contextlib
+import re
 import threading
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+
+from playwright.sync_api import expect
 
 from lib.paths import ROOT
 
@@ -69,6 +72,7 @@ globalThis.__TAURI__ = {
           };
         }
         if (args.method === "validate.document_text") return {diagnostics: [], valid: true};
+        if (args.method === "library.read") return {items: [], revision: 0};
         return {};
       }
       if (command === "pick_project_directory") return "/qa/book";
@@ -116,6 +120,36 @@ def open_workspace_export(page: Any, selector: str | None = "#workspace-export")
         page.locator("#export-format-pdf").click()
     else:
         page.locator(selector).click()
+
+
+def open_new_menu(page: Any) -> None:
+    """Open the Library's New menu from whichever control the current view shows."""
+    for selector in ("#tab-new-document", "#editor-create"):
+        if page.locator(selector).is_visible():
+            page.locator(selector).click()
+            return
+    page.locator("#shelf-add").press("ArrowDown")
+
+
+def choose_new_article(page: Any) -> None:
+    """Pick Article in the open New menu, then open the card it adds to the Library."""
+    page.locator('#shelf-type-list button:has([data-type="article"])').click()
+    card = page.locator('#shelf-grid [data-type="article"] .library-open:focus')
+    expect(card).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(page.locator("#workspace-view")).to_have_class(re.compile(r"\bactive\b"))
+
+
+def create_article(page: Any) -> None:
+    """Create an empty Markdown article the way a user does and open it in the editor."""
+    open_new_menu(page)
+    choose_new_article(page)
+
+
+def open_files_from_editor(page: Any) -> None:
+    """Use the document actions menu's Open command, which asks for Markdown files."""
+    page.locator("#document-actions-menu > summary").click()
+    page.locator("#workspace-open").click()
 
 
 def open_template(page: Any, template_id: str) -> None:
