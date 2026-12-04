@@ -334,6 +334,16 @@ cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml --check
 cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --locked
 ```
 
+To use the desktop interface against the real engine without building the native
+shell, run `python scripts/dev_desktop_bridge.py --documents DIR`. It serves the
+frontend sources on `127.0.0.1` and routes commands to one
+`mardas_folio.sidecar` process the way `sidecar.rs` does. Engine calls need its
+per-run token, and only files below `--documents` are served. Native pickers read
+`globalThis.__bridgePick` (a path or a list of paths) and otherwise prompt, so
+Playwright can drive whole workflows. Restart it to load engine changes; reload
+the page for frontend changes. It is a development aid, not a substitute for the
+packaged Trial checks.
+
 The default Python suite skips browser and optional rendering cases; a green
 default run does not replace them. CI explicitly enables the component browser
 suite after installing Chromium. Critical coverage includes extracted services;
