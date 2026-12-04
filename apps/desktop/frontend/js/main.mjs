@@ -79,7 +79,7 @@ import {
 } from "./core/request-context.mjs";
 import { createSaveCoordinator } from "./core/save-coordinator.mjs";
 import { createOutlineNavigator } from "./ui/outline-navigator.mjs";
-import { createDocumentMetrics } from "./core/document-metrics.mjs";
+import { createDocumentMetrics, structuredText } from "./core/document-metrics.mjs";
 import { authoringShortcutKey } from "./core/keyboard-shortcuts.mjs";
 import { positionHeaderPopup } from "./features/workspace/header-popup.mjs";
 import { createWorkspaceToolbar } from "./features/workspace/workspace-toolbar.mjs";
@@ -792,7 +792,7 @@ function applyViewMode() {
   $("#workspace-view")?.setAttribute("data-view-mode", mode);
   updateAuthoringMode(model);
   if (markdown) loadFrontMatterForm(model);
-  updateFormattingState();
+  updateEditorMetrics();
   if (!$("#find-bar").classList.contains("hidden")) updateFindMatches();
   renderContentStatus();
 }
@@ -2241,12 +2241,15 @@ function updateLineGutter() {
 
 function updateEditorMetrics() {
   const model = activeDocument();
+  // A sheet, résumé or JSON form has no text cursor; count what it shows, not its JSON.
+  const structured = effectiveViewMode() === "write" && model?.kind === "json";
   const position =
     editorAdapter?.lineAtOffset?.() ||
     textMetrics(model?.content || "", currentEditor().selectionStart);
-  const metrics = documentMetrics(model, position);
-  $("#cursor-status").textContent =
-    `${t("lineShort")} ${metrics.line}, ${t("columnShort")} ${metrics.column}`;
+  const metrics = documentMetrics(model, position, structured ? structuredText : null);
+  const cursor = $("#cursor-status");
+  cursor.hidden = structured;
+  cursor.textContent = `${t("lineShort")} ${metrics.line}, ${t("columnShort")} ${metrics.column}`;
   $("#word-status").textContent =
     `${metrics.words} ${t("wordsLabel")} · ${metrics.characters} ${t("charactersLabel")}`;
   outlineNavigator?.setActiveLine(metrics.line, { scroll: true });

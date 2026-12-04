@@ -416,6 +416,13 @@ body[data-view="workspace"] .document-toolbar #workspace-toggle-formatting {
   padding-inline: 7px;
   border-radius: var(--ui-radius-sm);
 }
+/* Markdown formatting has nothing to act on in a sheet, résumé, JSON or text file. */
+body[data-view="workspace"]
+  #workspace-view.plain-text-mode
+  .document-toolbar
+  #workspace-toggle-formatting {
+  display: none;
+}
 .document-toolbar .formatting-toggle[aria-pressed="true"],
 #format-find[aria-expanded="true"] {
   background: var(--ui-selected-bg);

@@ -25,6 +25,9 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 - On Windows the engine's reused Chromium no longer busy-loops while idle. Without a GPU it retried a software GL fallback on every frame: one core spent 20 CPU seconds per 20 idle seconds and its debug log grew by about 700 KB/s (463 MB in one Trial profile). Both are now zero; PDF output is drawn on the CPU and is unaffected.
 - Temporary files of an engine that was killed or crashed are reclaimed when the next engine starts. Each engine works in its own locked scratch directory inside the app's temp root and removes it on exit; a directory whose lock is free belongs to no running engine. Previously browser profiles and intermediate PDFs from interrupted runs stayed behind (634 MB in one Trial profile).
 - Article cards in the Library show the first line of real prose instead of raw Markdown such as callout markers, images, table rows or fences.
+- Sheet tiles caption a cell by its content: the first line of code, the formula, or the first table row ("Name · Value") instead of "```python", "$$" or pipes.
+- In a sheet, résumé or JSON form the status bar counts the words a reader sees (17 instead of the JSON source's 68 in the sample sheet) and hides the line/column position, which has no meaning there. The Markdown Format button is hidden for these and plain-text files again; a later toolbar rule had made it visible but disabled.
+- Document tabs keep their whole name whenever it fits the tab's maximum width (a name cut once used to stay cut) and show the document type's symbol.
 
 ## 1.0.0-beta.8 - 2026-11-25
 
