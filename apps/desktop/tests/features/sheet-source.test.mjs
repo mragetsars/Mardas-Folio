@@ -15,6 +15,7 @@ import {
   resizedPlacement,
   serializeSheet,
   setAppearance,
+  sheetCellCaption,
   sheetThumbnail,
   shiftedPlacement,
 } from "../../frontend/js/features/documents/sheet-source.mjs";
@@ -197,4 +198,21 @@ test("a stored thumbnail is accepted only when it is a bounded, well-formed draw
     [[0, 0, 1, 2]],
     "bad cells are dropped",
   );
+});
+
+test("sheet cell captions show content, not Markdown syntax", () => {
+  assert.equal(sheetCellCaption("```python\nprint('hi')\n```"), "print('hi')");
+  assert.equal(sheetCellCaption("\n\n~~~\n\n  x = 1\n~~~"), "x = 1");
+  assert.equal(sheetCellCaption("```mermaid\n```"), "mermaid", "an empty fence names its language");
+  assert.equal(sheetCellCaption("$$\nE = mc^2\n$$"), "E = mc^2");
+  assert.equal(sheetCellCaption("$$a + b$$"), "a + b");
+  assert.equal(sheetCellCaption("| Name | Value |\n| --- | ---: |\n| a | 1 |"), "Name · Value");
+  assert.equal(sheetCellCaption("<!-- note -->\n---\n## **Results**"), "Results");
+  assert.equal(sheetCellCaption("- [x] [Docs](https://example.com) done"), "Docs done");
+  assert.equal(sheetCellCaption("1. First *step*"), "First step");
+  assert.equal(sheetCellCaption("Set my_var_name to _on_"), "Set my_var_name to on");
+  assert.equal(sheetCellCaption("سلام `دنیا`"), "سلام دنیا");
+  assert.equal(sheetCellCaption("x".repeat(300)).length, 100);
+  assert.equal(sheetCellCaption("   \n\n"), "");
+  assert.equal(sheetCellCaption(null), "");
 });

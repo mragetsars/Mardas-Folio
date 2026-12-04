@@ -180,6 +180,75 @@ export function pageDimensionsMm(pageSize = "A4") {
   return { width: 210, height: 297 };
 }
 
+const FENCE = /^\s{0,3}(`{3,}|~{3,})\s*([^\s`]*)/u;
+
+function plainInline(line) {
+  return line
+    .replace(/^(?:#{1,6}\s+|>\s*|[-+*]\s+(?:\[[xX ]\]\s+)?|\d+[.)]\s+)/u, "")
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/gu, "$1")
+    .replace(/(\*\*|__|`+)(.+?)\1/gu, "$2")
+    .replace(/(^|[^\p{L}\p{N}*_])([*_])(?!\s)(.+?)(?<!\s)\2(?![\p{L}\p{N}])/gu, "$1$3")
+    .trim();
+}
+
+/**
+ * The line a sheet tile shows for its cell: the first thing a reader would see.
+ *
+ * Markdown syntax is not content. A cell that starts with a code fence shows
+ * its first line of code, a display formula its first line of TeX, a table
+ * its first row; fence, rule and delimiter lines are skipped. Returns "" for a
+ * cell with nothing to show.
+ */
+export function sheetCellCaption(markdown, limit = 100) {
+  let fence = null;
+  let language = "";
+  let math = false;
+  for (const raw of String(markdown || "").split(/\r?\n/)) {
+    const line = raw.trim();
+    if (fence) {
+      if (line.startsWith(fence)) {
+        if (language) return language.slice(0, limit);
+        fence = null;
+        continue;
+      }
+      if (line) return line.slice(0, limit);
+      continue;
+    }
+    if (math) {
+      if (line === "$$") {
+        math = false;
+        continue;
+      }
+      if (line) return line.replace(/\$\$$/u, "").trim().slice(0, limit);
+      continue;
+    }
+    const opening = FENCE.exec(raw);
+    if (opening) {
+      fence = opening[1];
+      language = opening[2] || "";
+      continue;
+    }
+    if (line === "$$") {
+      math = true;
+      continue;
+    }
+    if (!line || /^<!--.*-->$/u.test(line) || /^(?:[-*_]\s*){3,}$/u.test(line)) continue;
+    if (/^\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?$/u.test(line)) continue;
+    if (line.startsWith("|")) {
+      const cells = line
+        .replace(/^\||\|$/gu, "")
+        .split("|")
+        .map((cell) => plainInline(cell.trim()))
+        .filter(Boolean);
+      if (cells.length) return cells.join(" · ").slice(0, limit);
+      continue;
+    }
+    const text = plainInline(line.replace(/^\$\$(.*)\$\$$/u, "$1"));
+    if (text) return text.slice(0, limit);
+  }
+  return language.slice(0, limit);
+}
+
 /** What a Library card draws: the first page's real proportions, tracks and cell placement. */
 export function sheetThumbnail(sheet) {
   const page = sheet?.pages?.[0];

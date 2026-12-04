@@ -25,6 +25,7 @@ import {
   resizedPlacement,
   serializeSheet,
   setAppearance,
+  sheetCellCaption,
   sheetLayout,
   shiftedPlacement,
 } from "./sheet-source.mjs";
@@ -786,17 +787,7 @@ export function createSheetView(host, { t, current, editable, apply, undo, sourc
         .join(" · ");
     }
     function caption(text) {
-      const start = String(text || "")
-        .trimStart()
-        .split(/\r?\n/, 1)[0]
-        .slice(0, 180);
-      return (
-        start
-          .replace(/^(?:#{1,6}\s+|>\s+|[-+*]\s+(?:\[[xX ]\]\s+)?)/u, "")
-          .replace(/!?\[([^\]]*)\]\([^)]*\)/gu, "$1")
-          .replace(/(\*\*|__|\x60)(.+?)\1/gu, "$2")
-          .slice(0, 100) || t("sheetEmptyCell")
-      );
+      return sheetCellCaption(text) || t("sheetEmptyCell");
     }
     let selectedCaption;
     function refreshCellAppearance(item) {
