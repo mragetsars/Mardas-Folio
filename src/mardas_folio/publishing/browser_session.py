@@ -321,6 +321,13 @@ def _chromium_launch_args(options: PdfOptions) -> list[str]:
         # driver it also loses: Chromium starts a GPU process, fails to
         # initialise a display, and exits it again on every launch.
         "--disable-gpu",
+        # Without a GPU, Chromium falls back to a software GL implementation
+        # and, when that is unavailable in-process, retries it on every frame.
+        # On Windows the reused browser then spun a whole core while idle
+        # (20 CPU seconds in 20 idle seconds) and appended ~700 KB/s of
+        # "gl_factory_win.cc NOTREACHED" lines to the profile's debug log.
+        # PDF output is drawn by Skia on the CPU and does not use either.
+        "--disable-software-rasterizer",
         # Chromium's default log sink is a debug.log next to the executable,
         # which for a frozen build means writing into the installation
         # directory. Nothing reads that file, and the engine reports its own

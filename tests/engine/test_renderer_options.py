@@ -243,6 +243,9 @@ def test_windows_chromium_avoids_a_separate_gpu_log_writer(tmp_path, monkeypatch
         args = renderer._chromium_launch_args(options)
         assert ("--in-process-gpu" in args) == (platform == "win32")
         assert "--disable-gpu" in args
+        # Without it the in-process GPU service retries software GL on every
+        # frame: a reused Windows browser burned a core while idle.
+        assert "--disable-software-rasterizer" in args
 
 
 def test_cli_exposes_chromium_sandbox_modes():
