@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,13 @@ from playwright.sync_api import expect
 
 from mardas_folio.application import EngineService
 from mardas_folio.sheet import parse_sheet
+
+MATHJAX = Path(__file__).parents[2] / "src" / "mardas_folio" / "assets" / "mathjax"
+
+
+def serve_mathjax(route) -> None:
+    """The packaged app ships MathJax beside the frontend; the source tree keeps it in the engine."""
+    route.fulfill(path=MATHJAX / "tex-svg-full.js", content_type="text/javascript")
 
 
 @pytest.mark.parametrize("locale", ["en", "fa"])
@@ -57,6 +65,7 @@ def test_sheet_authoring_preserves_grid_and_markdown_across_save_and_reopen(
         page.set_default_timeout(7000)
         errors: list[str] = []
         page.on("pageerror", lambda error: errors.append(str(error)))
+        page.route("**/js/vendor/mathjax/tex-svg-full.js", serve_mathjax)
         page.expose_function("nativeInvoke", native)
         page.add_init_script(
             "localStorage.setItem('mardas.desktop.locale'," + json.dumps(locale) + ");"
@@ -105,20 +114,31 @@ def test_sheet_authoring_preserves_grid_and_markdown_across_save_and_reopen(
         card.locator(".library-open").click()
         editor = page.locator("#sheet-document")
         expect(editor).to_be_visible()
-        markdown = editor.locator("textarea")
+        # The selected cell is edited in the document editor; its textarea mirrors the text.
+        markdown = editor.locator("textarea.sheet-cell-source")
+        content = editor.locator(".sheet-cell-editor .cm-content")
 
         def action(key: str):
             return editor.locator(f'[data-sheet-action="{key}"]')
 
-        markdown.fill("**فرمول** $x^2$")
+        def write(text: str) -> None:
+            content.focus()
+            content.press("Control+a")
+            page.keyboard.insert_text(text)
+            expect(markdown).to_have_value(text)
+
+        write("**فرمول** $x^2$")
         assert not errors, errors
-        assert editor.locator(".sheet-cell-tile").first.text_content() == "فرمول $x^2$", (
-            page.locator(".cm-content").text_content()
-        )
+        # Tiles show the engine's rendering of the cell at print scale, math included.
+        first_tile = editor.locator(".sheet-cell-tile").first
+        expect(first_tile).to_have_attribute("data-content", "rendered")
+        expect(first_tile.locator(".sheet-cell-render strong")).to_have_text("فرمول")
+        expect(first_tile.locator(".sheet-cell-render mjx-container")).to_have_count(1)
         action("sheetAddCell").click()
         assert not errors, errors
         expect(editor.locator(".sheet-cell-tile")).to_have_count(2)
-        markdown.fill("```python\nprint(42)\n```")
+        expect(content).to_be_focused()
+        write("```python\nprint(42)\n```")
         action("sheetCellLayout").click()
         action("sheetMergeCell").click()
         expect(editor.locator(".sheet-cell-tile")).to_have_count(1)
@@ -156,9 +176,8 @@ def test_sheet_authoring_preserves_grid_and_markdown_across_save_and_reopen(
         action("sheetApplyGrid").click()
         slot = editor.locator('button.sheet-slot[data-row="1"][data-column="2"]')
         slot.press("Enter")
-        expect(markdown).to_be_focused()
-        markdown.fill("فارسی and English")
-        markdown.press("End")
+        expect(content).to_be_focused()
+        write("فارسی and English")
         action("sheetInsertTable").click()
         table = editor.locator(".sheet-table-builder")
         expect(table.locator("th input").first).to_be_focused()
@@ -170,7 +189,7 @@ def test_sheet_authoring_preserves_grid_and_markdown_across_save_and_reopen(
         expect(markdown).to_have_value(
             f"فارسی and English\n\n| Revenue | {header} |\n| --- | --- |\n| ۹ \\| ۲ |  |\n"
         )
-        expect(markdown).to_be_focused()
+        expect(content).to_be_focused()
         action("sheetEditTable").click()
         expect(table.locator("th input").first).to_have_value("Revenue")
         expect(table.locator("td input").first).to_have_value("۹ | ۲")
@@ -183,10 +202,10 @@ def test_sheet_authoring_preserves_grid_and_markdown_across_save_and_reopen(
         table.locator("th input").first.press("Escape")
         expect(action("sheetInsertTable")).to_be_focused()
         expect(table).to_have_count(0)
-        markdown.press("Escape")
+        content.press("Escape")
         expect(editor.locator('.sheet-cell-tile[aria-pressed="true"]')).to_be_focused()
         page.keyboard.press("Enter")
-        expect(markdown).to_be_focused()
+        expect(content).to_be_focused()
         action("sheetPageSetup").click()
         action("sheetDuplicatePage").click()
         expect(markdown).to_have_value(
@@ -616,3 +635,134 @@ def test_sheet_cells_move_resize_and_style_by_keyboard_and_pointer(
         action("sheetResetAppearance").click()
         expect(action("appearance_font_size_pt")).to_have_value("")
         assert not errors, errors
+
+
+@pytest.mark.parametrize("locale", ["en", "fa"])
+def test_sheet_canvas_checks_print_fit_continues_and_copies_cells(
+    component_browser,
+    frontend_url,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    locale: str,
+    engine_service: EngineService,
+) -> None:
+    monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "profile"))
+    destination = tmp_path / "Fit برازش.sheet.json"
+    words = (
+        "Fitting text on a printed sheet" if locale == "en" else "متن آزمایشی برای سنجش جای برگه"
+    )
+    long_text = "".join(f"## Part {n}\n\n{(words + ' ') * 24}\n\n" for n in range(1, 31))
+    # The print layout runs Chromium on a worker thread of its own, as the sidecar's job worker does.
+    layout_engine = EngineService()
+    worker = ThreadPoolExecutor(max_workers=1)
+
+    def native(command, args):
+        if command == "sidecar_request":
+            method, params = args["method"], args.get("params", {})
+            if method.startswith("sheet."):
+                return worker.submit(layout_engine.dispatch, method, params).result()
+            return engine_service.dispatch(method, params)
+        if command == "take_launch_files":
+            return []
+        if command == "pick_text_output":
+            return str(destination)
+        return None
+
+    try:
+        with component_browser.new_context(viewport={"width": 1280, "height": 1000}) as context:
+            page = context.new_page()
+            page.set_default_timeout(7000)
+            errors: list[str] = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.route("**/js/vendor/mathjax/tex-svg-full.js", serve_mathjax)
+            page.expose_function("nativeInvoke", native)
+            page.add_init_script(
+                "localStorage.setItem('mardas.desktop.locale'," + json.dumps(locale) + ");"
+                """localStorage.setItem('mardas.desktop.preferences.v1',JSON.stringify({
+                onboardingComplete:true,autoPreview:false,viewMode:'source'}));
+                globalThis.__TAURI__={core:{invoke:(c,a={})=>nativeInvoke(c,a)},
+                event:{listen:async()=>()=>{}}};"""
+            )
+            page.goto(frontend_url)
+            trigger = page.locator("#shelf-add")
+            trigger.focus()
+            trigger.press("ArrowDown")
+            page.get_by_role("menuitem", name="Sheet" if locale == "en" else "برگه").click()
+            page.locator('.library-item[data-type="sheet"] .library-open').click()
+            editor = page.locator("#sheet-document")
+            expect(editor).to_be_visible()
+            tiles = editor.locator(".sheet-cell-tile")
+            content = editor.locator(".sheet-cell-editor .cm-content")
+            pages = editor.locator('[data-sheet-action="page-picker"] option')
+
+            def action(key: str):
+                return editor.locator(f'[data-sheet-action="{key}"]')
+
+            # The canvas is the page at its real proportions, with the margins in millimetres.
+            paper = editor.locator(".sheet-paper").bounding_box()
+            assert paper and abs(paper["height"] / paper["width"] - 297 / 210) < 0.01
+
+            expect(tiles).to_have_count(1)
+            content.focus()
+            content.press("Control+a")
+            page.keyboard.insert_text(long_text)
+            tile = tiles.first
+            # The browser's own layout gives an estimate at once; the print layout confirms it.
+            expect(tile).to_have_attribute("data-fit", "overflow")
+            expect(tile).to_have_attribute("data-exact", "true", timeout=60_000)
+            expect(tile).to_have_attribute("data-fit", "overflow")
+            expect(tile.locator(".sheet-fit-badge")).to_be_visible()
+            continue_cell = editor.locator(
+                '.sheet-cell-fit [data-sheet-action="sheetContinueCell"]'
+            )
+            expect(continue_cell).to_be_visible()
+
+            # Continuing splits the text at block boundaries onto new pages: nothing is lost.
+            continue_cell.click()
+            expect(pages).not_to_have_count(1, timeout=120_000)
+            page.locator("#workspace-save").click()
+            expect(page.locator("#editor-title")).to_contain_text(destination.name)
+            saved = parse_sheet(destination.read_text(encoding="utf-8"))
+            assert len(saved.pages) == pages.count() > 1
+            pieces = [cell.markdown for sheet_page in saved.pages for cell in sheet_page.cells]
+            assert "".join(pieces) == long_text
+            assert all(piece.startswith("## Part") for piece in pieces)
+            # The first piece now fits its area in the print layout.
+            expect(tile).to_have_attribute("data-exact", "true", timeout=60_000)
+            expect(tile).not_to_have_attribute("data-fit", "overflow")
+
+            # Undo brings the whole cell back in one step.
+            action("undo").click()
+            expect(pages).to_have_count(1)
+            expect(editor.locator("textarea.sheet-cell-source")).to_have_value(long_text)
+
+            # Copy, paste, duplicate and delete work on the selected tile from the keyboard.
+            content.focus()
+            content.press("Control+a")
+            page.keyboard.insert_text("**Copy** me")
+            action("sheetPageSetup").click()
+            action("sheetTrackSizes").click()
+            action("sheetColumns").fill(
+                "1 1".translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹") if locale == "fa" else {})
+            )
+            action("sheetApplyGrid").click()
+            tile.focus()
+            page.keyboard.press("Control+c")
+            page.keyboard.press("Control+v")
+            expect(tiles).to_have_count(2)
+            expect(tiles.nth(1)).to_have_attribute("aria-pressed", "true")
+            expect(tiles.nth(1)).to_be_focused()
+            expect(tiles.nth(1).locator(".sheet-cell-render strong")).to_have_text("Copy")
+            # A cell with content asks before it is deleted.
+            page.keyboard.press("Delete")
+            expect(page.locator("#confirm-modal")).to_be_visible()
+            page.locator("#confirm-accept").click()
+            expect(tiles).to_have_count(1)
+            tiles.first.focus()
+            page.keyboard.press("Control+d")
+            expect(tiles).to_have_count(2)
+            expect(tiles.nth(1)).to_be_focused()
+            assert not errors, errors
+    finally:
+        worker.submit(layout_engine.close).result()
+        worker.shutdown()

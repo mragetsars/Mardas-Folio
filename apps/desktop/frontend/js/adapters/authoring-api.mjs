@@ -51,11 +51,21 @@ export function exportDocumentHtml(inputPath, outputPath) {
   return sidecar("preview.document", { input_path: inputPath, output_path: outputPath });
 }
 
-export function previewDocumentText({ path, content, options = {}, requestId: id } = {}) {
+/**
+ * The article body for a source. `untitled` names the kind of an unsaved source: the engine
+ * reads the type from the file name, so an unsaved Sheet must not be sent as Markdown.
+ */
+export function previewDocumentText({
+  path,
+  content,
+  options = {},
+  requestId: id,
+  untitled = "untitled.md",
+} = {}) {
   return sidecar(
     "preview.document_text",
     {
-      input_path: path || "untitled.md",
+      input_path: path || untitled,
       content,
       discover_config: Boolean(path),
       options,
@@ -82,6 +92,31 @@ export function previewDocumentPage({ path, content, options = {}, requestId: id
     },
     id,
   );
+}
+
+/**
+ * Measure every Sheet cell in the print layout the PDF uses: how full it is at its own size,
+ * what the fit policy shrinks it to and whether it then fits.
+ */
+export function measureSheet({ path, content, options = {} }) {
+  return sidecar("sheet.measure", {
+    input_path: path || "untitled.sheet.json",
+    content,
+    discover_config: Boolean(path),
+    options,
+  });
+}
+
+/** Cut one cell's Markdown at block boundaries into pieces that each fit its grid area. */
+export function continueSheetCell({ path, content, pageId, cellId, options = {} }) {
+  return sidecar("sheet.continue_cell", {
+    input_path: path || "untitled.sheet.json",
+    content,
+    page_id: pageId,
+    cell_id: cellId,
+    discover_config: Boolean(path),
+    options,
+  });
 }
 
 export function previewPdf({ path, options, requestId: id }) {

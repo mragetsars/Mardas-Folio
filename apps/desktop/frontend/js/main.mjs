@@ -118,6 +118,8 @@ import {
   previewPdf,
   previewPdfPage,
   previewDocumentText,
+  measureSheet,
+  continueSheetCell,
   readDocument,
   readTextDocument,
   resolveMarkdownLink,
@@ -246,7 +248,55 @@ const sheetView = createSheetView($("#sheet-document"), {
       confirmLabel: t(key),
       danger: true,
     }),
+  // The canvas shows the engine's own rendering of every cell.
+  renderSheet: async (content) => {
+    const result = await previewDocumentText({
+      path: activeDocument()?.path,
+      untitled: "untitled.sheet.json",
+      content,
+      options: previewOptions(),
+    });
+    return safePreviewHtml(result?.body_html || "", "sheet-canvas-");
+  },
+  typeset: (container, isCurrent) =>
+    typesetPreviewMath(container, { isCurrent, errorLabel: t("previewMathFailed") }),
+  measure: (content) =>
+    measureSheet({ path: activeDocument()?.path, content, options: previewOptions() }),
+  continueCell: (content, pageId, cellId) =>
+    continueSheetCell({
+      path: activeDocument()?.path,
+      content,
+      pageId,
+      cellId,
+      options: previewOptions(),
+    }),
+  cellEditor: (textarea, handlers) => sheetCellEditor(textarea, handlers),
+  supports: (method) => engineSupports(method),
+  copyText: (text) => copyToClipboard(text),
 });
+// Set once the editor bundle has loaded: the factory and the options every editor shares.
+let markdownEditorFactory = null;
+let sharedEditorOptions = null;
+
+/** A second instance of the document editor, for the selected Sheet cell. */
+function sheetCellEditor(textarea, { onChange, label, placeholder }) {
+  if (!markdownEditorFactory || !sharedEditorOptions) return null;
+  const adapter = markdownEditorFactory(textarea, {
+    ...sharedEditorOptions,
+    locale: state.locale,
+    strings: editorStrings(),
+    theme: document.documentElement.dataset.theme,
+    mode: editorModeForView(state.preferences.viewMode),
+    typewriter: false,
+    // Escape, then Tab, leaves the cell editor in the Sheet's own focus order.
+    onLeaveEditor: (backwards) => moveFocusOutOfEditor(backwards, textarea.parentElement),
+    onChange,
+  });
+  adapter.setAriaLabel?.(label);
+  adapter.setTextPresentation?.({ wrap: true, prompt: placeholder });
+  bindEditorHistoryShortcuts(adapter);
+  return adapter;
+}
 const { toast } = createNotifications({ query: $ });
 const { updateUi, initializeUpdater, checkUpdates, installAvailableUpdate } = createUpdater({
   state,
@@ -822,6 +872,7 @@ function applyInterfacePreferences({ persist = false } = {}) {
   // The editor keeps its own light/dark state so CodeMirror's floating panels
   // match the workspace.
   editorAdapter?.setTheme?.(document.documentElement.dataset.theme);
+  sheetView.setTheme(document.documentElement.dataset.theme);
   editorAdapter?.setTypewriter?.(state.preferences.typewriter);
   $("#workspace-focus")?.setAttribute("aria-pressed", String(state.preferences.focusMode));
   applyViewMode();
@@ -4188,8 +4239,7 @@ function syncToolbarTabStop(bar, focused) {
  * directions, on every webview — the browsers' contenteditable release only
  * goes forwards and only when nothing else claimed the Escape first.
  */
-function moveFocusOutOfEditor(backwards = false) {
-  const surface = $(".editor-surface");
+function moveFocusOutOfEditor(backwards = false, surface = $(".editor-surface")) {
   if (!surface) return;
   const candidates = focusableElements(document.body).filter(
     (element) => !surface.contains(element) && element.offsetParent !== null,
@@ -5692,6 +5742,13 @@ async function boot() {
   try {
     const { createCodeMirrorEditorAdapter } = await import("./vendor/codemirror-editor.bundle.mjs");
     editorAdapter = createCodeMirrorEditorAdapter(textarea, editorOptions);
+    markdownEditorFactory = createCodeMirrorEditorAdapter;
+    sharedEditorOptions = {
+      resolveAsset: resolveEditorAsset,
+      requestOnlineImage: editorOptions.requestOnlineImage,
+      renderDiagram: renderEditorDiagram,
+      renderMath: editorOptions.renderMath,
+    };
     bindEditorHistoryShortcuts(editorAdapter);
     textarea.closest(".editor-surface")?.classList.add("professional-editor");
     textarea.closest(".editor-surface")?.setAttribute("data-editor", "codemirror");
