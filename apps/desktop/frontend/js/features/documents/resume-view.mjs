@@ -73,6 +73,20 @@ function webLink(value) {
   }
 }
 
+/**
+ * A sketch of the top of a page in one template: name, role, then two sections. It is drawn
+ * from the template's traits (alignment, rules, accent, density), not rendered, so it costs
+ * nothing to show and reads the same in either direction.
+ */
+function templateSketch(name) {
+  const sketch = node("span", "resume-template-sketch");
+  sketch.dataset.template = name;
+  sketch.setAttribute("aria-hidden", "true");
+  for (const part of ["name", "role", "contacts", "head", "line", "line short", "head", "line"])
+    sketch.append(node("i", `resume-sketch-${part.replace(" ", " resume-sketch-")}`));
+  return sketch;
+}
+
 function digits(value) {
   return value.replace(/[٠-٩۰-۹]/gu, (digit) => String(digit.charCodeAt(0) % 16));
 }
@@ -932,6 +946,7 @@ export function createResumeView(
           if (publication("template", name)) redraw(`template-${name}`);
         });
         option.append(
+          templateSketch(name),
           input,
           node("span", "resume-label", local(name)),
           node("small", "resume-help", t(`resumeTemplate_${name}`)),
