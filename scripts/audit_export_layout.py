@@ -31,7 +31,7 @@ globalThis.__TAURI__ = {
   core: {invoke: async (command, args = {}) => {
     const audit = globalThis.__exportAudit;
     if (command === 'take_launch_files') return [];
-    if (command === 'pick_markdown_file') return __SOURCE__;
+    if (command === 'pick_publication_source') return __SOURCE__;
     if (command === 'pick_pdf_output') return audit.outputPath;
     if (command === 'sidecar_cancel') {
       audit.requests.push({method: 'cancel', request_id: args.request_id});
@@ -46,6 +46,8 @@ globalThis.__TAURI__ = {
       return {engine_version: 'layout-fixture', runtime: {platform: 'isolated-browser'}};
     }
     if (args.method === 'system.capabilities') return {methods: ['preview.document_page']};
+    if (args.method === 'library.read') return {items: [], revision: 0};
+    if (args.method === 'publication.inspect_output') return {exists: false};
     if (args.method === 'document.read') {
       return {path: args.params.path, content: '# Layout audit\n\nمتن فارسی و English.',
         kind: 'markdown', read_only: false, revision: 'fixture'};
@@ -270,8 +272,9 @@ def run_audit(
                     )
                     try:
                         page.goto(url, wait_until="networkidle")
-                        page.locator("#workflow-quick").click()
-                        page.locator("#export-format-pdf").click()
+                        # Publishing opens from the activity rail, with PDF selected.
+                        page.locator('.area-nav [data-area="export"]').click()
+                        expect(page.locator('#output-format input[value="pdf"]')).to_be_checked()
                         expect(page.locator("#export-settings")).to_be_hidden()
                         expect(page.locator("#export-button")).to_be_disabled()
                         _action_fill(page, "#choose-source", "--ui-primary-bg")
