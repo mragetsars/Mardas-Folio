@@ -35,6 +35,7 @@ from ..render_contracts import (
     PdfOptions,
     validate_branding_mode,
 )
+from ..resume_assets import PublishedWatermark
 from .quality import _enforce_quality_issue
 
 RTL_LANG_PREFIXES = ("ar", "fa", "he", "iw", "ku", "ps", "sd", "ug", "ur", "yi")
@@ -525,7 +526,20 @@ def _cover_brand_html(branding: CoverBranding) -> str:
     )
 
 
-def _watermark_html(options: PdfOptions) -> str:
+def _watermark_html(options: PdfOptions, publication: PublishedWatermark | None = None) -> str:
+    if publication is not None:
+        opacity = f"{publication.opacity:g}"
+        if publication.image is not None:
+            return (
+                '<div class="md2pdf-watermark md2pdf-watermark--image" aria-hidden="true" '
+                f'style="--watermark-opacity: {opacity}; --watermark-width: {publication.width_mm}mm;">'
+                f'<img src="{publication.image.data_uri()}" alt=""></div>'
+            )
+        return (
+            '<div class="md2pdf-watermark md2pdf-watermark--text folio-resume-watermark" aria-hidden="true" '
+            f'style="--watermark-opacity: {opacity}; --resume-watermark-width: {publication.width_mm}mm;">'
+            f'<bdi dir="auto">{html.escape(publication.text)}</bdi></div>'
+        )
     if options.watermark_image:
         image_uri = _image_data_uri(options.watermark_image)
         if image_uri:
@@ -1076,7 +1090,11 @@ def compose_document(
     content = ""
     if include_content:
         content = f"{result.toc_html}{result.reference_lists_html}{result.body_html}{result.bibliography_html}"
-    watermark = _watermark_html(options) if include_content and include_watermark else ""
+    watermark = (
+        _watermark_html(options, result.publication_watermark)
+        if include_content and include_watermark
+        else ""
+    )
 
     return DocumentComposition(
         lang=str(lang),

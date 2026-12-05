@@ -9,7 +9,6 @@
     "phone": "+98 21 0000 0142",
     "url": "https://example.com/negar-rahimifard",
     "location": "تهران، ایران",
-    "summary": "معمار نرم‌افزاری با ده سال تجربه در ساخت سامانه‌های انتشار که از یک متن واحد، خروجی چاپی، وب و کتاب الکترونیکی به فارسی و انگلیسی می‌سازند. بیشترین تمرکزم بر کیفیت حروف‌چینی فارسی، درستی متن‌های دوجهته و دسترس‌پذیری اسناد است.\nبه دنبال تیمی هستم که انتشار چندزبانه برایش اهمیتی جدی دارد.",
     "profiles": [
       {
         "label": "کد",
@@ -19,9 +18,32 @@
         "label": "وبلاگ",
         "url": "https://blog.example.com/negar-rahimifard/notes-on-persian-typesetting"
       }
+    ],
+    "headline": "انتشار چندزبانه و دسترس‌پذیر",
+    "contacts": [
+      {
+        "label": "نمونه‌کارها",
+        "value": "نمونه‌های انتشار",
+        "url": "https://folio.example.org/publishing/samples"
+      },
+      {
+        "label": "تماس داخلی",
+        "value": "private-contact@example.org",
+        "hidden": true
+      }
     ]
   },
   "sections": [
+    {
+      "id": "profile-summary",
+      "kind": "summary",
+      "structure": "paragraph",
+      "entries": [
+        {
+          "summary": "معمار نرم‌افزاری با ده سال تجربه در ساخت سامانه‌های انتشار که از یک متن واحد، خروجی چاپی، وب و کتاب الکترونیکی به فارسی و انگلیسی می‌سازند. بیشترین تمرکزم بر کیفیت حروف‌چینی فارسی، درستی متن‌های دوجهته و دسترس‌پذیری اسناد است.\n\nبه دنبال تیمی هستم که انتشار چندزبانه برایش اهمیتی جدی دارد."
+        }
+      ]
+    },
     {
       "id": "experience",
       "kind": "work",
@@ -70,7 +92,8 @@
           "summary": "آماده‌سازی فایل برای چاپ افست. برای سوابق شخصی نگه داشته شده است.",
           "hidden": true
         }
-      ]
+      ],
+      "order": "reverse"
     },
     {
       "id": "education",
@@ -80,21 +103,25 @@
           "title": "کارشناسی ارشد مهندسی نرم‌افزار",
           "organization": "دانشگاه فنی کوهسار",
           "subtitle": "پایان‌نامه: شکستن سطر در اسناد فارسی–انگلیسی",
-          "startDate": "2013",
-          "endDate": "2015",
+          "startDate": "1392",
+          "endDate": "1394",
           "keywords": [
             "الگوریتم‌های متن",
             "سامانه‌های حروف‌چینی",
             "پردازش زبان طبیعی"
-          ]
+          ],
+          "calendar": "persian"
         },
         {
           "title": "کارشناسی علوم کامپیوتر",
           "organization": "دانشگاه فنی کوهسار",
-          "startDate": "2009-09",
-          "endDate": "2013-06"
+          "startDate": "1388-07",
+          "endDate": "1392-03",
+          "calendar": "persian"
         }
-      ]
+      ],
+      "layout": "timeline",
+      "order": "reverse"
     },
     {
       "id": "skills",
@@ -125,7 +152,10 @@
             "آزمون با صفحه‌خوان"
           ]
         }
-      ]
+      ],
+      "structure": "skills",
+      "layout": "columns",
+      "columns": 3
     },
     {
       "id": "languages",
@@ -142,8 +172,14 @@
         {
           "title": "آلمانی (Deutsch)",
           "subtitle": "متوسط (B1)"
+        },
+        {
+          "title": "عربی",
+          "subtitle": "مطالعهٔ منابع تخصصی"
         }
-      ]
+      ],
+      "structure": "key-value",
+      "layout": "compact"
     },
     {
       "id": "projects",
@@ -166,7 +202,8 @@
           "endDate": "2019-12",
           "summary": "گردآوری و آزمودن قلم‌های آزادی که همهٔ نویسه‌های لازم برای متن‌های فارسی و کردی را دارند."
         }
-      ]
+      ],
+      "layout": "compact"
     },
     {
       "id": "publications",
@@ -176,7 +213,18 @@
           "title": "بهبود شکستن سطر در اسناد فارسی–انگلیسی",
           "organization": "فصلنامهٔ مهندسی اسناد دیجیتال",
           "startDate": "2021-05",
-          "url": "https://example.org/journals/digital-documents/2021/05/persian-english-line-breaking"
+          "url": "https://example.org/journals/digital-documents/2021/05/persian-english-line-breaking",
+          "fields": [
+            {
+              "label": "وضعیت",
+              "value": "انتشاریافته"
+            },
+            {
+              "label": "نسخهٔ خواندنی",
+              "value": "متن کامل",
+              "url": "https://research.example.org/papers/composition"
+            }
+          ]
         },
         {
           "title": "Shaping Persian text for print: a practical survey",
@@ -199,13 +247,34 @@
       ]
     },
     {
+      "id": "academic-activities",
+      "kind": "activities",
+      "entries": [
+        {
+          "title": "آزمایشگاه نمونه‌های دوسویه",
+          "subtitle": "هماهنگ‌کنندهٔ کارگروه",
+          "period": "بهار ۱۴۰۳",
+          "highlights": [
+            "گردآوری نمونه‌های آزمون برای متن فارسی، انگلیسی و شناسه‌های فنی.",
+            "برگزاری دو نشست بررسی با دانشجویان و ویراستاران."
+          ]
+        }
+      ]
+    },
+    {
       "id": "certificates",
       "kind": "certificates",
       "entries": [
         {
           "title": "گواهی مدیریت پروژهٔ چابک",
           "organization": "مؤسسهٔ آموزش حرفه‌ای کوهسار",
-          "startDate": "2019-04"
+          "startDate": "2019-04",
+          "fields": [
+            {
+              "label": "شناسهٔ گواهی",
+              "value": "DOC-2024-017"
+            }
+          ]
         }
       ]
     },
@@ -277,12 +346,18 @@
           "organization": "Westmere Continuing Education",
           "startDate": "2023-01-10",
           "endDate": "2023-01-12"
+        },
+        {
+          "title": "کارگاه طراحی دسترس‌پذیر",
+          "endDate": "1406-03",
+          "expected": true,
+          "calendar": "persian"
         }
       ]
     },
     {
       "id": "talks",
-      "kind": "custom",
+      "kind": "conferences",
       "title": "سخنرانی‌ها",
       "entries": [
         {
@@ -290,6 +365,35 @@
           "organization": "همایش نشر دیجیتال کوهسار",
           "startDate": "2023-11",
           "url": "https://talks.example.org/digital-publishing-2023/right-to-left-is-not-a-mirror"
+        }
+      ]
+    },
+    {
+      "id": "interests",
+      "kind": "interests",
+      "structure": "bullets",
+      "entries": [
+        {
+          "title": "مستندسازی آزاد"
+        },
+        {
+          "title": "تاریخ چاپ و حروف‌چینی"
+        }
+      ]
+    },
+    {
+      "id": "selected-tools",
+      "kind": "custom",
+      "title": "ابزارهای منتخب",
+      "structure": "skills",
+      "layout": "tags",
+      "entries": [
+        {
+          "keywords": [
+            "Git",
+            "Inkscape",
+            "Python"
+          ]
         }
       ]
     },
@@ -310,41 +414,22 @@
     {
       "id": "guide-notes",
       "kind": "custom",
-      "title": "یادداشت‌های این راهنما",
+      "title": "یادداشت‌های خصوصی",
       "entries": [
         {
-          "title": "دربارهٔ این نمونه",
-          "summary": "همهٔ اطلاعات این رزومه ساختگی است: نام‌ها، سازمان‌ها، شماره‌ها و نشانی‌های example.com، example.org و example.edu. این بخش پنهان است و هیچ‌کدام از این یادداشت‌ها چاپ نمی‌شود."
-        },
-        {
-          "title": "بخش‌ها و ترتیب آن‌ها",
-          "summary": "بخش‌ها به همان ترتیبی چاپ می‌شوند که در پرونده آمده‌اند. نام و جای هر بخش را در «عنوان و ترتیب بخش» تغییر دهید. بخشی که عنوان خودش را ندارد، عنوان استاندارد نوعش را می‌گیرد؛ «سخنرانی‌ها» بخشی دلخواه است و به عنوان نیاز دارد."
-        },
-        {
-          "title": "اطلاعات پنهان",
-          "summary": "همین بخش یادداشت‌ها در «ظاهر › بخش‌های خروجی» خاموش شده است. کارآموزی در چاپخانهٔ نگین یک مورد تکی است که با «پنهان در خروجی» پنهان شده. هر دو در پرونده می‌مانند و با نمایش دوباره برمی‌گردند."
-        },
-        {
-          "title": "تاریخ‌ها",
-          "summary": "تاریخ‌ها میلادی‌اند و می‌توانند سال (2019)، ماه (2021-03) یا روز (2023-01-10) باشند. موردی که هنوز ادامه دارد «در جریان» علامت می‌خورد، تاریخ پایان ندارد و با «اکنون» چاپ می‌شود."
-        },
-        {
-          "title": "قالب و صفحه‌ها",
-          "summary": "این راهنما با قالب مدرن و اندازهٔ کامل چاپ می‌شود و فقط وقتی بیش از یک صفحه شود شمارهٔ صفحه می‌گیرد. قالب دیگری در «ظاهر» چیدمان، قلم و رنگ را عوض می‌کند، نه اطلاعات را. «جا دادن در یک صفحه» قلم و فاصله‌ها را با هم کوچک می‌کند، اما هرگز کمتر از اندازهٔ خوانا."
-        },
-        {
-          "title": "جهت متن",
-          "summary": "زبان این رزومه فارسی است و سطرهایش از راست به چپ است. نام‌های انگلیسی، نشانی‌ها و ایمیل‌ها ترتیب خودشان را در همان سطر نگه می‌دارند."
+          "title": "نسخهٔ پژوهشی",
+          "summary": "در نسخهٔ پژوهشی، فعالیت‌های دانشگاهی پیش از سوابق کاری بیاید."
         }
       ]
     }
   ],
   "publication": {
-    "template": "modern",
+    "template": "academic",
     "fit": "none",
     "pageNumbers": "auto",
     "hiddenSections": [
       "guide-notes"
-    ]
+    ],
+    "lang": "fa"
   }
 }

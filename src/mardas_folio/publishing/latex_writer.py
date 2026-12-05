@@ -10,6 +10,7 @@ from contextlib import contextmanager
 from bs4 import Tag
 from bs4.element import Comment, NavigableString
 
+from ..resume_assets import PHOTO_SIZES
 from . import latex_text as text
 from .latex_assets import AssetStore, DiagramRenderer, decode_data_uri
 from .latex_code import render_code
@@ -20,6 +21,7 @@ from .latex_text import Direction
 
 _SECTIONS = ("section", "subsection", "subsubsection", "paragraph", "subparagraph", "subparagraph")
 _SAFE_HREF = re.compile(r"(?:https?://|mailto:)[^\s\\{}^|<>\"`]+\Z", re.IGNORECASE)
+_SAFE_TEL = re.compile(r"tel:\+?[0-9(). -]+\Z", re.IGNORECASE)
 _SPACE = re.compile(r"[ \t\r\n\f]+")
 _CODE_SEPARATOR = re.compile(r"(?<=[A-Za-z0-9])[-_./:](?=[A-Za-z0-9])")
 _ADDRESS = re.compile(r"(?:https?://|mailto:|www\.)\S{12,}")
@@ -70,9 +72,11 @@ class LatexWriter:
         sectioning: bool = True,
         break_before_h1: bool = False,
         rtl_text: bool = False,
+        resume: bool = False,
     ) -> None:
         self.base: Direction = base
         self.rtl_text = rtl_text
+        self.resume = resume
         self._explicit = 0
         self.book = book
         self.targets = targets
@@ -240,6 +244,8 @@ class LatexWriter:
         return self.anchor(node, inline=True) + self.children(node)
 
     def _special(self, node: Tag, name: str, classes: set[str]) -> str | None:
+        if self.resume and "folio-resume-masthead" in classes:
+            return self._resume_masthead(node)
         if "md2pdf-page-break" in classes:
             return "\n\n\\clearpage\n\n"
         if name == "section" and "footnotes" in classes:
@@ -351,7 +357,34 @@ class LatexWriter:
             return rf"{anchor}\hyperlink{{{self.label(href[1:])}}}{{{body}}}"
         if _SAFE_HREF.fullmatch(href):
             return rf"{anchor}\href{{{text.escape_url(href)}}}{{{body}}}"
+        if _SAFE_TEL.fullmatch(href):
+            return rf"{anchor}\href{{{re.sub(r'[(). -]', '', href)}}}{{{body}}}"
         return anchor + body
+
+    def _resume_masthead(self, node: Tag) -> str:
+        photo = node.find("img", class_="folio-resume-photo")
+        copy = node.find("div", class_="folio-resume-masthead-text")
+        if not isinstance(photo, Tag) or not isinstance(copy, Tag):
+            return self.children(node)
+        decoded = decode_data_uri(str(photo.get("src") or ""))
+        path = self.assets.raster(*decoded) if decoded is not None else None
+        body = self.children(copy).strip()
+        if path is None:
+            return body
+        size = PHOTO_SIZES.get(str(photo.get("data-resume-photo-size")), PHOTO_SIZES["medium"])
+        start = int(photo.get("data-resume-photo-position") == "start")
+        width, height = (int(str(photo.get(field) or "1")) for field in ("width", "height"))
+        dimension = "height" if width > height else "width"
+        classes = photo.get_attribute_list("class")
+        rectangle = "(0,0) rectangle (1,1)"
+        if "folio-resume-photo-circle" in classes:
+            clip = "(0.5,0.5) circle (0.5)"
+        elif "folio-resume-photo-rounded" in classes:
+            clip = "[rounded corners=2.5mm] " + rectangle
+        else:
+            clip = rectangle
+        image = rf"\FolioResumePhoto{{{path}}}{{{size}}}{{{dimension}}}{{{clip}}}"
+        return rf"\FolioResumeMasthead{{{size}}}{{{start}}}{{{body}}}{{{image}}}"
 
     def _heading(self, node: Tag) -> str:
         direction = self.direction(node)
@@ -391,7 +424,9 @@ class LatexWriter:
         tasks = "task-list" in classes or any(
             "task-list-item" in item.get_attribute_list("class") for item in items
         )
-        direction = self.direction(items[0])
+        # A skill group's bullets follow the résumé's layout even when a technology name is LTR.
+        is_resume_skills = self.resume and "folio-resume-skills" in classes
+        direction = self.direction(node if is_resume_skills else items[0])
         if self._lists >= _MAX_LIST_DEPTH:
             self.warnings.add("Lists nested deeper than four levels are indented as quotations.")
             self._lists += 1

@@ -111,6 +111,35 @@ def locked_directory(path: Path) -> Iterator[None]:
         kernel32.CloseHandle(handle)
 
 
+def read_regular_file(path: Path, limit: int) -> bytes:
+    """Read a bounded file without opening a reparse point as its target."""
+    kernel32, handle = _open(
+        path, access=_GENERIC_READ, share=_FILE_SHARE_READ, flags=_FILE_FLAG_OPEN_REPARSE_POINT
+    )
+    try:
+        if _attributes(kernel32, handle) & (
+            _FILE_ATTRIBUTE_DIRECTORY | _FILE_ATTRIBUTE_REPARSE_POINT
+        ):
+            raise OSError("Expected a regular file")
+        size = ctypes.c_int64()
+        if not kernel32.GetFileSizeEx(handle, ctypes.byref(size)) or not 0 < size.value <= limit:
+            raise OSError("Asset exceeds its size limit")
+        buffer = ctypes.create_string_buffer(_READ_CHUNK_SIZE)
+        data = bytearray()
+        while len(data) < size.value:
+            requested = min(size.value - len(data), _READ_CHUNK_SIZE)
+            count = ctypes.c_uint32()
+            if (
+                not kernel32.ReadFile(handle, buffer, requested, ctypes.byref(count), None)
+                or not count.value
+            ):
+                raise OSError("Asset could not be read")
+            data.extend(buffer.raw[: count.value])
+        return bytes(data)
+    finally:
+        kernel32.CloseHandle(handle)
+
+
 def matches_regular_file(path: Path, expected_size: int, expected_digest: bytes) -> bool:
     """Compare an existing file without following a final symlink/junction."""
 

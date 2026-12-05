@@ -5,8 +5,8 @@
  * only has to change --resume-scale. The document style (modern, github, academic, textbook)
  * supplies colour and type through its tokens; a template only chooses how the same blocks are
  * arranged. The article's prose typography (justified, loose leading) is switched off inside a
- * résumé in print_layout.py. Nothing here uses floats, columns, grids or positioned boxes, so the
- * printed reading order is the source order.
+ * résumé in print_layout.py. The list and text-oriented templates keep a linear flow; local
+ * layouts can adjust presentation while the semantic document remains in reading order.
  */
 .folio-resume {
   --resume-scale: 1;
@@ -103,6 +103,45 @@
   break-after: avoid;
 }
 
+.folio-resume .folio-resume-headline {
+  color: var(--muted, inherit);
+}
+
+.folio-resume-masthead {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.2em;
+  break-inside: avoid;
+}
+
+.folio-resume-masthead-text {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.folio-resume-photo-start {
+  flex-direction: row-reverse;
+}
+
+.folio-resume img.folio-resume-photo {
+  inline-size: min(var(--resume-photo-size), 28%);
+  block-size: auto;
+  aspect-ratio: 1;
+  flex: none;
+  object-fit: cover;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.folio-resume img.folio-resume-photo-circle {
+  border-radius: 50%;
+}
+
+.folio-resume img.folio-resume-photo-rounded {
+  border-radius: 14%;
+}
+
 .folio-resume-contacts {
   margin-block: 0 0.3em;
   color: var(--muted, inherit);
@@ -136,6 +175,78 @@
 .folio-resume-entry li {
   widows: 2;
   orphans: 2;
+}
+
+.folio-resume-layout-compact h3 {
+  margin-block: calc(0.35em - var(--resume-ink-room)) 0.05em;
+}
+
+.folio-resume-layout-compact .folio-resume-entry > :is(p, ul) {
+  margin-block: 0.05em 0.2em;
+}
+
+.folio-resume-columns {
+  columns: 12em var(--resume-columns, 2);
+  column-gap: 1.4em;
+}
+
+.folio-resume-columns .folio-resume-entry:first-child h3 {
+  margin-block-start: 0;
+}
+
+.folio-resume-entry.folio-resume-timeline {
+  display: grid;
+  grid-template-columns: minmax(0, 0.25fr) minmax(0, 1fr);
+  align-items: start;
+  column-gap: 0.8em;
+}
+
+.folio-resume-timeline-copy {
+  position: relative;
+  grid-area: 1 / 2;
+  align-self: stretch;
+  padding-inline-start: 0.9em;
+  border-inline-start: 1px solid var(--resume-accent);
+}
+
+.folio-resume-timeline-copy::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -0.26em;
+  inset-block-start: 0.88em;
+  inline-size: 0.46em;
+  block-size: 0.46em;
+  border-radius: 50%;
+  background: var(--resume-accent);
+}
+
+.folio-resume .folio-resume-period {
+  grid-area: 1 / 1;
+  margin-block-start: 0.55em;
+  color: var(--muted, inherit);
+  font-size: 0.93em;
+}
+
+.folio-resume-layout-tags .folio-resume-skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3em 0.4em;
+  list-style: none;
+  padding: 0;
+}
+
+.folio-resume-layout-tags .folio-resume-skills > li {
+  margin: 0;
+  padding: 0.02em 0.48em;
+  border: 1px solid var(--line, currentColor);
+  border-radius: 0.6em;
+}
+
+@media screen and (max-width: 34em) {
+  .folio-resume-entry.folio-resume-timeline {
+    grid-template-columns: minmax(0, 0.36fr) minmax(0, 1fr);
+    column-gap: 0.45em;
+  }
 }
 
 /* ---- professional: coloured section titles over a thin rule ---- */
@@ -235,6 +346,42 @@
 
 .folio-resume-compact li {
   margin-block: 0.04em;
+}
+
+/* ---- academic: restrained teal, a ruled masthead and clear hierarchy for longer CVs ---- */
+.folio-resume-academic {
+  --resume-accent: #1d6572;
+  line-height: 1.42;
+}
+
+.md2pdf-mode-dark .folio-resume-academic {
+  --resume-accent: #80c4cc;
+}
+
+.md2pdf-watermark.folio-resume-watermark bdi {
+  max-inline-size: min(var(--resume-watermark-width), 72%);
+  overflow-wrap: anywhere;
+  text-align: center;
+  white-space: normal;
+  font-size: clamp(16pt, calc(var(--resume-watermark-width) / 3), 34pt);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.folio-resume-academic h1 {
+  color: var(--resume-accent);
+  font-weight: 750;
+}
+
+.folio-resume-academic .folio-resume-contacts {
+  margin-block-start: 0.45em;
+  padding-block-start: 0.35em;
+  border-block-start: 1px solid var(--resume-accent);
+}
+
+.folio-resume-academic h2 {
+  color: var(--resume-accent);
+  font-size: 1.12em;
 }
 
 /* ---- ats: one plain column of black text for applicant-tracking parsers ---- */

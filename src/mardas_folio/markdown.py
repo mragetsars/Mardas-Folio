@@ -272,6 +272,7 @@ from .markup.math import (
 
 if TYPE_CHECKING:
     from .citations import BibliographyLibrary
+    from .resume_assets import PublishedWatermark
     from .sheet import Sheet
 
 
@@ -422,6 +423,7 @@ class MarkdownRenderResult:
     source_map: tuple[dict[str, object], ...] = ()
     source_assets: tuple[Path, ...] = ()
     publication_css: str = ""
+    publication_watermark: PublishedWatermark | None = None
     sheet: Sheet | None = None
     # Document-owned layout profile, "<kind>:<name>" such as "resume:modern"; the HTML class
     # names carry it for CSS and the LaTeX assembly reads it for its preamble.

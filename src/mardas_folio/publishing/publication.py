@@ -115,7 +115,12 @@ def _check_destination(target: Path, inputs: tuple[Path, ...]) -> None:
 
 
 def _asset_references(directory: str) -> re.Pattern[str]:
-    return re.compile(rf"(?P<command>\\includegraphics\{{{re.escape(directory)}/){_ASSET_NAME}\}}")
+    # The résumé crop macro receives its image path before the display settings; background
+    # images use graphicx sizing options. Both must reference the atomically staged filename.
+    return re.compile(
+        rf"(?P<command>(?:\\includegraphics(?:\[[^\]\n]*\])?|\\FolioResumePhoto)"
+        rf"\{{{re.escape(directory)}/){_ASSET_NAME}\}}"
+    )
 
 
 def _published_assets(target: Path, pattern: re.Pattern[str]) -> dict[str, str]:

@@ -19,6 +19,8 @@ RESUME_LINES = {
     "folio-resume-contacts": "folioresumecontacts",
     "folio-resume-detail": "folioresumedetail",
     "folio-resume-keywords": "folioresumekeywords",
+    "folio-resume-period": "folioresumekeywords",
+    "folio-resume-headline": "folioresumekeywords",
 }
 
 
@@ -61,6 +63,12 @@ _LAYOUTS = {
         size=0.9,
         leading=1.3,
         gap="0.7em plus 0.1em",
+    ),
+    "academic": _Layout(
+        name=r"\huge\bfseries\color{folioaccent}",
+        section=r"\large\bfseries\color{folioaccent}",
+        leading=1.42,
+        gap="0.85em plus 0.15em",
     ),
     "ats": _Layout(
         name=r"\LARGE\bfseries",
@@ -166,6 +174,8 @@ def resume_preamble(template: str, accent: str) -> str:
     """Section and line macros for one template; ``accent`` is a six-digit hex colour."""
     layout = _LAYOUTS.get(template, _LAYOUTS["minimal"])
     center = r"\centering" if layout.centered else ""
+    contacts_rule = r"\hrule height 0.4pt\nobreak\vskip 0.3em" if template == "academic" else ""
+    accent = "1D6572" if template == "academic" else accent
     return rf"""
 % Résumé layout "{template}": edit these macros to restyle the whole document.
 \makeatletter
@@ -181,7 +191,7 @@ def resume_preamble(template: str, accent: str) -> str:
 % could find no break and ran past the margin. bidi's version follows the paragraph direction.
 \newcommand{{\FolioRagged}}{{\ifdefined\bidi@raggedright\bidi@raggedright\else\raggedright\fi}}
 \newcommand{{\folioresumerole}}[1]{{{{{center}{{\bfseries #1}}\par}}}}
-\newcommand{{\folioresumecontacts}}[1]{{{{{center}{{\small\color{{{layout.muted}}}#1}}\par}}}}
+\newcommand{{\folioresumecontacts}}[1]{{{contacts_rule}{{{center}{{\small\color{{{layout.muted}}}#1}}\par}}}}
 \newcommand{{\folioresumedetail}}[1]{{{{\small\color{{{layout.muted}}}#1}}\par\nopagebreak}}
 \newcommand{{\folioresumekeywords}}[1]{{{{\small\color{{{layout.muted}}}#1}}\par}}
 \renewcommand\section{{\@startsection{{section}}{{1}}{{\z@}}{{0pt}}{{0.15em}}%
@@ -191,4 +201,22 @@ def resume_preamble(template: str, accent: str) -> str:
 \renewcommand\subsubsection{{\@startsection{{subsubsection}}{{3}}{{\z@}}{{0.6em plus 0.1em}}{{0.05em}}%
   {{\normalfont\FolioRagged\normalsize{layout.entry}}}}}
 \makeatother
+""".strip()
+
+
+PHOTO_PREAMBLE = r"""
+% The portrait is cropped with its aspect ratio intact; its box follows the masthead direction.
+\newcommand{\FolioResumePhoto}[4]{%
+  \begin{tikzpicture}[x=#2mm,y=#2mm]
+    \path[use as bounding box] (0,0) rectangle (1,1);
+    \clip #4;
+    \node[inner sep=0pt] at (0.5,0.5) {\includegraphics[#3=#2mm]{#1}};
+  \end{tikzpicture}}
+\newcommand{\FolioResumeMasthead}[4]{%
+  \par\noindent
+  \ifnum#2=1 \begin{minipage}[t]{#1mm}\vspace{0pt}#4\end{minipage}\hfill\fi
+  \begin{minipage}[t]{\dimexpr\linewidth-#1mm-1.2em\relax}
+  \vspace{0pt}#3\end{minipage}%
+  \ifnum#2=0 \hfill\begin{minipage}[t]{#1mm}\vspace{0pt}#4\end{minipage}\fi
+  \par}
 """.strip()

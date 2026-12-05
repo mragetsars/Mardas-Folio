@@ -46,9 +46,13 @@ def asset_directory(stem: str) -> str:
 
 
 def document_direction(
-    result: MarkdownRenderResult, options: PdfOptions, sample: str
+    result: MarkdownRenderResult,
+    options: PdfOptions,
+    sample: str,
+    *,
+    composition_direction: object = None,
 ) -> text.Direction:
-    for declared in (options.document_direction, result.metadata.get("dir")):
+    for declared in (options.document_direction, composition_direction, result.metadata.get("dir")):
         if declared in {"ltr", "rtl"}:
             return "rtl" if declared == "rtl" else "ltr"
     return text.majority_direction(sample)
@@ -147,9 +151,18 @@ def build_latex(
     }
     title = options.title or result.title
     sample = body_soup.get_text()
-    base = document_direction(result, options, sample)
+    resume = result.layout.startswith("resume:")
+    resume_root = body_soup.select_one(".folio-resume") if resume else None
+    base = document_direction(
+        result,
+        options,
+        sample,
+        composition_direction=resume_root.get("dir") if resume_root is not None else None,
+    )
     rtl_text = base == "rtl" or text.has_rtl(title + sample)
     assets = AssetStore(directory)
+    photo = resume and body_soup.select_one(".folio-resume-photo") is not None
+    watermark = result.publication_watermark if resume else None
 
     def fragment_page(fragment: str) -> str:
         plain = replace(options, cover=False, toc=False, unsafe_html=False)
@@ -174,6 +187,7 @@ def build_latex(
             sectioning=sheet is None,
             break_before_h1=options.h1_page_break,
             rtl_text=rtl_text,
+            resume=resume,
         )
         body = (
             build_sheet_pages(sheet, body_soup, options, writer.render, rtl_base=base == "rtl")
@@ -185,7 +199,6 @@ def build_latex(
     metadata = result.metadata
     if options.author is not None:
         metadata = {**metadata, "authors": [], "author": options.author}
-    resume = result.layout.startswith("resume:")
     template = result.layout.partition(":")[2]
     body_size = options.body_size_pt * (latex_resume.size_factor(template) if resume else 1)
     size = min(_CLASS_SIZES, key=lambda candidate: abs(candidate - body_size))
@@ -212,6 +225,8 @@ def build_latex(
         rf"\usepackage[hidelinks,unicode,pdftitle={{{_pdf_text(title)}}},"
         rf"pdfauthor={{{_pdf_text(authors)}}},pdfsubject={{{subject}}},"
         rf"pdfkeywords={{{_pdf_text(keywords)}}}]{{hyperref}}",
+        *([r"\usepackage{tikz}"] if photo or watermark is not None else []),
+        *([r"\usepackage{eso-pic}"] if watermark is not None else []),
         *font_setup(options, base=base, rtl_text=rtl_text),
         PREAMBLE_MACROS,
         style_definitions(appearance.mode == "dark"),
@@ -226,7 +241,26 @@ def build_latex(
     if resume:
         accent = PALETTES.get(appearance.palette, PALETTES["blue"])["accent"].lstrip("#")
         setup.append(latex_resume.resume_preamble(template, accent.upper()))
+    if photo:
+        setup.append(latex_resume.PHOTO_PREAMBLE)
+    if watermark is not None:
+        image = watermark.image
+        if image is not None and (path := assets.raster(image.mime, image.data)) is not None:
+            mark = rf"\includegraphics[width={watermark.width_mm}mm,height=.38\paperheight,keepaspectratio]{{{path}}}"
+        else:
+            mark = rf"\resizebox{{{watermark.width_mm}mm}}{{!}}{{\bfseries {text.inline(watermark.text, base)}}}"
+        setup.append(
+            "% The watermark is a background, repeated on each page.\n"
+            r"\AddToShipoutPictureBG{\AtPageCenter{\makebox(0,0){"
+            r"\begin{tikzpicture}"
+            rf"\node[rotate=22,opacity={watermark.opacity:g},inner sep=0pt] {{{mark}}};"
+            r"\end{tikzpicture}}}}"
+        )
     warnings = set(writer.warnings | assets.warnings)
+    if resume and body_soup.select_one(
+        ".folio-resume-layout-timeline, .folio-resume-layout-columns, .folio-resume-layout-tags"
+    ):
+        warnings.add("XeLaTeX lays out timelines, columns and tags in linear reading order.")
     if sheet is not None:
         warnings.add(
             "XeLaTeX checks the Sheet grid at compile time. If a page cannot fit its grid, "

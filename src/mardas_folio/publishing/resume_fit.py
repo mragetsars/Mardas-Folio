@@ -63,6 +63,6 @@ def fit_to_one_page(page: Page, count_pages: Callable[[], int]) -> FitOutcome:
             low = middle
         else:
             high = middle
-    low = round(low, 4)
+    # Keep the exact tested scale. Rounding up can move a boundary line to another page.
     page.evaluate(_SET_SCALE, low)
     return FitOutcome(low, 1, base_pt)

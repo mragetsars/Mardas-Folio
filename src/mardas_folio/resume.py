@@ -14,6 +14,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from .markdown import MarkdownRenderResult
+from .resume_assets import PHOTO_SIZES, ResumePhoto, ResumeWatermark, parse_artwork, resolve_artwork
 
 RESUME_KIND = "mardas-resume"
 MAX_SOURCE_BYTES = 4 * 1024 * 1024
@@ -35,8 +36,16 @@ SECTION_TITLES = {
     "memberships": ("Memberships", "عضویت‌ها"),
     "courses": ("Courses and Training", "دوره‌ها و آموزش‌ها"),
     "references": ("References", "معرف‌ها"),
+    "summary": ("Professional Summary", "خلاصه حرفه‌ای"),
+    "activities": ("Academic Activities", "فعالیت‌های دانشگاهی"),
+    "conferences": ("Conferences", "همایش‌ها"),
+    "interests": ("Interests", "علایق"),
 }
-TEMPLATES = ("minimal", "professional", "classic", "modern", "compact", "ats")
+TEMPLATES = ("minimal", "professional", "classic", "modern", "compact", "academic", "ats")
+STRUCTURES = ("entries", "paragraph", "bullets", "skills", "key-value")
+SECTION_LAYOUTS = ("list", "compact", "timeline", "columns", "tags")
+ORDERS = ("manual", "chronological", "reverse")
+CALENDARS = ("gregorian", "persian")
 FIT_MODES = ("none", "one-page")
 PAGE_NUMBER_MODES = ("auto", "always", "never")
 _RTL = frozenset({"ar", "he", "ur", "ps", "sd", "ug", "yi", "dv"})
@@ -54,6 +63,18 @@ class ResumeValidationError(ValueError):
 
 
 @dataclass(frozen=True, slots=True)
+class ResumeField:
+    label: str
+    value: str
+    url: str
+
+
+@dataclass(frozen=True, slots=True)
+class ResumeContact(ResumeField):
+    hidden: bool
+
+
+@dataclass(frozen=True, slots=True)
 class ResumeEntry:
     title: str
     organization: str
@@ -68,6 +89,10 @@ class ResumeEntry:
     url: str
     # Kept in the source but left out of every output, like a hidden section.
     hidden: bool = False
+    period: str = ""
+    calendar: str = "gregorian"
+    expected: bool = False
+    fields: tuple[ResumeField, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,6 +101,10 @@ class ResumeSection:
     kind: str
     title: str
     entries: tuple[ResumeEntry, ...]
+    structure: str = "entries"
+    layout: str = "list"
+    columns: int = 2
+    order: str = "manual"
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,6 +119,12 @@ class Resume:
     page_numbers: str
     source: dict[str, Any]
     legacy: bool
+    display_name: str = ""
+    headline: str = ""
+    contacts: tuple[ResumeContact, ...] = ()
+    publication_lang: str = ""
+    photo: ResumePhoto = ResumePhoto()
+    watermark: ResumeWatermark = ResumeWatermark()
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -135,17 +170,34 @@ def _text_array(value: Any, path: str) -> tuple[str, ...]:
     return tuple(_string(item, f"{path}[{i}]") for i, item in enumerate(_array(value, path)))
 
 
-def _partial_date(value: str, path: str) -> str:
+def _choice(data: dict[str, Any], key: str, parent: str, choices: tuple[str, ...]) -> str:
+    value = _string(data.get(key, choices[0]), f"{parent}.{key}")
+    if value not in choices:
+        raise ResumeValidationError(f"{parent}.{key}", f"expected one of: {', '.join(choices)}.")
+    return value
+
+
+def _boolean(data: dict[str, Any], key: str, parent: str) -> bool:
+    value = data.get(key, False)
+    if not isinstance(value, bool):
+        raise ResumeValidationError(f"{parent}.{key}", "expected true or false.")
+    return value
+
+
+def _partial_date(value: str, path: str, *, calendar: str) -> None:
     if not value:
-        return value
+        return
     if not _DATE.fullmatch(value):
         raise ResumeValidationError(path, "use YYYY, YYYY-MM or YYYY-MM-DD.")
     try:
         parts = [int(part) for part in value.split("-")]
-        date(*(parts + [1] * (3 - len(parts))))
+        year, month, day = parts + [1] * (3 - len(parts))
+        if calendar == "gregorian":
+            date(year, month, day)
+        elif year < 1 or not 1 <= month <= 12 or not 1 <= day <= (31 if month <= 6 else 30):
+            raise ValueError
     except ValueError as exc:
         raise ResumeValidationError(path, "expected a valid calendar date.") from exc
-    return value
 
 
 def _url(value: str, path: str, *, strict: bool) -> str:
@@ -169,6 +221,16 @@ def _url(value: str, path: str, *, strict: bool) -> str:
     return ""
 
 
+def _field_parts(raw: dict[str, Any], path: str, *, contact: bool = False) -> tuple[str, str, str]:
+    label = _optional_text(raw, "label", path)
+    value = _optional_text(raw, "value", path)
+    url = _optional_text(raw, "url", path)
+    # A contact may address a mailbox or phone; general record links remain HTTP(S).
+    if contact and re.fullmatch(r"mailto:[^@\s:?&#]+@[^@\s:?&#]+|tel:\+?[0-9(). -]+", url):
+        return label, value, url
+    return label, value, _url(url, f"{path}.url", strict=True)
+
+
 def _entry(raw: dict[str, Any], path: str, *, legacy: bool) -> ResumeEntry:
     text = {
         key: _optional_text(raw, key, path)
@@ -183,21 +245,32 @@ def _entry(raw: dict[str, Any], path: str, *, legacy: bool) -> ResumeEntry:
             "url",
         )
     }
-    current = raw.get("current", False)
-    if not isinstance(current, bool):
-        raise ResumeValidationError(f"{path}.current", "expected true or false.")
-    hidden = False if legacy else raw.get("hidden", False)
-    if not isinstance(hidden, bool):
-        raise ResumeValidationError(f"{path}.hidden", "expected true or false.")
+    current = _boolean(raw, "current", path)
+    hidden = False
+    expected = False
+    period = ""
+    calendar = "gregorian"
+    fields: list[ResumeField] = []
     if not legacy:
+        hidden = _boolean(raw, "hidden", path)
+        expected = _boolean(raw, "expected", path)
+        period = _optional_text(raw, "period", path)
+        calendar = _choice(raw, "calendar", path, CALENDARS)
         for key in ("startDate", "endDate"):
-            _partial_date(text[key], f"{path}.{key}")
+            _partial_date(text[key], f"{path}.{key}", calendar=calendar)
         if current and text["endDate"]:
             raise ResumeValidationError(
                 f"{path}.endDate", "clear the end date for an ongoing entry."
             )
-        if text["endDate"] and text["endDate"] < text["startDate"][: len(text["endDate"])]:
+        if current and expected:
+            raise ResumeValidationError(f"{path}.expected", "choose ongoing or expected.")
+        start, end = text["startDate"], text["endDate"]
+        precision = min(len(start), len(end))
+        if precision and end[:precision] < start[:precision]:
             raise ResumeValidationError(f"{path}.endDate", "must be on or after the start date.")
+        for i, item in enumerate(_array(raw.get("fields", []), f"{path}.fields", limit=64)):
+            field_path = f"{path}.fields[{i}]"
+            fields.append(ResumeField(*_field_parts(_object(item, field_path), field_path)))
     return ResumeEntry(
         text["title"],
         text["organization"],
@@ -211,6 +284,10 @@ def _entry(raw: dict[str, Any], path: str, *, legacy: bool) -> ResumeEntry:
         _text_array(raw.get("keywords", []), f"{path}.keywords"),
         _url(text["url"], f"{path}.url", strict=not legacy),
         hidden,
+        period,
+        calendar,
+        expected,
+        tuple(fields),
     )
 
 
@@ -284,8 +361,42 @@ def _sections(source: dict[str, Any], *, legacy: bool) -> tuple[ResumeSection, .
         for i, item in enumerate(raw_entries):
             entry_path = f"{path}.entries[{i}]"
             entries.append(_entry(_object(item, entry_path), entry_path, legacy=False))
-        sections.append(ResumeSection(id_, kind, title, tuple(entries)))
+        columns = raw.get("columns", 2)
+        if type(columns) is not int or not 1 <= columns <= 3:
+            raise ResumeValidationError(f"{path}.columns", "expected an integer from 1 to 3.")
+        sections.append(
+            ResumeSection(
+                id_,
+                kind,
+                title,
+                tuple(entries),
+                _choice(raw, "structure", path, STRUCTURES),
+                _choice(raw, "layout", path, SECTION_LAYOUTS),
+                columns,
+                _choice(raw, "order", path, ORDERS),
+            )
+        )
     return tuple(sections)
+
+
+def ordered_entries(section: ResumeSection) -> tuple[tuple[int, ResumeEntry], ...]:
+    """Reorder comparable dates, retaining source indices and calendar positions."""
+    indexed = list(enumerate(section.entries))
+    if section.order != "manual":
+        for calendar in CALENDARS:
+            positions = [
+                i
+                for i, (_, entry) in enumerate(indexed)
+                if entry.calendar == calendar and (entry.start_date or entry.end_date)
+            ]
+            ordered = sorted(
+                (indexed[i] for i in positions),
+                key=lambda pair: pair[1].start_date or pair[1].end_date,
+                reverse=section.order == "reverse",
+            )
+            for position, pair in zip(positions, ordered, strict=True):
+                indexed[position] = pair
+    return tuple(indexed)
 
 
 def parse_resume(text: str) -> Resume:
@@ -327,11 +438,11 @@ def parse_resume(text: str) -> Resume:
     }
     location = raw_basics.get("location", "")
     if legacy and isinstance(location, dict):
-        location = ", ".join(
-            part
+        location_parts = [
+            _optional_text(location, key, "$.basics.location")
             for key in ("city", "region", "countryCode")
-            if (part := _optional_text(location, key, "$.basics.location"))
-        )
+        ]
+        location = ", ".join(filter(None, location_parts))
     basics["location"] = _string(location, "$.basics.location")
     basics["url"] = _url(basics["url"], "$.basics.url", strict=not legacy)
     profiles = []
@@ -350,6 +461,25 @@ def parse_resume(text: str) -> Resume:
     if language and not _LANGUAGE.fullmatch(language):
         raise ResumeValidationError("$.lang", "expected a language tag such as fa or en-US.")
     publication = {} if legacy else _object(source.get("publication", {}), "$.publication")
+    publication_lang = _optional_text(publication, "lang", "$.publication")
+    if publication_lang and not _LANGUAGE.fullmatch(publication_lang):
+        raise ResumeValidationError(
+            "$.publication.lang", "expected a language tag such as fa or en-US."
+        )
+    display_name = "" if legacy else _optional_text(raw_basics, "displayName", "$.basics")
+    headline = "" if legacy else _optional_text(raw_basics, "headline", "$.basics")
+    contacts = []
+    for i, value in enumerate(
+        _array([] if legacy else raw_basics.get("contacts", []), "$.basics.contacts", limit=100)
+    ):
+        path = f"$.basics.contacts[{i}]"
+        contact = _object(value, path)
+        contacts.append(
+            ResumeContact(
+                *_field_parts(contact, path, contact=True),
+                hidden=_boolean(contact, "hidden", path),
+            )
+        )
     template = _optional_text(publication, "template", "$.publication") or "minimal"
     if template not in TEMPLATES:
         raise ResumeValidationError(
@@ -366,6 +496,7 @@ def parse_resume(text: str) -> Resume:
             "$.publication.pageNumbers", f"expected one of: {', '.join(PAGE_NUMBER_MODES)}."
         )
     hidden = _text_array(publication.get("hiddenSections", []), "$.publication.hiddenSections")
+    photo, watermark = parse_artwork(publication, ResumeValidationError)
     sections = _sections(source, legacy=legacy)
     if invalid := set(hidden) - {section.id for section in sections}:
         raise ResumeValidationError(
@@ -382,16 +513,26 @@ def parse_resume(text: str) -> Resume:
         page_numbers,
         source,
         legacy,
+        display_name=display_name,
+        headline=headline,
+        contacts=tuple(contacts),
+        publication_lang=publication_lang,
+        photo=photo,
+        watermark=watermark,
     )
+
+
+def _multiline(value: str) -> str:
+    return "<br>".join(escape(line) for line in value.splitlines())
 
 
 def _paragraph(value: str, *, class_name: str = "") -> str:
     """Free text: each paragraph takes its direction from its own first strong character."""
     if not value.strip():
         return ""
-    formatted = "<br>".join(escape(line) for line in value.splitlines())
     attr = f' class="{class_name}"' if class_name else ""
-    return f'<p dir="auto"{attr}>{formatted}</p>'
+    paragraphs = re.split(r"\n[ \t]*\n(?:[ \t]*\n)*", "\n".join(value.strip().splitlines()))
+    return "".join(f'<p dir="auto"{attr}>{_multiline(part)}</p>' for part in paragraphs)
 
 
 def _isolated(markup: str) -> str:
@@ -415,52 +556,165 @@ def _link(label: str, url: str, *, expose: bool = False) -> str:
     if not url:
         return escape(label)
     href = escape(url, quote=True)
-    if expose and label and label != url:
+    if expose and label and label != url and url.lower().startswith(("http://", "https://")):
         # A plain-text reader (an applicant-tracking parser) only sees the printed characters.
         return f'{escape(label)} (<a href="{href}">{escape(url)}</a>)'
     return f'<a href="{href}">{escape(label or url)}</a>'
 
 
-def _item_list(values: tuple[str, ...]) -> str:
-    items = "".join(f'<li dir="auto">{escape(value)}</li>' for value in values if value.strip())
-    return f"<ul>{items}</ul>" if items else ""
+def _item_list(values: tuple[str, ...], *, class_name: str = "", direction: str = "") -> str:
+    items = "".join(f'<li dir="auto">{_multiline(value)}</li>' for value in values if value.strip())
+    attr = f' class="{class_name}"' if class_name else ""
+    if direction:
+        attr += f' dir="{direction}"'
+    return f"<ul{attr}>{items}</ul>" if items else ""
 
 
-def _render_section(id_: str, title: str, content: str, direction: str) -> str:
+def _render_section(
+    id_: str, title: str, content: str, direction: str, layout: str = "list"
+) -> str:
     permalink = (
         f'<a class="md2pdf-permalink folio-resume-anchor" href="#{id_}" '
         'tabindex="-1" aria-hidden="true"></a>'
     )
     return (
-        f'<section aria-labelledby="{id_}"><h2 id="{id_}" dir="{direction}">'
+        f'<section class="folio-resume-layout-{layout}" aria-labelledby="{id_}">'
+        f'<h2 id="{id_}" dir="{direction}">'
         f"{_isolated(escape(title))}{permalink}</h2>{content}</section>"
     )
 
 
-def _render_entry(entry: ResumeEntry, *, persian: bool, expose: bool, direction: str) -> str:
-    label = entry.title or entry.organization
+def _contact_markup(field: ResumeField, *, expose: bool) -> str:
+    value = _link(field.value or field.label, field.url, expose=expose)
+    if field.label and field.value and field.label != field.value:
+        return f"{_isolated(escape(field.label))} {value}"
+    return value
+
+
+def _date_markup(entry: ResumeEntry, *, persian: bool, direction: str) -> str:
     date_end = ("اکنون" if persian else "Present") if entry.current else entry.end_date
-    dates = " – ".join(escape(value) for value in (entry.start_date, date_end) if value)
+    sep = " – "
+    # Keep each ISO date intact even when the range ends with a localized status in RTL text.
+    dates = sep.join(
+        f'<bdi dir="ltr">{escape(value)}</bdi>' if _DATE.fullmatch(value) else escape(value)
+        for value in (entry.start_date, date_end)
+        if value
+    )
+    if dates and entry.calendar == "persian" and not persian:
+        dates += " (Solar Hijri)"
+    if entry.expected:
+        expected = "پیش‌بینی‌شده" if persian else "Expected"
+        dates = f"{dates} ({expected})" if dates else expected
+    if entry.period.strip():
+        dates = _multiline(entry.period)
+        direction = "auto"
+    return f'<bdi dir="{direction}" class="folio-resume-dates">{dates}</bdi>' if dates else ""
+
+
+def _render_entry(
+    entry: ResumeEntry,
+    index: int,
+    *,
+    persian: bool,
+    expose: bool,
+    direction: str,
+    layout: str,
+    structure: str,
+) -> str:
+    label = entry.title or entry.organization
+    dates = _date_markup(entry, persian=persian, direction=direction)
     facts = [
         _isolated(escape(value))
-        for value in (entry.organization if entry.title else "", entry.subtitle, entry.location)
+        for value in (
+            entry.organization if entry.title else "",
+            entry.subtitle if structure != "key-value" or not label else "",
+            entry.location,
+        )
         if value.strip()
     ]
-    if dates:
-        # A range of digits has no strong letter, so `dir=auto` would make it left to right and a
-        # Persian reader would meet the end date first. The range reads in the résumé's direction.
-        facts.append(f'<bdi dir="{direction}" class="folio-resume-dates">{dates}</bdi>')
-    keywords = [_isolated(escape(value)) for value in entry.keywords if value.strip()]
+    timeline = layout == "timeline" and bool(dates)
+    if dates and not timeline:
+        facts.append(dates)
+    if structure == "skills":
+        keyword_line = _item_list(
+            entry.keywords, class_name="folio-resume-skills", direction=direction
+        )
+    else:
+        keywords = [_isolated(escape(value)) for value in entry.keywords if value.strip()]
+        keyword_line = _line(
+            "folio-resume-keywords", keywords, "، " if persian else ", ", direction
+        )
+    title = _isolated(_link(label, entry.url, expose=expose)) if label or entry.url else ""
+    if title and structure == "key-value" and entry.subtitle:
+        title += f" · {_isolated(escape(entry.subtitle))}"
+    simple_bullet = (
+        structure == "bullets"
+        and not (facts or dates or entry.url or entry.fields or entry.highlights or keyword_line)
+        and (not label or not entry.summary)
+    )
+    attr = f'data-resume-entry="{index}"'
+    if simple_bullet:
+        value = entry.summary or label
+        return (
+            f'<li class="folio-resume-entry" {attr}>{_isolated(_multiline(value))}</li>'
+            if value.strip()
+            else ""
+        )
     parts = [
-        f'<h3 dir="{direction}">{_isolated(_link(label, entry.url, expose=expose))}</h3>'
-        if label or entry.url
-        else "",
+        f'<h3 dir="{direction}">{title}</h3>' if title else "",
         _line("folio-resume-detail", facts, " · ", direction),
         _paragraph(entry.summary),
         _item_list(entry.highlights),
-        _line("folio-resume-keywords", keywords, "، " if persian else ", ", direction),
+        keyword_line,
+        *(
+            _line(
+                "folio-resume-detail",
+                [_isolated(_contact_markup(field, expose=expose))],
+                "",
+                direction,
+            )
+            for field in entry.fields
+            if field.label.strip() or field.value.strip() or field.url
+        ),
     ]
-    return f'<div class="folio-resume-entry">{"".join(parts)}</div>' if any(parts) else ""
+    if not any(parts) and not timeline:
+        return ""
+    body = "".join(parts)
+    classes = "folio-resume-entry"
+    if timeline:
+        classes += " folio-resume-timeline"
+        # The period stays attached to its own record. There are no connectors crossing records
+        # or page boundaries, and TeX can emit the same record as linear text.
+        body = (
+            f'<div class="folio-resume-timeline-copy">{body}</div>'
+            f'<p class="folio-resume-period" dir="{direction}">{dates}</p>'
+        )
+    tag = "li" if structure == "bullets" else "div"
+    return f'<{tag} class="{classes}" {attr}>{body}</{tag}>'
+
+
+def _render_entries(
+    section: ResumeSection, *, persian: bool, plain: bool, direction: str
+) -> tuple[str, str]:
+    layout = "list" if plain else section.layout
+    entries = "".join(
+        _render_entry(
+            entry,
+            index,
+            persian=persian,
+            expose=plain,
+            direction=direction,
+            layout=layout,
+            structure=section.structure,
+        )
+        for index, entry in ordered_entries(section)
+        if not entry.hidden
+    )
+    if entries and section.structure == "bullets":
+        entries = f'<ul class="folio-resume-bullets">{entries}</ul>'
+    if entries and layout == "columns":
+        entries = f'<div class="folio-resume-columns" style="--resume-columns: {section.columns}">{entries}</div>'
+    return entries, layout
 
 
 @lru_cache(maxsize=1)
@@ -474,15 +728,21 @@ def render_resume(text: str, *, source_path: str | Path) -> MarkdownRenderResult
     """Compose a text-oriented HTML body shared by preview, PDF, HTML and LaTeX."""
     resume = parse_resume(text)
     person = resume.basics
-    persian = resume.language.lower().split("-")[0] == "fa"
-    if not resume.language:
-        persian = bool(re.search(r"[\u0600-\u06ff]", person["name"] or person["label"]))
+    language = resume.publication_lang or resume.language
+    primary = language.lower().split("-")[0]
+    name = resume.display_name.strip() or person["name"].strip()
+    persian = primary == "fa"
+    if not language:
+        persian = bool(re.search(r"[\u0600-\u06ff]", name or person["label"]))
     # The plain template is for applicant-tracking systems: every link is printed in full and no
     # running footer is added unless the author asks for one.
     plain = resume.template == "ats"
-    direction = "rtl" if persian or resume.language.lower().split("-")[0] in _RTL else "ltr"
-    title = person["name"].strip() or ("رزومه" if persian else "Résumé")
-    parts = [
+    direction = "rtl" if persian or primary in _RTL else "ltr"
+    title = name or ("رزومه" if persian else "Résumé")
+    photo, watermark, diagnostics = resolve_artwork(
+        resume.photo, resume.watermark, source_path, plain=plain
+    )
+    masthead = [
         f'<h1 id="resume-name" dir="{direction}">{_isolated(escape(title))}</h1>',
         _line(
             "folio-resume-role",
@@ -491,14 +751,30 @@ def render_resume(text: str, *, source_path: str | Path) -> MarkdownRenderResult
             direction,
         ),
     ]
-    contacts = [
-        escape(person[key]) for key in ("email", "phone", "location") if person[key].strip()
-    ]
+    if resume.headline.strip():
+        masthead.append(_paragraph(resume.headline, class_name="folio-resume-headline"))
+    contacts = []
+    email = person["email"].strip()
+    if email:
+        url = f"mailto:{email}" if re.fullmatch(r"[^@\s:?&#]+@[^@\s:?&#]+", email) else ""
+        contacts.append(_link(email, url))
+    phone = person["phone"].strip()
+    if phone:
+        digits = re.sub(r"[(). -]", "", phone)
+        url = f"tel:{digits}" if re.fullmatch(r"\+?[0-9]+", digits) else ""
+        contacts.append(_link(phone, url))
+    if location := person["location"].strip():
+        contacts.append(escape(location))
     if person["url"]:
         contacts.append(_link("", person["url"]))
     contacts.extend(_link(label, url, expose=plain) for label, url in resume.profiles)
+    contacts.extend(
+        _contact_markup(field, expose=plain)
+        for field in resume.contacts
+        if not field.hidden and (field.label.strip() or field.value.strip() or field.url)
+    )
     if contacts:
-        parts.append(
+        masthead.append(
             _line(
                 "folio-resume-contacts",
                 [_isolated(item) for item in contacts],
@@ -506,6 +782,20 @@ def render_resume(text: str, *, source_path: str | Path) -> MarkdownRenderResult
                 direction,
             )
         )
+    parts = masthead
+    if photo is not None:
+        options = resume.photo
+        label = "عکس نمایه" if persian else "Profile photo"
+        image = (
+            f'<img class="folio-resume-photo folio-resume-photo-{options.shape}" '
+            f'style="--resume-photo-size: {PHOTO_SIZES[options.size]}mm" '
+            f'data-resume-photo-size="{options.size}" data-resume-photo-position="{options.position}" '
+            f'width="{photo.width}" height="{photo.height}" src="{photo.data_uri()}" alt="{label}">'
+        )
+        parts = [
+            f'<header class="folio-resume-masthead folio-resume-photo-{options.position}">'
+            f'<div class="folio-resume-masthead-text">{"".join(masthead)}</div>{image}</header>'
+        ]
     toc_entries = []
     if summary := _paragraph(person["summary"]):
         label = "خلاصه حرفه‌ای" if persian else "Professional Summary"
@@ -514,17 +804,15 @@ def render_resume(text: str, *, source_path: str | Path) -> MarkdownRenderResult
     for section in resume.sections:
         if section.id in resume.hidden_sections:
             continue
-        entries = "".join(
-            _render_entry(entry, persian=persian, expose=plain, direction=direction)
-            for entry in section.entries
-            if not entry.hidden
+        entries, layout = _render_entries(
+            section, persian=persian, plain=plain, direction=direction
         )
         if not entries:
             continue
         id_ = f"resume-section-{section.id}"
         label = section.title or SECTION_TITLES[section.kind][int(persian)]
         toc_entries.append((2, label, id_, ""))
-        parts.append(_render_section(id_, label, entries, direction))
+        parts.append(_render_section(id_, label, entries, direction, layout))
     body = (
         f'<div class="folio-resume folio-resume-{resume.template}" dir="{direction}">'
         f"{''.join(parts)}</div>"
@@ -532,9 +820,14 @@ def render_resume(text: str, *, source_path: str | Path) -> MarkdownRenderResult
     return MarkdownRenderResult(
         body_html=body,
         title=title,
-        metadata={"lang": resume.language or ("fa" if persian else "en")},
+        metadata={"lang": language or ("fa" if persian else "en")},
         toc_entries=toc_entries,
+        diagnostics=diagnostics,
+        source_assets=tuple(
+            image.path for image in (photo, watermark.image if watermark else None) if image
+        ),
         publication_css=_publication_css(),
+        publication_watermark=watermark,
         layout=f"resume:{resume.template}",
         fit_single_page=resume.fit == "one-page",
         page_numbers=resume.page_numbers or ("never" if plain else "auto"),

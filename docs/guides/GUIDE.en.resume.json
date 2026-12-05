@@ -9,7 +9,6 @@
     "phone": "+1 555 0134",
     "url": "https://example.com/mira-castellanos",
     "location": "Lisbon, Portugal",
-    "summary": "Localization engineer who builds the publishing pipelines that turn one source into print, web and e-book editions in many languages and both writing directions. Eight years of work between typesetting, Unicode text handling and accessibility, with a habit of measuring what a reader actually receives.\nLooking for a team that publishes in Persian, Arabic and European languages from a single source.",
     "profiles": [
       {
         "label": "Code",
@@ -19,9 +18,32 @@
         "label": "Talks",
         "url": "https://talks.example.org/speakers/mira-castellanos-okafor"
       }
+    ],
+    "headline": "Multilingual and accessible publishing",
+    "contacts": [
+      {
+        "label": "Portfolio",
+        "value": "Publishing samples",
+        "url": "https://folio.example.org/publishing/samples"
+      },
+      {
+        "label": "Private contact",
+        "value": "private-contact@example.org",
+        "hidden": true
+      }
     ]
   },
   "sections": [
+    {
+      "id": "profile-summary",
+      "kind": "summary",
+      "structure": "paragraph",
+      "entries": [
+        {
+          "summary": "Localization engineer who builds the publishing pipelines that turn one source into print, web and e-book editions in many languages and both writing directions. Eight years of work between typesetting, Unicode text handling and accessibility, with a habit of measuring what a reader actually receives.\n\nLooking for a team that publishes in Persian, Arabic and European languages from a single source."
+        }
+      ]
+    },
     {
       "id": "experience",
       "kind": "work",
@@ -71,7 +93,8 @@
           "summary": "Prepared files for offset printing. Kept for my own records.",
           "hidden": true
         }
-      ]
+      ],
+      "order": "reverse"
     },
     {
       "id": "skills",
@@ -102,7 +125,10 @@
             "screen-reader testing"
           ]
         }
-      ]
+      ],
+      "structure": "skills",
+      "layout": "columns",
+      "columns": 3
     },
     {
       "id": "education",
@@ -126,7 +152,9 @@
           "startDate": "2011-09",
           "endDate": "2015-06"
         }
-      ]
+      ],
+      "layout": "timeline",
+      "order": "reverse"
     },
     {
       "id": "languages",
@@ -148,7 +176,9 @@
           "title": "Portuguese",
           "subtitle": "Upper intermediate (B2)"
         }
-      ]
+      ],
+      "structure": "key-value",
+      "layout": "compact"
     },
     {
       "id": "projects",
@@ -172,7 +202,8 @@
           "endDate": "2020-01",
           "summary": "A yearly survey of which open fonts cover the characters that Persian and Kurdish texts use."
         }
-      ]
+      ],
+      "layout": "compact"
     },
     {
       "id": "publications",
@@ -182,7 +213,18 @@
           "title": "Breaking lines both ways: measuring bidi-aware line breaking in print pipelines",
           "organization": "Journal of Document Engineering Practice",
           "startDate": "2020-11",
-          "url": "https://example.org/jdep/2020/11/breaking-lines-both-ways-measuring-bidi-aware-line-breaking"
+          "url": "https://example.org/jdep/2020/11/breaking-lines-both-ways-measuring-bidi-aware-line-breaking",
+          "fields": [
+            {
+              "label": "Status",
+              "value": "Published"
+            },
+            {
+              "label": "Open edition",
+              "value": "Full text",
+              "url": "https://research.example.org/papers/composition"
+            }
+          ]
         },
         {
           "title": "راهنمای عملی شکستن سطر در متن‌های دوجهته",
@@ -206,13 +248,34 @@
       ]
     },
     {
+      "id": "academic-activities",
+      "kind": "activities",
+      "entries": [
+        {
+          "title": "Bidirectional typography lab",
+          "subtitle": "Working group coordinator",
+          "period": "Spring term, 2024",
+          "highlights": [
+            "Curated tests for English, Persian and technical identifiers.",
+            "Led two review sessions for students and copy editors."
+          ]
+        }
+      ]
+    },
+    {
       "id": "certificates",
       "kind": "certificates",
       "entries": [
         {
           "title": "Certified Accessible Document Specialist",
           "organization": "Westmere Accessibility Guild",
-          "startDate": "2023-06"
+          "startDate": "2023-06",
+          "fields": [
+            {
+              "label": "Credential ID",
+              "value": "DOC-2024-017"
+            }
+          ]
         }
       ]
     },
@@ -294,12 +357,17 @@
           "organization": "Westmere Continuing Education",
           "startDate": "2022-10-14",
           "endDate": "2022-10-16"
+        },
+        {
+          "title": "Accessible document design workshop",
+          "endDate": "2027-06",
+          "expected": true
         }
       ]
     },
     {
       "id": "talks",
-      "kind": "custom",
+      "kind": "conferences",
       "title": "Talks and Workshops",
       "entries": [
         {
@@ -312,6 +380,35 @@
           "title": "Measuring what the reader receives",
           "organization": "Open Publishing Meetup, Lisbon",
           "startDate": "2024-03-07"
+        }
+      ]
+    },
+    {
+      "id": "interests",
+      "kind": "interests",
+      "structure": "bullets",
+      "entries": [
+        {
+          "title": "Open technical documentation"
+        },
+        {
+          "title": "History of print and typesetting"
+        }
+      ]
+    },
+    {
+      "id": "selected-tools",
+      "kind": "custom",
+      "title": "Selected Tools",
+      "structure": "skills",
+      "layout": "tags",
+      "entries": [
+        {
+          "keywords": [
+            "Git",
+            "Inkscape",
+            "Python"
+          ]
         }
       ]
     },
@@ -332,31 +429,11 @@
     {
       "id": "guide-notes",
       "kind": "custom",
-      "title": "Notes for this guide",
+      "title": "Private application notes",
       "entries": [
         {
-          "title": "About this sample",
-          "summary": "Everything in this résumé is invented: the people, the organisations, the phone numbers and the example.com, example.org and example.edu addresses. This section is hidden, so none of these notes are printed."
-        },
-        {
-          "title": "Sections and their order",
-          "summary": "Sections print in the order they have in the file. Rename or move a section under Heading and section order. A section without its own heading uses the standard heading for its type; Talks and Workshops is a custom section, so it needs one."
-        },
-        {
-          "title": "Hidden information",
-          "summary": "This notes section is turned off under Appearance › Included sections. The job at Corbel & Quay Printers is a single entry hidden with Hide in export. Both stay in the file and come back as soon as they are shown again."
-        },
-        {
-          "title": "Dates",
-          "summary": "A date can be a year (2019), a month (2021-03) or a day (2022-10-14). An ongoing entry is marked current, keeps no end date and prints as Present."
-        },
-        {
-          "title": "Template and pages",
-          "summary": "This guide uses the Professional template at full size and numbers its pages only when it runs to more than one. Another template under Appearance changes the layout, type and colour, never the facts. Fit to one page reduces type and spacing together, but never below a readable size."
-        },
-        {
-          "title": "Directions",
-          "summary": "The résumé's language is English, so its lines run left to right. The Persian publication title keeps its own direction inside its line."
+          "title": "Research application",
+          "summary": "Move academic activities ahead of work experience for research applications."
         }
       ]
     }
@@ -367,6 +444,7 @@
     "pageNumbers": "auto",
     "hiddenSections": [
       "guide-notes"
-    ]
+    ],
+    "lang": "en"
   }
 }
