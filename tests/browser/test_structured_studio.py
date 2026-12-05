@@ -63,7 +63,7 @@ def test_studio_retains_the_current_artifact_and_takes_new_saved_content(
                 current = Path(params["input_path"]).read_bytes()
                 return {
                     "pdf_id": hashlib.sha256(current).hexdigest(),
-                    "page_count": 1,
+                    "page_count": 7,
                     "page": {},
                 }
             if method == "preview.pdf_page":
@@ -89,8 +89,13 @@ def test_studio_retains_the_current_artifact_and_takes_new_saved_content(
             """localStorage.setItem('mardas.desktop.locale', 'en');
             localStorage.setItem('mardas.desktop.preferences.v1',
               JSON.stringify({onboardingComplete:true, autoPreview:false}));
-            globalThis.__TAURI__={core:{invoke:(c,a={})=>nativeInvoke(c,a)},
-              event:{listen:async()=>()=>{}}};"""
+            globalThis.__holdPrint=false;
+            globalThis.__heldPrint=null;
+            globalThis.__TAURI__={core:{invoke:async(c,a={})=>{
+              if(c==='sidecar_request' && a.method==='preview.pdf' && __holdPrint)
+                await new Promise(resolve => { __heldPrint=resolve; });
+              return nativeInvoke(c,a);
+            }},event:{listen:async()=>()=>{}}};"""
         )
         page.goto(frontend_url)
         page.locator('.library-item[data-id="sample"] .library-open').click()
@@ -111,6 +116,22 @@ def test_studio_retains_the_current_artifact_and_takes_new_saved_content(
         expect(ready).to_have_text("", timeout=60000)
         expect(printed).to_have_attribute("data-qa-original", "true")
         assert requests.count("preview.pdf_page") == rasters
+
+        authoring.click()
+        page.evaluate("__holdPrint = true")
+        studio.click()
+        for _ in range(100):
+            if page.evaluate("Boolean(__heldPrint)"):
+                break
+            page.wait_for_timeout(40)
+        assert page.evaluate("Boolean(__heldPrint)")
+        final_page = page.frame_locator("#export-preview iframe").locator(".pv-page").last
+        final_page.evaluate("paper => paper.scrollIntoView()")
+        page.wait_for_timeout(100)
+        expect(final_page.locator(".pv-pdf-image")).to_have_count(0)
+        page.evaluate("__holdPrint = false; __heldPrint()")
+        expect(final_page.locator(".pv-pdf-image")).to_be_visible(timeout=12000)
+        expect(ready).to_have_text("")
 
         authoring.click()
         page.locator('#resume-document [data-resume-focus="name"]').fill("Ari Edited")

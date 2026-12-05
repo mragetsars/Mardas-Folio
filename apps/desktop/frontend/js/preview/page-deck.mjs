@@ -758,6 +758,11 @@ export function createPageDeck(
       // The engine has revalidated the source and kept the same print artifact.
       // Keep decoded pages and the user's position instead of repainting the same PDF.
       state.lastPayload = payload;
+      // Scrolling while validation was pending may have filled the slot before a
+      // raster was available. Revisit only those slots; decoded images stay put.
+      for (const sheet of state.sheets) {
+        if (!sheet.imageWidth) sheet.filled = false;
+      }
       const loading = await Promise.all(materialise() || []);
       if (loading.includes(false)) throw new Error("A PDF preview page could not be loaded.");
       return;
