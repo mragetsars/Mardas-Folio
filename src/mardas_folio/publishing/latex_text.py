@@ -164,15 +164,21 @@ def majority_direction(text: str, *, limit: int = 20000) -> Direction:
 # before it (rules W2 and W4), as in a date isolated on its own. Under polyglossia's Persian,
 # XeLaTeX split 3.14 at the point and printed 14.3, and bidi's \LR does not prevent it; only
 # leaving the Persian language does, so such a number is set as English, like a Latin word.
-_RTL_NUMBER = re.compile(r"(?<![A-Za-z])\d+(?:[.,:/]\d+)+")
-_EUROPEAN_NUMBER = re.compile(r"(?<![A-Za-z])\d+(?:[-+.,:/]\d+)+")
+# Persian digits split the same way (۳.۱۴ printed ۱۴.۳); the Latin font of an English run has
+# none, so \foliopersiannumber sets them left to right in the Persian face.
+_PERSIAN_NUMBER = r"[۰-۹]+(?:[.,:/٫٬][۰-۹]+)+"
+_RTL_NUMBER = re.compile(rf"(?<![A-Za-z])[0-9]+(?:[.,:/][0-9]+)+|(?P<persian>{_PERSIAN_NUMBER})")
+_EUROPEAN_NUMBER = re.compile(
+    rf"(?<![A-Za-z])[0-9]+(?:[-+.,:/][0-9]+)+|(?P<persian>{_PERSIAN_NUMBER})"
+)
 
 
 def _escape_numbers(value: str, pattern: re.Pattern[str]) -> str:
     parts, start = [], 0
     for match in pattern.finditer(value):
         parts.append(escape(value[start : match.start()]))
-        parts.append(r"\textenglish{" + escape(match.group()) + "}")
+        command = r"\foliopersiannumber{" if match["persian"] else r"\textenglish{"
+        parts.append(command + escape(match.group()) + "}")
         start = match.end()
     parts.append(escape(value[start:]))
     return "".join(parts)

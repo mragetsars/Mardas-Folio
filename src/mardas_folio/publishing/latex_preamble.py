@@ -107,4 +107,10 @@ def font_setup(options: PdfOptions, *, base: Direction, rtl_text: bool) -> list[
         lines.append(
             _first_available((latin or "Latin Modern Roman",), r"\newfontfamily\englishfont{NAME}")
         )
+    # A Persian-digit number left to right, so ۳.۱۴ is not split at its point, in the Persian face.
+    lines += [
+        _first_available(_RTL_FONTS, r"\newfontfamily\foliopersianface" + arabic + "{NAME}"),
+        r"\newcommand{\foliopersiannumber}[1]{\textenglish{{%",
+        r"  \ifdefined\foliopersianface\foliopersianface\fi#1}}}",
+    ]
     return [*lines, mono]

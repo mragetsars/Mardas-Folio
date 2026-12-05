@@ -739,6 +739,10 @@ def test_numbers_set_right_to_left_stay_whole_where_the_unicode_algorithm_keeps_
         r"\textenglish{2016-02-15} – \textenglish{2020-07-31}"
     )
     assert text.inline("Version 3.14", "ltr") == "Version 3.14"
+    # Persian digits too, kept in the Persian face: an English run's Latin font has none.
+    persian = text.inline("نسخه ۱.۹.۹، عدد ۲٫۵ و سال ۱۴۰۵", "rtl")
+    assert r"\foliopersiannumber{۱.۹.۹}" in persian and r"\foliopersiannumber{۲٫۵}" in persian
+    assert r"\textenglish{۱" not in persian and "سال ۱۴۰۵" in persian
 
 
 def _visual_digits(pdf_path: Path) -> list[str]:
@@ -751,7 +755,7 @@ def _visual_digits(pdf_path: Path) -> list[str]:
             textpage = page.get_textpage()
             for index in range(textpage.count_chars()):
                 char = textpage.get_text_range(index, 1)
-                if char.isascii() and (char.isdigit() or char == "+"):
+                if (char.isascii() and (char.isdigit() or char == "+")) or "۰" <= char <= "۹":
                     left, bottom, _right, top = textpage.get_charbox(index)
                     rows.setdefault(round((bottom + top) / 8), []).append((left, char))
     return ["".join(char for _left, char in sorted(row)) for row in rows.values()]
@@ -798,6 +802,28 @@ def test_persian_latex_prints_decimals_telephones_and_date_ranges_as_the_html_do
     # A right-to-left range: the start date stands at the right, each date whole.
     assert "2020073120160215" in lines, lines
     assert "314" in lines, lines
+
+
+@pytest.mark.skipif(
+    os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires the XeLaTeX environment"
+)
+def test_persian_digit_numbers_print_in_latex_as_in_the_preview(tmp_path: Path) -> None:
+    source = tmp_path / "digits.md"
+    source.write_text(
+        "---\nlang: fa\ndir: rtl\n---\n\nنسخه ۱.۹.۹ و عدد ۳.۱۴ است.\n\n**عدد ۲٫۵ بود.**\n",
+        encoding="utf-8",
+    )
+    preview = tmp_path / "digits.pdf"
+    render_document(PdfOptions(source, preview, cover=False))
+    latex = tmp_path / "latex"
+    latex.mkdir()
+    tex = latex / "digits.tex"
+    render_document(PdfOptions(source, tex, cover=False))
+    _stdout, log = _compile(latex, tex)
+    assert "Missing character" not in log
+    # XeLaTeX split each at its point (۱۴۳۹۹۱); Chromium keeps them whole, right to left.
+    for lines in (_visual_digits(preview), _visual_digits(tex.with_suffix(".pdf"))):
+        assert "۳۱۴۱۹۹" in lines and "۲۵" in lines, lines
 
 
 @pytest.mark.skipif(
