@@ -195,6 +195,8 @@ def build_latex(
             else writer.children(body_soup).strip()
         )
     body = re.sub(r"\n{3,}", "\n\n", body)
+    columns = resume and r"\begin{FolioResumeColumns}" in body
+    timeline = resume and r"\begin{FolioResumeTimeline}" in body
     appearance = resolve_appearance(style=options.style, mode=options.mode)
     metadata = result.metadata
     if options.author is not None:
@@ -227,6 +229,8 @@ def build_latex(
         rf"pdfkeywords={{{_pdf_text(keywords)}}}]{{hyperref}}",
         *([r"\usepackage{tikz}"] if photo or watermark is not None else []),
         *([r"\usepackage{eso-pic}"] if watermark is not None else []),
+        *([r"\usepackage{multicol}"] if columns else []),
+        *([r"\usepackage{needspace}"] if timeline else []),
         *font_setup(options, base=base, rtl_text=rtl_text),
         PREAMBLE_MACROS,
         style_definitions(appearance.mode == "dark"),
@@ -243,6 +247,10 @@ def build_latex(
         setup.append(latex_resume.resume_preamble(template, accent.upper()))
     if photo:
         setup.append(latex_resume.PHOTO_PREAMBLE)
+    if columns:
+        setup.append(latex_resume.COLUMNS_PREAMBLE)
+    if timeline:
+        setup.append(latex_resume.TIMELINE_PREAMBLE)
     if watermark is not None:
         image = watermark.image
         if image is not None and (path := assets.raster(image.mime, image.data)) is not None:
@@ -257,10 +265,8 @@ def build_latex(
             r"\end{tikzpicture}}}}"
         )
     warnings = set(writer.warnings | assets.warnings)
-    if resume and body_soup.select_one(
-        ".folio-resume-layout-timeline, .folio-resume-layout-columns, .folio-resume-layout-tags"
-    ):
-        warnings.add("XeLaTeX lays out timelines, columns and tags in linear reading order.")
+    if resume and body_soup.select_one(".folio-resume-layout-tags"):
+        warnings.add("XeLaTeX lays out skill tags as editable lists.")
     if sheet is not None:
         warnings.add(
             "XeLaTeX checks the Sheet grid at compile time. If a page cannot fit its grid, "

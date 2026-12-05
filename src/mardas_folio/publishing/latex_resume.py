@@ -110,9 +110,11 @@ _FIT_PREAMBLE = r"""
   \Folio@scaled\normalsize{normalsize}\Folio@scaled\small{small}\Folio@scaled\large{large}%
   \Folio@scaled\Large{Large}\Folio@scaled\LARGE{LARGE}\Folio@scaled\huge{huge}%
   \Folio@scaled\Huge{Huge}}
+\def\Folio@reset{%
+  \global\c@section\z@\global\c@subsection\z@\global\c@subsubsection\z@\global\@nobreakfalse}
 % Typeset the body in a box at scale #1, as the page would, and note whether it fits the page.
 \long\def\Folio@measure#1#2{\Folio@set{#1}%
-  \global\c@section\z@\global\c@subsection\z@\global\c@subsubsection\z@\global\@nobreakfalse
+  \Folio@reset
   \setbox\Folio@trial\vbox{\hsize\textwidth\linewidth\hsize\normalsize#2\par}%
   \ifdim\dimexpr\ht\Folio@trial+\dp\Folio@trial\relax>\dimexpr\textheight-\topskip\relax
     \global\Folio@fitsfalse\else\global\Folio@fitstrue\fi}
@@ -131,10 +133,15 @@ _FIT_PREAMBLE = r"""
     \ifFolio@fits\Folio@high=1000\relax\Folio@search{#1}\fi
   \fi
   \Folio@measure{\Folio@low}{#1}%
-  \ifFolio@fits\typeout{Mardas Folio: the resume fits one page at scale \the\Folio@low/1000.}%
-  \else\@latex@warning@no@line{Mardas Folio: the resume needs more than one page even at
-    its @MIN@ pt minimum (scale \the\Folio@low/1000)}\fi
-  \unvbox\Folio@trial}
+  \ifFolio@fits
+    \typeout{Mardas Folio: the resume fits one page at scale \the\Folio@low/1000.}%
+    \unvbox\Folio@trial
+  \else
+    \@latex@warning@no@line{Mardas Folio: the resume needs more than one page even at
+      its @MIN@ pt minimum (scale \the\Folio@low/1000)}%
+    % Boxed multicolumn material cannot split inside a page. Typeset the real multi-page flow.
+    \Folio@reset\normalsize#1\par
+  \fi}
 % The box and the page are measured differently; say so if the page disagreed.
 \AtEndDocument{\ifFolio@fits\ifnum\c@page>\@ne\@latex@warning@no@line{Mardas Folio: the
   resume was measured to fit one page but printed on more than one page}\fi\fi}
@@ -219,4 +226,61 @@ PHOTO_PREAMBLE = r"""
   \vspace{0pt}#3\end{minipage}%
   \ifnum#2=0 \hfill\begin{minipage}[t]{#1mm}\vspace{0pt}#4\end{minipage}\fi
   \par}
+""".strip()
+
+
+COLUMNS_PREAMBLE = r"""
+% Ordinary LaTeX columns balance the final page. Narrow page geometry can use fewer columns.
+\makeatletter
+\newenvironment{FolioResumeColumns}[3]{%
+  \def\Folio@cols{#1}%
+  \ifnum#1=3 \ifdim\linewidth<38.8em \def\Folio@cols{2}\fi\fi
+  \ifdim\linewidth<25.4em \def\Folio@cols{1}\fi
+  \ifnum\Folio@cols=1
+    \def\Folio@begin{#3}\let\Folio@end\relax
+  \else
+    \setlength{\columnsep}{1.4em}%
+    \setlength{\multicolsep}{0.25em plus 0.1em}%
+    \raggedcolumns
+    \ifdefined\RTLmulticolcolumns
+      \ifnum#2=1 \RTLmulticolcolumns\else\LTRmulticolcolumns\fi
+    \else
+      \ifnum#2=1 \RLmulticolcolumns\else\LRmulticolcolumns\fi
+    \fi
+    \def\Folio@begin{\begin{multicols}{\Folio@cols}[#3][3\baselineskip]}%
+    \def\Folio@end{\end{multicols}}%
+  \fi
+  \Folio@begin
+}{\Folio@end}
+\makeatother
+""".strip()
+
+
+TIMELINE_PREAMBLE = r"""
+% Each timeline record has a period gutter and its own marker. Its paragraphs and lists remain
+% in normal page flow, so there is no connector across a page break or through another record.
+\makeatletter
+\newcommand{\FolioTimelineMarker}{%
+  \makebox[0.7em]{\color{folioaccent}\rlap{\raisebox{-0.57em}[0pt][0pt]{\rule{0.4pt}{0.65em}}}%
+    \textbullet}}
+\newcommand{\FolioTimelineLabel}[1]{%
+  \begin{minipage}[t]{\dimexpr\labelwidth-0.8em\relax}%
+    \FolioRagged\small\color{foliomuted}#1\strut
+  \end{minipage}\hfill\FolioTimelineMarker}
+\newcommand{\FolioTimelineTitle}[1]{%
+  \noindent{\FolioRagged\bfseries#1\par}\nobreak\@afterheading}
+\newenvironment{FolioResumeTimeline}[1]{%
+  \par\ifinner\else\Needspace*{3.5\baselineskip}\fi
+  \begin{list}{}{%
+     \setlength{\leftmargin}{0.24\linewidth}%
+     \setlength{\labelsep}{0.55em}%
+     \setlength{\labelwidth}{\dimexpr\leftmargin-\labelsep\relax}%
+     \setlength{\topsep}{0.25em}%
+     \setlength{\partopsep}{0pt}%
+     \setlength{\parsep}{\parskip}%
+     \renewcommand{\makelabel}[1]{##1}%
+  }%
+  \item[\FolioTimelineLabel{#1}]%
+}{\end{list}}
+\makeatother
 """.strip()

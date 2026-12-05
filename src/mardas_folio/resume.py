@@ -13,8 +13,17 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from .diagnostics import Diagnostic
 from .markdown import MarkdownRenderResult
 from .resume_assets import PHOTO_SIZES, ResumePhoto, ResumeWatermark, parse_artwork, resolve_artwork
+from .resume_dates import (
+    SOLAR_HIJRI_FIRST_YEAR,
+    SOLAR_HIJRI_LAST_YEAR,
+    date_interval,
+    order_intervals,
+    solar_hijri_month_days,
+    solar_hijri_supported,
+)
 
 RESUME_KIND = "mardas-resume"
 MAX_SOURCE_BYTES = 4 * 1024 * 1024
@@ -194,7 +203,9 @@ def _partial_date(value: str, path: str, *, calendar: str) -> None:
         year, month, day = parts + [1] * (3 - len(parts))
         if calendar == "gregorian":
             date(year, month, day)
-        elif year < 1 or not 1 <= month <= 12 or not 1 <= day <= (31 if month <= 6 else 30):
+        elif (
+            year < 1 or not 1 <= month <= 12 or not 1 <= day <= solar_hijri_month_days(year, month)
+        ):
             raise ValueError
     except ValueError as exc:
         raise ResumeValidationError(path, "expected a valid calendar date.") from exc
@@ -379,23 +390,23 @@ def _sections(source: dict[str, Any], *, legacy: bool) -> tuple[ResumeSection, .
     return tuple(sections)
 
 
+def _unsortable_solar_date(entry: ResumeEntry) -> bool:
+    value = entry.start_date or entry.end_date
+    return bool(value and entry.calendar == "persian" and not solar_hijri_supported(int(value[:4])))
+
+
 def ordered_entries(section: ResumeSection) -> tuple[tuple[int, ResumeEntry], ...]:
-    """Reorder comparable dates, retaining source indices and calendar positions."""
+    """Reorder comparable dates across calendars, retaining original source indices."""
     indexed = list(enumerate(section.entries))
     if section.order != "manual":
-        for calendar in CALENDARS:
-            positions = [
-                i
-                for i, (_, entry) in enumerate(indexed)
-                if entry.calendar == calendar and (entry.start_date or entry.end_date)
-            ]
-            ordered = sorted(
-                (indexed[i] for i in positions),
-                key=lambda pair: pair[1].start_date or pair[1].end_date,
-                reverse=section.order == "reverse",
-            )
-            for position, pair in zip(positions, ordered, strict=True):
-                indexed[position] = pair
+        intervals = [
+            (*date_interval(value, entry.calendar), index)
+            for index, entry in indexed
+            if (value := entry.start_date or entry.end_date) and not _unsortable_solar_date(entry)
+        ]
+        ordered = order_intervals(intervals, reverse=section.order == "reverse")
+        for (_, _, position), index in zip(intervals, ordered, strict=True):
+            indexed[position] = (index, section.entries[index])
     return tuple(indexed)
 
 
@@ -683,8 +694,7 @@ def _render_entry(
     classes = "folio-resume-entry"
     if timeline:
         classes += " folio-resume-timeline"
-        # The period stays attached to its own record. There are no connectors crossing records
-        # or page boundaries, and TeX can emit the same record as linear text.
+        # The period stays attached to its own record in each publication format.
         body = (
             f'<div class="folio-resume-timeline-copy">{body}</div>'
             f'<p class="folio-resume-period" dir="{direction}">{dates}</p>'
@@ -713,7 +723,10 @@ def _render_entries(
     if entries and section.structure == "bullets":
         entries = f'<ul class="folio-resume-bullets">{entries}</ul>'
     if entries and layout == "columns":
-        entries = f'<div class="folio-resume-columns" style="--resume-columns: {section.columns}">{entries}</div>'
+        entries = (
+            f'<div class="folio-resume-columns" data-resume-columns="{section.columns}" '
+            f'style="--resume-columns: {section.columns}">{entries}</div>'
+        )
     return entries, layout
 
 
@@ -797,6 +810,7 @@ def render_resume(text: str, *, source_path: str | Path) -> MarkdownRenderResult
             f'<div class="folio-resume-masthead-text">{"".join(masthead)}</div>{image}</header>'
         ]
     toc_entries = []
+    unknown_chronology = False
     if summary := _paragraph(person["summary"]):
         label = "خلاصه حرفه‌ای" if persian else "Professional Summary"
         toc_entries.append((2, label, "resume-summary", ""))
@@ -804,6 +818,9 @@ def render_resume(text: str, *, source_path: str | Path) -> MarkdownRenderResult
     for section in resume.sections:
         if section.id in resume.hidden_sections:
             continue
+        unknown_chronology |= section.order != "manual" and any(
+            not entry.hidden and _unsortable_solar_date(entry) for entry in section.entries
+        )
         entries, layout = _render_entries(
             section, persian=persian, plain=plain, direction=direction
         )
@@ -817,6 +834,15 @@ def render_resume(text: str, *, source_path: str | Path) -> MarkdownRenderResult
         f'<div class="folio-resume folio-resume-{resume.template}" dir="{direction}">'
         f"{''.join(parts)}</div>"
     )
+    if unknown_chronology:
+        diagnostics += (
+            Diagnostic(
+                "MARDAS-R203",
+                "warning",
+                f"Solar Hijri dates outside {SOLAR_HIJRI_FIRST_YEAR}–{SOLAR_HIJRI_LAST_YEAR} "
+                "stay in their original positions when sorting by date.",
+            ),
+        )
     return MarkdownRenderResult(
         body_html=body,
         title=title,

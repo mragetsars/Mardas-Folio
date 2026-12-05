@@ -246,6 +246,10 @@ class LatexWriter:
     def _special(self, node: Tag, name: str, classes: set[str]) -> str | None:
         if self.resume and "folio-resume-masthead" in classes:
             return self._resume_masthead(node)
+        if self.resume and "folio-resume-layout-columns" in classes:
+            return self._resume_columns(node)
+        if self.resume and "folio-resume-timeline" in classes:
+            return self._resume_timeline(node)
         if "md2pdf-page-break" in classes:
             return "\n\n\\clearpage\n\n"
         if name == "section" and "footnotes" in classes:
@@ -386,6 +390,48 @@ class LatexWriter:
         image = rf"\FolioResumePhoto{{{path}}}{{{size}}}{{{dimension}}}{{{clip}}}"
         return rf"\FolioResumeMasthead{{{size}}}{{{start}}}{{{body}}}{{{image}}}"
 
+    def _resume_columns(self, node: Tag) -> str:
+        heading = node.find("h2", recursive=False)
+        contents = node.find("div", class_="folio-resume-columns", recursive=False)
+        if not isinstance(heading, Tag) or not isinstance(contents, Tag):
+            return self.children(node)
+        columns = str(contents.get("data-resume-columns", ""))
+        if columns not in {"2", "3"}:
+            return self.children(node)
+        rtl = int(self._ambient == "rtl")
+        return (
+            f"\n\\begin{{FolioResumeColumns}}{{{columns}}}{{{rtl}}}{{{self.render(heading).strip()}}}\n"
+            f"{self.children(contents).strip()}\n\\end{{FolioResumeColumns}}\n"
+        )
+
+    def _resume_timeline(self, node: Tag) -> str:
+        period = node.find("p", class_="folio-resume-period", recursive=False)
+        copy = node.find("div", class_="folio-resume-timeline-copy", recursive=False)
+        if not isinstance(period, Tag) or not isinstance(copy, Tag):
+            return self.children(node)
+        parts = []
+        for child in copy.children:
+            if isinstance(child, Tag) and child.name == "h3":
+                with self.explicit():
+                    title = self.children(child).strip()
+                parts.append(rf"\FolioTimelineTitle{{{title}}}" + "\n")
+            else:
+                parts.append(self.render(child))
+        body = "".join(parts).strip()
+        if period.find("br") or len(period.get_text()) > 60:
+            # A free-form period can be as long as a prose paragraph. Keep it breakable.
+            date_label = ""
+            body = self.render(period).strip() + "\n" + body
+        else:
+            date_label = self.children(period).strip()
+        if not body or body.startswith(r"\begin{itemize}"):
+            body = r"\leavevmode\strut\par" + "\n" + body
+        return (
+            f"\n\\begin{{FolioResumeTimeline}}{{{date_label}}}\n"
+            + body
+            + "\n\\end{FolioResumeTimeline}\n"
+        )
+
     def _heading(self, node: Tag) -> str:
         direction = self.direction(node)
         with self.scope(direction) as outer, self.explicit():
@@ -451,7 +497,10 @@ class LatexWriter:
         return "\n" + self.wrap(block, direction, outer) + "\n"
 
     def _item(self, item: Tag) -> str:
-        body = self.children(item).strip()
+        if self.resume and "folio-resume-timeline" in item.get_attribute_list("class"):
+            body = self._resume_timeline(item).strip()
+        else:
+            body = self.children(item).strip()
         return rf"\item\relax {self.flush()}{self.anchor(item, inline=True)}{body}" + "\n"
 
     def _t_dl(self, node: Tag) -> str:

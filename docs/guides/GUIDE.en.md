@@ -1428,7 +1428,7 @@ The same choices are kept in the native source:
 | `academic` | A ruled masthead with a restrained teal accent. |
 | `ats` | One plain column of black text for applicant-tracking systems. Every link is printed in full, for example `GitHub (https://github.com/ava)`, and no footer is added. |
 
-Use the section's layout to show education or work as a timeline and arrange skills in columns or as tags. Manual order follows the source. Date order compares entries within the same calendar. Use `ats` for a single column with full link destinations.
+Use the section's layout to show education or work as a timeline and arrange skills in columns or as tags. Editable LaTeX supports timelines and columns and shows skill tags as lists. Manual order follows the source. Date order compares Gregorian and Solar Hijri dates at the precision you supplied. Overlapping year or month ranges keep source order where chronology is uncertain. Undated entries and Solar Hijri dates outside 1178–1501 keep their positions. Use `ats` for a single column with full link destinations.
 
 - **`fit`** is `none` (the default) or `one-page`. The latter tries to fit the PDF onto one page by shrinking type and spacing together. The smallest printed text stays at 8 pt or above. When content needs more room at that size, it flows onto additional pages and the quality log reports their count in a `resume-fit` warning. HTML uses the template’s normal size. LaTeX reports its one-page measurement in the compilation log.
 - **`pageNumbers`** is `auto` (the default), `always` or `never`. `auto` shows the footer only when the output has several pages; the `ats` template defaults to `never`. The export option that turns every footer off still wins.
