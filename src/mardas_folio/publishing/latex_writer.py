@@ -177,7 +177,12 @@ class LatexWriter:
         if not self.rtl_text or self._ambient != "rtl":
             return self.children(node)
         if self.direction(node) == "ltr":
-            return r"\textenglish{" + self.children(node) + "}"
+            # Inside, Persian words ("HTML و CSS") switch back to Persian on their own.
+            outer, self._ambient = self._ambient, "ltr"
+            try:
+                return r"\textenglish{" + self.children(node) + "}"
+            finally:
+                self._ambient = outer
         if text.has_rtl(node.get_text()):
             return self.children(node)
         self._european += 1

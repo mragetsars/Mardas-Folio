@@ -725,6 +725,8 @@ def test_persian_latex_prints_decimals_telephones_and_date_ranges_as_the_html_do
                         "startDate": "2016-02-15",
                         "endDate": "2020-07-31",
                         "summary": "دقت اندازه‌گیری 3.14 درصد بهتر شد.",
+                        # Left to right from its first letter, with Persian words inside.
+                        "keywords": ["HTML و CSS برای چاپ"],
                     }
                 ],
             }
@@ -734,7 +736,8 @@ def test_persian_latex_prints_decimals_telephones_and_date_ranges_as_the_html_do
     path.write_text(json.dumps(resume, ensure_ascii=False), encoding="utf-8")
     tex = tmp_path / "resume.tex"
     render_document(PdfOptions(path, tex, cover=False))
-    _compile(tmp_path, tex)
+    _stdout, log = _compile(tmp_path, tex)
+    assert "Missing character" not in log
     lines = _visual_digits(tex.with_suffix(".pdf"))
     # Reversed, these read 0142 0000 21 98+, 31-07-2020 – 15-02-2016 and 14.3.
     assert "+982100000142" in lines, lines
