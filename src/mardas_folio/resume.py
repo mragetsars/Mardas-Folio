@@ -447,7 +447,9 @@ def _render_entry(entry: ResumeEntry, *, persian: bool, expose: bool, direction:
         if value.strip()
     ]
     if dates:
-        facts.append(f'<bdi dir="auto" class="folio-resume-dates">{dates}</bdi>')
+        # A range of digits has no strong letter, so `dir=auto` would make it left to right and a
+        # Persian reader would meet the end date first. The range reads in the résumé's direction.
+        facts.append(f'<bdi dir="{direction}" class="folio-resume-dates">{dates}</bdi>')
     keywords = [_isolated(escape(value)) for value in entry.keywords if value.strip()]
     parts = [
         f'<h3 dir="{direction}">{_isolated(_link(label, entry.url, expose=expose))}</h3>'

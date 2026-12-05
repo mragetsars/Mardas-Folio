@@ -75,6 +75,8 @@ def test_v1_composition_is_semantic_ordered_and_keeps_private_fields_in_source(t
     assert not soup.find("script")
     assert "2022-03 – اکنون" in soup.get_text()
     assert "2020 – 2022" in soup.get_text()
+    # A range of digits alone reads from the right in a Persian résumé, start date first.
+    assert [tag["dir"] for tag in soup.select(".folio-resume-dates")] == ["rtl", "rtl"]
     assert "private" not in result.body_html
     assert result.metadata == {"lang": "fa"}
     assert parse_resume(text).source == json.loads(text)
