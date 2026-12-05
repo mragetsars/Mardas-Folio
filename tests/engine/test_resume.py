@@ -444,6 +444,37 @@ def test_one_page_fit_never_hides_content_it_cannot_fit(tmp_path):
 
 
 @pytest.mark.skipif(os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires Chromium")
+def test_short_sections_without_summaries_fill_the_page_before_breaking(tmp_path):
+    # Each of these sections ends in a detail line. Kept with whatever follows, they made one
+    # unbreakable run that moved to page 2 as a whole and left half of page 1 empty.
+    short = [
+        {
+            "id": kind,
+            "kind": kind,
+            "entries": [
+                {"title": f"{kind} {i}", "organization": f"Body {i}", "startDate": "2020"}
+                for i in range(2)
+            ],
+        }
+        for kind in ("memberships", "courses", "certificates", "awards")
+    ]
+    path = tmp_path / "short-sections.json"
+    path.write_text(
+        source(
+            basics={"name": "Ava Flow"},
+            sections=[{"id": "work", "kind": "work", "entries": _entries(3)}, *short],
+            publication={"template": "professional"},
+        ),
+        encoding="utf-8",
+    )
+    options = PdfOptions(path, tmp_path / "short-sections.pdf")
+    render_document(options)
+    pages = [page.extract_text() for page in PdfReader(options.output_path).pages]
+    assert len(pages) == 2
+    assert "Memberships" in pages[0] and "memberships 1" in pages[0]
+
+
+@pytest.mark.skipif(os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires Chromium")
 @pytest.mark.parametrize("lang", ["en", "fa"])
 def test_ats_pdf_text_reads_in_order_with_every_link_spelled_out(tmp_path, lang):
     """What an applicant-tracking parser extracts from the PDF, not what the page looks like."""

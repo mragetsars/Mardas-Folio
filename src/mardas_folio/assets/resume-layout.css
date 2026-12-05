@@ -117,6 +117,14 @@
   break-inside: avoid;
 }
 
+/* "Keep with what follows" only means something when something follows. On the last block of an
+   entry, a section or the header, Chromium hands the avoid on to the end of the parent, so
+   sections that end in a detail line (memberships, courses, talks without a summary) were chained
+   into one unbreakable run and pushed whole to a new page, leaving the page before half empty. */
+.folio-resume :is(h1, h2, h3, .folio-resume-role, .folio-resume-detail):last-child {
+  break-after: auto;
+}
+
 .folio-resume-entry p,
 .folio-resume-entry li {
   widows: 2;
