@@ -422,8 +422,16 @@ def isolate_ltr_runs_in_mixed_persian_text(soup: BeautifulSoup) -> None:
             if start > pos:
                 parts.append(text[pos:start])
             isolated = run + punct
+            # Only one token is kept on one line with its punctuation: a phrase such as
+            # "the rest of the page is Persian." must still wrap at its spaces, or it runs
+            # past a narrow column, table cell or Sheet cell.
             parts.append(
-                _new_ltr_isolate_span(soup, isolated, has_trailing_punctuation=bool(punct))
+                _new_ltr_isolate_span(
+                    soup,
+                    isolated,
+                    has_trailing_punctuation=bool(punct)
+                    and not any(character.isspace() for character in run),
+                )
             )
             pos = end
             changed = True

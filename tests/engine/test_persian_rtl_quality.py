@@ -278,11 +278,26 @@ def test_persian_mixed_script_latin_runs_are_isolated_with_trailing_punctuation(
         "این متن فارسی با renderer. و GitHub Actions. و PDF navigation? باید در PDF خوانا بماند.\n"
     )
 
-    assert "md2pdf-ltr-isolate md2pdf-ltr-isolate--punct" in result.body_html
-    assert 'dir="ltr" lang="en">renderer.</span>' in result.body_html
+    assert (
+        '<span class="md2pdf-ltr-isolate md2pdf-ltr-isolate--punct" dir="ltr" lang="en">'
+        "renderer.</span>"
+    ) in result.body_html
     assert 'dir="ltr" lang="en">GitHub Actions.</span>' in result.body_html
     assert 'dir="ltr" lang="en">PDF navigation?</span>' in result.body_html
     assert "mixed-script" in result.body_html
+
+
+def test_persian_mixed_script_phrase_with_punctuation_can_still_wrap():
+    # The no-wrap class keeps one token with its punctuation; a phrase must wrap at spaces.
+    result = render_markdown(
+        "---\nlang: fa\n---\n\n"
+        "این خانه چپ‌به‌راست است، although the rest of the page is Persian. پایان.\n"
+    )
+
+    assert (
+        '<span class="md2pdf-ltr-isolate" dir="ltr" lang="en">'
+        "although the rest of the page is Persian.</span>"
+    ) in result.body_html
 
 
 def test_persian_mixed_script_isolation_skips_inline_code():
