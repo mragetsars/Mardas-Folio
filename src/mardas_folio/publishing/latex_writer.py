@@ -79,6 +79,7 @@ class LatexWriter:
         self.warnings: set[str] = set()
         self._pending: list[str] = []
         self._flat = 0
+        self._european = 0
         self._ambient: Direction = base
         self._lists = 0
         self._seen_h1 = False
@@ -162,7 +163,28 @@ class LatexWriter:
             _SPACE.sub(" ", value),
             self._ambient,
             explicit=self._explicit > 0 and self.rtl_text,
+            european=self._european > 0,
         )
+
+    def _t_bdi(self, node: Tag) -> str:
+        """An HTML isolate keeps its own direction inside a right-to-left line, as in the browser.
+
+        A left-to-right isolate (a telephone number, an e-mail address) is set as English, the
+        one scope in which XeLaTeX keeps its digits in order; a right-to-left one with no
+        Arabic-script letter (a date range) keeps hyphenated dates whole, because nothing before
+        them inside the isolate makes them Arabic numbers.
+        """
+        if not self.rtl_text or self._ambient != "rtl":
+            return self.children(node)
+        if self.direction(node) == "ltr":
+            return r"\textenglish{" + self.children(node) + "}"
+        if text.has_rtl(node.get_text()):
+            return self.children(node)
+        self._european += 1
+        try:
+            return self.children(node)
+        finally:
+            self._european -= 1
 
     def caption(self, caption: Tag | None, owner: Tag | None = None) -> str:
         """A numbered caption keeps the number the publication already computed."""

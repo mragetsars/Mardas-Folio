@@ -96,10 +96,19 @@ def escape_highlight(text: str) -> str:
 
 
 def runs(text: str) -> list[tuple[str, str]]:
-    """Split text into strong-direction runs; neutrals between equal runs join them."""
+    """Split text into strong-direction runs; neutrals between equal runs join them.
+
+    Western digits after a left-to-right letter belong to its run, as in the Unicode algorithm
+    (rule W7), so "v1.2" or "Python 3.12" inside Persian text stays one left-to-right phrase.
+    """
     pieces: list[list[str]] = []
+    last_strong = ""
     for index, char in enumerate(text):
         kind = _strong(char)
+        if kind != "N":
+            last_strong = kind
+        elif last_strong == "L" and unicodedata.bidirectional(char) == "EN":
+            kind = "L"
         if char in _JOIN_CONTROLS:
             left = text[index - 1] if index else ""
             right = text[index + 1] if index + 1 < len(text) else ""
@@ -150,15 +159,46 @@ def majority_direction(text: str, *, limit: int = 20000) -> Direction:
     return "rtl" if right > left else "ltr"
 
 
-def inline(text: str, context: Direction, *, literal: bool = False, explicit: bool = False) -> str:
+# A number set right to left. The Unicode algorithm keeps one whole across a point, comma, colon
+# or slash (rule W4), and across a hyphen or plus sign as well where no Arabic-script letter comes
+# before it (rules W2 and W4), as in a date isolated on its own. Under polyglossia's Persian,
+# XeLaTeX split 3.14 at the point and printed 14.3, and bidi's \LR does not prevent it; only
+# leaving the Persian language does, so such a number is set as English, like a Latin word.
+_RTL_NUMBER = re.compile(r"(?<![A-Za-z])\d+(?:[.,:/]\d+)+")
+_EUROPEAN_NUMBER = re.compile(r"(?<![A-Za-z])\d+(?:[-+.,:/]\d+)+")
+
+
+def _escape_numbers(value: str, pattern: re.Pattern[str]) -> str:
+    parts, start = [], 0
+    for match in pattern.finditer(value):
+        parts.append(escape(value[start : match.start()]))
+        parts.append(r"\textenglish{" + escape(match.group()) + "}")
+        start = match.end()
+    parts.append(escape(value[start:]))
+    return "".join(parts)
+
+
+def inline(
+    text: str,
+    context: Direction,
+    *,
+    literal: bool = False,
+    explicit: bool = False,
+    european: bool = False,
+) -> str:
     """Escape text and switch language for runs that differ from the surrounding direction.
 
     ``explicit`` marks every strong run, for text TeX copies into another context (contents,
-    bookmarks, footnotes) where the surrounding language cannot be assumed.
+    bookmarks, footnotes) where the surrounding language cannot be assumed. ``european`` says no
+    Arabic-script letter precedes the numbers, so a hyphenated date also stays whole.
     """
     result: list[str] = []
     for kind, value in runs(clean(text)):
-        encoded = escape(value, literal=literal)
+        set_rtl = kind == "R" or (kind == "N" and context == "rtl")
+        if set_rtl and not literal:
+            encoded = _escape_numbers(value, _EUROPEAN_NUMBER if european else _RTL_NUMBER)
+        else:
+            encoded = escape(value, literal=literal)
         if kind == "R" and (explicit or context == "ltr"):
             result.append(r"\textpersian{" + encoded + "}")
         elif kind == "L" and (explicit or context == "rtl"):

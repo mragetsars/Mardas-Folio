@@ -674,6 +674,75 @@ def test_sheet_latex_sets_code_left_to_right_with_its_persian_words_shaped(
     assert "عنوان" in printed and "مورب" in printed
 
 
+def test_numbers_set_right_to_left_stay_whole_where_the_unicode_algorithm_keeps_them():
+    rtl = text.inline("عدد 3.14، ساعت 10:30 و تاریخ 2016-02-15 در v1.2", "rtl")
+    assert r"\textenglish{3.14}" in rtl and r"\textenglish{10:30}" in rtl
+    # After Persian letters a hyphenated date is three numbers in a right-to-left row, as in HTML.
+    assert "2016-02-15" in rtl and r"\textenglish{2016-02-15}" not in rtl
+    assert r"\textenglish{v1.2}" in rtl
+    assert r"\textpersian{عدد \textenglish{3.14} است}" in text.inline("عدد 3.14 است", "ltr")
+    assert text.inline("2016-02-15 – 2020-07-31", "rtl", european=True) == (
+        r"\textenglish{2016-02-15} – \textenglish{2020-07-31}"
+    )
+    assert text.inline("Version 3.14", "ltr") == "Version 3.14"
+
+
+def _visual_digits(pdf_path: Path) -> list[str]:
+    """Each printed line's digits and plus signs, left to right as they stand on the page."""
+    import pypdfium2
+
+    rows: dict[int, list[tuple[float, str]]] = {}
+    with pypdfium2.PdfDocument(pdf_path) as pdf:
+        for page in pdf:
+            textpage = page.get_textpage()
+            for index in range(textpage.count_chars()):
+                char = textpage.get_text_range(index, 1)
+                if char.isascii() and (char.isdigit() or char == "+"):
+                    left, bottom, _right, top = textpage.get_charbox(index)
+                    rows.setdefault(round((bottom + top) / 8), []).append((left, char))
+    return ["".join(char for _left, char in sorted(row)) for row in rows.values()]
+
+
+@pytest.mark.skipif(
+    os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires the XeLaTeX environment"
+)
+def test_persian_latex_prints_decimals_telephones_and_date_ranges_as_the_html_does(
+    tmp_path: Path,
+) -> None:
+    resume = {
+        "kind": "mardas-resume",
+        "version": 1,
+        "lang": "fa",
+        "basics": {"name": "آوا رضایی", "phone": "+98 21 0000 0142"},
+        "sections": [
+            {
+                "id": "work",
+                "kind": "work",
+                "entries": [
+                    {
+                        "title": "مهندس",
+                        "organization": "شرکت نمونه",
+                        "startDate": "2016-02-15",
+                        "endDate": "2020-07-31",
+                        "summary": "دقت اندازه‌گیری 3.14 درصد بهتر شد.",
+                    }
+                ],
+            }
+        ],
+    }
+    path = tmp_path / "resume.json"
+    path.write_text(json.dumps(resume, ensure_ascii=False), encoding="utf-8")
+    tex = tmp_path / "resume.tex"
+    render_document(PdfOptions(path, tex, cover=False))
+    _compile(tmp_path, tex)
+    lines = _visual_digits(tex.with_suffix(".pdf"))
+    # Reversed, these read 0142 0000 21 98+, 31-07-2020 – 15-02-2016 and 14.3.
+    assert "+982100000142" in lines, lines
+    # A right-to-left range: the start date stands at the right, each date whole.
+    assert "2020073120160215" in lines, lines
+    assert "314" in lines, lines
+
+
 def _x_of(pdf_path: Path, word: str) -> float:
     import pypdfium2
 
