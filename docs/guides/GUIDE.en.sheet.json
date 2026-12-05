@@ -1,0 +1,471 @@
+{
+  "type": "mardas-folio-sheet",
+  "version": 1,
+  "id": "guide-sheet-en",
+  "title": "Mardas Folio Sheet Guide",
+  "layout": {
+    "page_size": "A4",
+    "margin_mm": 12.0,
+    "rows": [
+      1.0
+    ],
+    "columns": [
+      1.0,
+      1.0
+    ],
+    "gap_mm": 4.0
+  },
+  "pages": [
+    {
+      "id": "welcome",
+      "title": "Welcome to Sheet",
+      "cells": [
+        {
+          "id": "welcome-title",
+          "markdown": "# Mardas Folio Sheet Guide\n\nA Sheet is a document made of **pages laid out as grids**. Every cell holds its own Markdown, so one page can carry a summary, a table, a diagram and a formula side by side, and print them exactly where you placed them.\n\n*This guide is itself a Sheet. Open it in Mardas Folio to see how each page is built, then change it freely.*\n",
+          "row": 0,
+          "column": 0,
+          "row_span": 1,
+          "column_span": 3,
+          "appearance": {
+            "font_size_pt": 11.0,
+            "align": "center",
+            "vertical_align": "center",
+            "border": false
+          }
+        },
+        {
+          "id": "welcome-model",
+          "markdown": "## How a Sheet is built\n\n- **Sheet**: the whole document. It holds the title, the language and the defaults every page starts from.\n- **Page**: paper size, margins and a grid of *rows* and *columns*. A page keeps the Sheet's grid or sets its own.\n- **Cell**: a rectangle on the grid. It starts at a row and a column and can **span** several of each.\n- **Track weights**: rows and columns share the space in proportion to their weights. Columns weighted `1, 2, 1` make the middle one twice as wide.\n- **Columns count from the left edge of the paper** in every language, as on the printed page. A right-to-left page that should be read from the right puts its first cell in the last column.\n\nSettings are inherited in this order: **Sheet → page → cell**. A value set on a cell wins over its page, and a page's value wins over the Sheet's.\n",
+          "row": 1,
+          "column": 0,
+          "row_span": 1,
+          "column_span": 2
+        },
+        {
+          "id": "welcome-file",
+          "markdown": "## The file\n\nA Sheet is saved as UTF-8 JSON with the extension `.sheet.json`, so it stays readable outside Folio:\n\n```json\n{\n  \"type\": \"mardas-folio-sheet\",\n  \"version\": 1,\n  \"layout\": {\n    \"page_size\": \"A4\",\n    \"rows\": [1, 2],\n    \"columns\": [1, 1]\n  }\n}\n```\n\nFolio checks the file when it opens it. Overlapping cells and cells outside the grid are refused rather than guessed at.\n",
+          "row": 1,
+          "column": 2,
+          "row_span": 1,
+          "column_span": 1
+        },
+        {
+          "id": "welcome-edit",
+          "markdown": "## Edit on the page\n\n1. Choose **New → Sheet**, or open this guide.\n2. Select a cell on the page to edit its Markdown.\n3. Select an empty slot and choose **Add cell**; **Move on grid** places a cell elsewhere.\n4. **Merge cells** joins a cell with a neighbour; **Split cell** divides it again.\n5. **Undo** reverses any change, grid edits included.\n",
+          "row": 2,
+          "column": 0,
+          "row_span": 1,
+          "column_span": 1
+        },
+        {
+          "id": "welcome-pages",
+          "markdown": "## Pages and grids\n\n- **Add page**, **Duplicate page** and **Page earlier / later** arrange the document.\n- **Page and grid settings** change the paper size, the number of rows and columns, and their weights.\n- Before a new grid is applied, filled slots show where the existing cells will stay.\n- **Move cell** sends a cell to another page.\n",
+          "row": 2,
+          "column": 1,
+          "row_span": 1,
+          "column_span": 1
+        },
+        {
+          "id": "welcome-publish",
+          "markdown": "## Check and publish\n\n> [!TIP]\n> **Check print fit** measures every cell in the same print layout the PDF uses.\n\nOpen **Publishing Studio** to export the Sheet as a **PDF**, a standalone **HTML** page or editable **LaTeX** source.\n",
+          "row": 2,
+          "column": 2,
+          "row_span": 1,
+          "column_span": 1
+        }
+      ],
+      "layout": {
+        "rows": [
+          1.05,
+          2.4,
+          1.85
+        ],
+        "columns": [
+          1.0,
+          1.0,
+          1.25
+        ]
+      }
+    },
+    {
+      "id": "markdown",
+      "title": "Markdown in cells",
+      "cells": [
+        {
+          "id": "markdown-text",
+          "markdown": "## Text and emphasis\n\n### A third-level heading\n\nParagraphs wrap inside the cell. Write **bold**, *italic*, ***both***, ~~struck through~~, `inline code`, <mark>highlighted</mark> text and keys such as <kbd>Ctrl</kbd> + <kbd>S</kbd>.\n\n> A blockquote sets a remark apart from the text around it.\n",
+          "row": 0,
+          "column": 0,
+          "row_span": 1,
+          "column_span": 1
+        },
+        {
+          "id": "markdown-lists",
+          "markdown": "## Lists\n\n- Unordered items\n  - nested one level deeper\n- keep their bullets\n1. Ordered items\n2. keep their numbers\n\n### Task list\n\n- [x] Choose a paper size\n- [x] Place the cells\n- [ ] Check print fit\n",
+          "row": 0,
+          "column": 1,
+          "row_span": 1,
+          "column_span": 1
+        },
+        {
+          "id": "markdown-code",
+          "markdown": "## Code\n\n```python title=\"fit.py\" linenos {3}\ndef fits(cell, area):\n    \"\"\"True when the content fits its grid area.\"\"\"\n    return cell.height <= area.height\n```\n\nThe title, line numbers and the highlighted line come from the fence's options. Code always reads left to right, even in a Persian cell.\n",
+          "row": 1,
+          "column": 0,
+          "row_span": 1,
+          "column_span": 1
+        },
+        {
+          "id": "markdown-table",
+          "markdown": "## Tables\n\n| Setting | Set on | Default |\n| --- | --- | --- |\n| Paper | Page | A4 |\n| Margin | Page | 10 mm |\n| Gap | Page | 3 mm |\n| Type size | Cell | 10 pt |\n\nTable 1. Where layout settings live\n",
+          "row": 1,
+          "column": 1,
+          "row_span": 1,
+          "column_span": 1
+        },
+        {
+          "id": "markdown-math",
+          "markdown": "## Mathematics\n\nInline math such as $a^2 + b^2 = c^2$ flows with the text. Display math takes its own line:\n\n$$\ns_i = \\frac{w_i}{\\sum_{j=1}^{n} w_j}\n$$\n\nEach row and column receives the share $s_i$ of the space left after the margins and gaps.\n",
+          "row": 2,
+          "column": 0,
+          "row_span": 1,
+          "column_span": 1
+        },
+        {
+          "id": "markdown-callouts",
+          "markdown": "## Callouts\n\n> [!NOTE]\n> A note adds background without interrupting the reader.\n\n> [!WARNING]\n> A warning marks something that can go wrong.\n\n> [!IMPORTANT]\n> Important points stand out in their own colour.\n",
+          "row": 2,
+          "column": 1,
+          "row_span": 1,
+          "column_span": 1
+        }
+      ],
+      "layout": {
+        "rows": [
+          1.0,
+          1.15,
+          1.2
+        ],
+        "columns": [
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": "visuals",
+      "title": "Diagrams, images and links",
+      "cells": [
+        {
+          "id": "visuals-diagram",
+          "markdown": "## Diagrams\n\nMermaid flowcharts are drawn as vector graphics and scaled to their cell.\n\n```mermaid title=\"From source to publication\"\nflowchart LR\n  S[Sheet source] --> V[Check the grid]\n  V --> L[Lay out pages]\n  L --> F{Fits?}\n  F -- yes --> P[PDF, HTML or LaTeX]\n  F -- no --> C[Shrink or continue]\n  C --> L\n```\n\n**The diagram above is written as**\n\n````md\n```mermaid title=\"From source to publication\"\nflowchart LR\n  S[Sheet source] --> V[Check the grid]\n  V --> L[Lay out pages]\n  L --> F{Fits?}\n  F -- yes --> P[PDF, HTML or LaTeX]\n  F -- no --> C[Shrink or continue]\n  C --> L\n```\n````\n",
+          "row": 0,
+          "column": 0,
+          "row_span": 2,
+          "column_span": 1
+        },
+        {
+          "id": "visuals-image",
+          "markdown": "## Images\n\n![Mardas Folio architecture diagram](images/architecture.png)\n\n*Figure 1. From Markdown to a published file.*\n\nThe path is relative to the Sheet file. An image keeps its proportions, never grows wider than its cell and is embedded when the Sheet is published. An italic line right after an image becomes its caption.\n",
+          "row": 0,
+          "column": 1,
+          "row_span": 1,
+          "column_span": 1,
+          "appearance": {
+            "align": "center"
+          }
+        },
+        {
+          "id": "visuals-links",
+          "markdown": "## Links\n\n- A named link: [the Geist design system](https://vercel.com/geist/introduction)\n- An address written out: <https://example.com/folio/sheet-guide>\n- Links stay clickable in the PDF and the HTML page, and LaTeX keeps them as links.\n\nThis page is **A4 landscape**. The setting belongs to this page alone; the other pages keep the Sheet's portrait default.\n",
+          "row": 1,
+          "column": 1,
+          "row_span": 1,
+          "column_span": 1
+        }
+      ],
+      "layout": {
+        "page_size": "A4 landscape",
+        "rows": [
+          1.3,
+          0.8
+        ],
+        "columns": [
+          1.4,
+          1.0
+        ],
+        "gap_mm": 5.0
+      }
+    },
+    {
+      "id": "layout",
+      "title": "Layout and appearance",
+      "cells": [
+        {
+          "id": "layout-intro",
+          "markdown": "## Unequal grids\n\nThis page uses column weights `1, 2, 1` and row weights `0.7, 1.3, 1`. The middle column is twice as wide as its neighbours, and each cell below sets something of its own.\n",
+          "row": 0,
+          "column": 0,
+          "row_span": 1,
+          "column_span": 3,
+          "appearance": {
+            "align": "center",
+            "vertical_align": "center",
+            "border": false
+          }
+        },
+        {
+          "id": "layout-start",
+          "markdown": "### Start\n\nAligned to the start of the line: the left in English, the right in Persian.\n",
+          "row": 1,
+          "column": 0,
+          "row_span": 1,
+          "column_span": 1,
+          "appearance": {
+            "align": "start",
+            "vertical_align": "start"
+          }
+        },
+        {
+          "id": "layout-center",
+          "markdown": "### Centred and larger\n\nThis cell sets its own **13 pt** type and centres its content in both directions. Everything else on the page keeps the Sheet's 9.5 pt.\n",
+          "row": 1,
+          "column": 1,
+          "row_span": 1,
+          "column_span": 1,
+          "appearance": {
+            "font_size_pt": 13.0,
+            "align": "center",
+            "vertical_align": "center"
+          }
+        },
+        {
+          "id": "layout-end",
+          "markdown": "### End\n\nAligned to the end of the line and to the bottom of the cell.\n",
+          "row": 1,
+          "column": 2,
+          "row_span": 1,
+          "column_span": 1,
+          "appearance": {
+            "align": "end",
+            "vertical_align": "end"
+          }
+        },
+        {
+          "id": "layout-rtl",
+          "markdown": "### راست به چپ\n\nاین خانه جهت **راست به چپ** دارد، حتی وقتی بقیهٔ صفحه انگلیسی است. عبارت‌های لاتین مثل `Sheet` و نسخهٔ 2.1 درست در جای خود می‌نشینند.\n",
+          "row": 2,
+          "column": 0,
+          "row_span": 1,
+          "column_span": 1,
+          "appearance": {
+            "direction": "rtl"
+          }
+        },
+        {
+          "id": "layout-justify",
+          "markdown": "### Justified and airy\n\nJustified text spreads each full line to both edges of the cell. This cell also sets a taller line height of 1.6 and wider padding of 7 mm, which suits short passages that should feel calm on a busy page. The settings change only this cell: its neighbours keep the Sheet's own spacing.\n",
+          "row": 2,
+          "column": 1,
+          "row_span": 1,
+          "column_span": 1,
+          "appearance": {
+            "line_height": 1.6,
+            "padding_mm": 7.0,
+            "align": "justify"
+          }
+        },
+        {
+          "id": "layout-plain",
+          "markdown": "### No border\n\nBorders are on by default. This cell turns its own border off, which suits captions and labels.\n",
+          "row": 2,
+          "column": 2,
+          "row_span": 1,
+          "column_span": 1,
+          "appearance": {
+            "border": false
+          }
+        }
+      ],
+      "layout": {
+        "rows": [
+          0.7,
+          1.3,
+          1.0
+        ],
+        "columns": [
+          1.0,
+          2.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": "reference",
+      "title": "Markdown at a glance",
+      "cells": [
+        {
+          "id": "reference-headings",
+          "markdown": "**Headings**\n\n```md\n# Title\n## Section\n### Subsection\n```\n",
+          "row": 0,
+          "column": 0,
+          "row_span": 1,
+          "column_span": 1
+        },
+        {
+          "id": "reference-emphasis",
+          "markdown": "**Emphasis**\n\n```md\n**bold**  *italic*\n~~struck~~  `code`\n```\n",
+          "row": 0,
+          "column": 1,
+          "row_span": 1,
+          "column_span": 1
+        },
+        {
+          "id": "reference-lists",
+          "markdown": "**Lists**\n\n```md\n- item\n1. first\n- [x] done\n```\n",
+          "row": 1,
+          "column": 0,
+          "row_span": 1,
+          "column_span": 1
+        },
+        {
+          "id": "reference-links",
+          "markdown": "**Links and images**\n\n```md\n[text](https://…)\n![alt](images/a.png)\n```\n",
+          "row": 1,
+          "column": 1,
+          "row_span": 1,
+          "column_span": 1
+        },
+        {
+          "id": "reference-code",
+          "markdown": "**Code**\n\n````md\n```python title=\"a.py\"\nprint(\"hi\")\n```\n````\n",
+          "row": 2,
+          "column": 0,
+          "row_span": 1,
+          "column_span": 1
+        },
+        {
+          "id": "reference-tables",
+          "markdown": "**Tables**\n\n```md\n| A | B |\n|---|---|\n| 1 | 2 |\n```\n",
+          "row": 2,
+          "column": 1,
+          "row_span": 1,
+          "column_span": 1
+        },
+        {
+          "id": "reference-math",
+          "markdown": "**Math**\n\n```md\n$a^2$  and\n$$\\frac{1}{2}$$\n```\n",
+          "row": 3,
+          "column": 0,
+          "row_span": 1,
+          "column_span": 1
+        },
+        {
+          "id": "reference-callouts",
+          "markdown": "**Callouts**\n\n```md\n> [!NOTE]\n> Text\n```\n",
+          "row": 3,
+          "column": 1,
+          "row_span": 1,
+          "column_span": 1
+        }
+      ],
+      "layout": {
+        "page_size": "A5",
+        "margin_mm": 10.0,
+        "rows": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "columns": [
+          1.0,
+          1.0
+        ],
+        "gap_mm": 2.5
+      },
+      "appearance": {
+        "font_size_pt": 8.5,
+        "line_height": 1.3,
+        "padding_mm": 3.0
+      }
+    },
+    {
+      "id": "fitting",
+      "title": "Fitting and continuation",
+      "cells": [
+        {
+          "id": "fitting-intro",
+          "markdown": "## How cells fit their area\n\nBy default a cell **shrinks to fit**: when its content is taller than its area, type and spacing shrink together until it fits, never below the smallest size the Sheet allows (7 pt unless you choose another). With fitting turned **off**, text keeps its size; use **Check print fit** to see whether it still fits.\n",
+          "row": 0,
+          "column": 0,
+          "row_span": 1,
+          "column_span": 2,
+          "appearance": {
+            "vertical_align": "center"
+          }
+        },
+        {
+          "id": "fitting-shrink",
+          "markdown": "### This cell shrinks\n\nThis cell holds more text than its area can take at the Sheet's 9.5 pt, so it prints a little smaller. It also raises its own floor to 8 pt: it may shrink, but never below that.\n\nShrinking keeps every line of a page in place and every word on the page. It suits notes, summaries and reference cells whose exact size matters less than keeping them on one sheet of paper.\n\nWhen the text should keep its size instead, continue it on the next page. Folio reports how small each cell printed, so you can decide cell by cell which choice reads better.\n\nThe fit is measured in the same print layout the PDF uses, with the real fonts, so the size Folio reports is the size the page prints at. Shrinking scales type, line spacing and the gaps between blocks together, which keeps the cell's proportions; only the padding and the border stay as they are.\n\n- Raise the floor for text people must read comfortably.\n- Lower it, down to 5 pt, for dense tables and footnotes.\n- Leave it alone for most cells: 7 pt is the default.\n",
+          "row": 1,
+          "column": 0,
+          "row_span": 1,
+          "column_span": 1,
+          "appearance": {
+            "min_font_size_pt": 8.0
+          }
+        },
+        {
+          "id": "fitting-none",
+          "markdown": "### This cell keeps its size\n\nFitting is off here, so the text always prints at the Sheet's size. Use it for headings, figures and anything that must match the rest of the page.\n",
+          "row": 1,
+          "column": 1,
+          "row_span": 1,
+          "column_span": 1,
+          "appearance": {
+            "fit": "none"
+          }
+        },
+        {
+          "id": "fitting-continue",
+          "markdown": "### Continue on the next page\n\nWhen a cell holds more than its area should, select it and choose **Continue on next page**. Folio cuts its Markdown between blocks, never inside a paragraph, list item or table, and places the rest in a cell at the same position on the following pages. The pieces always join back into the original text, and **Undo** restores it in one step.\n",
+          "row": 2,
+          "column": 0,
+          "row_span": 1,
+          "column_span": 1
+        },
+        {
+          "id": "fitting-limits",
+          "markdown": "### Limits\n\n- A single block larger than the whole area cannot be divided; it shrinks instead, and the fit check reports it.\n- A Sheet holds up to 128 pages and 1,024 cells; a grid has up to 24 rows and 24 columns.\n- Margins and gaps must leave room for the grid.\n- Page numbers need a margin of at least 9.5 mm. With a narrower margin on any page, the PDF leaves them out rather than print them over your cells.\n",
+          "row": 2,
+          "column": 1,
+          "row_span": 1,
+          "column_span": 1
+        }
+      ],
+      "layout": {
+        "rows": [
+          0.8,
+          1.6,
+          1.3
+        ],
+        "columns": [
+          1.0,
+          1.0
+        ]
+      }
+    }
+  ],
+  "language": "en",
+  "appearance": {
+    "font_size_pt": 9.5,
+    "line_height": 1.4,
+    "padding_mm": 4.0,
+    "align": "start",
+    "border": true,
+    "fit": "shrink",
+    "min_font_size_pt": 7.0
+  }
+}
