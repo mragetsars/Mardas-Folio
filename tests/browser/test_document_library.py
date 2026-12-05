@@ -155,6 +155,8 @@ def test_sheet_authoring_preserves_grid_and_markdown_across_save_and_reopen(
         action("sheetApplyGrid").click()
         expect(editor.get_by_role("status")).to_be_visible()
         expect(editor.locator(".sheet-cell-tile")).to_have_count(2)
+        page.keyboard.press("Escape")
+        expect(action("sheetPageSetup")).to_be_focused()
         page.locator("#workspace-save").click()
         expect(page.locator("#editor-title")).to_contain_text(destination.name)
         sheet = parse_sheet(destination.read_text(encoding="utf-8"))
@@ -718,7 +720,15 @@ def test_sheet_canvas_checks_print_fit_continues_and_copies_cells(
             expect(continue_cell).to_be_visible()
 
             # Continuing splits the text at block boundaries onto new pages: nothing is lost.
-            continue_cell.click()
+            if locale == "fa":
+                action("sheetPageSetup").click()
+                action("sheetContinuePage").click()
+                apply_continuation = action("sheetApplyContinuation")
+                expect(apply_continuation).to_be_visible(timeout=120_000)
+                expect(pages).to_have_count(1)
+                apply_continuation.click()
+            else:
+                continue_cell.click()
             expect(pages).not_to_have_count(1, timeout=120_000)
             page.locator("#workspace-save").click()
             expect(page.locator("#editor-title")).to_contain_text(destination.name)

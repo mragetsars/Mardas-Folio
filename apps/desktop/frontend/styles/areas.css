@@ -285,13 +285,13 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
   container-type: inline-size;
 }
 #sheet-document:not([hidden]) {
-  padding: clamp(12px, 2vw, 26px);
+  overflow: hidden;
+  padding: 0;
 }
 .sheet-editor {
   display: grid;
-  gap: var(--space-3, 12px);
-  max-inline-size: 80rem;
-  margin-inline: auto;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  block-size: 100%;
 }
 .sheet-toolbar,
 .sheet-board-heading,
@@ -302,19 +302,50 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
   gap: var(--space-2, 8px);
 }
 .sheet-toolbar {
-  padding-block-end: var(--space-3, 12px);
+  grid-row: 1;
+  align-items: center;
+  padding: var(--space-2, 8px) var(--space-3, 12px);
   border-block-end: 1px solid var(--ui-border);
+  background: var(--ui-panel);
 }
 .sheet-toolbar .sheet-control {
-  flex: 0 1 16rem;
+  flex: 0 1 clamp(10rem, 24cqi, 18rem);
+}
+.sheet-toolbar .sheet-control > span,
+.sheet-fit-bar .sheet-control > span {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.sheet-toolbar .sheet-control select,
+.sheet-fit-bar .sheet-control select {
+  min-block-size: 29px;
+  padding-block: 4px;
 }
 .sheet-toolbar > .sheet-actions {
   margin-inline-start: auto;
   order: 1;
 }
-.sheet-toolbar > .sheet-pager {
+.sheet-toolbar > :is(.sheet-pager, .sheet-page-actions) {
   margin-inline-start: 0;
   order: 0;
+}
+.sheet-toolbar > .sheet-view-actions {
+  order: 2;
+  margin-inline-start: 0;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-sm, 6px);
+}
+.sheet-view-actions .button {
+  border-color: transparent;
+}
+.sheet-view-actions .button[aria-pressed="true"] {
+  background: var(--ui-panel-active);
+  color: var(--ui-text);
 }
 .sheet-page-step:first-child .ui-icon {
   order: -1;
@@ -323,23 +354,43 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
   order: 1;
 }
 .sheet-workbench {
+  grid-row: 3;
   display: grid;
-  align-items: start;
-  gap: var(--space-3, 12px);
-  grid-template-columns: minmax(0, 1fr);
+  min-block-size: 0;
+  min-inline-size: 0;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
 }
-@container (min-width: 43rem) {
-  .sheet-workbench {
-    grid-template-columns: minmax(0, 1fr) clamp(17rem, 34cqi, 25rem);
+.sheet-workbench .sheet-sidebar,
+.sheet-workbench[data-mode="write"] .sheet-board,
+.sheet-view-actions [data-sheet-action="sheetSplitView"] {
+  display: none;
+}
+.sheet-workbench[data-mode="write"] .sheet-sidebar {
+  display: flex;
+}
+@container (min-width: 62rem) {
+  .sheet-workbench[data-mode="split"] {
+    grid-template-columns: minmax(0, 1fr) clamp(24rem, 38cqi, 44rem);
+  }
+  .sheet-workbench[data-mode="split"] .sheet-sidebar,
+  .sheet-view-actions [data-sheet-action="sheetSplitView"] {
+    display: flex;
   }
 }
 .sheet-board,
 .sheet-inspector,
 .sheet-disclosure {
   min-inline-size: 0;
+  background: var(--ui-panel);
+}
+.sheet-disclosure {
   border: 1px solid var(--ui-border);
   border-radius: var(--ui-radius-md, 8px);
-  background: var(--ui-panel);
+}
+.sheet-board {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
 }
 .sheet-board-heading,
 .sheet-inspector,
@@ -349,6 +400,7 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
 .sheet-board-heading {
   justify-content: space-between;
   align-items: center;
+  padding-block: var(--space-2, 8px);
   border-block-end: 1px solid var(--ui-border);
 }
 .sheet-editor h2 {
@@ -367,8 +419,10 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
   flex: none;
 }
 .sheet-board-caption {
-  display: grid;
-  gap: var(--space-1, 4px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2, 8px);
 }
 .sheet-board-help,
 .sheet-placement-help {
@@ -394,13 +448,52 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
   overflow-wrap: anywhere;
 }
 .sheet-sidebar,
-.sheet-inspector,
 .sheet-form,
 .sheet-heading,
 .sheet-control {
   display: grid;
   gap: var(--space-2, 8px);
   min-inline-size: 0;
+}
+.sheet-sidebar {
+  display: flex;
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  flex-direction: column;
+  gap: var(--space-2, 8px);
+  scrollbar-gutter: stable;
+  border-inline-start: 1px solid var(--ui-border);
+  background: var(--ui-panel);
+}
+.sheet-inspector {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: var(--space-2, 8px);
+  min-block-size: 0;
+  inline-size: 100%;
+}
+.sheet-workbench[data-mode="write"] .sheet-inspector {
+  max-inline-size: 74rem;
+  margin-inline: auto;
+}
+.sheet-inspector-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2, 8px);
+  padding: 2px 0;
+}
+.sheet-inspector-heading .sheet-context {
+  margin-inline-start: auto;
+}
+.sheet-sidebar > .sheet-appearance {
+  margin: 0 var(--space-3, 12px) var(--space-3, 12px);
+}
+.sheet-workbench[data-mode="write"] .sheet-sidebar > .sheet-appearance {
+  inline-size: min(calc(100% - 24px), 72.5rem);
+  margin-inline: auto;
 }
 .sheet-form,
 .sheet-heading {
@@ -442,16 +535,47 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
 }
 .sheet-grid-viewport {
   direction: ltr;
+  flex: 1 1 0;
+  min-block-size: 0;
   overflow: auto;
-  padding: var(--space-3, 12px);
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: clamp(10px, 2cqi, 26px);
   background: var(--ui-panel-soft);
-  border-end-start-radius: inherit;
-  border-end-end-radius: inherit;
 }
 .sheet-page-setup {
-  border: 0;
-  border-radius: 0;
+  inline-size: min(42rem, calc(100vw - 28px));
+  max-block-size: calc(100dvh - 28px);
+  padding: 0;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-md, 8px);
+  background: var(--ui-panel);
+  color: var(--ui-text);
+  box-shadow: var(--ui-shadow-float);
+}
+.sheet-page-setup::backdrop {
+  background: rgb(0 0 0 / 46%);
+}
+.sheet-page-setup > header {
+  position: sticky;
+  z-index: 1;
+  inset-block-start: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2, 8px);
+  padding: var(--space-3, 12px) var(--space-4, 16px);
   border-block-end: 1px solid var(--ui-border);
+  background: var(--ui-panel);
+}
+.sheet-settings-body {
+  display: grid;
+  gap: var(--space-3, 12px);
+  padding: var(--space-4, 16px);
+}
+.sheet-settings-body .sheet-page-operations {
+  padding-block-start: var(--space-3, 12px);
+  border-block-start: 1px solid var(--ui-border);
 }
 .sheet-grid-setup,
 .sheet-table-toolbar {
@@ -518,9 +642,23 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
     0 1px 2px rgb(0 0 0 / 6%),
     0 4px 14px rgb(0 0 0 / 6%);
 }
-.sheet-paper:not([data-zoom="fit"]) {
+.sheet-paper:not([data-zoom^="fit"]) {
   flex: none;
   max-inline-size: none;
+}
+:root[data-theme="dark"] .sheet-paper {
+  color-scheme: light;
+  --ui-page: #fff;
+  --ui-panel: #fff;
+  --ui-panel-soft: #f7f7f7;
+  --ui-text: #171717;
+  --ui-text-soft: #404040;
+  --ui-muted: #595959;
+  --ui-border: #dedede;
+  --ui-border-strong: #adadad;
+  --ui-accent: #0069d6;
+  --ui-info: #0069d6;
+  --ui-danger: #c62828;
 }
 .sheet-paper-title {
   flex: none;
@@ -731,7 +869,7 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
 .sheet-fit-bar {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
+  align-items: center;
   gap: var(--space-2, 8px);
   padding: var(--space-2, 8px) var(--space-3, 12px);
   border-block-end: 1px solid var(--ui-border);
@@ -747,7 +885,7 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
   color: var(--ui-text-soft);
 }
 .sheet-fit-bar .sheet-control {
-  flex: 0 0 8.5rem;
+  flex: 0 1 8rem;
 }
 .sheet-cell-fit {
   display: grid;
@@ -766,22 +904,85 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
   justify-self: start;
 }
 /* The document editor, inside the cell inspector. */
+.sheet-cell-editor {
+  display: flex;
+  flex: 1 1 18rem;
+  flex-direction: column;
+  min-block-size: min(15rem, 35vh);
+}
+.sheet-cell-editor .sheet-cell-source,
 .sheet-cell-editor-rich .codemirror-mount {
-  min-block-size: 11rem;
-  max-block-size: min(55vh, 34rem);
-  overflow: auto;
-  resize: vertical;
+  min-inline-size: 0;
+  min-block-size: 0;
+  flex: 1 1 0;
+  overflow: hidden;
   border: 1px solid var(--ui-border);
   border-radius: var(--ui-radius-sm, 6px);
   background: var(--ui-page);
+}
+.sheet-cell-editor .sheet-cell-source {
+  padding: 16px;
+  overflow: auto;
+  resize: none;
+  font: calc(15px * var(--document-text-scale, 1)) / 1.65 var(--app-font);
 }
 .sheet-cell-editor-rich .codemirror-mount:focus-within {
   outline: var(--ui-focus-ring);
   outline-offset: 2px;
 }
 .sheet-cell-editor-rich .cm-editor {
-  min-block-size: 11rem;
-  font-size: var(--ui-text-sm);
+  block-size: 100%;
+  min-block-size: 0;
+}
+.sheet-cell-editor-rich .cm-scroller {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+/* The nested writer uses its own measure. Publication cells still use their print styles. */
+#sheet-document .sheet-cell-editor-rich .cm-content {
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: min(100%, 83ch);
+  margin-inline: auto;
+  padding: 14px clamp(12px, 2cqi, 24px) 28px;
+  font-size: calc(15px * var(--document-text-scale, 1));
+  line-height: 1.65;
+}
+#sheet-document .sheet-cell-editor-rich :is(.cm-md-prose, .cm-md-prose-continuation) {
+  text-align: start;
+  text-align-last: start;
+}
+#sheet-document .sheet-cell-editor-rich .cm-md-heading {
+  line-height: 1.35;
+}
+#sheet-document .sheet-cell-editor-rich .cm-md-h1 span.cm-heading-1 {
+  font-size: 1.55em;
+}
+#sheet-document .sheet-cell-editor-rich .cm-md-h2 span.cm-heading-2 {
+  font-size: 1.28em;
+}
+#sheet-document .sheet-cell-editor-rich .cm-md-list-line {
+  --list-indent: calc(1.65em + var(--list-depth, 0) * 1.15em);
+}
+#sheet-document .sheet-cell-editor-rich :is(.cm-md-table, .cm-md-math-preview, .cm-code-line) {
+  max-inline-size: 100%;
+}
+.sheet-content-tools {
+  align-items: center;
+  gap: 3px;
+}
+.sheet-content-tools .button {
+  border-color: transparent;
+}
+.sheet-content-tools .button:hover {
+  background: var(--ui-control-hover);
+}
+.sheet-compact-icon > span {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .sheet-slot {
   min-inline-size: 0;
@@ -960,6 +1161,7 @@ button.sheet-slot:is(:hover, :focus-visible) {
   font-weight: 600;
 }
 .sheet-editor-status {
+  grid-row: 2;
   margin: 0;
   padding: var(--space-2, 8px) var(--space-3, 12px);
   border-inline-start: 2px solid var(--ui-accent);
@@ -967,8 +1169,46 @@ button.sheet-slot:is(:hover, :focus-visible) {
   color: var(--ui-text);
   font-size: var(--ui-text-sm);
 }
+.sheet-cell-tile,
+.sheet-drop-preview,
+.sheet-view-actions .button {
+  transition:
+    border-color 120ms ease-out,
+    background-color 120ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet-cell-tile,
+  .sheet-drop-preview,
+  .sheet-view-actions .button {
+    transition: none;
+  }
+}
+@container (max-width: 40rem) {
+  .sheet-toolbar .sheet-page-step,
+  .sheet-toolbar .sheet-history .button {
+    padding-inline: 5px;
+  }
+  .sheet-toolbar .sheet-history .button > span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .sheet-toolbar .sheet-control {
+    flex-grow: 1;
+  }
+  .sheet-toolbar > .sheet-view-actions {
+    margin-inline-start: 0;
+  }
+}
 .sheet-editor-status:empty {
   display: none;
+}
+.sheet-pagination-preview:not(:empty) {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2, 8px);
+  padding: var(--space-2, 8px);
+  background: var(--ui-panel-soft);
+  border-radius: var(--ui-radius-sm, 6px);
 }
 .json-document > :is(input, .field-tree, p, small) {
   display: block;

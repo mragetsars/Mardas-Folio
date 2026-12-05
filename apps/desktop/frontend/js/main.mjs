@@ -278,7 +278,8 @@ const sheetView = createSheetView($("#sheet-document"), {
       confirmLabel: t(key),
       danger: true,
     }),
-  // The canvas shows the engine's own rendering of every cell.
+  renderContext: () => JSON.stringify(previewOptions()),
+  // The canvas shows the engine's rendering of the visible cells.
   renderSheet: async (content) => {
     const result = await previewDocumentText({
       path: activeDocument()?.path,
