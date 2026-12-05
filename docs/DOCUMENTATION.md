@@ -21,6 +21,8 @@ The documentation has four jobs:
 | `docs/guides/GUIDE.fa.md` | Complete Persian user manual and RTL/Persian live rendering sample. | Must mirror user-facing coverage while preserving Persian readability and RTL samples. |
 | `examples/GUIDE.en.pdf` | Generated English guide PDF. | Rebuild with `scripts/build_examples.sh`; never hand-edit. |
 | `examples/GUIDE.fa.pdf` | Generated Persian guide PDF. | Rebuild with `scripts/build_examples.sh`; visually inspect RTL output. |
+| `docs/guides/GUIDE.en.sheet.json`, `docs/guides/GUIDE.fa.sheet.json` | Native Sheet guides in English and Persian, and Sheet regression fixtures. | Must stay valid Sheets that publish to PDF, HTML and LaTeX with no overflowing cell. |
+| `docs/guides/GUIDE.en.resume.json`, `docs/guides/GUIDE.fa.resume.json` | Native Résumé guides in English and Persian, and Résumé regression fixtures. | Must stay valid, clearly fictional résumés that publish to PDF, HTML and LaTeX. |
 | `docs/CHANGELOG.md` | Release ledger. | Keep descending, accurate, and free of roadmap entries. |
 | `docs/RELEASE.md` | Release checklist and artifact workflow. | Update when release mechanics or gates change. |
 | `docs/MAINTENANCE.md` | Routine local checks, examples, distributions, and patch hygiene. | Update when scripts or local QA workflow changes. |
@@ -56,6 +58,18 @@ The guides must cover at least these user-facing areas:
 - local images, safe HTML images, blocked placeholders, and semantic captions;
 - page flow, margins, page sizes, wide tables, code blocks, captions, footnotes, and final checklist;
 - Studio GUI workflow, CLI workflow, automation, and preflight checks.
+
+## Native guide policy
+
+Sheets and résumés are JSON documents, so their guides are written in those formats rather than as Markdown chapters. The Markdown guides explain the editors; the native guides show the editors working on a real document and the output it publishes. `tests/engine/test_native_guides.py` holds them to these rules:
+
+- each file is a valid document of its type and publishes to PDF, HTML and LaTeX;
+- every Sheet cell fits its grid area at its base size, except the one cell that demonstrates shrinking to fit;
+- every Résumé section kind, and a custom section, appears in each Résumé guide, using only properties the résumé format defines;
+- names, addresses and links are clearly fictional: reserved `example.com`, `example.org` and `example.edu` domains, and telephone numbers that cannot be dialled (the `555-01xx` range or an all-zero exchange), never a real person or a local path;
+- the Persian guides cover the same ground as the English ones in natural Persian, rather than as a line-by-line translation.
+
+A static document cannot show that an interactive operation works. The Sheet guides explain operations such as merging, continuation and undo, and say where to find them; they do not claim that opening the file tests them. Their published outputs are generated and are not committed.
 
 ## Asset layout policy
 

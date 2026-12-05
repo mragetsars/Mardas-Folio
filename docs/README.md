@@ -14,6 +14,15 @@ Generated PDF versions are stored in:
 - `examples/GUIDE.en.pdf`
 - `examples/GUIDE.fa.pdf`
 
+### Native document guides
+
+Sheets and résumés are JSON documents, so each has its own guide written in its own format. Open one in the app to see the editor it describes, or publish it to PDF, HTML or LaTeX to see the output. They are also regression fixtures for the Sheet and Résumé engines.
+
+- [English Sheet guide](./guides/GUIDE.en.sheet.json) and [راهنمای برگه](./guides/GUIDE.fa.sheet.json): pages, sizes, orientation and margins; grids and spans; cell appearance; Markdown inside cells; direction and alignment; fitting, continuation and overflow.
+- [English Résumé guide](./guides/GUIDE.en.resume.json) and [راهنمای رزومه](./guides/GUIDE.fa.resume.json): a clearly fictional résumé that uses every section kind and a custom section, optional fields, years, months and days in dates, ongoing entries, hidden data, and publication settings.
+
+Their published outputs are not committed. Build them as described in the [maintenance workflow](./MAINTENANCE.md#native-document-guides).
+
 ## Operations and governance
 
 - [Changelog](./CHANGELOG.md) — version-by-version release ledger.
@@ -41,4 +50,4 @@ replace fresh regression checks.
 
 ## Rule of thumb
 
-When writing for users, update `docs/guides/GUIDE.en.md` and `docs/guides/GUIDE.fa.md`. When documenting a release gate, maintenance command, security boundary, or documentation policy, update the appropriate operations file above. Do not create a parallel feature manual under `docs/`.
+When writing for users, update `docs/guides/GUIDE.en.md` and `docs/guides/GUIDE.fa.md`, and the native Sheet or Résumé guides when the change is to one of those document types. When documenting a release gate, maintenance command, security boundary, or documentation policy, update the appropriate operations file above. Do not create a parallel feature manual under `docs/`.

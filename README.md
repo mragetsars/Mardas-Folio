@@ -247,6 +247,7 @@ Mardas Folio uses a guide-first documentation model; the guides are both the use
 
 - [English Guide](./docs/guides/GUIDE.en.md) — complete English manual.
 - [راهنمای فارسی](./docs/guides/GUIDE.fa.md) — complete Persian/RTL manual.
+- Native guides you can open in the app or publish: the Sheet guide ([English](./docs/guides/GUIDE.en.sheet.json), [فارسی](./docs/guides/GUIDE.fa.sheet.json)) and the Résumé guide ([English](./docs/guides/GUIDE.en.resume.json), [فارسی](./docs/guides/GUIDE.fa.resume.json)).
 - [Documentation map](./docs/README.md) — index for release, maintenance, security, and documentation policy.
 
 Generated PDF versions of both guides are in [`examples/`](./examples/). They also serve as release-facing print samples during typography and media audits.

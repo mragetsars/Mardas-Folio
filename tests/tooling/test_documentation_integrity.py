@@ -240,6 +240,9 @@ def test_docs_readme_is_lean_and_guide_first():
     assert "Feature documentation is intentionally" in docs
     assert "./guides/GUIDE.en.md" in docs
     assert "./guides/GUIDE.fa.md" in docs
+    for guide in ("en.sheet", "fa.sheet", "en.resume", "fa.resume"):
+        assert f"./guides/GUIDE.{guide}.json" in docs
+        assert (ROOT / f"docs/guides/GUIDE.{guide}.json").is_file()
     assert "./RELEASE.md" in docs
     assert "./MAINTENANCE.md" in docs
     assert "./SECURITY.md" in docs

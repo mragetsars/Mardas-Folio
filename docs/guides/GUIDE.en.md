@@ -54,6 +54,8 @@ In a Sheet, use **Write** to select a page and edit its cells. Enter relative ro
 
 Assign each cell to a page in the editor. If a cell cannot fit the PDF grid after any configured size reduction, Folio reports its page and cell and keeps the previous PDF. Make more room, shorten the content, or move a cell to another page. XeLaTeX checks the grid during compilation. When a grid does not fit, the compiler reports the affected page and lays out its cells in reading order.
 
+For a complete Sheet to explore, open `docs/guides/GUIDE.en.sheet.json` from the repository. Its six pages show the Sheet model, Markdown in cells, diagrams and images on a landscape page, layout and alignment, a quick reference on an A5 page, and fitting and continuation. `docs/guides/GUIDE.en.resume.json` does the same for résumés.
+
 ```text
 Markdown -> Structured HTML -> Chromium PDF
 ```
@@ -1430,6 +1432,8 @@ Every template uses flow layout only, with no columns, floats or positioned boxe
 - **Direction.** Name, role, contacts, section titles, dates and keyword lists follow the résumé's language, set by `lang` or by the script of the name, so a Persian résumé lines up on one edge while an e-mail address keeps its own order. Summaries and bullets decide their own direction.
 - **Hidden sections.** `publication.hiddenSections` keeps a section in the file and leaves it out of every output.
 - **Text extraction.** PDF text extracted from Persian pages contains shaped letters; normalize it with Unicode NFKC to recover the base letters. The reading order is logical.
+
+`docs/guides/GUIDE.en.resume.json` is a complete, clearly fictional résumé. It uses every section kind and a custom section, and has both a hidden section and a hidden entry. Open it to try the résumé editor, or switch its template to compare the six layouts on the same facts.
 
 # CLI Reference
 

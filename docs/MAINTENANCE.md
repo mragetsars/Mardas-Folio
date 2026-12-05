@@ -156,6 +156,21 @@ Override `SOURCE_DATE_EPOCH` only when a release intentionally needs a different
 MARDAS_TIMEOUT_MS=240000 ./scripts/build_examples.sh
 ```
 
+### Native document guides
+
+The Sheet and Résumé guides in `docs/guides/*.sheet.json` and `docs/guides/*.resume.json` are published on demand, not committed. The output format follows the extension of `-o`:
+
+```bash
+for guide in docs/guides/GUIDE.*.sheet.json docs/guides/GUIDE.*.resume.json; do
+  name=$(basename "$guide" .json)
+  for ext in pdf html tex; do
+    folio "$guide" -o "build/guides/$name.$ext"
+  done
+done
+```
+
+`tests/engine/test_native_guides.py` checks that each guide is valid, fictional and publishable; run it with `MARDAS_RENDER_SMOKE=1` to also measure every Sheet cell and print both résumés. After a Sheet or Résumé change, look at the PDFs as well: every page of the Sheet guides, a Persian page with mixed text, and the last page of each résumé. To check the LaTeX, compile each `.tex` file twice with `xelatex -no-shell-escape`.
+
 
 ## Publication-quality diagnostics
 
