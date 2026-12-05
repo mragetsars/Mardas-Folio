@@ -1796,6 +1796,36 @@ def promote_table_caption_pairs(soup: BeautifulSoup) -> None:
         caption_source.decompose()
 
 
+_TASK_MARKER_RE = re.compile(r"^\s*\[( |x|X)\]\s+")
+
+
+def normalize_task_lists(soup: BeautifulSoup) -> None:
+    """Turn GitHub-style ``[ ]`` and ``[x]`` list items into disabled checkboxes."""
+    for li in soup.find_all("li"):
+        first = next(
+            (
+                child
+                for child in li.contents
+                if not (isinstance(child, NavigableString) and not str(child).strip())
+            ),
+            None,
+        )
+        if not isinstance(first, NavigableString):
+            continue
+        match = _TASK_MARKER_RE.match(str(first))
+        if not match:
+            continue
+        first.replace_with(str(first)[match.end() :])
+        checkbox = soup.new_tag("input", type="checkbox")
+        if match.group(1).lower() == "x":
+            checkbox["checked"] = "checked"
+        checkbox["disabled"] = "disabled"
+        li.insert(0, checkbox)
+        _add_classes(li, "task-list-item")
+        if li.parent and li.parent.name in {"ul", "ol"}:
+            _add_classes(li.parent, "task-list")
+
+
 def _table_column_count(table: Tag) -> int:
     """Return the widest row width, honoring simple colspan values."""
     max_columns = 0
@@ -1871,6 +1901,9 @@ def postprocess_soup(
         from .citations import annotate_citation_markup_soup
 
         citation_diagnostics = annotate_citation_markup_soup(soup, path=source_path)
+    # Before any direction work: the Latin `x` of `[x]` is a marker, not text, and
+    # must neither be isolated nor turn a Persian item left to right.
+    normalize_task_lists(soup)
     isolate_ltr_runs_in_mixed_persian_text(soup)
 
     # Direction-aware blocks and inline content.
@@ -2097,63 +2130,6 @@ def postprocess_soup(
         if rows:
             wrapper["data-md2pdf-rows"] = str(rows)
         table.wrap(wrapper)
-
-    def _consume_task_list_marker(li: Tag) -> bool | None:
-        children = list(li.contents)
-        for idx, child in enumerate(children):
-            if not isinstance(child, NavigableString):
-                if str(child).strip():
-                    return None
-                continue
-            text = str(child)
-            if not text.strip():
-                continue
-            match = re.match(r"^(\s*)\[( |x|X)\]\s+", text)
-            if match:
-                child.replace_with(text[match.end() :])
-                return match.group(2).lower() == "x"
-
-            # Persian mixed-script isolation can wrap the `x` in `[x]` before task
-            # list normalization runs, producing `[<span ...>x</span>] text`.
-            # Consume that structured marker so RTL guide task lists render with
-            # real disabled checkboxes instead of visible `[x]` text.
-            if not re.match(r"^\s*\[\s*$", text):
-                return None
-            if idx + 2 >= len(children):
-                return None
-            marker = children[idx + 1]
-            closer = children[idx + 2]
-            marker_text = (
-                marker.get_text(strip=True) if isinstance(marker, Tag) else str(marker).strip()
-            )
-            if marker_text not in {"x", "X", ""}:
-                return None
-            if not isinstance(closer, NavigableString):
-                return None
-            close_text = str(closer)
-            close_match = re.match(r"^\]\s+", close_text)
-            if not close_match:
-                return None
-
-            child.extract()
-            marker.extract()
-            closer.replace_with(close_text[close_match.end() :])
-            return marker_text.lower() == "x"
-        return None
-
-    # GitHub-style task lists.
-    for li in soup.find_all("li"):
-        checked = _consume_task_list_marker(li)
-        if checked is None:
-            continue
-        checkbox = soup.new_tag("input", type="checkbox")
-        if checked:
-            checkbox["checked"] = "checked"
-        checkbox["disabled"] = "disabled"
-        li.insert(0, checkbox)
-        _add_classes(li, "task-list-item")
-        if li.parent and li.parent.name in {"ul", "ol"}:
-            _add_classes(li.parent, "task-list")
 
     # Explicit page break marker: <div class="page-break"></div> or ---page---
     for div in soup.find_all("div", class_=lambda c: c and "page-break" in c):

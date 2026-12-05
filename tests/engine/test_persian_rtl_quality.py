@@ -254,6 +254,21 @@ def test_persian_checked_task_lists_survive_mixed_script_isolation():
     assert "Markdown" in result.body_html
 
 
+def test_checked_persian_task_item_reads_right_to_left_like_an_open_one():
+    # The `x` of `[x]` is a marker: it must not make a Persian item left to right.
+    soup = BeautifulSoup(
+        render_markdown(
+            "---\nlang: fa\n---\n\n- [x] انتخاب اندازهٔ کاغذ\n- [X] چیدن خانه‌ها\n- [ ] بررسی چاپ\n"
+        ).body_html,
+        "html.parser",
+    )
+
+    items = soup.select("li.task-list-item")
+    assert [item.get("dir") for item in items] == ["rtl", "rtl", "rtl"]
+    assert [item.input.has_attr("checked") for item in items] == [True, True, False]
+    assert not soup.select("li.task-list-item .md2pdf-ltr-isolate")
+
+
 def test_persian_callout_markers_are_normalized_before_ltr_isolation():
     result = render_markdown(
         "---\nlang: fa\n---\n\n"
