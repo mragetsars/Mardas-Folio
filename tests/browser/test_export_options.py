@@ -275,6 +275,77 @@ def test_studio_previews_html_as_a_web_page_and_latex_as_source(
     assert sorted(path.name for path in tmp_path.iterdir()) == ["report.md"]
 
 
+def test_publishing_follows_the_selected_document_and_keeps_a_file_chosen_in_the_studio(
+    component_browser, frontend_url, tmp_path, monkeypatch
+):
+    from mardas_folio.application import EngineService
+
+    monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "library"))
+    first, second, chosen = (tmp_path / f"{name}.md" for name in ("first", "second", "chosen"))
+    for path in (first, second, chosen):
+        path.write_text(f"# {path.stem}\n", encoding="utf-8")
+    engine = EngineService()
+    pixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII="
+
+    def native(command, args):
+        if command == "sidecar_request":
+            if args["method"] == "preview.pdf":
+                return {"pdf_id": "printed", "page_count": 1, "has_cover": False}
+            if args["method"] == "preview.pdf_page":
+                return {"png_base64": pixel}
+            return engine.dispatch(args["method"], args.get("params", {}))
+        if command == "take_launch_files":
+            return [str(first), str(second)]
+        if command == "pick_publication_source":
+            return str(chosen)
+        return None
+
+    try:
+        with component_browser.new_context(viewport={"width": 1440, "height": 900}) as context:
+            page = context.new_page()
+            errors: list[str] = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.expose_function("nativeInvoke", native)
+            page.add_init_script(
+                """localStorage.setItem('mardas.desktop.locale', 'en');
+                localStorage.setItem('mardas.desktop.preferences.v1', JSON.stringify({
+                  onboardingComplete: true, autoPreview: false}));
+                globalThis.__TAURI__ = {core: {invoke: (c, a = {}) => nativeInvoke(c, a)},
+                  event: {listen: async () => () => {}}};"""
+            )
+            page.goto(frontend_url)
+            tabs = page.locator("#document-tabs").get_by_role("tab")
+            expect(tabs).to_have_count(2)
+            source = page.locator("#export-source-name")
+
+            def edit(index=None):
+                page.locator('.area-nav [data-area="workspace"]').click()
+                if index is not None:
+                    tabs.nth(index).click()
+                    expect(tabs.nth(index)).to_have_attribute("aria-selected", "true")
+
+            def publish(expected):
+                page.locator('.area-nav [data-area="export"]').click()
+                expect(source).to_have_text(expected)
+
+            edit(0)
+            publish("first.md")
+            # Another document selected for editing becomes the source.
+            edit(1)
+            publish("second.md")
+            # A file chosen in the Studio stays while the same document is being edited...
+            page.locator("#choose-source").click()
+            expect(source).to_have_text("chosen.md")
+            edit()
+            publish("chosen.md")
+            # ...and gives way once another one is selected.
+            edit(0)
+            publish("first.md")
+            assert not errors, errors
+    finally:
+        engine.close()
+
+
 def test_render_and_search_never_change_publication_options(export_panel):
     page = export_panel
     original = page.evaluate("window.panel.overrides()")

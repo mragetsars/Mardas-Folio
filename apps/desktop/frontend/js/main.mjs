@@ -137,6 +137,9 @@ const state = {
   locale: readLocalePreference(undefined, "en"),
   presetId: "automatic",
   sourcePath: "",
+  // The workspace document the Studio last took as its source, so that Publishing can follow
+  // a newly selected document without replacing a file chosen in the Studio itself.
+  publishedDocumentId: null,
   outputPath: "",
   outputFormat: "pdf",
   activeRequestId: null,
@@ -2196,6 +2199,7 @@ async function openWorkspaceExport(format = "pdf") {
     const source = await readyDocumentForExport(model, current);
     if (!source) return;
     openExportSource(source, format);
+    state.publishedDocumentId = model.id;
   } catch (error) {
     toast(errorText(error), "error");
   } finally {
@@ -4774,17 +4778,21 @@ function bindEvents() {
   function navigateArea(name) {
     if (name === document.body.dataset.view) return;
     if (editorAdapter?.commitPendingDrafts?.() === false) return;
-    if (name === "export" && !state.sourcePath && !state.activeRequestId) {
+    if (name === "export" && !state.activeRequestId) {
       // Publishing follows the document being edited. Only a document that
       // already lives on disk is carried over; an unsaved draft would otherwise
-      // raise a Save As dialog from a plain navigation click.
+      // raise a Save As dialog from a plain navigation click. A file chosen in
+      // the Studio stays its source until another document is selected here.
       const active = activeDocument();
-      if (active?.path && canPublishWorkspaceDocument(active)) {
-        void openWorkspaceExport("pdf");
+      const selected = active && active.id !== state.publishedDocumentId;
+      if ((!state.sourcePath || selected) && active?.path && canPublishWorkspaceDocument(active)) {
+        void openWorkspaceExport(state.sourcePath ? state.outputFormat : "pdf");
         return;
       }
-      openExportSource("");
-      return;
+      if (!state.sourcePath) {
+        openExportSource("");
+        return;
+      }
     }
     showView(name);
     if (name === "workspace") {
