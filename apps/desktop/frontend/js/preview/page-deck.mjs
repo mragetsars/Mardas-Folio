@@ -327,7 +327,10 @@ const BLANK_DOCUMENT =
  * and sheets rather than the frame, so scroll position and zoom survive
  * changing a single option — which is the whole point of a live preview.
  */
-export function createPageDeck(host, { onState, loadPdfPage, onPdfPageError } = {}) {
+export function createPageDeck(
+  host,
+  { onState, loadPdfPage, onPdfPageError, onContentClick } = {},
+) {
   const frame = document.createElement("iframe");
   frame.className = "pv-frame-element";
   frame.setAttribute("title", host.getAttribute("aria-label") || "PDF preview");
@@ -931,6 +934,7 @@ export function createPageDeck(host, { onState, loadPdfPage, onPdfPageError } = 
     syncDeskTheme();
     state.ready = true;
     window_.addEventListener("scroll", onScroll, { passive: true });
+    if (onContentClick) document_.addEventListener("click", onContentClick);
     const pending = state.pending;
     state.pending = null;
     if (pending?.kind === "payload") {
@@ -1088,6 +1092,7 @@ export function createPageDeck(host, { onState, loadPdfPage, onPdfPageError } = 
       clearTimeout(sharpenTimer);
       themeObserver.disconnect();
       view()?.removeEventListener("scroll", onScroll);
+      if (onContentClick) doc()?.removeEventListener("click", onContentClick);
       resize?.disconnect();
       frame.remove();
     },

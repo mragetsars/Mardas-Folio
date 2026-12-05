@@ -56,6 +56,26 @@ test("academic manuscripts travel with type metadata and independent excerpts", 
     author: "",
   });
 });
+test("résumé shelf metadata uses the display name and respects hidden skills", () => {
+  const content = JSON.stringify({
+    kind: "mardas-resume",
+    version: 1,
+    basics: { displayName: "Avery", name: "Avery Quinn" },
+    publication: { hiddenSections: ["private-skills"] },
+    sections: [
+      {
+        id: "skills",
+        kind: "skills",
+        entries: [{ title: "Design" }, { title: "Private skill", hidden: true }],
+      },
+      { id: "private-skills", kind: "skills", entries: [{ title: "Private group" }] },
+    ],
+  });
+  const result = describe({ kind: "json", content });
+  assert.equal(result.title, "Avery");
+  assert.equal(result.skills, "Design");
+});
+
 test("arbitrary JSON stays generic and the resume form preserves unedited keys", () => {
   assert.equal(resumeData('{"basics":{"version":42}}'), null);
   assert.equal(describe({ path: "/other.json", kind: "json", content: '{"other":true}' }), null);

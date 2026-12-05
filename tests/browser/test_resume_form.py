@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
+from PIL import Image
 from playwright.sync_api import expect
 
 from mardas_folio.application import EngineService
@@ -62,6 +63,8 @@ def test_resume_editor_edits_and_reopens_a_profile(
         + '}},"work":[{"position":"Engineer","name":"Firm"}]}',
         encoding="utf-8",
     )
+    photo = tmp_path / "fictional-headshot.png"
+    Image.new("RGB", (48, 32), "#017789").save(photo)
     engine_service.dispatch(
         "library.write",
         {
@@ -88,6 +91,8 @@ def test_resume_editor_edits_and_reopens_a_profile(
     printer = PrintWorker()
 
     def native(command, args):
+        if command == "pick_document_asset":
+            return str(photo)
         if command == "sidecar_request":
             method, params = args["method"], args.get("params", {})
             if method.startswith("resume."):
@@ -133,10 +138,18 @@ def test_resume_editor_edits_and_reopens_a_profile(
         expect(control("name")).to_have_value("Ava")
         control("name").fill("آوا مهندس")
         control("summary").fill("تجربهٔ آزمایشی / Test experience")
+        editor.get_by_text(
+            "Additional contact methods" if locale == "en" else "راه‌های تماس دیگر", exact=True
+        ).click()
+        control("add-contact").click()
+        expect(control("contact-label-0")).to_be_focused()
+        control("contact-label-0").fill("Portfolio")
+        control("contact-value-0").fill("Design portfolio")
+        control("contact-url-0").fill("https://example.com/portfolio")
         control("pane-add-section").press("Enter")
         expect(control("add-kind")).to_be_focused()
-        control("add-kind").select_option("work")
-        control("add-section").click()
+        control("add-kind").fill("experience" if locale == "en" else "سوابق کاری")
+        control("add-section-work").click()
         expect(control("add-entry")).to_be_focused()
         control("add-entry").press("Enter")
         expect(control("entry-title")).to_be_focused()
@@ -167,13 +180,56 @@ def test_resume_editor_edits_and_reopens_a_profile(
         editor.get_by_role("button", name=remove).click()
         page.locator("#confirm-cancel").click()
         expect(control("entry-0")).to_contain_text("Designer")
+        control("date-calendar").select_option("persian")
+        control("startDate").fill("۱۴۰۳-۰۲")
+        control("endDate").fill("۱۴۰۴")
+        control("expected").check()
+        editor.get_by_text(
+            "Additional record fields" if locale == "en" else "فیلدهای تکمیلی سابقه",
+            exact=True,
+        ).click()
+        control("add-record-field").click()
+        control("record-field-label-0").fill("Supervisor")
+        control("record-field-value-0").fill("Sam Example")
+        editor.get_by_text(
+            "Heading, content and layout" if locale == "en" else "عنوان، محتوا و چیدمان",
+            exact=True,
+        ).click()
+        control("section-layout-timeline").check()
+        expect(control("section-layout-timeline")).to_be_focused()
+        control("section-order").select_option("reverse")
+
+        control("pane-add-section").click()
+        control("add-kind").fill("missing-fixture-value")
+        expect(editor.locator(".resume-preset:visible")).to_have_count(0)
+        control("add-kind").fill("bullet" if locale == "en" else "نشانه دار")
+        control("add-kind").press("Enter")
+        expect(control("add-entry")).to_be_focused()
+        control("add-entry").click()
+        control("undo").click()
+        expect(control("entry-title")).to_have_count(0)
+        control("redo").click()
+        control("entry-title").fill("نشانهٔ آزمایشی\nSecond line")
 
         control("pane-publication").click()
         control("template-modern").check()
+        control("undo").click()
+        expect(control("template-minimal")).to_be_checked()
+        control("section-1").click()
+        expect(control("entry-title")).to_have_value("نشانهٔ آزمایشی\nSecond line")
+        control("pane-publication").click()
+        control("redo").click()
+        expect(control("template-modern")).to_be_checked()
         control("page-fit").select_option("one-page")
         assert control("page-fit").get_attribute("aria-describedby") == "resume-fit-help"
         assert "HTML" in editor.locator("#resume-fit-help").inner_text()
         control("page-numbers").select_option("never")
+        editor.get_by_text(
+            "Include profile photo" if locale == "en" else "نمایش عکس پروفایل", exact=True
+        ).click()
+        control("choose-photo").click()
+        expect(control("photo-path")).to_have_value("assets/fictional-headshot.png")
+        control("photo-shape").select_option("square")
         editor.get_by_role(
             "checkbox", name="Experience" if locale == "en" else "سوابق کاری"
         ).uncheck()
@@ -189,6 +245,26 @@ def test_resume_editor_edits_and_reopens_a_profile(
         assert parsed.sections[0].entries[1].start_date == "2023-02"
         assert parsed.sections[0].entries[1].current is True
         assert parsed.sections[0].entries[1].end_date == ""
+        enriched = json.loads(written)
+        assert enriched["basics"]["contacts"][0]["url"] == "https://example.com/portfolio"
+        assert enriched["sections"][0]["layout"] == "timeline"
+        assert enriched["sections"][0]["order"] == "reverse"
+        designer = enriched["sections"][0]["entries"][0]
+        assert (designer["calendar"], designer["startDate"], designer["endDate"]) == (
+            "persian",
+            "1403-02",
+            "1404",
+        )
+        assert designer["expected"] is True
+        assert designer["fields"][0]["value"] == "Sam Example"
+        assert enriched["sections"][1]["structure"] == "bullets"
+        assert "Second line" in enriched["sections"][1]["entries"][0]["summary"]
+        assert enriched["publication"]["photo"] == {
+            "path": "assets/fictional-headshot.png",
+            "enabled": True,
+            "shape": "square",
+        }
+        assert (tmp_path / "assets" / photo.name).is_file()
         assert (parsed.template, parsed.fit, parsed.page_numbers) == ("modern", "one-page", "never")
         assert parsed.hidden_sections == {parsed.sections[0].id}
         assert unknown in written
@@ -324,6 +400,10 @@ def test_resume_editor_shows_the_printed_page_beside_the_form(
             'section[aria-labelledby="resume-section-work"] .folio-resume-entry'
         )
         expect(entries).to_have_count(2)
+        entries.first.click()
+        expect(control("entry-title")).to_have_value("Engineer")
+        expect(control("entry-title")).to_be_focused()
+        control("entry-1").click()
         control("duplicate-entry").click()
         expect(control("entry-title")).to_be_focused()
         expect(control("entry-2")).to_contain_text("Intern")

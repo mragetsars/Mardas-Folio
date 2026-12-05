@@ -1403,7 +1403,9 @@ An Article is plain Markdown with optional front matter, cover and contents. In 
 
 ## Résumé templates and page fit
 
-A résumé stores facts, not layout. Its `publication` object chooses how the same facts are arranged, so changing a template never edits your data. Edit it in **Document actions → Résumé details** or in the JSON source:
+Open the [native English résumé guide](./GUIDE.en.resume.json) to work through a fictional CV. In the Résumé view, use **Add section** to choose a professional or custom section. Select a section to edit its entries and presentation. Use **Appearance** to choose a template, publication language, visibility, photo or watermark, and **Publishing Studio** to inspect and export a PDF, HTML file or editable LaTeX source.
+
+The same choices are kept in the native source:
 
 ```json
 {
@@ -1423,13 +1425,14 @@ A résumé stores facts, not layout. Its `publication` object chooses how the sa
 | `classic` | Serif type, a centered masthead and ruled capital section titles. |
 | `modern` | An accent-colored name and a short accent bar under each section title. |
 | `compact` | Dense type and spacing for long histories. |
+| `academic` | A ruled masthead with a restrained teal accent. |
 | `ats` | One plain column of black text for applicant-tracking systems. Every link is printed in full, for example `GitHub (https://github.com/ava)`, and no footer is added. |
 
-Every template uses flow layout only, with no columns, floats or positioned boxes, so the order of the text in the PDF is the order of your source. Use `ats` when a parser, not a person, reads the file first.
+Use the section's layout to show education or work as a timeline and arrange skills in columns or as tags. Manual order follows the source. Date order compares entries within the same calendar. Use `ats` for a single column with full link destinations.
 
-- **`fit`** is `none` (the default) or `one-page`. The latter tries to fit the PDF onto one page by shrinking type and spacing together. The smallest printed text stays at 8 pt or above. When content needs more room at that size, it flows onto additional pages and the quality log reports their count in a `resume-fit` warning. Hide a section or shorten entries to fit. HTML and LaTeX use the template’s normal size.
+- **`fit`** is `none` (the default) or `one-page`. The latter tries to fit the PDF onto one page by shrinking type and spacing together. The smallest printed text stays at 8 pt or above. When content needs more room at that size, it flows onto additional pages and the quality log reports their count in a `resume-fit` warning. HTML uses the template’s normal size. LaTeX reports its one-page measurement in the compilation log.
 - **`pageNumbers`** is `auto` (the default), `always` or `never`. `auto` shows the footer only when the output has several pages; the `ats` template defaults to `never`. The export option that turns every footer off still wins.
-- **Direction.** Name, role, contacts, section titles, dates and keyword lists follow the résumé's language, set by `lang` or by the script of the name, so a Persian résumé lines up on one edge while an e-mail address keeps its own order. Summaries and bullets decide their own direction.
+- **Direction.** Name, role, contacts, section titles, dates and keyword lists follow the résumé's language, set by `publication.lang`, `lang` or by the script of the name, so a Persian résumé lines up on one edge while an e-mail address keeps its own order. Summaries and bullets decide their own direction.
 - **Hidden sections.** `publication.hiddenSections` keeps a section in the file and leaves it out of every output.
 - **Text extraction.** PDF text extracted from Persian pages contains shaped letters; normalize it with Unicode NFKC to recover the base letters. The reading order is logical.
 

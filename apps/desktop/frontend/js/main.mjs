@@ -1,6 +1,10 @@
 import { DEFAULT_WORKSPACE_LAYOUT as cleanLayout } from "./features/workspace/workspace-layout.mjs";
 import { createJsonView } from "./features/documents/json-view.mjs";
 import { createResumeView } from "./features/documents/resume-view.mjs";
+import {
+  importReferenceResume,
+  ReferenceResumeError,
+} from "./features/documents/resume-import.mjs";
 import { createSheetView } from "./features/documents/sheet-view.mjs";
 import { createShelf } from "./features/library/shelf.mjs";
 import { describe, draftFor, resumeData } from "./features/library/catalog.mjs";
@@ -198,6 +202,7 @@ let navigationPicker = null;
 const documentImageScopes = new WeakMap();
 const onlineImageOrigins = new WeakMap();
 let imageScopeTimer = null;
+let resumeImportPending = false;
 const saveCoordinator = createSaveCoordinator({ isDirty: documentDirty });
 const findSession = createFindSession();
 const askConfirmation = createConfirmationQueue(presentConfirmation);
@@ -225,6 +230,8 @@ const resumeView = createResumeView($("#resume-document"), {
   },
   undo: (command) => currentEditor().runCommand?.(command),
   sourceMode: () => setViewMode("source"),
+  importReference: importReferenceResumeDraft,
+  pickAsset: importResumeAsset,
   confirm: (title, message) =>
     askConfirmation({
       title,
@@ -2986,6 +2993,54 @@ function activateNewDraft(model) {
   return model;
 }
 
+async function importReferenceResumeDraft() {
+  if (resumeImportPending) return;
+  resumeImportPending = true;
+  try {
+    const path = await invoke("pick_publication_source");
+    if (!path) return;
+    const result = /\.json$/i.test(path)
+      ? importReferenceResume((await readTextDocument(path)).content)
+      : null;
+    if (!result) {
+      toast(t("resumeImportUnrecognized"), "error");
+      return;
+    }
+    const model = createDocument({ kind: "json", content: result.source });
+    model.title = t("resumeImportDraft");
+    model.libraryType = "resume";
+    model.viewMode = "write";
+    const issueKeys = {
+      reselectAsset: "resumeImportAsset",
+      unsupportedField: "resumeImportField",
+      unsupportedLink: "resumeImportLink",
+      unsupportedSection: "resumeImportSection",
+    };
+    model.resumeImportIssues = result.issues
+      .slice(0, 12)
+      .map(({ code, path }) => t(issueKeys[code]).replace("%s", () => `\u2068${path}\u2069`));
+    if (result.issues.length > 12) {
+      const remaining = new Intl.NumberFormat(state.locale).format(result.issues.length - 12);
+      model.resumeImportIssues.push(t("resumeImportMore").replace("%s", remaining));
+    }
+    if (activateNewDraft(model)) toast(t("resumeImportSuccess"), "success");
+  } catch (error) {
+    const errorKeys = {
+      duplicateKey: "resumeImportDuplicate",
+      invalidJson: "resumeImportInvalid",
+      invalidValue: "resumeImportValue",
+      size: "resumeImportSize",
+    };
+    const message =
+      error instanceof ReferenceResumeError
+        ? t(errorKeys[error.code]).replace("%s", () => `\u2068${error.path}\u2069`)
+        : t("resumeImportReadFailed");
+    toast(message, "error");
+  } finally {
+    resumeImportPending = false;
+  }
+}
+
 async function openAuthoringPaths(paths, { catalogue = true, background = false } = {}) {
   const values = [...new Set((Array.isArray(paths) ? paths : [paths]).filter(Boolean))];
   if (!values.length) return;
@@ -3816,6 +3871,18 @@ async function importAsset() {
   } catch (error) {
     toast(errorText(error), "error");
   }
+}
+
+async function importResumeAsset() {
+  const model = activeDocument();
+  if (!model?.path || !documentEditable()) return null;
+  const context = requestContext(model);
+  const source = await invoke("pick_document_asset");
+  if (!source || !contextIsCurrent(context, { requireContent: false }) || !documentEditable())
+    return null;
+  if (!/\.(?:png|jpe?g)$/i.test(source)) throw new Error("Unsupported résumé image type.");
+  const asset = await importDocumentAsset(model.path, source);
+  return contextIsCurrent(context, { requireContent: false }) ? asset.relative_path : null;
 }
 
 function insertAssetReference(asset, model = activeDocument()) {

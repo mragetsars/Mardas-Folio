@@ -1,0 +1,102 @@
+"""Verify that importing a reference résumé creates a separate native document."""
+
+import json
+from pathlib import Path
+
+import pytest
+from playwright.sync_api import expect
+
+from mardas_folio.application import EngineService
+from mardas_folio.resume import parse_resume
+from tests._paths import ROOT
+
+
+def test_reference_import_creates_and_saves_a_new_native_resume(
+    component_browser,
+    frontend_url,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    engine_service: EngineService,
+) -> None:
+    monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "library"))
+    reference = tmp_path / "reference.json"
+    destination = tmp_path / "Imported.resume.json"
+    source = json.dumps(
+        {
+            "language": "en",
+            "name": "Aria Fiction",
+            "role": "Systems Engineer",
+            "contact": {"email": "aria@example.test"},
+            "sections": [
+                {"type": "paragraph", "title": "Summary", "content": "Builds public tools."},
+                {
+                    "type": "timeline",
+                    "title": "Education",
+                    "items": [
+                        {
+                            "title": "Engineering",
+                            "subtitle": "Example University",
+                            "period": "2021–2024",
+                        }
+                    ],
+                },
+            ],
+            "photo": {"enabled": True, "path": "../untrusted/avatar.png"},
+        }
+    )
+    reference.write_text(source, encoding="utf-8")
+
+    def native(command, args):
+        if command == "sidecar_request":
+            method, params = args["method"], args.get("params", {})
+            if method == "resume.measure":
+                return {"pages": 1, "fits": True, "scale": 1}
+            return engine_service.dispatch(method, params)
+        if command == "pick_publication_source":
+            return str(reference)
+        if command == "pick_text_output":
+            return str(destination)
+        return [] if command == "take_launch_files" else None
+
+    with component_browser.new_context(viewport={"width": 1200, "height": 900}) as context:
+        page = context.new_page()
+        errors: list[str] = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.route(
+            "**/js/vendor/mathjax/tex-svg-full.js",
+            lambda route: route.fulfill(
+                path=ROOT / "src/mardas_folio/assets/mathjax/tex-svg-full.js",
+                content_type="text/javascript",
+            ),
+        )
+        page.expose_function("nativeInvoke", native)
+        page.add_init_script(
+            """localStorage.setItem('mardas.desktop.locale', 'en');
+            localStorage.setItem('mardas.desktop.preferences.v1', JSON.stringify({
+              onboardingComplete:true, autoPreview:false, viewMode:'source'
+            }));
+            globalThis.__TAURI__={core:{invoke:(c,a={})=>nativeInvoke(c,a)},
+            event:{listen:async()=>()=>{}}};"""
+        )
+        page.goto(frontend_url)
+        page.locator("#shelf-add").press("ArrowDown")
+        page.get_by_role("menuitem", name="Résumé").click()
+        page.locator('.library-item[data-type="resume"] .library-open').click()
+        editor = page.locator("#resume-document")
+        editor.get_by_role("button", name="Import reference JSON").click()
+        expect(editor.locator('[data-resume-focus="name"]')).to_have_value("Aria Fiction")
+        expect(editor).to_contain_text("Import notes")
+        expect(editor).to_contain_text("$.photo")
+        expect(page.locator("#document-tabs .document-tab")).to_have_count(2)
+        save = page.locator("#workspace-save")
+        expect(save).to_have_attribute("data-state", "dirty")
+        save.click()
+        expect(save).to_have_attribute("data-state", "saved")
+        assert reference.read_text(encoding="utf-8") == source
+        written = destination.read_text(encoding="utf-8")
+        assert "untrusted/avatar" not in written
+        native_document = parse_resume(written)
+        assert native_document.basics["name"] == "Aria Fiction"
+        assert [section.title for section in native_document.sections] == ["Summary", "Education"]
+        assert native_document.sections[1].entries[0].period == "2021–2024"
+        assert not errors, errors

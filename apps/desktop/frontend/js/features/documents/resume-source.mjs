@@ -5,6 +5,36 @@ const existingFields = ["name", "label", "summary", "email"];
 const isObject = (value) => value && typeof value === "object" && !Array.isArray(value);
 export const isVersionedResume = (data) => data?.kind === marker && data.version === 1;
 
+export function isResumeDate(value, calendar) {
+  if (!value) return true;
+  if (typeof value !== "string" || !/^\d{4}(?:-\d{2}(?:-\d{2})?)?$/.test(value)) return false;
+  const [year, month = 1, day = 1] = value.split("-").map(Number);
+  if (calendar === "persian")
+    return year > 0 && month >= 1 && month <= 12 && day >= 1 && day <= (month <= 6 ? 31 : 30);
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  return (
+    year > 0 &&
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
+export function isResumeLink(value, { contact = false } = {}) {
+  if (!value) return true;
+  if (contact && /^(?:mailto:[^@\s:?&#]+@[^@\s:?&#]+|tel:\+?[0-9(). -]+)$/u.test(value))
+    return true;
+  if (typeof value !== "string" || !/^https?:\/\/[^/]/i.test(value) || /[\s\\]/u.test(value))
+    return false;
+  try {
+    const url = new URL(value);
+    return Boolean(url.hostname) && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
 export function newResumeSource() {
   return (
     JSON.stringify(
@@ -29,10 +59,17 @@ export function resumeData(source) {
 }
 
 export function resumeSkills(data) {
+  const hidden = new Set(
+    Array.isArray(data?.publication?.hiddenSections) ? data.publication.hiddenSections : [],
+  );
   const skills = isVersionedResume(data)
     ? (Array.isArray(data.sections) ? data.sections : [])
-        .filter((section) => section?.kind === "skills")
+        .filter((section) => section?.kind === "skills" && !hidden.has(section.id))
         .flatMap((section) => (Array.isArray(section.entries) ? section.entries : []))
+        .filter((entry) => entry?.hidden !== true)
+        .flatMap((entry) =>
+          Array.isArray(entry?.keywords) && entry.keywords.length ? entry.keywords : [entry],
+        )
     : data?.skills;
   if (!Array.isArray(skills)) return [];
   return skills

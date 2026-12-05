@@ -89,7 +89,7 @@ export function describe(model, stored) {
   // A thumbnail reads a bounded excerpt. The editor keeps the complete source.
   if (type === "resume") {
     const basics = resume?.basics || {};
-    title = short(basics.name);
+    title = short(basics.displayName) || short(basics.name);
     detail = short(basics.label, 110);
     extra.summary = short(basics.summary);
     extra.skills = short(resumeSkills(resume).join(", "), 180);

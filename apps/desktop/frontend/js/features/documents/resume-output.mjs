@@ -65,7 +65,7 @@ export function describeResumeMeasure(result, { t, locale }) {
  */
 export function createResumeOutput(
   host,
-  { t, locale, preview, measure, supports, failure, onMeasure },
+  { t, locale, preview, measure, supports, failure, onMeasure, onNavigate },
 ) {
   host.replaceChildren();
   const header = node("header", "resume-output-header");
@@ -79,7 +79,7 @@ export function createResumeOutput(
   stage.setAttribute("aria-label", t("resumeOutputLabel"));
   host.setAttribute("aria-labelledby", title.id);
   host.append(header, status, stage);
-  const deck = createPageDeck(stage, {});
+  const deck = createPageDeck(stage, { onContentClick: clicked });
 
   let timer = 0;
   let sequence = 0;
@@ -88,6 +88,7 @@ export function createResumeOutput(
   let wanted = null;
   // The newest text asked for, and the text whose page and print check were last completed.
   let latest = null;
+  let displayed = null;
   let settled = null;
   let selector = "";
   let appliedScale = 1;
@@ -97,16 +98,45 @@ export function createResumeOutput(
   let shown = null;
   let switched = false;
 
+  function clicked(event) {
+    if (!active || latest !== displayed || event.defaultPrevented) return;
+    const target = event.target;
+    if (!target.closest?.(".pv-flow") || target.ownerDocument.getSelection()?.isCollapsed === false)
+      return;
+    const identity = [
+      ["#resume-name", "name"],
+      [".folio-resume-role", "label"],
+      [".folio-resume-headline", "headline"],
+      [".folio-resume-contacts", "email"],
+      ['section[aria-labelledby="resume-summary"]', "summary"],
+    ];
+    for (const [selector, field] of identity) {
+      if (target.closest(selector)) {
+        onNavigate?.({ field });
+        return;
+      }
+    }
+    const section = target.closest('section[aria-labelledby^="resume-section-"]');
+    if (!section) return;
+    const id = section.getAttribute("aria-labelledby").slice("resume-section-".length);
+    const entry = target.closest("[data-resume-entry], .folio-resume-entry");
+    const index = entry?.dataset.resumeEntry;
+    const position = entry && [...section.querySelectorAll(".folio-resume-entry")].indexOf(entry);
+    onNavigate?.({ id, index: index === undefined ? undefined : Number(index), position });
+  }
+
   function setStatus(text, tone = "") {
     status.textContent = text;
     status.dataset.tone = tone;
     host.dataset.busy = String(tone === "busy");
   }
 
-  async function draw(payload, scale, isCurrent) {
+  async function draw(payload, scale, content, isCurrent) {
     appliedScale = scale;
     await deck.render(scaledResumePayload(payload, scale), { isCurrent });
-    if (isCurrent() && selector) deck.reveal(selector, { scroll: false });
+    if (!isCurrent()) return;
+    displayed = content;
+    if (selector) deck.reveal(selector, { scroll: false });
   }
 
   async function run() {
@@ -134,7 +164,7 @@ export function createResumeOutput(
       }
       if (!current()) return;
       // The last measured scale is the best guess until this text has been measured.
-      await draw(payload, lastMeasure?.scale || 1, current);
+      await draw(payload, lastMeasure?.scale || 1, content, current);
       if (!current()) return;
       if (supports && !supports("resume.measure")) {
         settled = content;
@@ -155,14 +185,20 @@ export function createResumeOutput(
       }
       if (!current()) return;
       lastMeasure = result;
-      if ((result?.scale || 1) !== appliedScale) await draw(payload, result?.scale || 1, current);
+      if ((result?.scale || 1) !== appliedScale)
+        await draw(payload, result?.scale || 1, content, current);
       if (!current()) return;
       settled = content;
       const summary = describeResumeMeasure(result, { t, locale });
       setStatus(summary.text, summary.tone);
       onMeasure?.(result);
     } catch {
-      if (id === sequence) setStatus(t("resumeOutputFailed"), "error");
+      if (current()) {
+        settled = content;
+        lastMeasure = null;
+        setStatus(t("resumeOutputFailed"), "error");
+        onMeasure?.(null);
+      }
     } finally {
       running = false;
       // Text that arrived while this ran, or that this run was interrupted before finishing.
@@ -196,6 +232,7 @@ export function createResumeOutput(
 
     /** Redraw for `content` once typing pauses. */
     update(content) {
+      if (content === latest) return;
       latest = content;
       if (content === settled && !running) {
         clearTimeout(timer);

@@ -43,7 +43,8 @@ test("only entries the engine prints count towards the printed position", () => 
   assert.equal(entrySelector(data, section, 1), "");
   assert.equal(
     entrySelector(data, section, 2),
-    'section[aria-labelledby="resume-section-work-1"] > div.folio-resume-entry:nth-of-type(1)',
+    'section[aria-labelledby="resume-section-work-1"] [data-resume-entry="2"], ' +
+      'section[aria-labelledby="resume-section-work-1"] > div.folio-resume-entry:not([data-resume-entry]):nth-of-type(1)',
   );
 });
 
@@ -121,6 +122,28 @@ test("a failed one-page fit is reported only once printing has said so", () => {
   const [fit] = resumeReview(data, { t, measured: { fit: "one-page", fits: false, pages: 2 } });
   assert.deepEqual(fit.target, { pane: "publication", focus: "page-fit" });
   assert.deepEqual(resumeReview({ basics: { name: "" } }, { t }), [], "legacy résumés");
+});
+
+test("review recognizes complete titleless content, custom contacts, and explicit periods", () => {
+  const data = resume(
+    [
+      {
+        id: "p",
+        kind: "summary",
+        structure: "paragraph",
+        entries: [{ summary: "Fictional bio." }],
+      },
+      { id: "b", kind: "interests", structure: "bullets", entries: [{ summary: "Open data" }] },
+      { id: "s", kind: "skills", structure: "skills", entries: [{ keywords: ["Go", "SQL"] }] },
+      { id: "w", kind: "work", entries: [{ title: "Engineer", period: "Winter 2024" }] },
+      { id: "f", kind: "custom", entries: [{ fields: [{ label: "DOI", value: "10.1/example" }] }] },
+    ],
+    { basics: { displayName: "Alex Sample", contacts: [{ url: "mailto:alex@example.com" }] } },
+  );
+  assert.deepEqual(resumeReview(data, { t }), []);
+  assert.ok(data.sections.every((section) => printsSection(data, section)));
+  data.basics.contacts[0].hidden = true;
+  assert.deepEqual(resumeReview(data, { t })[0].target, { pane: "profile", focus: "email" });
 });
 
 test("the printed page takes the measured scale the export prints at", () => {
