@@ -132,6 +132,8 @@ Engine API 1.9.0 adds two Sheet methods that lay a Sheet out in Chromium exactly
 
 `resume.measure` takes the same parameters for a résumé and prints it in Chromium as the PDF export does, without writing a file. It returns `fit` (`none` or `one-page`), `pages`, `scale` (the factor applied to type and spacing; 1 unless one-page fitting shrank it), `base_pt`, `font_pt`, `smallest_text_pt`, `minimum_text_pt` (the readable floor the fitting stops at) and `fits`. With one-page fitting the search is the export's own, so a result that fits is the page the PDF will print.
 
+`preview.publication` takes the same parameters plus `format` (`html` or `latex`) and returns what that export would write, built by the export's own composition and without writing a file. For `html` it returns `title`, `lang`, `direction`, `css` (`fonts`, `pygments`, `style`, `palette`, `layout`), `body_classes`, `watermark_html`, `content_html` (cover and body, as in the exported article) and `math`. MathJax is the one part left out, because the export carries it as an inline script; the desktop typesets the same expressions with its bundled copy. For `latex` it returns `source`, `lines`, `size_bytes`, `compiler` (`xelatex`), `packages`, `fonts` (the families the source looks for, each optional), `assets` (the companion files the export would stage) and `warnings`. Both results include `diagnostics`.
+
 Progress notification:
 
 ```json

@@ -110,6 +110,60 @@ def test_book_text_exports_preserve_chapter_order(tmp_path: Path) -> None:
         service.close()
 
 
+@pytest.mark.parametrize("name", ["simple.md", "یادداشت.md"])
+def test_publication_preview_is_what_the_text_export_writes(tmp_path: Path, name: str) -> None:
+    source = tmp_path / name
+    text_ = (
+        "# Title\n\nA **statement** with $x^2$ and سلام.\n\n```python\nprint(1)\n```\n\n"
+        "| A | B |\n|---|---|\n| one | two |\n"
+    )
+    source.write_text(text_, encoding="utf-8")
+    service = EngineService()
+
+    def preview(output_format: str) -> dict:
+        return service.dispatch(
+            "preview.publication",
+            {
+                "input_path": str(source),
+                "content": text_,
+                "discover_config": False,
+                "options": {"cover": False},
+                "format": output_format,
+            },
+        )
+
+    try:
+        html_payload = preview("html")
+        latex_payload = preview("latex")
+        with pytest.raises(EngineError) as caught:
+            preview("pdf")
+        assert caught.value.code == "MARDAS-INVALID-PARAMS"
+        assert "preview.publication" in service.capabilities()["methods"]
+    finally:
+        service.close()
+    assert not list(tmp_path.glob("*.html")) and not list(tmp_path.glob("*.tex"))
+
+    html_output = tmp_path / "out.html"
+    render_document(PdfOptions(source, html_output, cover=False))
+    exported = html_output.read_text(encoding="utf-8")
+    assert html_payload["format"] == "html"
+    assert html_payload["content_html"] in exported
+    for part in ("style", "palette", "layout", "pygments", "web"):
+        assert html_payload["css"][part] in exported
+    assert "@media screen" in html_payload["css"]["web"]
+    assert html_payload["math"] == {"typeset_at_export": True, "expressions": 1}
+    assert "<script" not in html_payload["content_html"]
+
+    tex_output = tmp_path / f"{source.stem}.tex"
+    render_document(PdfOptions(source, tex_output, cover=False))
+    assert latex_payload["source"] == tex_output.read_text(encoding="utf-8")
+    assert latex_payload["compiler"] == "xelatex"
+    assert latex_payload["lines"] == latex_payload["source"].count("\n") + 1
+    assert latex_payload["packages"] and latex_payload["assets"] == []
+    for payload in (html_payload, latex_payload):
+        assert str(tmp_path) not in json.dumps(payload, ensure_ascii=False)
+
+
 @pytest.mark.parametrize("suffix", ["html", "tex"])
 def test_safe_text_publication_replaces_only_a_complete_artifact(
     tmp_path: Path, suffix: str

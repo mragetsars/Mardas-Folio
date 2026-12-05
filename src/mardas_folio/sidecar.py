@@ -66,6 +66,7 @@ _HEAVY_METHODS = {
     "preview.document",
     "preview.document_text",
     "preview.document_page",
+    "preview.publication",
     "preview.pdf",
     "preview.pdf_page",
     "preview.pdf_release",

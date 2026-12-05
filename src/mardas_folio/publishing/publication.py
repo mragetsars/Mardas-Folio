@@ -23,7 +23,7 @@ from ..render_contracts import (
     RenderCancelledError,
     begin_publication_commit,
 )
-from .html_document import build_html
+from .html_document import build_html, html_publication_payload
 from .latex import asset_directory, build_latex
 from .pdf_output import _paths_refer_to_same_file
 
@@ -45,6 +45,49 @@ def publication_format(path: Path) -> PublicationFormat:
         return _FORMATS[path.suffix.casefold()]
     except KeyError as exc:
         raise OutputPathError("Choose a .pdf, .html, or .tex output file.") from exc
+
+
+_TEX_FONT = re.compile(r"\\IfFontExistsTF\{([^{}]+)\}")
+_TEX_PACKAGE = re.compile(r"\\usepackage(?:\[[^\]]*\])?\{([^{}]+)\}")
+
+
+def publication_preview(
+    result: MarkdownRenderResult, options: PdfOptions, output_format: str
+) -> dict[str, object]:
+    """What an HTML or LaTeX export of ``result`` writes, without writing anything.
+
+    Both come from the composition ``publish_text`` uses, so the preview cannot
+    drift from the file. LaTeX is returned as source: compiling it is the
+    user's TeX installation's work, so the preview names what that needs (the
+    compiler, the packages, the fonts the source looks for) instead of showing
+    pages it did not typeset.
+    """
+
+    options = replace(options, unsafe_html=False)
+    if output_format == "html":
+        return html_publication_payload(result, options)
+    if output_format != "latex":
+        raise ValueError(f"No text preview for {output_format!r} publications.")
+    stem = Path(options.output_path).stem if options.output_path else options.input_path.stem
+    latex = build_latex(result, options, directory=asset_directory(stem))
+    source = latex.source
+    packages = {
+        name.strip()
+        for group in _TEX_PACKAGE.findall(source)
+        for name in group.split(",")
+        if name.strip()
+    }
+    return {
+        "format": "latex",
+        "source": source,
+        "lines": source.count("\n") + 1,
+        "size_bytes": len(source.encode("utf-8")),
+        "compiler": "xelatex",
+        "packages": sorted(packages, key=str.casefold),
+        "fonts": sorted(set(_TEX_FONT.findall(source)), key=str.casefold),
+        "assets": sorted(f"{latex.directory}/{name}" for name in latex.assets),
+        "warnings": list(latex.warnings),
+    }
 
 
 def requested_format(options: PdfOptions) -> PublicationFormat:
@@ -212,6 +255,7 @@ def publish_text(
             replace(options, unsafe_html=False),
             include_mathjax=has_math and not options.no_mathjax,
             portable=True,
+            web=True,
         )
     else:
         directory = asset_directory(target.stem)

@@ -270,6 +270,70 @@ def preview_page_payload(
     }
 
 
+# The exported page's stylesheets are written for paper: its margins are the
+# @page margins, so on a screen the text ran to the window's edges, a right-to-
+# left glyph could be clipped by it, and one wide table or sheet page widened
+# the whole page on a phone. These rules apply on screens only, so printing the
+# HTML file still prints the publication's own pages.
+WEB_READING_CSS = """
+@media screen {
+  body { margin: 0; }
+  main.md2pdf-document {
+    box-sizing: border-box;
+    max-width: 56rem;
+    margin-inline: auto;
+    padding: clamp(20px, 5vw, 56px) clamp(16px, 5vw, 48px);
+    overflow-x: auto;
+    overflow-wrap: break-word;
+  }
+  main.md2pdf-document img, main.md2pdf-document video { max-width: 100%; height: auto; }
+  .md2pdf-cover { overflow: hidden; }
+}
+""".strip()
+
+
+def html_publication_payload(result: MarkdownRenderResult, options: PdfOptions) -> dict[str, Any]:
+    """The HTML export itself, in the pieces a frame can draw without running its scripts.
+
+    It is composed exactly as ``build_html`` composes the exported file: the
+    cover inside the article, the watermark before it, the fonts embedded, no
+    page geometry. Only MathJax is left out. The export carries it as an inline
+    script that the desktop's content policy rightly refuses to run, so the
+    desktop typesets the same expressions with its own copy of the component.
+    """
+
+    composed = compose_document(
+        result,
+        options,
+        include_cover=True,
+        include_content=True,
+        include_watermark=True,
+        include_mathjax=False,
+        embed_fonts=True,
+    )
+    return {
+        "format": "html",
+        "title": composed.title,
+        "lang": composed.lang,
+        "direction": composed.document_direction,
+        "css": {
+            "fonts": composed.font_faces_css,
+            "pygments": composed.pygments_css,
+            "style": composed.style_css,
+            "palette": composed.palette_css,
+            "layout": composed.layout_css,
+            "web": WEB_READING_CSS,
+        },
+        "body_classes": f"{composed.appearance_classes} {composed.body_classes}".strip(),
+        "watermark_html": composed.watermark_html,
+        "content_html": composed.cover_html + composed.content_html,
+        "math": {
+            "typeset_at_export": not options.no_mathjax,
+            "expressions": _count_math_expressions(composed.content_html),
+        },
+    }
+
+
 def _count_math_expressions(html_text: str) -> int:
     return len(_MATH_SPAN_RE.findall(html_text or ""))
 
@@ -1042,7 +1106,13 @@ def build_html(
     cover_full_bleed: bool = False,
     include_mathjax: bool | None = None,
     portable: bool = False,
+    web: bool = False,
 ) -> str:
+    """Compose the document as one HTML file.
+
+    ``web`` marks the HTML publication, which is read in a browser window rather
+    than printed, and adds the screen rules that make it a readable web page.
+    """
     composed = compose_document(
         result,
         options,
@@ -1082,6 +1152,7 @@ def build_html(
   <style>{composed.style_css}</style>
   <style>{composed.palette_css}</style>
   <style>{composed.layout_css}</style>
+  {f"<style>{WEB_READING_CSS}</style>" if web else ""}
   {composed.mathjax_block}
 </head>
 <body class="{html.escape(composed.appearance_classes)} {html.escape(composed.body_classes)}" dir="{html.escape(composed.document_direction)}">

@@ -61,7 +61,12 @@ from .pdf_preview import (
     pdf_preview_available,
 )
 from .protocol import PROTOCOL_NAME, PROTOCOL_VERSION
-from .publishing.publication import publication_format, publish_text, requested_format
+from .publishing.publication import (
+    publication_format,
+    publication_preview,
+    publish_text,
+    requested_format,
+)
 from .publishing.resume_measure import resume_layout_request
 from .publishing.sheet_measure import sheet_layout_request
 from .quality import RenderQualityError
@@ -135,7 +140,8 @@ ProgressCallback = Callable[[str, float], None]
 CancellationCallback = Callable[[], bool]
 # 1.8.0 adds portable HTML and XeLaTeX publication.
 # 1.9.0 adds Sheet print measurement (sheet.measure) and continuation (sheet.continue_cell),
-# and résumé print measurement (resume.measure).
+# résumé print measurement (resume.measure), and the HTML and LaTeX an export would write
+# (preview.publication).
 ENGINE_API_VERSION = "1.9.0"
 
 
@@ -408,6 +414,21 @@ def preview_page_document_text(options: PdfOptions, content: str) -> dict[str, A
     return payload
 
 
+def preview_publication_text(
+    options: PdfOptions, content: str, output_format: str
+) -> dict[str, Any]:
+    """Return what an HTML or LaTeX export of this text would write, writing nothing."""
+
+    # The same options and composition ``render_document`` gives a text export.
+    options = replace(document_options(options), unsafe_html=False)
+    result = compose_source(options, content)
+    if has_errors(result.diagnostics):
+        raise EngineValidationError("Document validation failed.", result.diagnostics)
+    payload = publication_preview(result, options, output_format)
+    payload["diagnostics"] = [item.to_dict() for item in result.diagnostics]
+    return payload
+
+
 def preview_document(options: PdfOptions, *, output_path: Path) -> dict[str, Any]:
     target = Path(output_path).expanduser().resolve(strict=False)
     if _paths_refer_to_same_file(options.input_path, target):
@@ -581,6 +602,7 @@ class EngineService:
                 "preview.document",
                 "preview.document_text",
                 "preview.document_page",
+                "preview.publication",
                 *(
                     ("preview.pdf", "preview.pdf_page", "preview.pdf_release")
                     if pdf_preview_available()
@@ -1199,6 +1221,32 @@ class EngineService:
             if method == "preview.document_page":
                 return preview_page_document_text(options, content)
             return preview_document_text(options, content)
+        if method == "preview.publication":
+            _validate_params(
+                params,
+                {"input_path", "content", "config_path", "discover_config", "options", "format"},
+            )
+            output_format = _required_string(params, "format")
+            if output_format not in {"html", "latex"}:
+                raise EngineError(
+                    "format must be html or latex.",
+                    code="MARDAS-INVALID-PARAMS",
+                    details={"parameter": "format"},
+                )
+            options = pdf_options_from_request(
+                input_path=_required_string(params, "input_path"),
+                config_path=_optional_string(params, "config_path"),
+                discover_config=_optional_bool(params, "discover_config", default=True),
+                options=_mapping(params.get("options", {}), "options"),
+                cancelled=cancelled,
+            )
+            try:
+                return preview_publication_text(options, _required_content(params), output_format)
+            except MarkdownInputError as exc:
+                raise EngineValidationError(
+                    "Document validation failed.",
+                    (Diagnostic("MARDAS-E203", "error", str(exc), path=options.input_path),),
+                ) from exc
         if method == "preview.document":
             _validate_params(
                 params,
