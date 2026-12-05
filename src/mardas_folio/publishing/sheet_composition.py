@@ -72,6 +72,17 @@ body .md2pdf-document .md2pdf-article .folio-sheet-cell :is(p, li) {
   line-height: var(--sheet-line-height, var(--sheet-default-line-height));
   text-align: var(--sheet-align, var(--sheet-default-align));
 }
+/* A heading follows its cell's alignment, as it does on the editor's page. Centred or
+   end-aligned, it leaves out the marker some styles hang at its start edge. */
+body .md2pdf-document .md2pdf-article .folio-sheet-cell :is(h1, h2, h3, h4, h5, h6) {
+  text-align: var(--sheet-align, var(--sheet-default-align));
+}
+.folio-sheet-cell:is([data-align="center"], [data-align="end"]) .folio-sheet-cell-content h2 {
+  padding-inline-start: 0;
+}
+.folio-sheet-cell:is([data-align="center"], [data-align="end"]) .folio-sheet-cell-content h2::before {
+  display: none;
+}
 .folio-sheet-cell .table-wrap { min-inline-size: 0; max-inline-size: 100%; }
 @media screen {
   .folio-sheet-page { padding: clamp(8px, 2vw, 20px); }
@@ -292,8 +303,9 @@ def compose_sheet(sheet: Sheet, options: PdfOptions) -> MarkdownRenderResult:
                 f"grid-row:{cell.row + 1}/span {cell.row_span};"
                 f"grid-column:{cell.column + 1}/span {cell.column_span};"
             )
+            align = f' data-align="{appearance.align}"' if appearance.align else ""
             cell_html.append(
-                f'<div class="folio-sheet-cell" data-sheet-cell="{cell.id}" '
+                f'<div class="folio-sheet-cell" data-sheet-cell="{cell.id}"{align} '
                 f'data-row="{cell.row}" data-column="{cell.column}" '
                 f'data-row-span="{cell.row_span}" data-column-span="{cell.column_span}" '
                 f'data-fit="{fit}" data-min-font="{minimum:g}" '
