@@ -166,6 +166,10 @@ An example with two weighted columns and a cell spanning both is:
   not fit, or `fit` is `none`, PDF stops with `MARDAS-SHEET-OVERFLOW` without
   replacing an existing successful artifact, and LaTeX falls back to the
   document's reading order with a `mardas-folio` warning for that page.
+- The grid is printed where the author placed it. Chromium draws the PDF page
+  footer about 10 mm above the paper's bottom edge whatever the margin, so when
+  any page's margin is below 9.5 mm the PDF leaves page numbers out instead of
+  printing them over the cells, and reports `MARDAS-W620`.
 - Readers reject duplicate JSON fields and unknown versions without rewriting
   source. Keep future schema migrations explicit and preserve all recoverable
   document content.

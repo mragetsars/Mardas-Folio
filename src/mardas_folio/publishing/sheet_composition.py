@@ -22,6 +22,10 @@ if TYPE_CHECKING:
     from playwright.sync_api import Page
 
 _MAX_COMPOSITION_CHARS = 48 * 1024 * 1024
+# Chromium draws the page footer's rule about 9.9 mm above the paper's bottom edge,
+# whatever the page margin, and the grid ends 0.4 mm inside that margin. Below this
+# bottom margin the footer would be printed over the bottom row of cells.
+SHEET_FOOTER_MIN_MARGIN_MM = 9.5
 _SHEET_CSS = """
 .folio-sheet-page {
   box-sizing: border-box;
@@ -201,9 +205,12 @@ def compose_sheet(sheet: Sheet, options: PdfOptions) -> MarkdownRenderResult:
     remaining = _MAX_COMPOSITION_CHARS
     language = options.document_language or sheet.language
     source = Path(options.input_path).expanduser().resolve(strict=False)
+    narrow_pages: list[int] = []
     for page_index, page in enumerate(sheet.pages):
         layout = sheet.layout_for(page)
         width, height = layout.dimensions_mm
+        if layout.margin_mm < SHEET_FOOTER_MIN_MARGIN_MM:
+            narrow_pages.append(page_index + 1)
         page_name = f"folio-sheet-{page_index}"
         rules.append(
             f"@page {page_name} {{ size: {width:g}mm {height:g}mm; margin: {layout.margin_mm:g}mm; }}"
@@ -301,6 +308,22 @@ def compose_sheet(sheet: Sheet, options: PdfOptions) -> MarkdownRenderResult:
     metadata = {"title": title}
     if language:
         metadata["lang"] = language
+    # The grid is drawn where the author placed it; the page footer gives way instead.
+    page_numbers = ""
+    if narrow_pages and not options.no_header_footer:
+        page_numbers = "never"
+        listed = ", ".join(str(number) for number in narrow_pages)
+        diagnostics.append(
+            Diagnostic(
+                "MARDAS-W620",
+                "warning",
+                f"Page numbers are left out: the page footer needs a bottom margin of at least "
+                f"{SHEET_FOOTER_MIN_MARGIN_MM:g} mm, and Sheet page{'s' if len(narrow_pages) > 1 else ''} "
+                f"{listed} {'have' if len(narrow_pages) > 1 else 'has'} less.",
+                hint=f"Give every page a margin of {SHEET_FOOTER_MIN_MARGIN_MM:g} mm or more "
+                "to print page numbers.",
+            )
+        )
     return MarkdownRenderResult(
         body_html="\n".join(page_html),
         title=title,
@@ -312,6 +335,7 @@ def compose_sheet(sheet: Sheet, options: PdfOptions) -> MarkdownRenderResult:
         bibliography_sources=tuple(sorted(bibliography_sources)),
         publication_css="\n".join(rules),
         sheet=sheet,
+        page_numbers=page_numbers,
     )
 
 

@@ -154,6 +154,48 @@ def test_sheet_pdf_has_the_declared_mixed_page_sizes_and_searchable_content(tmp_
     assert "Summary on the next page." in second
 
 
+def test_sheet_leaves_page_numbers_out_when_a_bottom_margin_is_too_narrow_for_the_footer(
+    tmp_path,
+):
+    options = _options(tmp_path)
+    source = _source()
+    result = compose_sheet(parse_sheet(json.dumps(source)), options)
+    assert result.page_numbers == ""
+    assert not [item for item in result.diagnostics if item.code == "MARDAS-W620"]
+
+    source["pages"][1]["layout"]["margin_mm"] = 8
+    result = compose_sheet(parse_sheet(json.dumps(source)), options)
+    assert result.page_numbers == "never"
+    [warning] = [item for item in result.diagnostics if item.code == "MARDAS-W620"]
+    assert warning.severity == "warning"
+    assert "Sheet page 2 has less" in warning.message
+
+    options.no_header_footer = True
+    result = compose_sheet(parse_sheet(json.dumps(source)), options)
+    assert result.page_numbers == ""
+    assert not [item for item in result.diagnostics if item.code == "MARDAS-W620"]
+
+
+@pytest.mark.skipif(
+    os.environ.get("MARDAS_RENDER_SMOKE") != "1",
+    reason="set MARDAS_RENDER_SMOKE=1 to run Chromium PDF output smoke tests",
+)
+def test_sheet_pdf_never_prints_the_footer_over_a_narrow_bottom_margin(tmp_path):
+    source = _source()
+    source["language"] = "en"
+    options = _options(tmp_path)
+    sheet = parse_sheet(json.dumps(source))
+    options.input_path.write_text(sheet.to_json(), encoding="utf-8")
+    convert_render_result(compose_sheet(sheet, options), options)
+    assert "Page 1/2" in PdfReader(options.output_path).pages[0].extract_text()
+
+    source["pages"][1]["layout"]["margin_mm"] = 6
+    sheet = parse_sheet(json.dumps(source))
+    options.input_path.write_text(sheet.to_json(), encoding="utf-8")
+    convert_render_result(compose_sheet(sheet, options), options)
+    assert "Page 1/2" not in PdfReader(options.output_path).pages[0].extract_text()
+
+
 @pytest.mark.skipif(
     os.environ.get("MARDAS_RENDER_SMOKE") != "1",
     reason="set MARDAS_RENDER_SMOKE=1 to run Chromium PDF output smoke tests",
