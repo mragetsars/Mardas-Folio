@@ -186,6 +186,8 @@ export function createResumeView(
       return element;
     };
     const page = outputFor(locale);
+    // Before the form is built: its review reads the page's print check.
+    page?.show(model);
     const panel = newFocus(node("section", "resume-panel"), "panel");
     panel.tabIndex = -1;
     const status = node("p", "resume-status");

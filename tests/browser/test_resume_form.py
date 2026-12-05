@@ -362,3 +362,96 @@ def test_resume_editor_shows_the_printed_page_beside_the_form(
         ]
         assert not errors, errors
     printer.close()
+
+
+def test_resume_page_never_shows_another_open_resume(
+    component_browser,
+    frontend_url,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    engine_service: EngineService,
+):
+    # One page pane serves every open résumé. It kept the last résumé's pages, and its print
+    # check, until the newly selected résumé's page was drawn: in the Trial the English guide's
+    # form stood beside the Persian guide's printed page while the engine was busy.
+    monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "shelf"))
+    second = {**FICTIONAL_RESUME, "basics": {**FICTIONAL_RESUME["basics"], "name": "Bo Sample"}}
+    items = []
+    for item_id, data in (("ava", FICTIONAL_RESUME), ("bo", second)):
+        path = tmp_path / f"{item_id}.json"
+        path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        items.append(
+            {"id": item_id, "path": str(path), "type": "resume", "title": item_id, "appearance": {}}
+        )
+    engine_service.dispatch("library.write", {"expected_revision": 0, "items": items})
+    printer = PrintWorker()
+
+    def native(command, args):
+        if command == "sidecar_request":
+            method, params = args["method"], args.get("params", {})
+            if method.startswith("resume."):
+                return printer.dispatch(method, params)
+            return engine_service.dispatch(method, params)
+        return [] if command == "take_launch_files" else None
+
+    def wait_until_held(page):
+        # The shell's CSP forbids wait_for_function's string evaluation; poll instead.
+        for _ in range(200):
+            if page.evaluate("__held.length"):
+                return
+            page.wait_for_timeout(50)
+        raise AssertionError("no page preview was requested")
+
+    with component_browser.new_context(viewport={"width": 1360, "height": 900}) as context:
+        page = context.new_page()
+        page.set_default_timeout(10000)
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.route("**/js/vendor/mathjax/tex-svg-full.js", serve_mathjax)
+        page.expose_function("nativeInvoke", native)
+        # Page previews can be held back, to look at the pane while a page is on its way.
+        page.add_init_script(
+            "localStorage.setItem('mardas.desktop.locale','en');"
+            "localStorage.setItem('mardas.desktop.preferences.v1',"
+            + json.dumps(json.dumps({"onboardingComplete": True, "autoPreview": False}))
+            + ");"
+            """globalThis.__held=[];globalThis.__hold=false;
+            globalThis.__release=()=>{__hold=false;while(__held.length)__held.shift()();};
+            globalThis.__TAURI__={core:{invoke:async(c,a={})=>{
+              if(__hold&&c==='sidecar_request'&&a.method==='preview.document_page')
+                await new Promise((resolve)=>__held.push(resolve));
+              return nativeInvoke(c,a);}},
+            event:{listen:async()=>()=>{}}};"""
+        )
+        page.goto(frontend_url)
+        page.locator('.library-item[data-id="ava"] .library-open').click()
+        printed = page.frame_locator("#resume-output iframe")
+        status = page.locator("#resume-output-status")
+        name = printed.locator("#resume-name")
+        expect(name.first).to_have_text("Ava Matrix")
+        expect(status).to_contain_text("Print check", timeout=60000)
+
+        page.evaluate("__hold = true")
+        page.locator("#open-library").click()
+        page.locator('.library-item[data-id="bo"] .library-open').click()
+        expect(page.locator('#resume-document [data-resume-focus="name"]')).to_have_value(
+            "Bo Sample"
+        )
+        wait_until_held(page)
+        # While Bo's page is on its way, nothing of Ava's is shown beside Bo's form.
+        expect(name).to_have_count(0)
+        expect(status).to_have_attribute("data-tone", "busy")
+        expect(status).not_to_contain_text("Print check")
+        page.evaluate("__release()")
+        expect(name.first).to_have_text("Bo Sample")
+        expect(status).to_contain_text("Print check", timeout=60000)
+
+        # Back to Ava: her page returns, and Bo's is not left standing while it does.
+        page.evaluate("__hold = true")
+        page.locator('[role=tab][aria-label^="ava"]').first.click()
+        wait_until_held(page)
+        expect(name).to_have_count(0)
+        page.evaluate("__release()")
+        expect(name.first).to_have_text("Ava Matrix")
+        assert not errors, errors
+    printer.close()

@@ -92,6 +92,10 @@ export function createResumeOutput(
   let selector = "";
   let appliedScale = 1;
   let lastMeasure = null;
+  // One pane serves every open résumé. `shown` is the document it belongs to; after a switch the
+  // next page is drawn at once instead of after a typing pause.
+  let shown = null;
+  let switched = false;
 
   function setStatus(text, tone = "") {
     status.textContent = text;
@@ -169,6 +173,27 @@ export function createResumeOutput(
   }
 
   return {
+    /**
+     * Show the page of `document` from now on. Another résumé's page, print check and scale are
+     * dropped at once: left up until this one's page was drawn, they put a different person's
+     * résumé beside this form and its print check in this one's review.
+     */
+    show(document) {
+      if (document === shown) return;
+      shown = document;
+      sequence += 1;
+      clearTimeout(timer);
+      timer = 0;
+      wanted = null;
+      latest = null;
+      settled = null;
+      lastMeasure = null;
+      appliedScale = 1;
+      switched = true;
+      deck.showMessage("");
+      setStatus(t("resumeOutputUpdating"), "busy");
+    },
+
     /** Redraw for `content` once typing pauses. */
     update(content) {
       latest = content;
@@ -180,7 +205,8 @@ export function createResumeOutput(
       }
       wanted = content;
       clearTimeout(timer);
-      timer = setTimeout(run, SETTLE_MS);
+      timer = setTimeout(run, switched ? 0 : SETTLE_MS);
+      switched = false;
     },
 
     /** Mark the element matching `selector` on the page and scroll it into view. */
