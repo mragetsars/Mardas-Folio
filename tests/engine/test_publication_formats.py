@@ -294,6 +294,60 @@ def test_latex_switches_paragraph_direction_for_the_opposite_script(tmp_path: Pa
     assert "\\begin{persian}\nاین یک بند فارسی است.\n\\end{persian}" in document
 
 
+# Two Persian sentences that open with a Latin name. The engine marks both dir=ltr, from their
+# first letter, but in a right-to-left document the stylesheet sets the one with Persian
+# punctuation right to left: the publication has to read the way the preview does.
+_LATIN_FIRST = (
+    "---\nlang: fa\ndir: rtl\n---\n\n"
+    "Folio Lint، ابزار بررسی متن‌های دوجهته است.\n\n"
+    "Folio Lint ابزار بررسی متن‌های دوجهته است\n"
+)
+_LATIN_FIRST_DIRECTIONS = ["rtl", "ltr"]
+
+
+def test_latex_sets_sentences_that_open_with_a_latin_name_as_the_preview_does(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "names.md"
+    source.write_text(_LATIN_FIRST, encoding="utf-8")
+    tex = tmp_path / "names.tex"
+    render_document(PdfOptions(source, tex, cover=False))
+    document = tex.read_text(encoding="utf-8")
+    # In the document's own right-to-left direction, then in an English environment.
+    punctuated = "\\textenglish{Folio Lint}، ابزار بررسی متن‌های دوجهته است."
+    plain = (
+        "\\begin{english}\nFolio Lint \\textpersian{ابزار بررسی متن‌های دوجهته است}\n\\end{english}"
+    )
+    assert punctuated in document
+    assert "\\begin{english}\n" + punctuated not in document
+    assert plain in document
+
+
+@pytest.mark.skipif(os.environ.get("MARDAS_BROWSER_TESTS") != "1", reason="Requires Chromium")
+def test_preview_sets_sentences_that_open_with_a_latin_name_as_the_latex_expects(
+    tmp_path: Path,
+) -> None:
+    from playwright.sync_api import sync_playwright
+
+    from mardas_folio.markdown import render_markdown
+    from mardas_folio.renderer import build_html
+
+    result = render_markdown(_LATIN_FIRST)
+    options = PdfOptions(input_path=tmp_path / "names.md", output_path=tmp_path / "names.pdf")
+    document = build_html(result, options, include_cover=False, include_mathjax=False)
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True, args=["--no-sandbox"])
+        try:
+            page = browser.new_page()
+            page.set_content(document)
+            directions = page.locator(".md2pdf-article p").evaluate_all(
+                "ps => ps.map(p => getComputedStyle(p).direction)"
+            )
+        finally:
+            browser.close()
+    assert directions == _LATIN_FIRST_DIRECTIONS
+
+
 def test_latex_reuses_published_images_and_preserves_prior_artifacts(
     tmp_path: Path,
 ) -> None:

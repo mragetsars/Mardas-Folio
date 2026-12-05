@@ -49,6 +49,10 @@ _SKIPPED_CLASSES = {
     "md2pdf-equation-number",
 }
 _MAX_LIST_DEPTH = 4
+# In a right-to-left document the stylesheet sets a block with Persian punctuation right to left
+# whatever its dir says (body.md2pdf-dir-rtl .persian-punctuation outranks [dir]), so a Persian
+# sentence that opens with a Latin name reads right to left on screen and must here too.
+_RTL_PUNCTUATION = frozenset({"persian-punctuation", "rtl-ascii-punctuation"})
 
 
 class LatexWriter:
@@ -124,6 +128,8 @@ class LatexWriter:
             self._flat -= 1
 
     def direction(self, node: Tag) -> Direction:
+        if self.base == "rtl" and _RTL_PUNCTUATION.intersection(node.get("class") or ()):
+            return "rtl"
         declared = str(node.get("dir") or "").casefold()
         if declared in {"ltr", "rtl"}:
             return "rtl" if declared == "rtl" else "ltr"
