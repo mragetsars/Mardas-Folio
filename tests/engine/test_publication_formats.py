@@ -746,6 +746,41 @@ def test_persian_latex_prints_decimals_telephones_and_date_ranges_as_the_html_do
     assert "314" in lines, lines
 
 
+@pytest.mark.skipif(
+    os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires the XeLaTeX environment"
+)
+def test_latex_breaks_a_long_printed_address_instead_of_running_off_the_page(
+    tmp_path: Path,
+) -> None:
+    # The ATS template prints every link in full, here inside an entry title, a heading TeX
+    # could not break: the address ran 167 pt past the margin.
+    entries = [
+        {
+            "title": "Mirrorline, a bidirectional proofing toolkit",
+            "url": "https://example.org/projects/mirrorline/bidirectional-proofing-toolkit-for-print",
+        },
+        {
+            "title": "Breaking lines both ways: measuring bidi-aware line breaking in print",
+            "url": "https://example.org/jdep/2020/11/breaking-lines-both-ways-measuring-bidi-aware",
+        },
+    ]
+    resume = {
+        "kind": "mardas-resume",
+        "version": 1,
+        "basics": {"name": "Ava Flow"},
+        "sections": [{"id": "projects", "kind": "projects", "entries": entries}],
+        "publication": {"template": "ats"},
+    }
+    path = tmp_path / "resume.json"
+    path.write_text(json.dumps(resume), encoding="utf-8")
+    tex = tmp_path / "resume.tex"
+    render_document(PdfOptions(path, tex, cover=False))
+    _stdout, log = _compile(tmp_path, tex)
+    assert "Overfull \\hbox" not in log
+    printed = "".join(page.extract_text() for page in PdfReader(tex.with_suffix(".pdf")).pages)
+    assert "measuring-bidi-aware" in re.sub(r"\s+", "", printed)
+
+
 def _x_of(pdf_path: Path, word: str) -> float:
     import pypdfium2
 

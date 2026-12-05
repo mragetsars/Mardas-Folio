@@ -22,6 +22,7 @@ _SECTIONS = ("section", "subsection", "subsubsection", "paragraph", "subparagrap
 _SAFE_HREF = re.compile(r"(?:https?://|mailto:)[^\s\\{}^|<>\"`]+\Z", re.IGNORECASE)
 _SPACE = re.compile(r"[ \t\r\n\f]+")
 _CODE_SEPARATOR = re.compile(r"(?<=[A-Za-z0-9])[-_./:](?=[A-Za-z0-9])")
+_ADDRESS = re.compile(r"(?:https?://|mailto:|www\.)\S{12,}")
 _WRAPPERS = {
     "strong": r"\textbf{",
     "b": r"\textbf{",
@@ -327,7 +328,14 @@ class LatexWriter:
         return self._diagram(node)
 
     def _t_a(self, node: Tag) -> str:
-        body = self.children(node)
+        label = node.get_text()
+        if _ADDRESS.fullmatch(label) and all(isinstance(c, NavigableString) for c in node.children):
+            # A printed address has no spaces; without break points it runs past the margin,
+            # most of all in a heading such as an ATS résumé entry title.
+            breaks = _CODE_SEPARATOR.sub(lambda match: match[0] + "⁣", label)
+            body = self.inline(text.breakable(breaks))
+        else:
+            body = self.children(node)
         href = str(node.get("href") or "")
         anchor = self.anchor(node, inline=True)
         if not body.strip():
