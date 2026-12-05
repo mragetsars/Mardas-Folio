@@ -5,6 +5,7 @@ import os
 import re
 import shutil
 import subprocess
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Barrier
@@ -624,6 +625,53 @@ def _compile(tmp_path: Path, tex: Path) -> tuple[str, str]:
         )
         assert run.returncode == 0, run.stdout[-2400:]
     return run.stdout, tex.with_suffix(".log").read_text(encoding="utf-8", errors="replace")
+
+
+@pytest.mark.skipif(
+    os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires the XeLaTeX environment"
+)
+@pytest.mark.parametrize("language", ["fa", "en"])
+def test_sheet_latex_sets_code_left_to_right_with_its_persian_words_shaped(
+    tmp_path: Path, language: str
+) -> None:
+    # A Persian Sheet set its listings right to left, in the Persian language, where Persian in
+    # italic code stopped XeLaTeX: the italic monospace face has no Arabic script.
+    prose = {"fa": "یادداشت فارسی دربارهٔ این نمونه.", "en": "An English note on this sample."}
+    sheet = {
+        "type": "mardas-folio-sheet",
+        "version": 1,
+        "id": "code",
+        "title": {"fa": "کد", "en": "Code"}[language],
+        "language": language,
+        "layout": {"page_size": "A5", "rows": [1], "columns": [1]},
+        "pages": [
+            {
+                "id": "page",
+                "cells": [
+                    {
+                        "id": "cell",
+                        "markdown": prose[language]
+                        + "\n\n```md\n# عنوان\n~~خط‌خورده~~ *مورب* `کد`\n```",
+                    }
+                ],
+            }
+        ],
+    }
+    path = tmp_path / "code.sheet.json"
+    path.write_text(json.dumps(sheet, ensure_ascii=False), encoding="utf-8")
+    tex = tmp_path / "code.tex"
+    render_document(PdfOptions(path, tex, cover=False))
+    listing = re.search(
+        r"\\begin\{english\}\n(\\foliocodelabel\{.*\}\n)?\\begin\{foliolisting\}",
+        tex.read_text("utf-8"),
+    )
+    assert listing if language == "fa" else not listing
+    _stdout, log = _compile(tmp_path, tex)
+    assert "Missing character" not in log
+    printed = unicodedata.normalize(
+        "NFKC", "".join(page.extract_text() for page in PdfReader(tex.with_suffix(".pdf")).pages)
+    )
+    assert "عنوان" in printed and "مورب" in printed
 
 
 @pytest.mark.skipif(

@@ -129,8 +129,9 @@ def render_code(writer: "LatexWriter", node: Tag) -> str:
     heading = writer.caption(caption, node) if numbered_caption else ""
     tag = "" if numbered_caption else _tag(writer, caption, node)
     if flow:
+        # Code reads left to right in a right-to-left Sheet cell too, as it does in the HTML.
         block = "\\begin{foliolisting}\n" + "\\par\n".join(line or r"\strut" for line in lines)
-        return "\n\n" + heading + tag + block + "\n\\end{foliolisting}\n\n"
+        return "\n\n" + heading + writer.ltr_block(tag + block + "\n\\end{foliolisting}") + "\n\n"
     verbatim = (
         (r"\begin{Verbatim}[" + ",".join(options) + "]\n") + "\n".join(lines) + "\n\\end{Verbatim}"
     )
