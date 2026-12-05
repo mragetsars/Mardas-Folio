@@ -55,6 +55,30 @@ def _hidden_section_titles(resume):
     return [section.title for section in resume.sections if section.id in resume.hidden_sections]
 
 
+def _page_lines(pdf_path):
+    """Each page's printed lines, as lists of (character, left, right, bottom) in points."""
+    import pypdfium2
+
+    pages = []
+    with pypdfium2.PdfDocument(pdf_path) as pdf:
+        for page in pdf:
+            textpage = page.get_textpage()
+            lines, line = [], []
+            for index in range(textpage.count_chars()):
+                char = textpage.get_text_range(index, 1)
+                if char in "\r\n":
+                    if line:
+                        lines.append(line)
+                    line = []
+                elif char.strip():
+                    left, bottom, right, _top = textpage.get_charbox(index)
+                    line.append((char, left, right, bottom))
+            if line:
+                lines.append(line)
+            pages.append(lines)
+    return pages
+
+
 def _keys(node, schema, defs, pointer="$"):
     """Yield every property name in ``node`` that its schema object does not define."""
     if "$ref" in schema:
@@ -165,3 +189,30 @@ def test_resume_guides_print_without_their_hidden_notes(path, tmp_path):
     for title in _hidden_section_titles(resume):
         assert _flat(title) not in text
     assert not re.search(r"/home/|/Users/|[A-Za-z]:\\", text)
+
+
+@_smoke
+@pytest.mark.parametrize("path", RESUMES, ids=lambda path: path.name)
+def test_resume_guides_print_no_part_of_a_page_opening_on_the_page_before(path, tmp_path):
+    # The Persian guide's third page opens with a title whose dot rose above its line box, and
+    # Chromium painted that dot at the foot of the second page too, as a lone letter in the text:
+    # a few glyphs low on a page, at the same places as in the next page's first lines.
+    options = PdfOptions(path, tmp_path / f"{path.stem}.pdf")
+    render_document(options)
+    pages = _page_lines(options.output_path)
+    for number, (lines, following) in enumerate(zip(pages, pages[1:]), start=1):
+        opening = [glyph for line in following[:3] for glyph in line]
+
+        def repeated(glyph):
+            char, left, right, _bottom = glyph
+            return any(
+                char == other[0] and abs(left - other[1]) < 0.6 and abs(right - other[2]) < 0.6
+                for other in opening
+            )
+
+        ghosts = [
+            "".join(glyph[0] for glyph in line)
+            for line in lines
+            if len(line) <= 8 and max(g[3] for g in line) < 120 and all(map(repeated, line))
+        ]
+        assert ghosts == [], f"page {number} repeats the next page's opening"

@@ -11,6 +11,9 @@
 .folio-resume {
   --resume-scale: 1;
   --resume-accent: var(--accent, currentColor);
+  /* Room above a section or entry title for marks that rise above its line box, in the title's
+     own em. Every title's top margin gives up the same amount, so titles stay where they were. */
+  --resume-ink-room: 0em;
   font-size: calc(var(--md2pdf-body-size, 11pt) * var(--resume-scale));
   line-height: 1.5;
   text-align: start;
@@ -33,6 +36,10 @@
   line-height: 1.25;
   text-align: start;
   break-after: avoid;
+}
+
+.folio-resume :is(h2, h3) {
+  padding-block-start: var(--resume-ink-room);
 }
 
 .folio-resume h2::before,
@@ -59,13 +66,13 @@
 }
 
 .folio-resume h2 {
-  margin-block: 1.1em 0.4em;
+  margin-block: calc(1.1em - var(--resume-ink-room)) 0.4em;
   font-size: 1.2em;
   font-weight: 700;
 }
 
 .folio-resume h3 {
-  margin-block: 0.7em 0.1em;
+  margin-block: calc(0.7em - var(--resume-ink-room)) 0.1em;
   font-size: 1em;
   font-weight: 700;
 }
@@ -155,7 +162,7 @@
 }
 
 .folio-resume-classic h2 {
-  margin-block: 1em 0.35em;
+  margin-block: calc(1em - var(--resume-ink-room)) 0.35em;
   padding-block-end: 0.15em;
   border-block-end: 1px solid var(--ink, currentColor);
   font-size: 1em;
@@ -184,7 +191,7 @@
 }
 
 .folio-resume-modern h2 {
-  margin-block: 1.2em 0.5em;
+  margin-block: calc(1.2em - var(--resume-ink-room)) 0.5em;
   font-size: 1.15em;
 }
 
@@ -209,7 +216,7 @@
 }
 
 .folio-resume-compact h2 {
-  margin-block: 0.85em 0.25em;
+  margin-block: calc(0.85em - var(--resume-ink-room)) 0.25em;
   padding-block-end: 0.1em;
   border-block-end: 1px solid var(--line, currentColor);
   font-size: 1em;
@@ -218,7 +225,7 @@
 }
 
 .folio-resume-compact h3 {
-  margin-block: 0.45em 0.05em;
+  margin-block: calc(0.45em - var(--resume-ink-room)) 0.05em;
 }
 
 .folio-resume-compact p,
@@ -266,4 +273,20 @@
 :lang(fa) .folio-resume,
 :lang(ar) .folio-resume {
   font-family: var(--font-fa, sans-serif);
+}
+
+/* Persian dots and marks (ف, هٔ, آ) rise above a title's 1.25 line box. When such a title opens a
+   page, Chromium paints that ink at the foot of the page before as well: stray marks under its
+   last line, and stray letters in the PDF's text. The room above a title is taken from its own
+   top margin (see --resume-ink-room): a page break drops the margin but keeps the padding, so
+   only a title that opens a page moves. Text snaps to whole pixels, so the room is generous. */
+:lang(fa) .folio-resume,
+:lang(ar) .folio-resume {
+  --resume-ink-room: 0.2em;
+}
+
+/* The first entry's title stays with its section title and never opens a page; its top margin
+   collapses with that title's bottom margin, so taking room from it would move it. */
+.folio-resume h2 + .folio-resume-entry > h3 {
+  --resume-ink-room: 0em;
 }
