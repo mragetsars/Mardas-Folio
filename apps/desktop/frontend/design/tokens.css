@@ -258,3 +258,19 @@ html[data-theme="dark"] {
   --ui-accent-hover: #80b8ff;
   --ui-selected-bg: #112540;
 }
+
+/* The Sheet canvas shows paper against the dark workspace desk. */
+:root[data-theme="dark"] .sheet-paper {
+  color-scheme: light;
+  --ui-page: #fff;
+  --ui-panel: #fff;
+  --ui-panel-soft: #f7f7f7;
+  --ui-text: #171717;
+  --ui-text-soft: #404040;
+  --ui-muted: #595959;
+  --ui-border: #dedede;
+  --ui-border-strong: #adadad;
+  --ui-accent: #0069d6;
+  --ui-info: #0069d6;
+  --ui-danger: #c62828;
+}

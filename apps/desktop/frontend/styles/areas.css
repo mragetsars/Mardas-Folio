@@ -646,20 +646,6 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
   flex: none;
   max-inline-size: none;
 }
-:root[data-theme="dark"] .sheet-paper {
-  color-scheme: light;
-  --ui-page: #fff;
-  --ui-panel: #fff;
-  --ui-panel-soft: #f7f7f7;
-  --ui-text: #171717;
-  --ui-text-soft: #404040;
-  --ui-muted: #595959;
-  --ui-border: #dedede;
-  --ui-border-strong: #adadad;
-  --ui-accent: #0069d6;
-  --ui-info: #0069d6;
-  --ui-danger: #c62828;
-}
 .sheet-paper-title {
   flex: none;
   margin: 0 0 calc(var(--mm) * 3);
