@@ -31,12 +31,13 @@ def resume_layout_request(
     from ..resume import render_resume
     from ..source_documents import document_options
     from .browser_session import _render_page
-    from .quality import _resolve_quality_options
+    from .quality import _check_cancel, _resolve_quality_options
 
     options = replace(
         document_options(options), cover=False, toc=False, quality_report=None, debug_html=None
     )
     _resolve_quality_options(options)
+    _check_cancel(options)
     result = render_resume(content, source_path=options.input_path)
     _apply_resolved_appearance(result.metadata, options)
     html_text = build_html(
@@ -50,12 +51,16 @@ def resume_layout_request(
     }
     try:
         with _render_page(options, session) as (page, _reused):
+            _check_cancel(options)
             page.set_content(html_text, wait_until="load")
             page.evaluate("() => document.fonts && document.fonts.ready")
             page.emulate_media(media="print")
 
             def count_pages() -> int:
-                return len(PdfReader(BytesIO(page.pdf(**pdf_kwargs))).pages)
+                _check_cancel(options)
+                data = page.pdf(**pdf_kwargs)
+                _check_cancel(options)
+                return len(PdfReader(BytesIO(data)).pages)
 
             if result.fit_single_page:
                 outcome = fit_to_one_page(page, count_pages)

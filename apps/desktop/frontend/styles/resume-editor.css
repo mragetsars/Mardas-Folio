@@ -20,21 +20,20 @@
 }
 
 .resume-split[data-output="open"] {
-  grid-template-columns: minmax(0, 1fr) clamp(20rem, 42%, 38rem);
+  grid-template-columns: minmax(0, 1fr) clamp(20rem, 37%, 43rem);
 }
 
 .resume-editor-column {
   min-block-size: 0;
   min-inline-size: 0;
-  overflow: auto;
-  padding: clamp(12px, 2vw, 28px);
+  overflow: hidden;
   container-type: inline-size;
 }
 
 .resume-output {
   --export-desk: color-mix(in srgb, var(--ui-desk) 75%, var(--ui-border));
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr);
   min-block-size: 0;
   min-inline-size: 0;
   border-inline-start: 1px solid var(--ui-border);
@@ -45,12 +44,16 @@
   display: none;
 }
 
+.resume-split[data-output="expanded"] .resume-output {
+  border: 0;
+}
+
 .resume-output-header {
   display: flex;
   align-items: center;
   gap: var(--ui-space-2);
-  padding: var(--ui-space-2) var(--ui-space-3);
-  border-block-end: 1px solid var(--ui-border);
+  justify-content: space-between;
+  padding: var(--ui-space-1) var(--ui-space-3);
   background: var(--ui-panel);
 }
 
@@ -58,6 +61,84 @@
   margin: 0;
   font-size: var(--ui-text-sm);
   font-weight: 600;
+}
+
+.resume-preview-tools,
+.resume-preview-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ui-space-1);
+}
+
+.resume-preview-tools {
+  gap: var(--ui-space-2);
+  padding: 0 var(--ui-space-3) var(--ui-space-1);
+  border-block-end: 1px solid var(--ui-border);
+  background: var(--ui-panel);
+}
+
+.resume-preview-group + .resume-preview-group {
+  padding-inline-start: var(--ui-space-1);
+  border-inline-start: 1px solid var(--ui-border);
+}
+
+.button.resume-preview-control,
+.button.resume-icon-action,
+.button.resume-menu-trigger {
+  min-inline-size: 30px;
+  inline-size: 30px;
+  min-block-size: 30px;
+  block-size: 30px;
+  justify-content: center;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+
+.button.resume-preview-expand {
+  display: inline-flex;
+  inline-size: auto;
+  justify-content: flex-start;
+  gap: var(--ui-space-1);
+  padding-inline: var(--ui-space-2);
+  font-size: var(--ui-text-xs);
+}
+
+.resume-preview-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.resume-page-number {
+  inline-size: 4ch;
+  block-size: 25px;
+  padding: 2px 3px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-bg);
+  color: var(--ui-text);
+  font: inherit;
+  text-align: center;
+}
+
+.resume-preview-control[aria-pressed="true"],
+.resume-menu-trigger[aria-expanded="true"],
+.resume-icon-action[aria-pressed="true"] {
+  border-color: var(--ui-accent);
+  background: var(--ui-accent-wash);
+  color: var(--ui-text);
+}
+
+.resume-preview-count,
+.resume-preview-zoom {
+  min-inline-size: 2.5rem;
+  color: var(--ui-muted);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--ui-text-xs);
+  text-align: center;
+  white-space: nowrap;
 }
 
 .resume-output-status {
@@ -71,7 +152,9 @@
 }
 
 .resume-output-status:empty {
-  display: none;
+  min-block-size: 0;
+  padding: 0;
+  border: 0;
 }
 
 .resume-output-status[data-tone="ok"],
@@ -99,7 +182,7 @@
 @container resume-document (max-width: 56rem) {
   .resume-split[data-output="open"] {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) minmax(14rem, 42%);
+    grid-template-rows: minmax(0, 1fr) minmax(10rem, 35%);
   }
 
   .resume-output {
@@ -110,9 +193,8 @@
 
 .resume-workspace {
   display: grid;
-  gap: var(--ui-space-4);
-  max-inline-size: 71rem;
-  margin-inline: auto;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  block-size: 100%;
 }
 
 .resume-header,
@@ -123,10 +205,23 @@
 }
 
 .resume-header {
+  grid-row: 1;
   align-items: center;
-  justify-content: space-between;
-  padding-block-end: var(--ui-space-3);
+  padding: var(--ui-space-1) var(--ui-space-3);
   border-block-end: 1px solid var(--ui-border);
+  background: var(--ui-panel);
+}
+
+.resume-workspace-tools,
+.resume-history {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ui-space-1);
+}
+
+.resume-history {
+  margin-inline-start: auto;
 }
 
 .resume-header h1,
@@ -138,7 +233,8 @@
 }
 
 .resume-header h1 {
-  font-size: var(--ui-text-2xl);
+  margin-inline-end: var(--ui-space-2);
+  font-size: var(--ui-text-md);
   font-weight: 650;
 }
 
@@ -153,7 +249,6 @@
 }
 
 .resume-body,
-.resume-section-workspace,
 .resume-panel,
 .resume-card,
 .resume-card-heading,
@@ -166,27 +261,62 @@
 }
 
 .resume-body {
+  grid-row: 3;
   grid-template-columns: minmax(0, 1fr);
-  align-items: start;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0;
+  min-block-size: 0;
+  align-content: stretch;
 }
 
-.resume-section-workspace {
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-}
-
-/* Above the form in a narrow column the rail scrolls with it: it lists every section and the
-   chosen section's entries, and pinned it would cover the fields being edited. */
 .resume-navigation {
-  display: flex;
-  flex-wrap: wrap;
-  align-self: start;
-  gap: var(--ui-space-2);
-  padding-block: var(--ui-space-1);
-  background: var(--ui-bg);
-  max-block-size: min(32vh, 18rem);
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  gap: var(--ui-space-1);
+  min-block-size: 0;
+  padding: var(--ui-space-2);
+  border-block-end: 1px solid var(--ui-border);
+  background: var(--ui-panel);
+}
+
+.resume-navigation h2 {
+  grid-row: 1;
+  margin: 0;
+  padding-inline: var(--ui-space-1);
+  color: var(--ui-muted);
+  font-size: var(--ui-text-xs);
+  font-weight: 580;
+}
+
+.resume-outline-list {
+  grid-row: 3;
+  display: grid;
+  align-content: start;
+  gap: 2px;
   overflow: auto;
   scrollbar-gutter: stable;
+  max-block-size: min(17vh, 8rem);
+  padding: var(--ui-space-1);
+}
+
+.resume-outline-row {
+  display: flex;
+  min-inline-size: 0;
+  gap: 2px;
+}
+
+.resume-outline-filter {
+  grid-row: 2;
+  min-block-size: 30px;
+  min-inline-size: 0;
+  inline-size: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-bg);
+  color: var(--ui-text);
+  font: inherit;
+  font-size: var(--ui-text-xs);
 }
 
 .resume-navigation button {
@@ -197,7 +327,6 @@
 /* A section's entries sit under it in the rail, indented like an outline. */
 .resume-rail-entries {
   display: grid;
-  flex-basis: 100%;
   gap: 2px;
   margin-inline-start: var(--ui-space-3);
   padding-inline-start: var(--ui-space-2);
@@ -205,8 +334,44 @@
 }
 
 .resume-rail-entries .resume-choice {
-  min-block-size: 32px;
+  min-block-size: 28px;
   font-size: var(--ui-text-xs);
+}
+
+.resume-rail-entries[hidden] {
+  display: none;
+}
+
+.resume-outline-count {
+  color: var(--ui-muted);
+  font-size: var(--ui-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.resume-hidden-marker {
+  display: inline-flex;
+  color: var(--ui-muted);
+}
+
+.resume-hidden-marker > .ui-icon {
+  inline-size: 12px;
+  block-size: 12px;
+}
+
+@container (min-width: 31rem) {
+  .resume-body {
+    grid-template-columns: clamp(8.75rem, 27%, 14.5rem) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .resume-navigation {
+    border-block-end: 0;
+    border-inline-end: 1px solid var(--ui-border);
+  }
+
+  .resume-outline-list {
+    max-block-size: none;
+  }
 }
 
 .resume-review-count {
@@ -271,41 +436,59 @@
   font-size: var(--ui-text-sm);
 }
 
-@container (min-width: 46rem) {
-  .resume-body {
-    grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr);
-    gap: var(--ui-space-5);
-  }
-
-  .resume-navigation {
-    display: grid;
-    position: sticky;
-    inset-block-start: 0;
-    z-index: 1;
-    max-block-size: min(65vh, 36rem);
-  }
+.resume-panel {
+  overflow: auto;
+  min-block-size: 0;
+  padding: clamp(14px, 2vw, 30px);
+  scrollbar-gutter: stable;
 }
 
-@container (min-width: 62rem) {
-  .resume-section-workspace:has(.resume-card + .resume-card) {
-    grid-template-columns: minmax(11rem, 0.45fr) minmax(0, 1fr);
-  }
-}
-
-.resume-card,
+.resume-card + .resume-card,
 .resume-entry {
-  padding: clamp(12px, 2vw, 18px);
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius);
-  background: var(--ui-panel);
+  padding-block-start: var(--ui-space-4);
+  border-block-start: 1px solid var(--ui-border);
 }
 
 .resume-card-heading {
   gap: var(--ui-space-1);
 }
 
-.resume-entry {
-  background: var(--ui-panel-soft);
+.resume-card-heading,
+.resume-entry-heading {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.resume-card-heading > h2,
+.resume-entry-heading > h3 {
+  overflow-wrap: anywhere;
+}
+
+.resume-entry-heading > h3 {
+  max-block-size: 3lh;
+  overflow: hidden;
+}
+
+.resume-card-heading > p,
+.resume-entry-heading > p {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+.resume-section-tools,
+.resume-entry-tools {
+  grid-column: 2;
+  grid-row: 1;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+@container (max-width: 31rem) {
+  .resume-section-tools {
+    grid-row: auto;
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
 }
 
 .resume-help,
@@ -325,6 +508,7 @@
 }
 
 .resume-status {
+  grid-row: 2;
   padding: var(--ui-space-2) var(--ui-space-3);
   border-inline-start: 2px solid var(--ui-accent);
   background: var(--ui-panel-soft);
@@ -369,8 +553,16 @@
 }
 
 .resume-field textarea {
-  min-block-size: 4.75rem;
-  line-height: 1.5;
+  box-sizing: border-box;
+  min-block-size: 4.5rem;
+  max-block-size: min(28vh, 16rem);
+  inline-size: 100%;
+  max-inline-size: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  field-sizing: content;
+  line-height: 1.62;
   resize: vertical;
 }
 
@@ -383,15 +575,20 @@
 }
 
 .resume-extra {
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius-sm);
-  padding: var(--ui-space-2) var(--ui-space-3);
+  border-block-start: 1px solid var(--ui-border);
+  padding-block: var(--ui-space-2) 0;
 }
 
 .resume-extra > summary {
   font-size: var(--ui-text-sm);
   font-weight: 600;
   cursor: pointer;
+}
+
+.resume-disclosure-detail {
+  margin-inline-start: var(--ui-space-2);
+  color: var(--ui-muted);
+  font-weight: 450;
 }
 
 .resume-extra[open] > :not(summary) {
@@ -551,72 +748,115 @@
   background: #1d7277;
 }
 
-/* Name first, its detail on a quieter second line: the rail is narrow, and a count squeezed
-   beside a name used to break the name one letter per line. */
-.resume-choice {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  column-gap: var(--ui-space-2);
-  row-gap: 0;
-  align-items: center;
-  justify-items: start;
+.button.resume-choice {
+  display: flex;
+  gap: var(--ui-space-1);
+  justify-content: flex-start;
   inline-size: 100%;
-  block-size: auto;
-  padding-block: 6px;
-  text-align: start;
-}
-
-.resume-choice:not(:has(> .ui-icon)) {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.resume-choice:has(> .resume-review-count) {
-  grid-template-columns: auto minmax(0, 1fr) auto;
-}
-
-.resume-choice-name,
-.resume-choice-detail {
-  overflow-wrap: break-word;
   min-inline-size: 0;
-}
-
-.resume-rail-entries .resume-choice-name {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-}
-
-.resume-choice-detail {
-  grid-column: -2;
-  color: var(--ui-muted);
+  block-size: auto;
+  min-block-size: 32px;
+  padding: 4px 7px;
+  border-color: transparent;
+  background: transparent;
   text-align: start;
-  font-size: var(--ui-text-xs);
-  font-weight: 450;
-  line-height: 1.35;
+  font-weight: 500;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
 }
 
-.resume-choice:has(> .ui-icon) > .resume-choice-detail:not(.resume-review-count) {
-  grid-column: 2;
+.resume-choice-name {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.resume-choice > .resume-review-count {
-  grid-column: 3;
-  grid-row: 1;
-  justify-self: end;
+.button.resume-outline-fold {
+  min-inline-size: 23px;
+  inline-size: 23px;
+  min-block-size: 31px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--ui-muted);
 }
 
-/* Selected stays visibly selected under the pointer too: the item just clicked is the one the
-   pointer is still over. */
-.resume-navigation [aria-current="true"],
-.resume-navigation [aria-current="true"]:hover,
-.resume-choice[aria-pressed="true"],
-.resume-choice[aria-pressed="true"]:hover {
+.resume-outline-fold .ui-icon {
+  inline-size: 12px;
+  block-size: 12px;
+}
+
+.resume-outline-row:not(:has(.resume-outline-fold)) {
+  padding-inline-start: 25px;
+}
+
+.resume-workspace-tools .resume-choice {
+  inline-size: auto;
+}
+
+.resume-navigation > .resume-choice {
+  grid-row: 4;
+  color: var(--ui-accent);
+}
+
+.button.resume-choice:hover,
+.button.resume-outline-fold:hover,
+.button.resume-icon-action:hover,
+.button.resume-preview-control:hover,
+.button.resume-menu-trigger:hover,
+.button.resume-menu-item:hover {
+  background: var(--ui-panel-soft);
+}
+
+.button.resume-choice:is([aria-current="true"], [aria-pressed="true"]) {
   border-color: var(--ui-accent);
   background: var(--ui-accent-wash);
   color: var(--ui-text);
 }
 
+.resume-action-menu {
+  position: fixed;
+  min-inline-size: 12rem;
+  overflow: auto;
+  margin: 0;
+  padding: var(--ui-space-1);
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius);
+  background: var(--ui-panel);
+  color: var(--ui-text);
+  box-shadow: 0 8px 26px rgb(0 0 0 / 23%);
+  z-index: 4;
+}
+
+.resume-action-menu:popover-open {
+  display: grid;
+}
+
+.button.resume-menu-item {
+  justify-content: flex-start;
+  min-block-size: 32px;
+  inline-size: 100%;
+  padding-block: 4px;
+  border-color: transparent;
+  background: transparent;
+}
+
+.resume-menu-item.danger {
+  color: var(--ui-danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button.resume-choice {
+    transition: none;
+  }
+}
+
+[data-reduced-motion="reduce"] .button.resume-choice {
+  transition: none;
+}
 .resume-templates {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));

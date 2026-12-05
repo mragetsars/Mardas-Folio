@@ -137,6 +137,8 @@ def test_resume_editor_edits_and_reopens_a_profile(
 
         expect(control("name")).to_have_value("Ava")
         control("name").fill("آوا مهندس")
+        control("summary").fill("متن دوزبانه Mixed-direction text " * 25)
+        assert control("summary").evaluate("input => input.scrollWidth <= input.clientWidth")
         control("summary").fill("تجربهٔ آزمایشی / Test experience")
         editor.get_by_text(
             "Additional contact methods" if locale == "en" else "راه‌های تماس دیگر", exact=True
@@ -172,12 +174,14 @@ def test_resume_editor_edits_and_reopens_a_profile(
         control("add-entry").click()
         control("entry-title").fill("Designer")
         earlier = "Move earlier" if locale == "en" else "انتقال به قبل"
-        editor.locator(".resume-entry").get_by_role("button", name=earlier).click()
+        control("entry-actions").press("ArrowDown")
+        editor.get_by_role("menuitem", name=earlier).click()
         expect(control("entry-0")).to_contain_text("Designer")
         expect(control("entry-0")).to_be_focused()
         expect(control("entry-1")).to_contain_text("Engineer")
         remove = "Remove entry" if locale == "en" else "حذف مورد"
-        editor.get_by_role("button", name=remove).click()
+        control("entry-actions").click()
+        editor.get_by_role("menuitem", name=remove).click()
         page.locator("#confirm-cancel").click()
         expect(control("entry-0")).to_contain_text("Designer")
         control("date-calendar").select_option("persian")
@@ -191,10 +195,7 @@ def test_resume_editor_edits_and_reopens_a_profile(
         control("add-record-field").click()
         control("record-field-label-0").fill("Supervisor")
         control("record-field-value-0").fill("Sam Example")
-        editor.get_by_text(
-            "Heading, content and layout" if locale == "en" else "عنوان، محتوا و چیدمان",
-            exact=True,
-        ).click()
+        control("section-layout").click()
         control("section-layout-timeline").check()
         expect(control("section-layout-timeline")).to_be_focused()
         control("section-order").select_option("reverse")
@@ -310,7 +311,19 @@ FICTIONAL_RESUME = {
                 {"title": "Intern", "organization": "Sample Co", "startDate": "2019-06"},
             ],
         },
-        {"id": "skills", "kind": "skills", "entries": [{"title": "Go"}, {"title": "SQL"}]},
+        {
+            "id": "skills",
+            "kind": "skills",
+            "entries": [
+                {"title": "Development", "keywords": ["Go", "PostgreSQL"]},
+                {"title": "SQL"},
+            ],
+        },
+        {
+            "id": "languages",
+            "kind": "languages",
+            "entries": [{"title": "English", "subtitle": "C2"}],
+        },
     ],
     "publication": {"fit": "one-page"},
 }
@@ -388,10 +401,38 @@ def test_resume_editor_shows_the_printed_page_beside_the_form(
         expect(status).to_have_attribute("data-tone", "ok")
         assert str(tmp_path) not in printed.locator("body").inner_html()
 
+        def preview_tool(key):
+            return output.locator(f'[data-resume-preview="{key}"]')
+
+        expect(preview_tool("next")).to_be_disabled()
+        preview_tool("expand").click()
+        expect(editor.locator(".resume-editor-column")).to_be_hidden()
+        preview_tool("fit-page").click()
+        expect(preview_tool("fit-page")).to_have_attribute("aria-pressed", "true")
+        preview_tool("zoom-in").click()
+        expect(preview_tool("fit-page")).to_have_attribute("aria-pressed", "false")
+        preview_tool("expand").press("Escape")
+        expect(control("output-toggle")).to_be_focused()
+        control("outline-filter").fill("PostgreSQL")
+        expect(control("section-0")).to_have_count(0)
+        control("section-1-entry-0").click()
+        expect(control("entry-keywords")).to_have_value("Go\nPostgreSQL")
+        control("entry-keywords").focus()
+        preview_tool("expand").click()
+        preview_tool("page-number").fill("1" if locale == "en" else "۱")
+        preview_tool("page-number").press("Enter")
+        expect(preview_tool("page-number")).to_have_value("1" if locale == "en" else "۱")
+        preview_tool("page-number").press("Escape")
+        expect(control("entry-keywords")).to_be_focused()
+        control("outline-filter").fill("")
+
         # The rail lists sections and, under the selected one, its entries; choosing marks the page.
         control("section-0").click()
         revealed = printed.locator(".pv-revealed")
         expect(revealed.first).to_have_attribute("aria-labelledby", "resume-section-work")
+        control("fold-0").click()
+        expect(control("entry-1")).to_have_count(0)
+        control("fold-0").click()
         control("entry-1").click()
         expect(revealed.first).to_contain_text("Intern")
         expect(control("entry-1")).to_have_attribute("aria-pressed", "true")
@@ -404,6 +445,7 @@ def test_resume_editor_shows_the_printed_page_beside_the_form(
         expect(control("entry-title")).to_have_value("Engineer")
         expect(control("entry-title")).to_be_focused()
         control("entry-1").click()
+        control("entry-actions").click()
         control("duplicate-entry").click()
         expect(control("entry-title")).to_be_focused()
         expect(control("entry-2")).to_contain_text("Intern")

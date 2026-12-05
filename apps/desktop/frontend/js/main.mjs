@@ -239,17 +239,22 @@ const resumeView = createResumeView($("#resume-document"), {
       confirmLabel: title,
       danger: true,
     }),
-  // The page beside the form: the engine's published page, at the scale the PDF prints it.
+  // Composition and measurement use the same source identity and options for each revision.
   output: {
-    preview: (content) =>
+    capture: (model) => ({ path: model?.path, options: previewOptions() }),
+    preview: (content, { signal, context } = {}) =>
       previewDocumentPage({
-        path: activeDocument()?.path,
+        ...(context || { path: activeDocument()?.path, options: previewOptions() }),
         untitled: "untitled.json",
         content,
-        options: previewOptions(),
+        signal,
       }),
-    measure: (content) =>
-      measureResume({ path: activeDocument()?.path, content, options: previewOptions() }),
+    measure: (content, { signal, context } = {}) =>
+      measureResume({
+        ...(context || { path: activeDocument()?.path, options: previewOptions() }),
+        content,
+        signal,
+      }),
     supports: (method) => engineSupports(method),
     failure: (error) => {
       const payload = errorPayload(error);

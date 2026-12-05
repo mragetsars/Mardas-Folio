@@ -4,12 +4,24 @@ function requestId(prefix) {
   return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-async function sidecar(method, params, id = undefined) {
-  return invoke("sidecar_request", {
-    request_id: id || requestId(method.replaceAll(".", "-")),
-    method,
-    params,
-  });
+async function sidecar(method, params, id = undefined, signal = undefined) {
+  signal?.throwIfAborted();
+  const request = id || requestId(method.replaceAll(".", "-"));
+  const cancel = () => {
+    void invoke("sidecar_cancel", { request_id: request }).catch(() => {});
+  };
+  signal?.addEventListener("abort", cancel, { once: true });
+  try {
+    const result = await invoke("sidecar_request", {
+      request_id: request,
+      method,
+      params,
+    });
+    signal?.throwIfAborted();
+    return result;
+  } finally {
+    signal?.removeEventListener("abort", cancel);
+  }
 }
 
 export function readDocument(path) {
@@ -86,6 +98,7 @@ export function previewDocumentPage({
   content,
   options = {},
   requestId: id,
+  signal,
   untitled = "untitled.md",
 } = {}) {
   return sidecar(
@@ -97,6 +110,7 @@ export function previewDocumentPage({
       options,
     },
     id,
+    signal,
   );
 }
 
@@ -129,13 +143,18 @@ export function continueSheetCell({ path, content, pageId, cellId, options = {} 
  * Print a résumé as the PDF export does and report its page count and, with one-page fitting,
  * the scale and type size it prints at.
  */
-export function measureResume({ path, content, options = {} }) {
-  return sidecar("resume.measure", {
-    input_path: path || "untitled.json",
-    content,
-    discover_config: Boolean(path),
-    options,
-  });
+export function measureResume({ path, content, options = {}, signal }) {
+  return sidecar(
+    "resume.measure",
+    {
+      input_path: path || "untitled.json",
+      content,
+      discover_config: Boolean(path),
+      options,
+    },
+    undefined,
+    signal,
+  );
 }
 
 /**

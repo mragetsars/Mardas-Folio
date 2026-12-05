@@ -9,9 +9,11 @@
  */
 
 import { createPageDeck } from "../../preview/page-deck.mjs";
+import { spriteIcon } from "../../ui/icons.mjs";
+import { labels } from "../library/resume.mjs";
 
-/** Typing pauses for this long before the page is redrawn. */
-const SETTLE_MS = 400;
+const TYPING_PAUSE_MS = 180;
+const PRINT_PAUSE_MS = 650;
 
 function node(tag, className = "", text) {
   const element = document.createElement(tag);
@@ -65,9 +67,13 @@ export function describeResumeMeasure(result, { t, locale }) {
  */
 export function createResumeOutput(
   host,
-  { t, locale, preview, measure, supports, failure, onMeasure, onNavigate },
+  { t, locale, preview, measure, capture, supports, failure, onMeasure, onNavigate, onExpand },
 ) {
   host.replaceChildren();
+  const language = Number(locale === "fa");
+  const local = (key) => labels[key][language];
+  const number = new Intl.NumberFormat(locale);
+  const rtl = Boolean(language);
   const header = node("header", "resume-output-header");
   const title = node("h2", "", t("resumeOutput"));
   title.id = "resume-output-title";
@@ -78,19 +84,111 @@ export function createResumeOutput(
   const stage = node("div", "resume-output-stage");
   stage.setAttribute("aria-label", t("resumeOutputLabel"));
   host.setAttribute("aria-labelledby", title.id);
-  host.append(header, status, stage);
-  const deck = createPageDeck(stage, { onContentClick: clicked });
+  const toolbar = node("div", "resume-preview-tools");
+  toolbar.setAttribute("role", "group");
+  toolbar.setAttribute("aria-label", t("resumeOutput"));
+  const makeButton = (id, icon, name, run) => {
+    const button = node("button", "button secondary icon-button resume-preview-control");
+    button.type = "button";
+    button.dataset.resumePreview = id;
+    button.title = name;
+    button.setAttribute("aria-label", name);
+    button.append(spriteIcon(icon));
+    button.addEventListener("click", run);
+    return button;
+  };
+  const navigation = node("div", "resume-preview-group");
+  const previous = makeButton(
+    "previous",
+    rtl ? "chevron-right" : "chevron-left",
+    t("previousPage"),
+    () => {
+      deck.goToPage(visible.currentPage - 1);
+    },
+  );
+  const next = makeButton("next", rtl ? "chevron-left" : "chevron-right", t("nextPage"), () => {
+    deck.goToPage(visible.currentPage + 1);
+  });
+  const pageIndicator = node("span", "resume-preview-count");
+  const pageNumber = node("input", "resume-page-number");
+  pageNumber.inputMode = "numeric";
+  pageNumber.dataset.resumePreview = "page-number";
+  pageNumber.setAttribute("aria-label", local("resumePageNumber"));
+  const pageTotal = node("span");
+  pageIndicator.append(pageNumber, pageTotal);
+  navigation.append(previous, pageIndicator, next);
+  const zoom = node("div", "resume-preview-group");
+  const shrink = makeButton("zoom-out", "zoom-out", t("zoomOut"), () => deck.zoomBy(-1));
+  const grow = makeButton("zoom-in", "zoom-in", t("zoomIn"), () => deck.zoomBy(1));
+  const zoomIndicator = node("span", "resume-preview-zoom");
+  zoomIndicator.dir = "ltr";
+  zoom.append(shrink, zoomIndicator, grow);
+  const fit = node("div", "resume-preview-group");
+  const fitWidth = makeButton("fit-width", "fit-width", t("fitWidth"), () =>
+    deck.setZoomMode("fit-width"),
+  );
+  const fitPage = makeButton("fit-page", "fit-page", t("fitPage"), () =>
+    deck.setZoomMode("fit-page"),
+  );
+  const locate = makeButton("locate", "focus", local("locateResumeSelection"), () =>
+    deck.reveal(selector),
+  );
+  fit.append(fitWidth, fitPage, locate);
+  toolbar.append(navigation, zoom, fit);
+  const expand = makeButton("expand", "layout", local("expandResumePreview"), () =>
+    onExpand?.(!expanded),
+  );
+  expand.classList.add("resume-preview-expand");
+  const expandLabel = node("span", "", local("expandResumePreview"));
+  expandLabel.setAttribute("aria-hidden", "true");
+  expand.append(expandLabel);
+  expand.setAttribute("aria-expanded", "false");
+  header.append(expand);
+  host.append(header, toolbar, status, stage);
+  let visible = { pageCount: 0, currentPage: 1, zoom: 1, zoomMode: "auto" };
+  let expanded = false;
+  let selector = "";
+  const deck = createPageDeck(stage, { onContentClick: clicked, onState: showInspection });
+  showInspection(visible);
+
+  function choosePage() {
+    const value = pageNumber.value
+      .trim()
+      .replace(/[٠-٩۰-۹]/gu, (digit) => String(digit.charCodeAt(0) % 16));
+    if (/^\d+$/.test(value)) deck.goToPage(Number(value));
+    pageNumber.value = visible.pageCount ? number.format(visible.currentPage) : "";
+  }
+  pageNumber.addEventListener("change", choosePage);
+  pageNumber.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.isComposing) {
+      event.preventDefault();
+      choosePage();
+    }
+  });
+
+  function showInspection(state) {
+    visible = state;
+    const { pageCount, currentPage, zoom: scale, zoomMode } = visible;
+    pageNumber.disabled = !pageCount;
+    if (document.activeElement !== pageNumber)
+      pageNumber.value = pageCount ? number.format(currentPage) : "";
+    pageTotal.textContent = pageCount
+      ? local("resumePageTotal").replace("%n", number.format(pageCount))
+      : "—";
+    zoomIndicator.textContent = pageCount ? number.format(Math.round(scale * 100)) + "%" : "—";
+    previous.disabled = !pageCount || currentPage <= 1;
+    next.disabled = !pageCount || currentPage >= pageCount;
+    for (const control of [shrink, grow, fitWidth, fitPage]) control.disabled = !pageCount;
+    locate.disabled = !pageCount || !selector;
+    fitWidth.setAttribute("aria-pressed", String(zoomMode === "fit-width" || zoomMode === "auto"));
+    fitPage.setAttribute("aria-pressed", String(zoomMode === "fit-page"));
+  }
 
   let timer = 0;
-  let sequence = 0;
   let running = false;
   let active = true;
-  let wanted = null;
-  // The newest text asked for, and the text whose page and print check were last completed.
-  let latest = null;
+  let job = null;
   let displayed = null;
-  let settled = null;
-  let selector = "";
   let appliedScale = 1;
   let lastMeasure = null;
   // One pane serves every open résumé. `shown` is the document it belongs to; after a switch the
@@ -99,7 +197,7 @@ export function createResumeOutput(
   let switched = false;
 
   function clicked(event) {
-    if (!active || latest !== displayed || event.defaultPrevented) return;
+    if (!active || job !== displayed || event.defaultPrevented) return;
     const target = event.target;
     if (!target.closest?.(".pv-flow") || target.ownerDocument.getSelection()?.isCollapsed === false)
       return;
@@ -126,85 +224,84 @@ export function createResumeOutput(
   }
 
   function setStatus(text, tone = "") {
-    status.textContent = text;
+    if (status.textContent !== text) status.textContent = text;
     status.dataset.tone = tone;
     host.dataset.busy = String(tone === "busy");
   }
 
-  async function draw(payload, scale, content, isCurrent) {
+  async function draw(payload, scale, revision, isCurrent) {
     appliedScale = scale;
     await deck.render(scaledResumePayload(payload, scale), { isCurrent });
     if (!isCurrent()) return;
-    displayed = content;
+    displayed = revision;
     if (selector) deck.reveal(selector, { scroll: false });
   }
 
+  function schedule(delay) {
+    clearTimeout(timer);
+    timer = active
+      ? setTimeout(() => {
+          timer = 0;
+          run();
+        }, delay)
+      : 0;
+  }
+
   async function run() {
-    timer = 0;
-    if (running || !active || wanted === null) return;
-    const content = wanted;
-    wanted = null;
+    if (running || !active || !job || job.done || timer) return;
+    const revision = job;
+    const {
+      content,
+      context,
+      payload,
+      controller: { signal },
+    } = revision;
+    const current = () => active && job === revision && !signal.aborted;
     running = true;
-    const id = ++sequence;
-    const current = () => id === sequence && wanted === null && active;
     try {
-      setStatus(t("resumeOutputUpdating"), "busy");
-      let payload;
-      try {
-        payload = await preview(content);
-      } catch (error) {
+      if (!payload) {
+        const page = await preview(content, { signal, context });
         if (!current()) return;
-        const problem = failure?.(error) || {};
-        deck.showMessage(problem.message || t("resumeOutputFailed"), problem.details);
-        setStatus(t("resumeOutputFailed"), "error");
-        lastMeasure = null;
-        settled = content;
-        onMeasure?.(null);
-        return;
-      }
-      if (!current()) return;
-      // The last measured scale is the best guess until this text has been measured.
-      await draw(payload, lastMeasure?.scale || 1, content, current);
-      if (!current()) return;
-      if (supports && !supports("resume.measure")) {
-        settled = content;
-        setStatus("", "");
+        await draw(page, appliedScale, revision, current);
+        if (!current()) return;
+        revision.payload = page;
+        if (supports && !supports("resume.measure")) {
+          revision.done = true;
+          setStatus("");
+        } else {
+          setStatus(local("resumePrintPending"));
+          schedule(PRINT_PAUSE_MS);
+        }
         return;
       }
       setStatus(t("resumeOutputMeasuring"), "busy");
-      let result;
-      try {
-        result = await measure(content);
-      } catch {
-        if (!current()) return;
-        lastMeasure = null;
-        settled = content;
-        onMeasure?.(null);
-        setStatus(t("resumeOutputMeasureFailed"), "warning");
-        return;
-      }
+      const result = await measure(content, { signal, context });
       if (!current()) return;
-      lastMeasure = result;
       if ((result?.scale || 1) !== appliedScale)
-        await draw(payload, result?.scale || 1, content, current);
+        await draw(payload, result?.scale || 1, revision, current);
       if (!current()) return;
-      settled = content;
+      revision.done = true;
+      revision.payload = null;
+      lastMeasure = result;
       const summary = describeResumeMeasure(result, { t, locale });
       setStatus(summary.text, summary.tone);
       onMeasure?.(result);
-    } catch {
+    } catch (error) {
       if (current()) {
-        settled = content;
+        revision.done = true;
+        revision.payload = null;
         lastMeasure = null;
-        setStatus(t("resumeOutputFailed"), "error");
+        if (payload) setStatus(t("resumeOutputMeasureFailed"), "warning");
+        else {
+          const problem = failure?.(error) || {};
+          deck.showMessage(problem.message || t("resumeOutputFailed"), problem.details);
+          setStatus(t("resumeOutputFailed"), "error");
+        }
         onMeasure?.(null);
       }
     } finally {
       running = false;
-      // Text that arrived while this ran, or that this run was interrupted before finishing.
-      if (active && wanted === null && latest !== null && latest !== settled && !timer)
-        wanted = latest;
-      if (wanted !== null && !timer && active) run();
+      if (active && job && !job.done && !timer) run();
     }
   }
 
@@ -217,12 +314,11 @@ export function createResumeOutput(
     show(document) {
       if (document === shown) return;
       shown = document;
-      sequence += 1;
+      job?.controller.abort();
+      job = null;
+      displayed = null;
       clearTimeout(timer);
       timer = 0;
-      wanted = null;
-      latest = null;
-      settled = null;
       lastMeasure = null;
       appliedScale = 1;
       switched = true;
@@ -230,34 +326,56 @@ export function createResumeOutput(
       setStatus(t("resumeOutputUpdating"), "busy");
     },
 
-    /** Redraw for `content` once typing pauses. */
-    update(content) {
-      if (content === latest) return;
-      latest = content;
-      if (content === settled && !running) {
-        clearTimeout(timer);
-        timer = 0;
-        wanted = null;
-        return;
-      }
-      wanted = content;
-      clearTimeout(timer);
-      timer = setTimeout(run, switched ? 0 : SETTLE_MS);
+    /** Redraw for `content` once typing pauses; discrete edits redraw immediately. */
+    update(content, { urgent = false } = {}) {
+      const context = capture?.(shown);
+      const key = JSON.stringify(context);
+      if (content === job?.content && key === job.key) return;
+      job?.controller.abort();
+      job = {
+        content,
+        context,
+        key,
+        controller: new AbortController(),
+        payload: null,
+        done: false,
+      };
+      lastMeasure = null;
+      setStatus(t("resumeOutputUpdating"), "busy");
+      schedule(switched || urgent ? 0 : TYPING_PAUSE_MS);
       switched = false;
     },
 
     /** Mark the element matching `selector` on the page and scroll it into view. */
-    reveal(next) {
+    reveal(next, options) {
       selector = next || "";
-      return deck.reveal(selector);
+      locate.disabled = !visible.pageCount || !selector;
+      return deck.reveal(selector, options);
+    },
+
+    setExpanded(value, { focus = false } = {}) {
+      expanded = Boolean(value);
+      const name = local(expanded ? "returnResumeEditor" : "expandResumePreview");
+      expand.title = name;
+      expand.setAttribute("aria-label", name);
+      expand.setAttribute("aria-expanded", String(expanded));
+      expandLabel.textContent = name;
+      expand.replaceChildren(spriteIcon(expanded ? "pencil" : "layout"), expandLabel);
+      if (focus) expand.focus();
     },
 
     /** Stop or resume drawing while the pane is out of sight. */
     setActive(value) {
+      if (active === Boolean(value)) return;
       active = Boolean(value);
-      if (!active || running || timer) return;
-      if (wanted === null && latest !== null && latest !== settled) wanted = latest;
-      if (wanted !== null) run();
+      if (!active) {
+        clearTimeout(timer);
+        timer = 0;
+        job?.controller.abort();
+      } else if (job && !job.done) {
+        job.controller = new AbortController();
+        schedule(job.payload ? PRINT_PAUSE_MS : 0);
+      }
     },
 
     get measured() {
@@ -266,7 +384,7 @@ export function createResumeOutput(
 
     destroy() {
       active = false;
-      sequence += 1;
+      job?.controller.abort();
       clearTimeout(timer);
       deck.destroy();
     },
