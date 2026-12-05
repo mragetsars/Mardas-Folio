@@ -1,0 +1,372 @@
+{
+  "kind": "mardas-resume",
+  "version": 1,
+  "lang": "en",
+  "basics": {
+    "name": "Mira Castellanos-Okafor",
+    "label": "Senior Localization Engineer, Multilingual Publishing",
+    "email": "mira.castellanos@example.com",
+    "phone": "+1 555 0134",
+    "url": "https://example.com/mira-castellanos",
+    "location": "Lisbon, Portugal",
+    "summary": "Localization engineer who builds the publishing pipelines that turn one source into print, web and e-book editions in many languages and both writing directions. Eight years of work between typesetting, Unicode text handling and accessibility, with a habit of measuring what a reader actually receives.\nLooking for a team that publishes in Persian, Arabic and European languages from a single source.",
+    "profiles": [
+      {
+        "label": "Code",
+        "url": "https://code.example.org/mira-castellanos"
+      },
+      {
+        "label": "Talks",
+        "url": "https://talks.example.org/speakers/mira-castellanos-okafor"
+      }
+    ]
+  },
+  "sections": [
+    {
+      "id": "experience",
+      "kind": "work",
+      "entries": [
+        {
+          "title": "Senior Localization Engineer",
+          "organization": "Halcyon Bridge Print Systems",
+          "location": "Lisbon, Portugal (hybrid)",
+          "startDate": "2021-03",
+          "current": true,
+          "summary": "Leads the pipeline that publishes one Markdown source as print PDF, a web edition and LaTeX for eleven languages.",
+          "highlights": [
+            "Cut the review cycle for a 600-page Persian–English manual from three weeks to four days by checking every edition automatically.",
+            "Introduced bidirectional proofing: each release is compared line by line in both reading directions before it ships.",
+            "Mentors four engineers; wrote the team's guide to Unicode line breaking."
+          ],
+          "keywords": [
+            "Python",
+            "XeLaTeX",
+            "Unicode bidi",
+            "continuous integration"
+          ],
+          "url": "https://example.com/halcyon-bridge"
+        },
+        {
+          "title": "Document Engineer",
+          "organization": "Institute for Multilingual Document Engineering and Accessible Publishing, University of Westmere",
+          "location": "Westmere",
+          "startDate": "2017-09-01",
+          "endDate": "2021-02-28",
+          "highlights": [
+            "Built the institute's accessible PDF workflow; 1,200 course readers passed screen-reader review.",
+            "Maintained fonts and hyphenation patterns for nine scripts."
+          ],
+          "keywords": [
+            "PDF/UA",
+            "HTML and CSS for print",
+            "font engineering"
+          ]
+        },
+        {
+          "title": "Print Production Assistant",
+          "organization": "Corbel & Quay Printers",
+          "location": "Westmere",
+          "startDate": "2014",
+          "endDate": "2016",
+          "summary": "Prepared files for offset printing. Kept for my own records.",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "id": "skills",
+      "kind": "skills",
+      "entries": [
+        {
+          "title": "Publishing engineering",
+          "keywords": [
+            "Python",
+            "XeLaTeX",
+            "HTML and CSS for print",
+            "Pandoc filters"
+          ]
+        },
+        {
+          "title": "Scripts and languages",
+          "keywords": [
+            "Latin",
+            "Arabic script (Persian, Arabic)",
+            "Devanagari basics"
+          ]
+        },
+        {
+          "title": "Accessibility",
+          "keywords": [
+            "PDF/UA",
+            "WCAG 2.2",
+            "screen-reader testing"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "education",
+      "kind": "education",
+      "entries": [
+        {
+          "title": "MSc in Computational Linguistics",
+          "organization": "University of Westmere",
+          "subtitle": "Thesis: line breaking for mixed-direction text",
+          "startDate": "2015",
+          "endDate": "2017",
+          "keywords": [
+            "Unicode algorithms",
+            "typesetting systems",
+            "corpus methods"
+          ]
+        },
+        {
+          "title": "BA in Graphic Communication",
+          "organization": "Kestrel Valley College of Art",
+          "startDate": "2011-09",
+          "endDate": "2015-06"
+        }
+      ]
+    },
+    {
+      "id": "languages",
+      "kind": "languages",
+      "entries": [
+        {
+          "title": "English",
+          "subtitle": "Native"
+        },
+        {
+          "title": "Spanish",
+          "subtitle": "Native"
+        },
+        {
+          "title": "Persian (فارسی)",
+          "subtitle": "Professional working proficiency"
+        },
+        {
+          "title": "Portuguese",
+          "subtitle": "Upper intermediate (B2)"
+        }
+      ]
+    },
+    {
+      "id": "projects",
+      "kind": "projects",
+      "entries": [
+        {
+          "title": "Mirrorline, a bidirectional proofing toolkit",
+          "startDate": "2022",
+          "current": true,
+          "summary": "Open-source tool that renders each page twice and highlights lines whose visual order differs from their logical order.",
+          "keywords": [
+            "Python",
+            "Playwright",
+            "open source"
+          ],
+          "url": "https://example.org/projects/mirrorline/bidirectional-proofing-toolkit-for-print-and-screen"
+        },
+        {
+          "title": "Open Glyph Coverage Report",
+          "startDate": "2019-05",
+          "endDate": "2020-01",
+          "summary": "A yearly survey of which open fonts cover the characters that Persian and Kurdish texts use."
+        }
+      ]
+    },
+    {
+      "id": "publications",
+      "kind": "publications",
+      "entries": [
+        {
+          "title": "Breaking lines both ways: measuring bidi-aware line breaking in print pipelines",
+          "organization": "Journal of Document Engineering Practice",
+          "startDate": "2020-11",
+          "url": "https://example.org/jdep/2020/11/breaking-lines-both-ways-measuring-bidi-aware-line-breaking"
+        },
+        {
+          "title": "راهنمای عملی شکستن سطر در متن‌های دوجهته",
+          "organization": "Quarterly of Persian Publishing Practice",
+          "subtitle": "Persian edition, translated with Arash Nikpour",
+          "startDate": "2022-04"
+        }
+      ]
+    },
+    {
+      "id": "research",
+      "kind": "research",
+      "entries": [
+        {
+          "title": "Line-breaking quality in mixed Persian–English documents",
+          "organization": "Document Engineering Group, University of Westmere",
+          "startDate": "2016-01",
+          "endDate": "2017-06",
+          "summary": "Compared four layout engines on 3,000 bilingual paragraphs and published the test corpus."
+        }
+      ]
+    },
+    {
+      "id": "certificates",
+      "kind": "certificates",
+      "entries": [
+        {
+          "title": "Certified Accessible Document Specialist",
+          "organization": "Westmere Accessibility Guild",
+          "startDate": "2023-06"
+        }
+      ]
+    },
+    {
+      "id": "licenses",
+      "kind": "licenses",
+      "entries": [
+        {
+          "title": "Sworn Translator Licence, Spanish–English",
+          "organization": "Regional Translation Board of Westmere",
+          "startDate": "2018-02"
+        }
+      ]
+    },
+    {
+      "id": "awards",
+      "kind": "awards",
+      "entries": [
+        {
+          "title": "Best Practice Paper",
+          "organization": "Workshop on Multilingual Typesetting",
+          "startDate": "2020"
+        },
+        {
+          "title": "Westmere Typography Fellowship",
+          "organization": "University of Westmere",
+          "startDate": "2016"
+        }
+      ]
+    },
+    {
+      "id": "teaching",
+      "kind": "teaching",
+      "entries": [
+        {
+          "title": "Guest lecturer, Typesetting for Multilingual Documents",
+          "organization": "University of Westmere",
+          "subtitle": "Graduate seminar, 18 students",
+          "startDate": "2018-01",
+          "endDate": "2018-05"
+        }
+      ]
+    },
+    {
+      "id": "volunteer",
+      "kind": "volunteer",
+      "entries": [
+        {
+          "title": "Localization lead",
+          "organization": "Open Atlas of Community Libraries",
+          "startDate": "2019",
+          "current": true,
+          "summary": "Coordinates twenty volunteer translators and the right-to-left editions of the atlas."
+        }
+      ]
+    },
+    {
+      "id": "memberships",
+      "kind": "memberships",
+      "entries": [
+        {
+          "title": "Member",
+          "organization": "Association for Document Typography",
+          "startDate": "2016"
+        },
+        {
+          "title": "Working group contributor",
+          "organization": "Bidirectional Text Interest Group",
+          "startDate": "2020-04"
+        }
+      ]
+    },
+    {
+      "id": "courses",
+      "kind": "courses",
+      "entries": [
+        {
+          "title": "Advanced PDF Accessibility Remediation",
+          "organization": "Westmere Continuing Education",
+          "startDate": "2022-10-14",
+          "endDate": "2022-10-16"
+        }
+      ]
+    },
+    {
+      "id": "talks",
+      "kind": "custom",
+      "title": "Talks and Workshops",
+      "entries": [
+        {
+          "title": "Right-to-left is not a mirror image",
+          "organization": "PrintConf Westmere",
+          "startDate": "2023-09",
+          "url": "https://talks.example.org/printconf-westmere-2023/right-to-left-is-not-a-mirror-image"
+        },
+        {
+          "title": "Measuring what the reader receives",
+          "organization": "Open Publishing Meetup, Lisbon",
+          "startDate": "2024-03-07"
+        }
+      ]
+    },
+    {
+      "id": "references",
+      "kind": "references",
+      "entries": [
+        {
+          "title": "Dr Lena Moraes",
+          "organization": "Head of Document Engineering, University of Westmere",
+          "summary": "lena.moraes@example.edu"
+        },
+        {
+          "summary": "Further references are available on request."
+        }
+      ]
+    },
+    {
+      "id": "guide-notes",
+      "kind": "custom",
+      "title": "Notes for this guide",
+      "entries": [
+        {
+          "title": "About this sample",
+          "summary": "Everything in this résumé is invented: the people, the organisations, the phone numbers and the example.com, example.org and example.edu addresses. This section is hidden, so none of these notes are printed."
+        },
+        {
+          "title": "Sections and their order",
+          "summary": "Sections print in the order they have in the file. Rename or move a section under Heading and section order. A section without its own heading uses the standard heading for its type; Talks and Workshops is a custom section, so it needs one."
+        },
+        {
+          "title": "Hidden information",
+          "summary": "This notes section is turned off under Appearance › Included sections. The job at Corbel & Quay Printers is a single entry hidden with Hide in export. Both stay in the file and come back as soon as they are shown again."
+        },
+        {
+          "title": "Dates",
+          "summary": "A date can be a year (2019), a month (2021-03) or a day (2022-10-14). An ongoing entry is marked current, keeps no end date and prints as Present."
+        },
+        {
+          "title": "Template and pages",
+          "summary": "This guide uses the Professional template at full size and numbers its pages only when it runs to more than one. Another template under Appearance changes the layout, type and colour, never the facts. Fit to one page reduces type and spacing together, but never below a readable size."
+        },
+        {
+          "title": "Directions",
+          "summary": "The résumé's language is English, so its lines run left to right. The Persian publication title keeps its own direction inside its line."
+        }
+      ]
+    }
+  ],
+  "publication": {
+    "template": "professional",
+    "fit": "none",
+    "pageNumbers": "auto",
+    "hiddenSections": [
+      "guide-notes"
+    ]
+  }
+}

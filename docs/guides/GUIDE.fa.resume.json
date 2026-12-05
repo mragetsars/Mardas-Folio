@@ -1,0 +1,350 @@
+{
+  "kind": "mardas-resume",
+  "version": 1,
+  "lang": "fa",
+  "basics": {
+    "name": "نگار رحیمی‌فرد",
+    "label": "معمار نرم‌افزار انتشار دیجیتال",
+    "email": "negar.rahimifard@example.com",
+    "phone": "+98 21 0000 0142",
+    "url": "https://example.com/negar-rahimifard",
+    "location": "تهران، ایران",
+    "summary": "معمار نرم‌افزاری با ده سال تجربه در ساخت سامانه‌های انتشار که از یک متن واحد، خروجی چاپی، وب و کتاب الکترونیکی به فارسی و انگلیسی می‌سازند. بیشترین تمرکزم بر کیفیت حروف‌چینی فارسی، درستی متن‌های دوجهته و دسترس‌پذیری اسناد است.\nبه دنبال تیمی هستم که انتشار چندزبانه برایش اهمیتی جدی دارد.",
+    "profiles": [
+      {
+        "label": "کد",
+        "url": "https://code.example.org/negar-rahimifard"
+      },
+      {
+        "label": "وبلاگ",
+        "url": "https://blog.example.com/negar-rahimifard/notes-on-persian-typesetting"
+      }
+    ]
+  },
+  "sections": [
+    {
+      "id": "experience",
+      "kind": "work",
+      "entries": [
+        {
+          "title": "معمار نرم‌افزار",
+          "organization": "شرکت سامانه‌های نشر چندرسانه‌ای آبنوس پارس",
+          "location": "تهران (حضوری و دورکاری)",
+          "startDate": "2020-08",
+          "current": true,
+          "summary": "طراحی و رهبری فنی سامانه‌ای که هر کتاب را هم‌زمان به PDF چاپی، نسخهٔ وب و منبع LaTeX تبدیل می‌کند.",
+          "highlights": [
+            "زمان آماده‌سازی کتاب‌های دوزبانه را از سه هفته به پنج روز رساندم.",
+            "بررسی خودکار شکستن سطر و نیم‌فاصله را پیش از هر انتشار راه انداختم.",
+            "راهنمای نگارش فنی تیم را برای متن‌های فارسی و انگلیسی نوشتم."
+          ],
+          "keywords": [
+            "Python",
+            "TypeScript",
+            "XeLaTeX",
+            "یونیکد"
+          ],
+          "url": "https://example.com/abnous-pars"
+        },
+        {
+          "title": "توسعه‌دهندهٔ ارشد",
+          "organization": "Lumen & Ledger Publishing Technologies GmbH",
+          "location": "برلین، آلمان",
+          "startDate": "2016-02-15",
+          "endDate": "2020-07-31",
+          "highlights": [
+            "پشتیبانی از خط‌های راست‌به‌چپ را به موتور صفحه‌آرایی شرکت افزودم.",
+            "ابزار بررسی دسترس‌پذیری PDF را برای ۴۰ ناشر راه‌اندازی کردم."
+          ],
+          "keywords": [
+            "C++",
+            "HarfBuzz",
+            "PDF/UA"
+          ]
+        },
+        {
+          "title": "کارآموز صفحه‌آرایی",
+          "organization": "چاپخانهٔ نگین",
+          "startDate": "2013",
+          "endDate": "2014",
+          "summary": "آماده‌سازی فایل برای چاپ افست. برای سوابق شخصی نگه داشته شده است.",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "id": "education",
+      "kind": "education",
+      "entries": [
+        {
+          "title": "کارشناسی ارشد مهندسی نرم‌افزار",
+          "organization": "دانشگاه فنی کوهسار",
+          "subtitle": "پایان‌نامه: شکستن سطر در اسناد فارسی–انگلیسی",
+          "startDate": "2013",
+          "endDate": "2015",
+          "keywords": [
+            "الگوریتم‌های متن",
+            "سامانه‌های حروف‌چینی",
+            "پردازش زبان طبیعی"
+          ]
+        },
+        {
+          "title": "کارشناسی علوم کامپیوتر",
+          "organization": "دانشگاه فنی کوهسار",
+          "startDate": "2009-09",
+          "endDate": "2013-06"
+        }
+      ]
+    },
+    {
+      "id": "skills",
+      "kind": "skills",
+      "entries": [
+        {
+          "title": "مهندسی انتشار",
+          "keywords": [
+            "XeLaTeX",
+            "HTML و CSS برای چاپ",
+            "Pandoc",
+            "Markdown"
+          ]
+        },
+        {
+          "title": "برنامه‌نویسی",
+          "keywords": [
+            "Python",
+            "TypeScript",
+            "Rust"
+          ]
+        },
+        {
+          "title": "دسترس‌پذیری",
+          "keywords": [
+            "PDF/UA",
+            "WCAG 2.2",
+            "آزمون با صفحه‌خوان"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "languages",
+      "kind": "languages",
+      "entries": [
+        {
+          "title": "فارسی",
+          "subtitle": "زبان مادری"
+        },
+        {
+          "title": "انگلیسی (English)",
+          "subtitle": "تسلط کامل (C1)"
+        },
+        {
+          "title": "آلمانی (Deutsch)",
+          "subtitle": "متوسط (B1)"
+        }
+      ]
+    },
+    {
+      "id": "projects",
+      "kind": "projects",
+      "entries": [
+        {
+          "title": "Folio Lint، ابزار بررسی متن‌های دوجهته",
+          "startDate": "2021",
+          "current": true,
+          "summary": "ابزاری متن‌باز که جای نیم‌فاصله، علامت‌های نقل‌قول و ترتیب نمایش متن‌های دوجهته را پیش از چاپ بررسی می‌کند.",
+          "keywords": [
+            "Python",
+            "متن‌باز"
+          ],
+          "url": "https://example.org/projects/folio-lint/bidirectional-text-checks-for-persian-publishing"
+        },
+        {
+          "title": "مجموعهٔ قلم‌های آزاد فارسی",
+          "startDate": "2018-03",
+          "endDate": "2019-12",
+          "summary": "گردآوری و آزمودن قلم‌های آزادی که همهٔ نویسه‌های لازم برای متن‌های فارسی و کردی را دارند."
+        }
+      ]
+    },
+    {
+      "id": "publications",
+      "kind": "publications",
+      "entries": [
+        {
+          "title": "بهبود شکستن سطر در اسناد فارسی–انگلیسی",
+          "organization": "فصلنامهٔ مهندسی اسناد دیجیتال",
+          "startDate": "2021-05",
+          "url": "https://example.org/journals/digital-documents/2021/05/persian-english-line-breaking"
+        },
+        {
+          "title": "Shaping Persian text for print: a practical survey",
+          "organization": "Proceedings of the Workshop on Multilingual Typesetting",
+          "startDate": "2019"
+        }
+      ]
+    },
+    {
+      "id": "research",
+      "kind": "research",
+      "entries": [
+        {
+          "title": "پژوهشگر مهمان",
+          "organization": "Institute for Multilingual Document Engineering and Accessible Publishing",
+          "startDate": "2019-09",
+          "endDate": "2019-12",
+          "summary": "مقایسهٔ کیفیت شکستن سطر چهار موتور صفحه‌آرایی روی سه هزار پاراگراف دوزبانه."
+        }
+      ]
+    },
+    {
+      "id": "certificates",
+      "kind": "certificates",
+      "entries": [
+        {
+          "title": "گواهی مدیریت پروژهٔ چابک",
+          "organization": "مؤسسهٔ آموزش حرفه‌ای کوهسار",
+          "startDate": "2019-04"
+        }
+      ]
+    },
+    {
+      "id": "licenses",
+      "kind": "licenses",
+      "entries": [
+        {
+          "title": "پروانهٔ فعالیت حرفه‌ای در طراحی نرم‌افزار",
+          "organization": "انجمن صنفی نرم‌افزار کوهسار",
+          "startDate": "2017"
+        }
+      ]
+    },
+    {
+      "id": "awards",
+      "kind": "awards",
+      "entries": [
+        {
+          "title": "جایزهٔ بهترین ابزار متن‌باز",
+          "organization": "جشنوارهٔ نرم‌افزار آزاد کوهسار",
+          "startDate": "2022"
+        }
+      ]
+    },
+    {
+      "id": "teaching",
+      "kind": "teaching",
+      "entries": [
+        {
+          "title": "مدرس درس طراحی اسناد چندزبانه",
+          "organization": "دانشگاه فنی کوهسار",
+          "subtitle": "درس اختیاری کارشناسی ارشد، ۲۲ دانشجو",
+          "startDate": "2022-02",
+          "endDate": "2022-06"
+        }
+      ]
+    },
+    {
+      "id": "volunteer",
+      "kind": "volunteer",
+      "entries": [
+        {
+          "title": "مربی داوطلب برنامه‌نویسی",
+          "organization": "کانون کتاب‌خوانی نوجوانان محله",
+          "startDate": "2017",
+          "current": true,
+          "summary": "برگزاری کارگاه‌های ماهانهٔ برنامه‌نویسی و ساخت کتاب دیجیتال برای نوجوانان."
+        }
+      ]
+    },
+    {
+      "id": "memberships",
+      "kind": "memberships",
+      "entries": [
+        {
+          "title": "عضو",
+          "organization": "انجمن صفحه‌آرایی و تایپوگرافی فارسی",
+          "startDate": "2015"
+        }
+      ]
+    },
+    {
+      "id": "courses",
+      "kind": "courses",
+      "entries": [
+        {
+          "title": "دورهٔ دسترس‌پذیری اسناد PDF",
+          "organization": "Westmere Continuing Education",
+          "startDate": "2023-01-10",
+          "endDate": "2023-01-12"
+        }
+      ]
+    },
+    {
+      "id": "talks",
+      "kind": "custom",
+      "title": "سخنرانی‌ها",
+      "entries": [
+        {
+          "title": "راست‌به‌چپ، تصویر آینه‌ای چپ‌به‌راست نیست",
+          "organization": "همایش نشر دیجیتال کوهسار",
+          "startDate": "2023-11",
+          "url": "https://talks.example.org/digital-publishing-2023/right-to-left-is-not-a-mirror"
+        }
+      ]
+    },
+    {
+      "id": "references",
+      "kind": "references",
+      "entries": [
+        {
+          "title": "دکتر آرش نیک‌پور",
+          "organization": "استاد دانشکدهٔ کامپیوتر، دانشگاه فنی کوهسار",
+          "summary": "ایمیل: arash.nikpour@example.edu"
+        },
+        {
+          "summary": "معرف‌های دیگر در صورت درخواست معرفی می‌شوند."
+        }
+      ]
+    },
+    {
+      "id": "guide-notes",
+      "kind": "custom",
+      "title": "یادداشت‌های این راهنما",
+      "entries": [
+        {
+          "title": "دربارهٔ این نمونه",
+          "summary": "همهٔ اطلاعات این رزومه ساختگی است: نام‌ها، سازمان‌ها، شماره‌ها و نشانی‌های example.com، example.org و example.edu. این بخش پنهان است و هیچ‌کدام از این یادداشت‌ها چاپ نمی‌شود."
+        },
+        {
+          "title": "بخش‌ها و ترتیب آن‌ها",
+          "summary": "بخش‌ها به همان ترتیبی چاپ می‌شوند که در پرونده آمده‌اند. نام و جای هر بخش را در «عنوان و ترتیب بخش» تغییر دهید. بخشی که عنوان خودش را ندارد، عنوان استاندارد نوعش را می‌گیرد؛ «سخنرانی‌ها» بخشی دلخواه است و به عنوان نیاز دارد."
+        },
+        {
+          "title": "اطلاعات پنهان",
+          "summary": "همین بخش یادداشت‌ها در «ظاهر › بخش‌های خروجی» خاموش شده است. کارآموزی در چاپخانهٔ نگین یک مورد تکی است که با «پنهان در خروجی» پنهان شده. هر دو در پرونده می‌مانند و با نمایش دوباره برمی‌گردند."
+        },
+        {
+          "title": "تاریخ‌ها",
+          "summary": "تاریخ‌ها میلادی‌اند و می‌توانند سال (2019)، ماه (2021-03) یا روز (2023-01-10) باشند. موردی که هنوز ادامه دارد «در جریان» علامت می‌خورد، تاریخ پایان ندارد و با «اکنون» چاپ می‌شود."
+        },
+        {
+          "title": "قالب و صفحه‌ها",
+          "summary": "این راهنما با قالب مدرن و اندازهٔ کامل چاپ می‌شود و فقط وقتی بیش از یک صفحه شود شمارهٔ صفحه می‌گیرد. قالب دیگری در «ظاهر» چیدمان، قلم و رنگ را عوض می‌کند، نه اطلاعات را. «جا دادن در یک صفحه» قلم و فاصله‌ها را با هم کوچک می‌کند، اما هرگز کمتر از اندازهٔ خوانا."
+        },
+        {
+          "title": "جهت متن",
+          "summary": "زبان این رزومه فارسی است و سطرهایش از راست به چپ است. نام‌های انگلیسی، نشانی‌ها و ایمیل‌ها ترتیب خودشان را در همان سطر نگه می‌دارند."
+        }
+      ]
+    }
+  ],
+  "publication": {
+    "template": "modern",
+    "fit": "none",
+    "pageNumbers": "auto",
+    "hiddenSections": [
+      "guide-notes"
+    ]
+  }
+}
