@@ -760,8 +760,9 @@ def test_latex_breaks_a_long_printed_address_instead_of_running_off_the_page(
             "url": "https://example.org/projects/mirrorline/bidirectional-proofing-toolkit-for-print",
         },
         {
-            "title": "Breaking lines both ways: measuring bidi-aware line breaking in print",
-            "url": "https://example.org/jdep/2020/11/breaking-lines-both-ways-measuring-bidi-aware",
+            "title": "Breaking lines both ways: measuring bidi-aware line breaking in print pipelines",
+            "url": "https://example.org/jdep/2020/11/"
+            "breaking-lines-both-ways-measuring-bidi-aware-line-breaking",
         },
     ]
     resume = {

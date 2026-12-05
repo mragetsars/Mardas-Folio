@@ -177,6 +177,9 @@ def resume_preamble(template: str, accent: str) -> str:
 \newcommand{{\FolioInkRule}}[1]{{\FolioRule{{\MakeUppercase{{#1}}}}}}
 \newcommand{{\FolioBar}}[1]{{#1\nobreak\nointerlineskip\vskip 0.2em
   \noindent{{\color{{folioaccent}}\rule{{2.4em}}{{1.4pt}}}}\par}}
+% Titles stay ragged at their end, as on screen: a justified title with a long address in it
+% could find no break and ran past the margin. bidi's version follows the paragraph direction.
+\newcommand{{\FolioRagged}}{{\ifdefined\bidi@raggedright\bidi@raggedright\else\raggedright\fi}}
 \newcommand{{\folioresumerole}}[1]{{{{{center}{{\bfseries #1}}\par}}}}
 \newcommand{{\folioresumecontacts}}[1]{{{{{center}{{\small\color{{{layout.muted}}}#1}}\par}}}}
 \newcommand{{\folioresumedetail}}[1]{{{{\small\color{{{layout.muted}}}#1}}\par\nopagebreak}}
@@ -184,8 +187,8 @@ def resume_preamble(template: str, accent: str) -> str:
 \renewcommand\section{{\@startsection{{section}}{{1}}{{\z@}}{{0pt}}{{0.15em}}%
   {{\normalfont{layout.name}{center}}}}}
 \renewcommand\subsection{{\@startsection{{subsection}}{{2}}{{\z@}}{{{layout.gap}}}{{0.3em}}%
-  {{\normalfont{layout.section}{layout.wrap}}}}}
+  {{\normalfont\FolioRagged{layout.section}{layout.wrap}}}}}
 \renewcommand\subsubsection{{\@startsection{{subsubsection}}{{3}}{{\z@}}{{0.6em plus 0.1em}}{{0.05em}}%
-  {{\normalfont\normalsize{layout.entry}}}}}
+  {{\normalfont\FolioRagged\normalsize{layout.entry}}}}}
 \makeatother
 """.strip()
