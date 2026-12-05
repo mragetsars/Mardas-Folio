@@ -564,6 +564,8 @@ const en = {
   "opt.debug_html": "Debug HTML output",
   exportPreview: "Output preview",
   previewChooseSource: "Choose a source file to see a preview.",
+  exportPreviewDraftHelp: "Save the current draft to preview and publish it.",
+  exportSaveDraft: "Save and preview",
   previewUpdating: "Updating…",
   previewInvalidOptions: "Correct the invalid settings to update the preview.",
   previewFailedShort: "Preview unavailable",
@@ -1470,6 +1472,8 @@ Object.assign(en, {
 Object.assign(fa, {
   exportPreview: "پیش‌نمایش خروجی",
   previewChooseSource: "برای دیدن پیش‌نمایش، یک فایل مبدأ انتخاب کن.",
+  exportPreviewDraftHelp: "پیش‌نویس فعلی را برای پیش‌نمایش و انتشار ذخیره کنید.",
+  exportSaveDraft: "ذخیره و پیش‌نمایش",
   previewEmptyTitle: "پیش‌نمایش سند",
   previewChooseSourceHelp: "برای دیدن پیش‌نمایش، از بخش «فایل مبدأ» یک سند انتخاب کن.",
   previewUpdating: "در حال بروزرسانی…",

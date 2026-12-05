@@ -144,6 +144,7 @@ const state = {
   // The workspace document the Studio last took as its source, so that Publishing can follow
   // a newly selected document without replacing a file chosen in the Studio itself.
   publishedDocumentId: null,
+  studioDraftId: null,
   outputPath: "",
   outputFormat: "pdf",
   activeRequestId: null,
@@ -1592,16 +1593,19 @@ async function releaseEngineForJob() {
     clearTimeout(exportPreviewTimer);
     exportPreviewTimer = null;
   }
+  await cancelExportPreviewRequest();
+  await Promise.all([exportPreviewFlight.drain(), previewPageRead]);
+}
+
+async function cancelExportPreviewRequest() {
   const pending = exportPreviewRequestId;
   exportPreviewRequestId = null;
-  if (pending) {
-    try {
-      await invoke("sidecar_cancel", { request_id: pending });
-    } catch {
-      // Already finished, or never started; either way the engine is free.
-    }
+  if (!pending) return;
+  try {
+    await invoke("sidecar_cancel", { request_id: pending });
+  } catch {
+    // The superseded preview may already have completed.
   }
-  await Promise.all([exportPreviewFlight.drain(), previewPageRead]);
 }
 
 async function releasePreviewCache() {
@@ -1666,7 +1670,14 @@ function setExportPreviewState(key) {
 
 function setExportPreviewHasSource(hasSource) {
   const emptyState = $("#export-preview-empty");
-  if (emptyState) emptyState.hidden = Boolean(hasSource);
+  if (emptyState) {
+    emptyState.hidden = Boolean(hasSource);
+    const draft = Boolean(state.studioDraftId);
+    const title = $("#export-empty-help");
+    title.dataset.i18n = draft ? "exportPreviewDraftHelp" : "exportPreviewEmptyHelp";
+    title.textContent = t(title.dataset.i18n);
+    $("#preview-use-draft").hidden = !draft;
+  }
   $("#export-preview")?.setAttribute("aria-hidden", String(!hasSource));
   $("#export-preview iframe")?.setAttribute("tabindex", hasSource ? "0" : "-1");
 }
@@ -1686,10 +1697,11 @@ function retranslateExportPreview() {
   } else schedulePdfPreview(0);
 }
 
-function schedulePdfPreview(delay = 450) {
+function schedulePdfPreview(delay = 100) {
   exportOptions.setEffectiveTypography(null);
   exportPreviewDirty = true;
   exportPreviewSequence += 1;
+  void cancelExportPreviewRequest();
   clearTimeout(previewIdleTimer);
   if (exportPreviewTimer) clearTimeout(exportPreviewTimer);
   exportPreviewTimer = null;
@@ -2286,11 +2298,12 @@ function renderExportFiles() {
   syncExportControls();
 }
 
-function openExportSource(path, format = state.outputFormat) {
+function openExportSource(path, format = state.outputFormat, draft = null) {
   if (state.activeRequestId) return;
   const entering = document.body.dataset.view !== "export";
+  const changed = state.sourcePath !== path || state.outputFormat !== format;
   hideExportResult();
-  if (entering || state.sourcePath !== path || state.outputFormat !== format) {
+  if (changed) {
     exportPreviewSequence += 1;
     setExportPreviewState("");
     renderPreviewNote(null);
@@ -2299,7 +2312,8 @@ function openExportSource(path, format = state.outputFormat) {
   }
   state.sourcePath = path;
   state.outputFormat = format;
-  state.outputPath = defaultOutputPath(path, format);
+  state.studioDraftId = draft?.id ?? null;
+  if (changed || !state.outputPath) state.outputPath = defaultOutputPath(path, format);
   exportOptions.render();
   renderSummary();
   renderExportFiles();
@@ -2312,7 +2326,7 @@ function openExportSource(path, format = state.outputFormat) {
     showView("export");
     $(path ? "#export-title" : "#choose-source").focus({ preventScroll: true });
   }
-  schedulePdfPreview(path ? 120 : 0);
+  schedulePdfPreview(0);
 }
 
 async function chooseExportSource(event) {
@@ -4852,15 +4866,19 @@ function bindEvents() {
     if (name === document.body.dataset.view) return;
     if (editorAdapter?.commitPendingDrafts?.() === false) return;
     if (name === "export" && !state.activeRequestId) {
-      // Publishing follows the document being edited. Only a document that
-      // already lives on disk is carried over; an unsaved draft would otherwise
-      // raise a Save As dialog from a plain navigation click. A file chosen in
-      // the Studio stays its source until another document is selected here.
       const active = activeDocument();
       const selected = active && active.id !== state.publishedDocumentId;
-      if ((!state.sourcePath || selected) && active?.path && canPublishWorkspaceDocument(active)) {
-        void openWorkspaceExport(state.sourcePath ? state.outputFormat : "pdf");
-        return;
+      if (canPublishWorkspaceDocument(active)) {
+        const format = state.sourcePath ? state.outputFormat : "pdf";
+        const matches = active.path && pathKey(active.path) === pathKey(state.sourcePath);
+        if (!active.path && (selected || !state.sourcePath)) {
+          openExportSource("", format, active);
+          return;
+        }
+        if (active.path && (!state.sourcePath || selected || (matches && documentDirty(active)))) {
+          void openWorkspaceExport(format);
+          return;
+        }
       }
       if (!state.sourcePath) {
         openExportSource("");
@@ -4993,6 +5011,9 @@ function bindEvents() {
   }
   $("#preview-copy-latex").addEventListener("click", () => void copyLatexSource());
   $("#export-preview-retry").addEventListener("click", () => schedulePdfPreview(0));
+  $("#preview-use-draft").addEventListener("click", () => {
+    if (activeDocument()?.id === state.studioDraftId) void openWorkspaceExport(state.outputFormat);
+  });
   $("#export-back").addEventListener("click", () => {
     navigateArea(exportReturnArea);
     if (exportReturnArea === "library") library.focusNew();

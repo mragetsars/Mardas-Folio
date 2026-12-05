@@ -754,6 +754,15 @@ export function createPageDeck(
     const window_ = view();
     if (!document_ || !window_ || !isCurrent()) return;
 
+    if (payload?.pdf_id && payload.pdf_id === state.pdf?.id && state.sheets.length) {
+      // The engine has revalidated the source and kept the same print artifact.
+      // Keep decoded pages and the user's position instead of repainting the same PDF.
+      state.lastPayload = payload;
+      const loading = await Promise.all(materialise() || []);
+      if (loading.includes(false)) throw new Error("A PDF preview page could not be loaded.");
+      return;
+    }
+
     const geometry = normalizePageGeometry(payload?.page);
     let prepared = new Map();
     let pdfPosition = 0;
@@ -847,8 +856,9 @@ export function createPageDeck(
       }
       const total = article.getBoundingClientRect().height;
       state.pdf = null;
+      let snap;
       state.pages = paginate(blocks, geometry.contentHeightPx, total, {
-        snap: lineSnapper(collectLineTops(article, flowTop)),
+        snap: (point) => (snap ??= lineSnapper(collectLineTops(article, flowTop)))(point),
       });
       state.source = flowRoot.cloneNode(true);
 

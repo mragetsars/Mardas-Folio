@@ -186,10 +186,13 @@ publisher consumes the defined keys.
   entry model with work and education. Layout can be list, compact, timeline,
   columns or tags. ATS uses a single text column and full link destinations.
 - Entries accept a custom `period` alongside partial dates. Date sorting uses
-  the start date, falling back to the end date, and compares only dates in the
-  same calendar. Undated entries keep their positions. The Persian calendar
-  validates month and day bounds and accepts Esfand 30 without resolving leap
-  years. The source keeps its date precision and calendar.
+  the start date, falling back to the end date. A year or month is compared as
+  an interval. Disjoint intervals sort across Gregorian and Solar Hijri dates.
+  Where intervals overlap, source order breaks ties among entries that can go
+  next. Undated entries keep their positions. Solar Hijri years 1178–1501 use
+  the leap cycle documented by Borkowski. Dates outside that window keep their
+  positions and trigger a warning. The source keeps its precision and calendar.
+  [The Persian calendar for 3000 years](https://www.astro.uni.torun.pl/~kb/Papers/EMP/PersianC-EMP.htm)
 - The `academic` template adds a ruled, teal masthead. The other templates are
   `minimal`, `professional`, `classic`, `modern`, `compact` and `ats`.
   Publication language can override the document's `lang` to change direction
@@ -201,8 +204,11 @@ publisher consumes the defined keys.
 - PDF one-page fitting measures output at bounded type and spacing scales.
   The smallest printed text stays at or above 8 pt. When content needs more
   space, it continues on subsequent pages and emits a `resume-fit` warning.
-  Editable LaTeX can measure at compile time. See the compilation log for the
-  chosen scale or a warning. HTML uses the template's normal size.
+  Editable LaTeX measures at compile time. See the compilation log for the
+  chosen scale or a warning. Its timeline records can continue across pages,
+  and `multicol` flows column layouts across pages and balances the last one.
+  Timeline exports load `needspace` to keep record openings together. Skill
+  tags export as lists. HTML uses the template's normal size.
 - Profile photos and image watermarks use document-relative raster assets.
   Publication resolves them locally, and missing assets produce diagnostics.
   Text watermarks have a separate text input. ATS omits decoration.
@@ -296,9 +302,21 @@ requests inheritance. Reset per option, per category or for the whole panel
 removes the explicit choices in that scope and restores the current profile.
 Sheet page layout and Résumé templates remain source-owned.
 
-The Studio serializes PDF raster requests with publication jobs. Switching
-source, profile, format, or settings invalidates older responses. Leaving the
-Studio releases the session’s printed preview after active requests settle.
+The authoring and Studio previews share the serial engine queue. A superseded
+résumé revision cancels pending print measurement, and the engine checks the
+cancellation between print attempts. The composition can be inspected separately
+from the print check.
+
+The Studio saves a modified workspace source before publishing it. Opening the
+Studio with an untitled draft offers an explicit Save and preview action.
+Changing the source, profile, format or settings invalidates older work. On
+return, the engine verifies the source and resources before the Studio reuses
+decoded pages for the same PDF identifier. A single printed preview is held
+until it is replaced or released on idle.
+
+Sheet continues overflowing cells only after the author reviews the measured
+plan. Each continued cell retains its placement, and related pieces can share
+following pages. Applying the plan is a single undoable edit.
 
 The Windows Trial uses the installed executable directory as its data root.
 It keeps the existing `.local-data` WebView2 profile, Library and temporary
