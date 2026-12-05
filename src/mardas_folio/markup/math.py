@@ -140,7 +140,12 @@ def _protect_code_regions(markdown: str) -> tuple[str, list[str]]:
 
 
 def _restore_code_regions(markdown: str, protected: list[str]) -> str:
-    for index, value in enumerate(protected):
+    # An inline span is protected after the fenced blocks, so its stored text can
+    # hold a fence's token (two backticks wrapped round a fence, for instance).
+    # A value only ever holds tokens numbered below its own, so restoring from the
+    # last one down puts every token back instead of printing one.
+    for index in reversed(range(len(protected))):
+        value = protected[index]
         token = _protected_code_token(index)
         if value.endswith("\r\n"):
             markdown = markdown.replace(token + "\r\n", value)

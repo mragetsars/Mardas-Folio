@@ -597,6 +597,17 @@ def test_footnote_refs_are_not_expanded_inside_fenced_code():
     )
 
 
+def test_backticks_around_a_fence_never_print_a_protection_token():
+    # Two backticks before and after a fence look like one inline span holding
+    # the fence; the fence must still come back as code, not as a placeholder.
+    markdown = '**Code**\n\n``md\n```python title="a.py"\nprint("hi")\n```\n``\n\nAfter $x$.\n'
+    result = render_markdown(markdown)
+    assert "FOLIOCODE" not in result.body_html
+    assert "" not in result.body_html
+    assert 'print("hi")' in BeautifulSoup(result.body_html, "html.parser").get_text()
+    assert '<span class="math inline">\\(x\\)</span>' in result.body_html
+
+
 def test_large_local_images_are_left_as_links_with_warning(tmp_path, monkeypatch):
     import pytest
 
