@@ -303,10 +303,19 @@
                 <span id="preview-page-count" class="preview-page-count" dir="ltr">—</span>
                 <button type="button" class="preview-tool" id="preview-next-page" disabled data-i18n-title="nextPage" title="صفحه بعد"><svg class="ui-icon ui-icon-directional" aria-hidden="true"><use href="#icon-chevron-right"></use></svg></button>
               </div>
+              <div class="export-preview-tools preview-viewports" role="group" data-i18n-aria-label="htmlScreenWidth" aria-label="عرض صفحه‌نمایش">
+                <button type="button" class="preview-segment" data-viewport="wide" aria-pressed="true" data-i18n="screenWide" data-i18n-title="screenWideHelp" title="صفحه‌نمایش عریض، ۱۲۸۰ پیکسل">عریض</button>
+                <button type="button" class="preview-segment" data-viewport="tablet" aria-pressed="false" data-i18n="screenTablet" data-i18n-title="screenTabletHelp" title="تبلت، ۸۲۰ پیکسل">تبلت</button>
+                <button type="button" class="preview-segment" data-viewport="phone" aria-pressed="false" data-i18n="screenPhone" data-i18n-title="screenPhoneHelp" title="تلفن، ۳۹۰ پیکسل">تلفن</button>
+              </div>
+              <div class="export-preview-tools preview-latex-tools">
+                <button type="button" class="button secondary compact" id="preview-copy-latex" data-i18n="latexCopy">کپی منبع</button>
+              </div>
             </div>
           </header>
           <div class="export-preview-stage">
             <div class="export-preview-page" id="export-preview" data-i18n-aria-label="exportPreview" aria-label="پیش‌نمایش خروجی" aria-hidden="true"></div>
+            <div class="export-publication" id="export-publication" data-i18n-aria-label="exportPreview" aria-label="پیش‌نمایش خروجی" hidden></div>
             <div class="export-preview-empty" id="export-preview-empty">
               <span class="export-empty-paper" aria-hidden="true"><svg class="ui-icon"><use href="#icon-file"></use></svg><i></i><i></i><i></i></span>
               <h3 data-i18n="previewEmptyTitle">پیش‌نمایش سند</h3>

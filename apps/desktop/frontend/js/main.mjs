@@ -104,6 +104,7 @@ import { createNavigationPicker } from "./ui/navigation-picker.mjs";
 import { fitToolbarGroups } from "./core/toolbar-overflow.mjs";
 import { createModalManager, focusableElements } from "./ui/modal-manager.mjs";
 import { createPageDeck } from "./preview/page-deck.mjs";
+import { HTML_VIEWPORTS, createPublicationView } from "./preview/publication-view.mjs";
 import { typesetPreviewMath } from "./preview/math.mjs";
 import { bibliographyIndex, openProject, readProjectFile } from "./adapters/project-api.mjs";
 import {
@@ -117,6 +118,7 @@ import {
   previewDocumentPage,
   previewPdf,
   previewPdfPage,
+  previewPublication,
   previewDocumentText,
   measureSheet,
   measureResume,
@@ -1657,13 +1659,15 @@ function setExportPreviewHasSource(hasSource) {
 function retranslateExportPreview() {
   setExportPreviewState(exportPreviewStateKey);
   renderPreviewNote(exportPreviewNotePayload);
-  if (!pageDeck) return;
+  if (!pageDeck && !publicationView) return;
   // With no source there is nothing to ask the engine for; with one, the
   // sheet itself carries translated furniture and has to be drawn again.
   setExportPreviewHasSource(Boolean(state.sourcePath));
   $("#export-preview iframe")?.setAttribute("title", t("exportPreview"));
-  if (!state.sourcePath) pageDeck.showMessage(t("previewChooseSource"));
-  else schedulePdfPreview(0);
+  if (!state.sourcePath) {
+    pageDeck?.showMessage(t("previewChooseSource"));
+    publicationView?.showMessage(t("previewChooseSource"));
+  } else schedulePdfPreview(0);
 }
 
 function schedulePdfPreview(delay = 450) {
@@ -1774,7 +1778,11 @@ function renderPreviewNote(payload) {
   const note = $("#export-preview-note");
   if (!note) return;
   const lines = [];
-  if (payload && state.outputFormat === "html") lines.push(t("htmlPreviewLayout"));
+  if (payload?.format === "html") {
+    const width = HTML_VIEWPORTS[publicationView?.viewport] || HTML_VIEWPORTS.wide;
+    lines.push(t("htmlPreviewPublication").replace("%s", String(width)));
+  } else if (payload?.format === "latex") lines.push(t("latexPreviewSource"));
+  else if (payload && state.outputFormat === "html") lines.push(t("htmlPreviewLayout"));
   else if (payload && !payload.pdf_id) lines.push(t("previewPaginationApproximate"));
   if (payload?.degraded) lines.push(t("previewEngineOutdated"));
   note.hidden = lines.length === 0;
@@ -1836,7 +1844,9 @@ async function drawExportPreview() {
   const sequence = exportPreviewSequence;
   await previewPageRead;
   if (!exportPreviewIsCurrent(sequence) || state.activeRequestId) return;
-  const deck = exportPreviewDeck();
+  const kind = exportPreviewKind();
+  setExportPreviewKind(kind);
+  const deck = kind === "pages" ? exportPreviewDeck() : exportPublicationView();
   if (!deck) return;
   setExportPreviewHasSource(Boolean(state.sourcePath));
   if (!state.sourcePath) {
@@ -1848,7 +1858,7 @@ async function drawExportPreview() {
     deck.showMessage(t("previewChooseSource"));
     return;
   }
-  if (state.outputFormat === "latex") {
+  if (state.outputFormat === "latex" && kind === "pages") {
     await releasePreviewCache();
     if (!exportPreviewIsCurrent(sequence)) return;
     exportPreviewDirty = false;
@@ -1863,6 +1873,22 @@ async function drawExportPreview() {
   exportPreviewRequestId = id;
   try {
     let result;
+    if (kind !== "pages") {
+      await releasePreviewCache();
+      if (!exportPreviewIsCurrent(sequence) || state.activeRequestId) return;
+      const content = await readExportSource(path);
+      if (!exportPreviewIsCurrent(sequence)) return;
+      result = await previewPublication({
+        path,
+        content,
+        options,
+        format: state.outputFormat,
+        requestId: id,
+      });
+      if (!exportPreviewIsCurrent(sequence)) return;
+      void paintPublicationPreview(deck, result, sequence);
+      return;
+    }
     if (state.outputFormat === "pdf" && state.engineMethods?.has("preview.pdf")) {
       result = await previewPdf({ path, options, requestId: id });
       printedPreviewId = result.pdf_id;
@@ -1870,10 +1896,7 @@ async function drawExportPreview() {
     } else {
       await releasePreviewCache();
       if (!exportPreviewIsCurrent(sequence) || state.activeRequestId) return;
-      const file = await (/\.(?:md|markdown)$/i.test(path)
-        ? readDocument(path)
-        : readTextDocument(path));
-      const content = typeof file === "string" ? file : String(file?.content ?? "");
+      const content = await readExportSource(path);
       if (!exportPreviewIsCurrent(sequence)) return;
       const request = { path, content, options, requestId: id };
       result = engineSupports("preview.document_page")
@@ -1894,6 +1917,77 @@ async function drawExportPreview() {
 
 function exportPreviewIsCurrent(sequence) {
   return sequence === exportPreviewSequence && document.body.dataset.view === "export";
+}
+
+/** The saved text of the source being exported, as the engine will read it. */
+async function readExportSource(path) {
+  const file = await (/\.(?:md|markdown)$/i.test(path)
+    ? readDocument(path)
+    : readTextDocument(path));
+  return typeof file === "string" ? file : String(file?.content ?? "");
+}
+
+/**
+ * Which preview the chosen output gets.
+ *
+ * PDF is pages. HTML is a web page, drawn at a screen width; LaTeX is source.
+ * An engine without `preview.publication` keeps the earlier behaviour: HTML
+ * laid out as pages with a note saying so, and no LaTeX preview.
+ */
+function exportPreviewKind() {
+  const format = state.outputFormat;
+  if ((format === "html" || format === "latex") && engineSupports("preview.publication"))
+    return format;
+  return "pages";
+}
+
+function setExportPreviewKind(kind) {
+  $("#export-preview-panel").dataset.previewKind = kind;
+  $("#export-preview").hidden = kind !== "pages";
+  $("#export-publication").hidden = kind === "pages";
+}
+
+/** The HTML and LaTeX view, created the first time the export view needs it. */
+let publicationView = null;
+
+function exportPublicationView() {
+  const surface = $("#export-publication");
+  if (!surface) return null;
+  publicationView ??= createPublicationView(surface, { t, locale: () => state.locale });
+  return publicationView;
+}
+
+function setPublicationViewport(name) {
+  const view = exportPublicationView();
+  if (!view || !HTML_VIEWPORTS[name]) return;
+  view.setViewport(name);
+  for (const button of document.querySelectorAll(".preview-viewports [data-viewport]"))
+    button.setAttribute("aria-pressed", String(button.dataset.viewport === name));
+  renderPreviewNote(exportPreviewNotePayload);
+}
+
+async function copyLatexSource() {
+  const source = publicationView?.source;
+  if (!source) return;
+  try {
+    await navigator.clipboard.writeText(source);
+    toast(t("copied"));
+  } catch {
+    toast(t("clipboardUnavailable"), "error");
+  }
+}
+
+async function paintPublicationPreview(view, result, sequence) {
+  try {
+    if (result?.format === "latex") view.showLatex(result);
+    else await view.showHtml(result, { isCurrent: () => exportPreviewIsCurrent(sequence) });
+    if (!exportPreviewIsCurrent(sequence)) return;
+    exportPreviewDirty = false;
+    renderPreviewNote(result);
+    setExportPreviewState("");
+  } catch (error) {
+    failExportPreview(view, sequence, error);
+  }
 }
 
 async function paintExportPreview(deck, result, sequence) {
@@ -2184,6 +2278,7 @@ function openExportSource(path, format = state.outputFormat) {
     setExportPreviewState("");
     renderPreviewNote(null);
     pageDeck?.showMessage(t(path ? "previewUpdating" : "previewChooseSource"));
+    publicationView?.showMessage(t(path ? "previewUpdating" : "previewChooseSource"));
   }
   state.sourcePath = path;
   state.outputFormat = format;
@@ -4812,6 +4907,10 @@ function bindEvents() {
   $("#preview-guides").addEventListener("click", () => exportPreviewDeck()?.toggleGuides());
   $("#preview-prev-page").addEventListener("click", () => movePreviewPage(-1));
   $("#preview-next-page").addEventListener("click", () => movePreviewPage(1));
+  for (const button of $$(".preview-viewports [data-viewport]")) {
+    button.addEventListener("click", () => setPublicationViewport(button.dataset.viewport));
+  }
+  $("#preview-copy-latex").addEventListener("click", () => void copyLatexSource());
   $("#export-preview-retry").addEventListener("click", () => schedulePdfPreview(0));
   $("#export-back").addEventListener("click", () => {
     navigateArea(exportReturnArea);

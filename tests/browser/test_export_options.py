@@ -186,6 +186,95 @@ def test_export_preview_displays_engine_pages_and_loads_later_pages_on_demand(
         assert 8 in page.evaluate("requestedPages")
 
 
+@pytest.mark.parametrize("locale", ["en", "fa"])
+def test_studio_previews_html_as_a_web_page_and_latex_as_source(
+    component_browser, frontend_url, tmp_path, locale
+):
+    from mardas_folio.application import EngineService
+    from tests._paths import ROOT
+
+    mathjax = ROOT / "src" / "mardas_folio" / "assets" / "mathjax" / "tex-svg-full.js"
+    source = tmp_path / "report.md"
+    source.write_text(
+        "# Field report\n\nInline $x^2$ math and سلام.\n\n```python\nprint(1)\n```\n",
+        encoding="utf-8",
+    )
+    engine = EngineService()
+    calls: list[str] = []
+
+    def engine_call(method, params):
+        calls.append(method)
+        return engine.dispatch(method, params)
+
+    try:
+        with component_browser.new_context(viewport={"width": 1440, "height": 960}) as context:
+            page = context.new_page()
+            page.route(
+                "**/js/vendor/mathjax/tex-svg-full.js",
+                lambda route: route.fulfill(path=mathjax, content_type="text/javascript"),
+            )
+            page.expose_function("engineCall", engine_call)
+            page.add_init_script(
+                "localStorage.setItem('mardas.desktop.locale'," + json.dumps(locale) + ");"
+                "globalThis.SOURCE = " + json.dumps(str(source)) + ";"
+                """localStorage.setItem('mardas.desktop.preferences.v1',
+                    JSON.stringify({onboardingComplete: true}));
+                const real = ['document.read', 'preview.document_page', 'preview.publication'];
+                globalThis.__TAURI__ = {
+                  core: {invoke: async (command, args = {}) => {
+                    if (command === 'pick_publication_source') return SOURCE;
+                    if (command === 'take_launch_files') return [];
+                    if (args.method === 'library.read') return {items: [], revision: 0};
+                    if (args.method === 'system.capabilities')
+                      return {methods: real, output_formats: ['pdf', 'html', 'latex']};
+                    if (real.includes(args.method)) return engineCall(args.method, args.params);
+                    return {};
+                  }},
+                  event: {listen: async () => () => {}}
+                };"""
+            )
+            page.goto(frontend_url, wait_until="networkidle")
+            page.locator('.area-nav [data-area="export"]').click()
+            page.locator("#choose-source").click()
+            panel = page.locator("#export-preview-panel")
+            note = page.locator("#export-preview-note")
+
+            page.locator('#output-format label:has(input[value="html"])').click()
+            expect(panel).to_have_attribute("data-preview-kind", "html")
+            screen = page.frame_locator("#export-publication iframe")
+            expect(screen.locator("h1#field-report")).to_contain_text("Field report", timeout=20000)
+            expect(screen.locator("mjx-container")).to_have_count(1, timeout=20000)
+            expect(screen.locator("script")).to_have_count(0)
+            expect(note).to_contain_text("1280")
+            expect(page.locator("#preview-zoom-in")).to_be_hidden()
+            expect(page.locator("#preview-prev-page")).to_be_hidden()
+            page.locator('.preview-viewports [data-viewport="phone"]').click()
+            expect(page.locator("#export-publication iframe")).to_have_css("width", "390px")
+            expect(page.locator('[data-viewport="phone"]')).to_have_attribute(
+                "aria-pressed", "true"
+            )
+            expect(note).to_contain_text("390")
+
+            page.locator('#output-format label:has(input[value="latex"])').click()
+            expect(panel).to_have_attribute("data-preview-kind", "latex")
+            code = page.locator(".pub-latex-source")
+            expect(code).to_contain_text("\\documentclass", timeout=20000)
+            expect(code.locator(".pub-tex-command").first).to_be_visible()
+            expect(page.locator(".pub-latex-facts")).to_contain_text("XeLaTeX")
+            expect(page.locator("#preview-copy-latex")).to_be_visible()
+            expect(page.locator(".preview-viewports")).to_be_hidden()
+            assert str(tmp_path) not in code.inner_text()
+
+            page.locator('#output-format label:has(input[value="pdf"])').click()
+            expect(panel).to_have_attribute("data-preview-kind", "pages")
+            expect(page.locator("#export-publication")).to_be_hidden()
+            expect(page.locator("#preview-zoom-in")).to_be_visible()
+    finally:
+        engine.close()
+    assert calls.count("preview.publication") >= 2
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["report.md"]
+
+
 def test_render_and_search_never_change_publication_options(export_panel):
     page = export_panel
     original = page.evaluate("window.panel.overrides()")

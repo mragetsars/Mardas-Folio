@@ -138,6 +138,18 @@ export function measureResume({ path, content, options = {} }) {
   });
 }
 
+/**
+ * What an HTML or LaTeX export of `content` writes, from the export's own composition and
+ * without writing a file: the HTML page in drawable pieces, or the LaTeX source.
+ */
+export function previewPublication({ path, content, options = {}, format, requestId: id }) {
+  return sidecar(
+    "preview.publication",
+    { input_path: path, content, discover_config: Boolean(path), options, format },
+    id,
+  );
+}
+
 export function previewPdf({ path, options, requestId: id }) {
   return sidecar("preview.pdf", { input_path: path, options }, id);
 }

@@ -2711,6 +2711,54 @@ Object.assign(en, {
 });
 
 Object.assign(en, {
+  htmlPreviewPublication:
+    "The page the HTML export writes, at a screen %s pixels wide. In a browser it reflows to the window; links work in the exported file.",
+  htmlPreviewFrame: "Exported HTML page",
+  htmlScreenWidth: "Screen width",
+  screenWide: "Wide",
+  screenWideHelp: "A wide screen, 1280 pixels",
+  screenTablet: "Tablet",
+  screenTabletHelp: "A tablet, 820 pixels",
+  screenPhone: "Phone",
+  screenPhoneHelp: "A phone, 390 pixels",
+  latexPreviewSource:
+    "LaTeX source, not typeset pages. Compile it with XeLaTeX; fonts that are not installed fall back to TeX's defaults.",
+  latexSource: "LaTeX source",
+  latexCopy: "Copy source",
+  latexCompiler: "Compiler",
+  latexLines: "Lines",
+  latexSize: "Size",
+  latexCompanions: "Companion files",
+  latexPackages: "Packages",
+  latexFonts: "Fonts, used when installed",
+  mathRenderFailed: "This formula could not be rendered. Its TeX source is shown.",
+});
+
+Object.assign(fa, {
+  htmlPreviewPublication:
+    "صفحه‌ای که خروجی HTML می‌نویسد، در صفحه‌نمایشی به عرض %s پیکسل. در مرورگر به اندازهٔ پنجره چیده می‌شود و پیوندها در فایل خروجی کار می‌کنند.",
+  htmlPreviewFrame: "صفحهٔ HTML خروجی",
+  htmlScreenWidth: "عرض صفحه‌نمایش",
+  screenWide: "عریض",
+  screenWideHelp: "صفحه‌نمایش عریض، ۱۲۸۰ پیکسل",
+  screenTablet: "تبلت",
+  screenTabletHelp: "تبلت، ۸۲۰ پیکسل",
+  screenPhone: "تلفن",
+  screenPhoneHelp: "تلفن، ۳۹۰ پیکسل",
+  latexPreviewSource:
+    "این منبع LaTeX است، نه صفحه‌های حروف‌چینی‌شده. آن را با XeLaTeX کامپایل کن؛ قلم‌های نصب‌نشده با قلم‌های پیش‌فرض TeX جایگزین می‌شوند.",
+  latexSource: "منبع LaTeX",
+  latexCopy: "کپی منبع",
+  latexCompiler: "کامپایلر",
+  latexLines: "خط",
+  latexSize: "حجم",
+  latexCompanions: "فایل‌های همراه",
+  latexPackages: "بسته‌ها",
+  latexFonts: "قلم‌ها، در صورت نصب",
+  mathRenderFailed: "این فرمول رندر نشد؛ متن TeX آن نمایش داده شده است.",
+});
+
+Object.assign(en, {
   activeTab: "Active",
   openTabs: "Open tabs",
   openTabsSearch: "Find an open document…",

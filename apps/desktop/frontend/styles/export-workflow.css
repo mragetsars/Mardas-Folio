@@ -637,6 +637,165 @@ body[data-view="export"] #app-main {
   width: 100%;
   height: 100%;
 }
+#export-view :is(.export-preview-page, .export-publication)[hidden] {
+  display: none;
+}
+
+/* Each output gets the controls that mean something for it: pages and zoom for
+   PDF, a screen width for HTML, the source for LaTeX. */
+#export-preview-panel:not([data-preview-kind="html"]) .preview-viewports,
+#export-preview-panel:not([data-preview-kind="latex"]) .preview-latex-tools,
+#export-preview-panel:is([data-preview-kind="html"], [data-preview-kind="latex"])
+  .export-preview-tools:not(.preview-viewports, .preview-latex-tools) {
+  display: none;
+}
+#export-view :is(.preview-viewports, .preview-latex-tools) {
+  padding-inline-start: 0;
+  border-inline-start: 0;
+}
+#export-view .preview-viewports {
+  gap: 0;
+  padding: 2px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-panel-muted);
+}
+#export-view .preview-segment {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--ui-radius-xs);
+  background: transparent;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-xs);
+  font-weight: 550;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+#export-view .preview-segment:hover {
+  color: var(--ui-text);
+}
+#export-view .preview-segment[aria-pressed="true"] {
+  background: var(--ui-panel);
+  color: var(--ui-text);
+  box-shadow:
+    0 0 0 1px var(--ui-border-strong),
+    0 1px 2px rgb(0 0 0 / 0.06);
+}
+
+#export-view .export-publication {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.pub-view {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  min-height: 0;
+  overflow: hidden;
+}
+.pub-view[data-kind="html"] {
+  place-items: start center;
+  padding: 24px;
+}
+/* The frame is laid out at the screen's own width and scaled down to fit, so
+   its origin has to be the physical top left whatever the interface direction. */
+.pub-screen {
+  direction: ltr;
+  overflow: hidden;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: var(--ui-shadow);
+}
+.pub-message {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 6px;
+  padding: 24px;
+  color: var(--ui-muted);
+  text-align: center;
+}
+.pub-message p {
+  max-width: 56ch;
+  margin: 0;
+}
+.pub-message .pub-message-detail {
+  font: var(--ui-text-xs) / 1.45 var(--app-mono);
+}
+.pub-latex {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 10px;
+  min-height: 0;
+  padding: 14px 16px 16px;
+}
+.pub-latex-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 6px;
+  margin: 0;
+  font-size: var(--ui-text-xs);
+}
+.pub-latex-facts dt {
+  color: var(--ui-muted);
+}
+.pub-latex-facts dd {
+  margin: 0 0 0 0;
+  margin-inline-end: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.pub-latex-needs {
+  display: grid;
+  gap: 3px;
+}
+.pub-latex-needs p {
+  margin: 0;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-xs);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.pub-latex-needs strong {
+  color: var(--ui-text);
+  font-weight: 600;
+}
+.pub-latex-needs .pub-latex-warning {
+  padding-inline-start: 8px;
+  border-inline-start: 2px solid var(--ui-warning);
+  color: var(--ui-text);
+}
+.pub-latex-source {
+  min-height: 0;
+  margin: 0;
+  overflow: auto;
+  padding: 12px 14px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--ui-panel);
+  color: var(--ui-text);
+  font: 12.5px / 1.55 var(--app-mono);
+  white-space: pre;
+  text-align: left;
+  tab-size: 2;
+}
+.pub-latex-source:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+}
+.pub-tex-command {
+  color: var(--ui-info);
+}
+.pub-tex-comment {
+  color: var(--ui-muted);
+  font-style: italic;
+}
 #export-view .export-preview-note {
   display: flex;
   align-items: center;

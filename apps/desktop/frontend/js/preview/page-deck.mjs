@@ -67,7 +67,7 @@ const SHEET_GAP = 20;
  * diagram colours live there, and element ids survive because rewriting them
  * breaks the `url(#id)` references Mermaid arrowheads depend on.
  */
-function sanitizePageHtml(ownerDocument, value) {
+export function sanitizePageHtml(ownerDocument, value) {
   const template = ownerDocument.createElement("template");
   template.innerHTML = String(value || "");
   for (const element of template.content.querySelectorAll(FORBIDDEN_TAGS)) element.remove();
