@@ -176,7 +176,7 @@ def build_latex(
             rtl_text=rtl_text,
         )
         body = (
-            build_sheet_pages(sheet, body_soup, options, writer.render)
+            build_sheet_pages(sheet, body_soup, options, writer.render, rtl_base=base == "rtl")
             if sheet is not None
             else writer.children(body_soup).strip()
         )

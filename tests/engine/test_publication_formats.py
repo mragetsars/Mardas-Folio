@@ -674,6 +674,55 @@ def test_sheet_latex_sets_code_left_to_right_with_its_persian_words_shaped(
     assert "عنوان" in printed and "مورب" in printed
 
 
+def _x_of(pdf_path: Path, word: str) -> float:
+    import pypdfium2
+
+    with pypdfium2.PdfDocument(pdf_path) as pdf:
+        page = pdf[0].get_textpage()
+        index = page.get_text_range().index(word)
+        return page.get_charbox(index)[0]
+
+
+@pytest.mark.skipif(
+    os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires the XeLaTeX environment"
+)
+@pytest.mark.parametrize("language", ["fa", "en"])
+def test_sheet_latex_keeps_column_zero_at_the_left_edge_in_every_language(
+    tmp_path: Path, language: str
+) -> None:
+    # The grid is physical, as in the HTML and Chromium PDF. Under a Persian main language the
+    # bidi package mirrored the picture that places the cells, swapping every column.
+    words = {"fa": "ستون", "en": "Column"}[language]
+    sheet = {
+        "type": "mardas-folio-sheet",
+        "version": 1,
+        "id": "columns",
+        "title": {"fa": "ستون‌ها", "en": "Columns"}[language],
+        "language": language,
+        "layout": {"page_size": "A5", "rows": [1], "columns": [1, 1]},
+        "pages": [
+            {
+                "id": "page",
+                "cells": [
+                    {"id": "zero", "markdown": f"{words} ZERO"},
+                    {"id": "one", "column": 1, "markdown": f"{words} ONE"},
+                ],
+            }
+        ],
+    }
+    path = tmp_path / "columns.sheet.json"
+    path.write_text(json.dumps(sheet, ensure_ascii=False), encoding="utf-8")
+    tex = tmp_path / "columns.tex"
+    render_document(PdfOptions(path, tex, cover=False))
+    _compile(tmp_path, tex)
+    chromium = tmp_path / "columns.pdf"
+    xelatex = tmp_path / "columns-xelatex.pdf"
+    tex.with_suffix(".pdf").rename(xelatex)
+    render_document(PdfOptions(path, chromium, cover=False))
+    for output in (chromium, xelatex):
+        assert _x_of(output, "ZERO") < 0.5 * 148 * 72 / 25.4 < _x_of(output, "ONE"), output.name
+
+
 @pytest.mark.skipif(
     os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires the XeLaTeX environment"
 )

@@ -83,9 +83,20 @@ def _style(appearance: SheetAppearance, options: PdfOptions) -> str:
 
 
 def build_sheet_pages(
-    sheet: Sheet, soup: BeautifulSoup, options: PdfOptions, render_node: Callable[[object], str]
+    sheet: Sheet,
+    soup: BeautifulSoup,
+    options: PdfOptions,
+    render_node: Callable[[object], str],
+    *,
+    rtl_base: bool = False,
 ) -> str:
-    """Place measured cells on each physical page, with a content-preserving fallback."""
+    """Place measured cells on each physical page, with a content-preserving fallback.
+
+    The grid is physical, as in the HTML: column 0 is at the left edge in every language. Under a
+    right-to-left main language the bidi package mirrors ``picture`` coordinates, so the picture
+    is placed in a left-to-right scope; each cell's box was already set in its own direction.
+    """
+    picture_open, picture_close = (r"\begin{english}", r"\end{english}") if rtl_base else ("", "")
     pages = soup.find_all("section", class_="folio-sheet-page", recursive=False)
     lines: list[str] = []
     for index, (page, element) in enumerate(zip(sheet.pages, pages, strict=True), start=1):
@@ -211,9 +222,11 @@ def build_sheet_pages(
         lines.extend(
             [
                 r"\ifFolioSheetFits",
+                *([picture_open] if picture_open else []),
                 rf"\noindent\begin{{picture}}({_mm(content_width)},{_mm(content_height)})(0,{_mm(-content_height)})",
                 *positions,
                 r"\end{picture}\par",
+                *([picture_close] if picture_close else []),
                 r"\else",
                 rf"\PackageWarningNoLine{{mardas-folio}}{{Sheet page {index} exceeds its grid. Content flows in reading order}}",
                 *fallback,
