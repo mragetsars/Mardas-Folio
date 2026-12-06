@@ -26,6 +26,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ### Fixed
 
+- An untitled résumé section shows its default title in the résumé's language (`lang`), not the interface language: an English résumé no longer reads "خلاصه حرفه‌ای" in the Persian interface. Custom sections added from a preset are titled in the document's language too.
 - In the Persian (RTL) interface, notifications no longer slide under the activity rail, which stays on the left in both directions.
 
 ## 1.0.0-beta.9 - 2026-12-02

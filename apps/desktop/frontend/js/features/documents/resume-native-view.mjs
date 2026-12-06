@@ -316,6 +316,9 @@ export function createResumeDocumentView(
           : "ltr";
     if (direction) paper.lang = direction;
     else paper.removeAttribute("lang");
+    // A section's default title is part of the document, so it follows the résumé's
+    // language; the interface language decides only when the résumé names none.
+    const contentLanguage = direction ? Number(/^fa(?:-|$)/u.test(direction)) : language;
     paper.setAttribute("aria-label", t("shelfresume"));
 
     function redraw(name, shouldScroll = false) {
@@ -466,7 +469,7 @@ export function createResumeDocumentView(
     const entryKey = (section, sectionIndex, index) =>
       `${sectionKey(section, sectionIndex)}-entry-${index}`;
     const sectionTitle = (section) =>
-      text(section.title) || sectionLabels[section.kind]?.[language] || local("section");
+      text(section.title) || sectionLabels[section.kind]?.[contentLanguage] || local("section");
     const entryTitle = (entry) =>
       text(entry.title) ||
       text(entry.summary).split("\n", 1)[0] ||
@@ -541,7 +544,8 @@ export function createResumeDocumentView(
             const section = { id: crypto.randomUUID(), kind, entries: [] };
             if (structure) section.structure = structure;
             if (layout) section.layout = layout;
-            if (kind === "custom" || preset.customTitle) section.title = preset.title[language];
+            if (kind === "custom" || preset.customTitle)
+              section.title = preset.title[contentLanguage];
             changeItems(
               ["sections"],
               (items) => [...items, JSON.stringify(section)],
@@ -1269,7 +1273,7 @@ export function createResumeDocumentView(
         if (!entries.length) continue;
         const section = node("section", "resume-doc-section");
         const key = `legacy-${kind}`;
-        const heading = focusKey(node("h2", "", sectionLabels[kind][language]), key);
+        const heading = focusKey(node("h2", "", sectionLabels[kind][contentLanguage]), key);
         heading.tabIndex = -1;
         section.append(heading);
         const body = node("div", "resume-doc-entries");
@@ -1282,7 +1286,7 @@ export function createResumeDocumentView(
                 "resume-doc-text",
                 `${key}-${index}`,
                 entry,
-                sectionLabels[kind][language],
+                sectionLabels[kind][contentLanguage],
                 (value) =>
                   commit(
                     editResumeItems(mounted.content, [kind], (items) => {

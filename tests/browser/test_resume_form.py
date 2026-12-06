@@ -240,3 +240,56 @@ def test_resume_document_editing_round_trips_source(
         assert retained.legacy and retained.basics["location"] == "Tehran"
         assert retained.sections[0].entries[0].title == "Engineer"
         assert not errors, errors
+
+
+@pytest.mark.parametrize(
+    ("locale", "lang", "title"),
+    [("fa", "en", "Professional summary"), ("en", "fa", "خلاصه حرفه‌ای")],
+)
+def test_resume_default_section_titles_follow_the_document_language(
+    component_browser, frontend_url, tmp_path, monkeypatch, engine_service, locale, lang, title
+):
+    monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "shelf"))
+    source = tmp_path / "Sample.resume.json"
+    source.write_text(
+        json.dumps(
+            {
+                "kind": "mardas-resume",
+                "version": 1,
+                "lang": lang,
+                "basics": {"name": "Sample Person"},
+                "sections": [{"id": "s1", "kind": "summary", "entries": [{"summary": "Text."}]}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    errors = []
+
+    def native(command, args):
+        if command == "sidecar_request":
+            method = args["method"]
+            if method == "system.health":
+                return engine_service.health()
+            if method == "system.capabilities":
+                return engine_service.capabilities()
+            return engine_service.dispatch(method, args.get("params", {}))
+        return [str(source)] if command == "take_launch_files" else None
+
+    with component_browser.new_context(viewport={"width": 1100, "height": 760}) as context:
+        page = context.new_page()
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.route("**/js/vendor/mathjax/tex-svg-full.js", serve_mathjax)
+        page.expose_function("nativeInvoke", native)
+        page.add_init_script(
+            "localStorage.setItem('mardas.desktop.locale'," + json.dumps(locale) + ");"
+            "localStorage.setItem('mardas.desktop.preferences.v1',"
+            + json.dumps(json.dumps({"onboardingComplete": True}))
+            + ");"
+            """globalThis.__TAURI__={core:{invoke:(c,a={})=>nativeInvoke(c,a)},
+            event:{listen:async()=>()=>{}}};"""
+        )
+        page.goto(frontend_url)
+        heading = page.locator("#resume-document .resume-doc-section h2").first
+        expect(heading).to_have_text(title)
+        expect(page.locator("#resume-document .resume-doc-paper")).to_have_attribute("lang", lang)
+        assert not errors
