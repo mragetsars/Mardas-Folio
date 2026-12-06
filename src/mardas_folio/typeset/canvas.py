@@ -130,6 +130,10 @@ class Page:
     def clip(self, x: float, y: float, width: float, height: float) -> None:
         self.ops.append(("clip", x, y, width, height))
 
+    def clip_path(self, commands: list[tuple]) -> None:
+        """Clip what follows to a closed path (see :meth:`path`), until the enclosing ``restore``."""
+        self.ops.append(("clip_path", commands))
+
     def opacity(self, value: float) -> None:
         """Set the constant alpha for what follows, until the enclosing ``restore``."""
         self.ops.append(("alpha", max(0.0, min(1.0, value))))

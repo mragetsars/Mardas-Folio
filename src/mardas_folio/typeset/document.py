@@ -30,6 +30,8 @@ class NativeDocument:
     page_count: int
     warnings: list[tuple[str, str]] = field(default_factory=list)
     timings: dict[str, float] = field(default_factory=dict)
+    # Further quality-log records: (category, status, message, details).
+    records: list[tuple[str, str, str, dict[str, Any]]] = field(default_factory=list)
 
 
 @dataclass(slots=True)

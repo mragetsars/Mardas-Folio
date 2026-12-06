@@ -331,6 +331,9 @@ class LayoutBuilder:
     items: list[Item] = field(default_factory=list)
     page_labels: dict[str, str] = field(default_factory=dict)
     h1_page_break: bool = False
+    # Link appearance: the template's accent unless a template sets its own.
+    link_color: Color | None = None
+    link_underline: bool = False
     _pending: list[str] = field(default_factory=list)
     _images: dict[str, Image | SvgDrawing | None] = field(default_factory=dict)
     _seen_h1: bool = False
@@ -2025,7 +2028,11 @@ class LayoutBuilder:
         elif name == "a":
             href = str(node.get("href") or "")
             if href and not href.lower().startswith(("javascript:", "vbscript:", "data:")):
-                changed = style.derive(link=href, color=theme.accent)
+                changed = style.derive(
+                    link=href,
+                    color=self.link_color or theme.accent,
+                    underline=self.link_underline or style.underline,
+                )
         elif name == "mark":
             changed = style.derive(background=theme.mark)
         elif name in ("del", "s", "strike"):

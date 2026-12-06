@@ -1,7 +1,7 @@
 """PDF export through Folio's own typesetter.
 
-Markdown, Note and Book documents are laid out by :mod:`mardas_folio.typeset` and
-then pass through the same pypdf finishing step as every other export: metadata,
+Markdown, Note, Book and Résumé documents are laid out by :mod:`mardas_folio.typeset`
+and then pass through the same pypdf finishing step as every other export: metadata,
 XMP, page labels, the outline and link checking. No browser is involved.
 """
 
@@ -15,6 +15,7 @@ from ..quality import FontValidationError, MathJaxRenderError
 from ..render_contracts import PdfOptions
 from ..typeset.document import render_document
 from ..typeset.fonts import library
+from ..typeset.resume import render_resume_document
 from .html_document import FooterContext
 from .pdf_output import _copy_pdf_with_metadata
 from .quality import _check_cancel, _enforce_quality_issue
@@ -24,7 +25,11 @@ PRODUCER = "Mardas Folio Typesetter + pypdf"
 
 def typesets_natively(result: MarkdownRenderResult) -> bool:
     """Whether the document is set by the native engine rather than the browser path."""
-    return result.sheet is None and not result.layout
+    return result.sheet is None and (not result.layout or is_resume(result))
+
+
+def is_resume(result: MarkdownRenderResult) -> bool:
+    return result.layout.startswith("resume:")
 
 
 def render_native_pdf(
@@ -39,9 +44,12 @@ def render_native_pdf(
 ) -> int:
     """Typeset ``result`` into ``options.output_path``; returns the page count."""
     _validate_fonts(options)
-    document = render_document(result, options, title=title, footer=footer)
+    compose = render_resume_document if is_resume(result) else render_document
+    document = compose(result, options, title=title, footer=footer)
     _check_cancel(options)
     _record_warnings(options, document.warnings)
+    for category, status, message, details in document.records:
+        options.quality_log.record(category, status, message, details=details)
     content = workdir / "content.pdf"
     content.write_bytes(document.data)
     _copy_pdf_with_metadata(

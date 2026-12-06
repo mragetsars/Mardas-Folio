@@ -333,6 +333,8 @@ class PdfWriter:
                     f"{_num(round(x, 3))} {_num(round(height - y - h, 3))} "
                     f"{_num(round(w, 3))} {_num(round(h, 3))} re W n"
                 )
+            elif kind == "clip_path":
+                out.append(_path(op[1], height) + " W n")
             elif kind == "cm":
                 _, a, b, c, d, e, f = op
                 values = (a, -b, -c, d, c * height + e, height - d * height - f)

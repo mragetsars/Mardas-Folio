@@ -139,8 +139,6 @@ def test_malformed_profiles_report_field_path(text, path):
     assert error.value.path == path
 
 
-@pytest.mark.browser
-@pytest.mark.skipif(os.environ.get("MARDAS_BROWSER_TESTS") != "1", reason="Requires Chromium")
 def test_long_resume_publishes_all_entries_and_keeps_source(tmp_path):
     profile = source(
         basics={"name": "Ava Morgan", "summary": "طراحی و توسعه", "private": "INTERNAL"},
@@ -416,23 +414,22 @@ def _publish_pdf(tmp_path, entries, fit):
     return reader, events
 
 
-@pytest.mark.skipif(os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires Chromium")
 def test_one_page_fit_shrinks_to_a_readable_size_and_drops_the_footer(tmp_path):
-    flowing, events = _publish_pdf(tmp_path, 7, "none")
+    # Eleven records overflow the canonical template's page; one-page fitting takes them back.
+    flowing, events = _publish_pdf(tmp_path, 11, "none")
     assert len(flowing.pages) == 2 and not events
     assert "Page 2/2" in flowing.pages[1].extract_text()
 
-    fitted, events = _publish_pdf(tmp_path, 7, "one-page")
+    fitted, events = _publish_pdf(tmp_path, 11, "one-page")
     assert len(fitted.pages) == 1
     (event,) = events
     assert event["status"] == "passed" and event["details"]["pages"] == 1
     assert 0.79 <= event["details"]["scale"] < 1
     assert event["details"]["smallest_text_pt"] >= 8
     text = fitted.pages[0].extract_text()
-    assert "Page 1/1" not in text and "Mentored engineers on topic 6" in text
+    assert "Page 1/1" not in text and "Mentored engineers on topic 10" in text
 
 
-@pytest.mark.skipif(os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires Chromium")
 def test_one_page_fit_never_hides_content_it_cannot_fit(tmp_path):
     reader, events = _publish_pdf(tmp_path, 30, "one-page")
     assert len(reader.pages) > 1
@@ -443,7 +440,6 @@ def test_one_page_fit_never_hides_content_it_cannot_fit(tmp_path):
     assert "Mentored engineers on topic 29" in text
 
 
-@pytest.mark.skipif(os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires Chromium")
 def test_short_sections_without_summaries_fill_the_page_before_breaking(tmp_path):
     # Each of these sections ends in a detail line. Kept with whatever follows, they made one
     # unbreakable run that moved to page 2 as a whole and left half of page 1 empty.
@@ -462,7 +458,7 @@ def test_short_sections_without_summaries_fill_the_page_before_breaking(tmp_path
     path.write_text(
         source(
             basics={"name": "Ava Flow"},
-            sections=[{"id": "work", "kind": "work", "entries": _entries(3)}, *short],
+            sections=[{"id": "work", "kind": "work", "entries": _entries(7)}, *short],
             publication={"template": "professional"},
         ),
         encoding="utf-8",
@@ -474,7 +470,6 @@ def test_short_sections_without_summaries_fill_the_page_before_breaking(tmp_path
     assert "Memberships" in pages[0] and "memberships 1" in pages[0]
 
 
-@pytest.mark.skipif(os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires Chromium")
 @pytest.mark.parametrize("lang", ["en", "fa"])
 def test_ats_pdf_text_reads_in_order_with_every_link_spelled_out(tmp_path, lang):
     """What an applicant-tracking parser extracts from the PDF, not what the page looks like."""
@@ -538,9 +533,7 @@ def _compile_latex(compiler, tex):
     return PdfReader(tex.with_suffix(".pdf")), log
 
 
-@pytest.mark.skipif(
-    os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires Chromium and XeLaTeX"
-)
+@pytest.mark.skipif(os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires XeLaTeX")
 @pytest.mark.parametrize(("entries", "fits"), [(2, True), (7, True), (30, False)])
 def test_latex_one_page_fit_agrees_with_the_pdf(tmp_path, entries, fits):
     compiler = shutil.which("xelatex")
@@ -552,7 +545,12 @@ def test_latex_one_page_fit_agrees_with_the_pdf(tmp_path, entries, fits):
     tex.parent.mkdir()
     render_document(PdfOptions(path, tex))
     reader, log = _compile_latex(compiler, tex)
-    assert len(reader.pages) == len(pdf.pages) == (1 if fits else len(reader.pages))
+    # Both fit on one page, or both say they cannot; the two engines need not overflow alike.
+    assert (
+        (len(reader.pages) == len(pdf.pages) == 1)
+        if fits
+        else min(len(reader.pages), len(pdf.pages)) > 1
+    )
     chosen = re.search(r"Mardas Folio: the resume fits one page at scale (\d+)/1000", log)
     if fits:
         assert chosen, log[-2000:]
@@ -584,14 +582,13 @@ def _measure(entries, fit):
         service.close()
 
 
-@pytest.mark.skipif(os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires Chromium")
 def test_measure_reports_the_pages_and_scale_the_pdf_prints(tmp_path):
-    flowing = _measure(7, "none")
+    flowing = _measure(11, "none")
     assert flowing["fit"] == "none" and flowing["pages"] == 2 and flowing["scale"] == 1
     assert not flowing["fits"]
 
-    fitted = _measure(7, "one-page")
-    reader, (event,) = _publish_pdf(tmp_path, 7, "one-page")
+    fitted = _measure(11, "one-page")
+    reader, (event,) = _publish_pdf(tmp_path, 11, "one-page")
     # The editor's answer is the export's: same pages, same scale, same type size.
     assert fitted["fits"] and fitted["pages"] == len(reader.pages) == 1
     assert fitted["scale"] == event["details"]["scale"]
@@ -625,9 +622,7 @@ def test_hidden_entries_stay_in_the_source_and_out_of_the_output(tmp_path):
         parse_resume(source(sections=[{"id": "w", "kind": "work", "entries": [{"hidden": 1}]}]))
 
 
-@pytest.mark.skipif(
-    os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires Chromium and XeLaTeX"
-)
+@pytest.mark.skipif(os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires XeLaTeX")
 @pytest.mark.parametrize("template", ["professional", "classic", "ats"])
 def test_persian_resume_keeps_reading_order_in_pdf_and_latex(template, tmp_path):
     compiler = shutil.which("xelatex")

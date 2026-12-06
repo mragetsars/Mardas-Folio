@@ -23,6 +23,7 @@ FONT_SETS: dict[str, tuple[str, str]] = {
     "sans": ("IBM Plex Sans", "Vazirmatn"),
     "serif": ("Libertinus Serif", "Noto Naskh Arabic"),
     "vazirmatn": ("Vazirmatn", "Vazirmatn"),
+    "caladea": ("Caladea", "Vazirmatn"),
 }
 FONT_ALIASES = {"theme": "sans", "": "sans", "default": "sans", "naskh": "serif"}
 MONO_FAMILY = "IBM Plex Mono"
