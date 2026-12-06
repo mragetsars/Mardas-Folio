@@ -1,0 +1,205 @@
+{
+  "version": 1,
+  "fonts": [
+    {
+      "family": "Libertinus Serif",
+      "file": "LibertinusSerif-Regular.otf",
+      "weight": 400,
+      "italic": false,
+      "version": "Version 7.040;RELEASE",
+      "licence": "OFL-Libertinus.txt",
+      "upstream": "https://github.com/alerque/libertinus",
+      "sha256": "37e34c5ac60ef91ba2fc032fafc160d76e3fab3769a3823d17ba250aad41c2fe"
+    },
+    {
+      "family": "Libertinus Serif",
+      "file": "LibertinusSerif-Italic.otf",
+      "weight": 400,
+      "italic": true,
+      "version": "Version 7.040;RELEASE",
+      "licence": "OFL-Libertinus.txt",
+      "upstream": "https://github.com/alerque/libertinus",
+      "sha256": "6061c8b602a313956a85035d1eab44b64311d35e4f9bbfd50bd4f2325a8b7325"
+    },
+    {
+      "family": "Libertinus Serif",
+      "file": "LibertinusSerif-Bold.otf",
+      "weight": 700,
+      "italic": false,
+      "version": "Version 7.040;RELEASE",
+      "licence": "OFL-Libertinus.txt",
+      "upstream": "https://github.com/alerque/libertinus",
+      "sha256": "e81781521d8a5788d643afa56a8aa30f559f8b3ae51b0d40a9204e9a0b81b235"
+    },
+    {
+      "family": "Libertinus Serif",
+      "file": "LibertinusSerif-BoldItalic.otf",
+      "weight": 700,
+      "italic": true,
+      "version": "Version 7.040;RELEASE",
+      "licence": "OFL-Libertinus.txt",
+      "upstream": "https://github.com/alerque/libertinus",
+      "sha256": "d26c412af5912a2d4a3cda2b5edf97fc192fd07076f26694c3bb44992358d48a"
+    },
+    {
+      "family": "Libertinus Math",
+      "file": "LibertinusMath-Regular.otf",
+      "weight": 400,
+      "italic": false,
+      "version": "Version 7.040;RELEASE",
+      "licence": "OFL-Libertinus.txt",
+      "upstream": "https://github.com/alerque/libertinus",
+      "sha256": "3d8e10533c73f7fbcee24dab9791817e7a34af7fd98751408627f538f0e273bc"
+    },
+    {
+      "family": "IBM Plex Sans",
+      "file": "IBMPlexSans-Regular.otf",
+      "weight": 400,
+      "italic": false,
+      "version": "Version 3.004",
+      "licence": "OFL-IBM-Plex.txt",
+      "upstream": "https://github.com/IBM/plex",
+      "sha256": "fb0736ca3746092c21301da211f379a9c37cb2ae1ef2ec0208c710cbd9c127e0"
+    },
+    {
+      "family": "IBM Plex Sans",
+      "file": "IBMPlexSans-Italic.otf",
+      "weight": 400,
+      "italic": true,
+      "version": "Version 3.004",
+      "licence": "OFL-IBM-Plex.txt",
+      "upstream": "https://github.com/IBM/plex",
+      "sha256": "13d1c61108c9267845b3f45a625fb0a79c58e03f83a05155abed57c040b34a86"
+    },
+    {
+      "family": "IBM Plex Sans",
+      "file": "IBMPlexSans-Bold.otf",
+      "weight": 700,
+      "italic": false,
+      "version": "Version 3.004",
+      "licence": "OFL-IBM-Plex.txt",
+      "upstream": "https://github.com/IBM/plex",
+      "sha256": "2734f1cafa0a6be9efa4fae8473075262992526a8491b250f9fc75022df49c6e"
+    },
+    {
+      "family": "IBM Plex Sans",
+      "file": "IBMPlexSans-BoldItalic.otf",
+      "weight": 700,
+      "italic": true,
+      "version": "Version 3.004",
+      "licence": "OFL-IBM-Plex.txt",
+      "upstream": "https://github.com/IBM/plex",
+      "sha256": "fa00d84bf1326ddf4e8d91a5c2db0d204f0645f93e9385e17fdaf0fd8106b248"
+    },
+    {
+      "family": "IBM Plex Mono",
+      "file": "IBMPlexMono-Regular.otf",
+      "weight": 400,
+      "italic": false,
+      "version": "Version 2.3",
+      "licence": "OFL-IBM-Plex.txt",
+      "upstream": "https://github.com/IBM/plex",
+      "sha256": "9dd5e9822e2bf2ed40c6ae68bd36534b9e4db4a9bdc24c00294f34b86513b5d3"
+    },
+    {
+      "family": "IBM Plex Mono",
+      "file": "IBMPlexMono-Italic.otf",
+      "weight": 400,
+      "italic": true,
+      "version": "Version 2.3",
+      "licence": "OFL-IBM-Plex.txt",
+      "upstream": "https://github.com/IBM/plex",
+      "sha256": "b47eb3a08f919b977fb2dd6569ddf1f144dc8935e70af9c83e350c3f3b1e980c"
+    },
+    {
+      "family": "IBM Plex Mono",
+      "file": "IBMPlexMono-Bold.otf",
+      "weight": 700,
+      "italic": false,
+      "version": "Version 2.3",
+      "licence": "OFL-IBM-Plex.txt",
+      "upstream": "https://github.com/IBM/plex",
+      "sha256": "7983df56e67455b22be7a7c55aa2d8276c9b9265ee91c6c5ee24d00319a72c47"
+    },
+    {
+      "family": "Caladea",
+      "file": "Caladea-Regular.ttf",
+      "weight": 400,
+      "italic": false,
+      "version": "Version 1.001",
+      "licence": "OFL-Caladea.txt",
+      "upstream": "https://github.com/huertatipografica/Caladea",
+      "sha256": "f1e899278b7b4491aba5b6a8253c4b04c050cc59b21865be5c37559a775153cd"
+    },
+    {
+      "family": "Caladea",
+      "file": "Caladea-Italic.ttf",
+      "weight": 400,
+      "italic": true,
+      "version": "Version 1.001",
+      "licence": "OFL-Caladea.txt",
+      "upstream": "https://github.com/huertatipografica/Caladea",
+      "sha256": "4359a8e24f748b6447b1ff6d7a174febe70961d29f8bb8634b56dacd740a3deb"
+    },
+    {
+      "family": "Caladea",
+      "file": "Caladea-Bold.ttf",
+      "weight": 700,
+      "italic": false,
+      "version": "Version 1.001",
+      "licence": "OFL-Caladea.txt",
+      "upstream": "https://github.com/huertatipografica/Caladea",
+      "sha256": "ae3cb2dcbc925809dd29d2a44e9802211cab66be541bacbfc9c08c74b27c3742"
+    },
+    {
+      "family": "Caladea",
+      "file": "Caladea-BoldItalic.ttf",
+      "weight": 700,
+      "italic": true,
+      "version": "Version 1.001",
+      "licence": "OFL-Caladea.txt",
+      "upstream": "https://github.com/huertatipografica/Caladea",
+      "sha256": "ccabaa7b7e2fdf253d2b1a5fa699dd8a3df8d835a9eb285ad82631a677eb76c0"
+    },
+    {
+      "family": "Noto Naskh Arabic",
+      "file": "NotoNaskhArabic-Regular.ttf",
+      "weight": 400,
+      "italic": false,
+      "version": "2.004; ttfautohint (v1.8.3) -l 8 -r 50 -G 200 -x 14 -D arab -f none -a qsq -X \"\"",
+      "licence": "OFL-Noto-Naskh-Arabic.txt",
+      "upstream": "https://github.com/notofonts/arabic",
+      "sha256": "8c67eaa2f0086872628fc3f7f760386f83c8be5c5e9a1ba3a38891237b2ac7cb"
+    },
+    {
+      "family": "Noto Naskh Arabic",
+      "file": "NotoNaskhArabic-Bold.ttf",
+      "weight": 700,
+      "italic": false,
+      "version": "2.004; ttfautohint (v1.8.3) -l 8 -r 50 -G 200 -x 14 -D arab -f none -a qsq -X \"\"",
+      "licence": "OFL-Noto-Naskh-Arabic.txt",
+      "upstream": "https://github.com/notofonts/arabic",
+      "sha256": "b5cbcb561b4b540ff11d7b6934577dbbbbb9e1d152d47f6f31f19176d58ff39c"
+    },
+    {
+      "family": "Vazirmatn",
+      "file": "Vazirmatn-Regular.ttf",
+      "weight": 400,
+      "italic": false,
+      "version": "Version 33.003",
+      "licence": "OFL-Vazirmatn.txt",
+      "upstream": "https://github.com/rastikerdar/vazirmatn",
+      "sha256": "b69fd4c680b8f3f225feabcc655a2c585d97627b8f5f5c0f9985e894069f3a56"
+    },
+    {
+      "family": "Vazirmatn",
+      "file": "Vazirmatn-Bold.ttf",
+      "weight": 700,
+      "italic": false,
+      "version": "Version 33.003",
+      "licence": "OFL-Vazirmatn.txt",
+      "upstream": "https://github.com/rastikerdar/vazirmatn",
+      "sha256": "f635fdbea28f265de395ba83b4b1570dcf2f58d13c65469e61903b1c2d2ae723"
+    }
+  ]
+}
