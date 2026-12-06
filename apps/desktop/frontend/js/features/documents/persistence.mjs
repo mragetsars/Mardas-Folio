@@ -14,7 +14,7 @@ import { sheetData } from "./sheet-source.mjs";
 export function createDocumentPersistence({
   state,
   query: $,
-  getEditor,
+  commitDrafts,
   activeDocument,
   isMarkdownModel,
   saveCoordinator,
@@ -37,7 +37,7 @@ export function createDocumentPersistence({
   const savingPaths = new Map();
 
   async function saveActiveDocument({ saveAs = false, force = false } = {}) {
-    if (getEditor()?.commitPendingDrafts?.() === false) return false;
+    if (!commitDrafts()) return false;
     const model = activeDocument();
     if (!model || saveCoordinator.isSaving(model.id)) return false;
     return saveCoordinator.save(model, () => persistDocumentModel(model, { saveAs, force }), {
@@ -206,8 +206,7 @@ export function createDocumentPersistence({
       .filter((id) => requested.has(id))
       .map((id) => state.documents.find((model) => model.id === id));
     if (!models.length) return false;
-    if (models.includes(activeDocument()) && getEditor()?.commitPendingDrafts?.() === false)
-      return false;
+    if (models.includes(activeDocument()) && !commitDrafts()) return false;
     closing = true;
     try {
       const versions = new Map();

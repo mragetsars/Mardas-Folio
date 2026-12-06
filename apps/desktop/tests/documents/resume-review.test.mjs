@@ -8,10 +8,6 @@ import {
   resumeReview,
   sectionSelector,
 } from "../../frontend/js/features/documents/resume-review.mjs";
-import {
-  describeResumeMeasure,
-  scaledResumePayload,
-} from "../../frontend/js/features/documents/resume-output.mjs";
 
 const t = (key) => key;
 
@@ -144,38 +140,4 @@ test("review recognizes complete titleless content, custom contacts, and explici
   assert.ok(data.sections.every((section) => printsSection(data, section)));
   data.basics.contacts[0].hidden = true;
   assert.deepEqual(resumeReview(data, { t })[0].target, { pane: "profile", focus: "email" });
-});
-
-test("the printed page takes the measured scale the export prints at", () => {
-  const payload = { css: { layout: ".a{}" }, content_html: "<p>x</p>" };
-  assert.equal(scaledResumePayload(payload, 1), payload);
-  const scaled = scaledResumePayload(payload, 0.875);
-  assert.equal(scaled.css.layout, ".a{}\n.folio-resume { --resume-scale: 0.875; }");
-  assert.equal(payload.css.layout, ".a{}", "the engine payload is not changed");
-});
-
-test("the print check is described as measured, never as an estimate", () => {
-  const strings = {
-    resumeOutputOnePage: "full size",
-    resumeOutputOnePageFlow: "one page",
-    resumeOutputPages: "pages %s",
-    resumeOutputFitted: "fits at %s pt (%p)",
-    resumeOutputOverflow: "min %s pt, pages %n",
-  };
-  const words = (key) => strings[key];
-  const describe = (result) => describeResumeMeasure(result, { t: words, locale: "en" });
-  assert.deepEqual(describe({ fit: "one-page", fits: true, scale: 1, pages: 1 }), {
-    tone: "ok",
-    text: "full size",
-  });
-  assert.deepEqual(describe({ fit: "one-page", fits: true, scale: 0.9, font_pt: 9.45, pages: 1 }), {
-    tone: "ok",
-    text: "fits at 9.5 pt (90%)",
-  });
-  assert.deepEqual(
-    describe({ fit: "one-page", fits: false, scale: 0.7, pages: 2, minimum_text_pt: 8 }),
-    { tone: "warning", text: "min 8 pt, pages 2" },
-  );
-  assert.equal(describe({ fit: "none", pages: 1 }).text, "one page");
-  assert.equal(describe({ fit: "none", pages: 3 }).text, "pages 3");
 });

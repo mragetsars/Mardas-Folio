@@ -1,0 +1,160 @@
+/* Sheet page, selection tools, and the one editor mounted on the active cell. */
+.sheet-workbench {
+  position: relative;
+}
+.sheet-board-heading {
+  position: relative;
+  z-index: 3;
+}
+.sheet-board-heading .sheet-actions {
+  align-items: center;
+}
+#sheet-document :is(.sheet-board-heading, .sheet-cell-writer) button[hidden] {
+  display: none;
+}
+.sheet-cell-actions {
+  min-inline-size: 0;
+}
+.sheet-cell-actions > summary,
+.sheet-block-menu > summary {
+  display: flex;
+  inline-size: max-content;
+  align-items: center;
+  gap: var(--space-1, 4px);
+  min-block-size: 30px;
+  padding-inline: var(--space-2, 8px);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-sm, 6px);
+  color: var(--ui-text);
+  cursor: pointer;
+  font-size: var(--ui-text-sm);
+  font-weight: 500;
+  list-style: none;
+}
+:is(.sheet-cell-actions, .sheet-block-menu) > summary::-webkit-details-marker {
+  display: none;
+}
+:is(.sheet-cell-actions, .sheet-block-menu) > summary:focus-visible {
+  outline: var(--ui-focus-ring);
+}
+:is(.sheet-cell-actions, .sheet-block-menu) > summary:is(:hover, details[open] > summary) {
+  background: var(--ui-control-hover);
+}
+:is(.sheet-cell-actions, .sheet-block-menu) > summary .ui-icon {
+  inline-size: 15px;
+  block-size: 15px;
+}
+.sheet-arrange-body {
+  position: absolute;
+  inset-block-start: calc(100% + 4px);
+  inset-inline-end: var(--space-3, 12px);
+  z-index: 5;
+  display: grid;
+  gap: var(--space-2, 8px);
+  inline-size: min(30rem, calc(100% - 24px));
+  max-block-size: min(31rem, 55vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-3, 12px);
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-md, 8px);
+  background: var(--ui-panel);
+  box-shadow: var(--ui-shadow-float);
+}
+.sheet-board > .sheet-cell-fit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2, 8px);
+  padding-inline: var(--space-3, 12px);
+  border-radius: 0;
+}
+.sheet-board > .sheet-cell-fit[hidden] {
+  display: none;
+}
+
+.sheet-cell-writer {
+  z-index: 2;
+  min-inline-size: 0;
+  min-block-size: 0;
+  gap: var(--space-1, 4px);
+  padding: var(--space-2, 8px);
+  border: 1px solid var(--ui-info);
+  border-radius: var(--ui-radius-sm, 6px);
+  background: var(--ui-panel);
+  box-shadow: var(--ui-shadow-float);
+}
+.sheet-cell-writer[data-placement="inline"] {
+  flex: none;
+  border-radius: 2px;
+}
+.sheet-cell-writer[data-placement="expanded"] {
+  position: absolute;
+  inset-block-end: var(--space-3, 12px);
+  inset-inline-end: var(--space-3, 12px);
+  inline-size: min(48rem, calc(100% - 24px));
+  block-size: min(35rem, 78%, calc(100% - 24px));
+  z-index: 4;
+  padding: var(--space-3, 12px);
+}
+.sheet-cell-writer .sheet-inspector-heading {
+  flex-wrap: nowrap;
+}
+.sheet-cell-writer .sheet-inspector-heading h2 {
+  margin-inline-end: auto;
+  font-size: var(--ui-text-sm);
+}
+.sheet-cell-writer .sheet-cell-editor {
+  flex: 1 1 0;
+  min-block-size: 0;
+}
+.sheet-cell-writer .sheet-cell-editor .codemirror-mount:focus-within {
+  outline: 0;
+}
+.sheet-cell-writer .sheet-cell-editor .codemirror-mount {
+  border-color: var(--ui-border-strong);
+}
+#sheet-document .sheet-cell-writer[data-placement="inline"] .sheet-cell-editor-rich .cm-content {
+  padding: 8px 12px 18px;
+}
+.sheet-cell-writer .sheet-content-tools {
+  min-block-size: 32px;
+  flex-shrink: 0;
+}
+.sheet-cell-writer .sheet-table-builder {
+  flex-shrink: 0;
+  max-block-size: 50%;
+  overflow: auto;
+}
+.sheet-cell-writer .sheet-block-menu {
+  position: relative;
+}
+.sheet-cell-writer .sheet-block-choices {
+  position: absolute;
+  inset-block-start: calc(100% + 4px);
+  inset-inline-end: 0;
+  z-index: 4;
+  display: grid;
+  inline-size: max-content;
+  min-inline-size: 10rem;
+  max-inline-size: 13rem;
+  max-block-size: min(18rem, 44vh);
+  overflow: auto;
+  padding: var(--space-1, 4px);
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-sm, 6px);
+  background: var(--ui-panel);
+  box-shadow: var(--ui-shadow-float);
+}
+.sheet-cell-writer .sheet-block-choices .button {
+  justify-content: flex-start;
+}
+.sheet-workbench[data-writer="inline"] .sheet-cell-tile[data-writing] {
+  visibility: hidden;
+}
+@container (max-width: 39rem) {
+  .sheet-cell-writer .sheet-block-choices {
+    inset-inline-end: auto;
+    inset-inline-start: 0;
+  }
+}

@@ -30,6 +30,7 @@ def test_sheet_workspace_keeps_the_canvas_and_writer_in_context(
     expected_page = original_sheet.pages[0].id
     opened = False
     preview_inputs = []
+    measure_calls = []
     errors = []
 
     def native(command, args):
@@ -42,12 +43,9 @@ def test_sheet_workspace_keeps_the_canvas_and_writer_in_context(
         method, params = args["method"], args.get("params", {})
         if method == "system.health":
             return {"engine_version": "test", "runtime": {"platform": "test"}}
-        if method == "system.capabilities":
-            capabilities = engine_service.capabilities()
-            return {
-                **capabilities,
-                "methods": [key for key in capabilities["methods"] if key != "sheet.measure"],
-            }
+        if method == "sheet.measure":
+            measure_calls.append(params)
+            return {"cells": [], "overflowing": 0}
         if method == "preview.document_text":
             preview_inputs.append(json.loads(params["content"]))
         return engine_service.dispatch(method, params)
@@ -79,6 +77,7 @@ def test_sheet_workspace_keeps_the_canvas_and_writer_in_context(
         selected = sheet.locator(f'.sheet-cell-tile[data-sheet-action="{target_id}"]')
         expect(selected).to_have_attribute("data-content", "rendered")
         assert [page["id"] for page in preview_inputs[0]["pages"]] == [expected_page]
+        expect(sheet.locator(".sheet-cell-editor .cm-content")).to_have_count(0)
 
         toolbar = sheet.locator(".sheet-toolbar")
         scroller = sheet.locator(".sheet-grid-viewport")
@@ -86,19 +85,29 @@ def test_sheet_workspace_keeps_the_canvas_and_writer_in_context(
         scroller.evaluate("node => node.scrollTop = 300")
         assert scroller.evaluate("node => node.scrollTop") > 0
         assert toolbar.bounding_box()["y"] == pytest.approx(y)
-        zoom = sheet.locator('[data-sheet-action="sheet-zoom"]')
-        zoom.select_option("fit-page")
-        expect(sheet.locator(".sheet-paper")).to_have_attribute("data-zoom", "fit-page")
-        assert (
-            sheet.locator(".sheet-paper").bounding_box()["height"]
-            <= scroller.bounding_box()["height"]
-        )
-
-        # A narrow window opens the writer on demand. Escape restores the canvas selection.
+        # A desktop cell opens the Markdown editor directly over its physical grid area.
         selected.focus()
         selected.press("Enter")
         editor = sheet.locator(".sheet-cell-editor .cm-content")
+        writer = sheet.locator(".sheet-cell-writer")
         expect(editor).to_be_focused()
+        expect(sheet.locator('[data-sheet-action="sheetWritingView"]')).to_be_hidden()
+        if locale == "en":
+            expect(writer).to_have_attribute("data-placement", "inline")
+            expect(sheet.locator('[data-sheet-action="sheetInlineWriter"]')).to_be_hidden()
+            assert writer.evaluate(
+                "node => node.parentElement.classList.contains('sheet-grid-editor')"
+            )
+            assert writer.bounding_box() == selected.bounding_box()
+            mount = editor.element_handle()
+            sheet.locator('[data-sheet-action="sheetExpandWriter"]').click()
+            expect(writer).to_have_attribute("data-placement", "expanded")
+            expect(sheet.locator('[data-sheet-action="sheetExpandWriter"]')).to_be_hidden()
+            assert mount.evaluate("node => node === document.activeElement")
+            expect(sheet.locator(".sheet-paper")).to_be_visible()
+            sheet.locator('[data-sheet-action="sheetInlineWriter"]').click()
+            expect(writer).to_have_attribute("data-placement", "inline")
+            assert mount.evaluate("node => node === document.activeElement")
         assert editor.evaluate(
             """node => node.clientWidth - parseFloat(getComputedStyle(node).paddingLeft)
                     - parseFloat(getComputedStyle(node).paddingRight) >= 330"""
@@ -106,13 +115,36 @@ def test_sheet_workspace_keeps_the_canvas_and_writer_in_context(
         expect(editor.locator(".cm-md-prose").first).to_have_css("text-align", "start")
         editor.press("Control+End")
         page.keyboard.insert_text("\n\nبه‌روزرسانی Sheet")
+        markdown = sheet.locator(".sheet-cell-source")
+        edited = markdown.input_value()
+        assert edited.rstrip().endswith("به‌روزرسانی Sheet")
+        editor.press("Control+z")
+        expect(markdown).to_have_value(original_sheet.pages[0].cells[0].markdown)
+        editor.press("Control+Shift+z")
+        expect(markdown).to_have_value(edited)
         editor.press("Escape")
         expect(selected).to_be_focused()
+        expect(sheet.locator(".sheet-cell-editor .cm-content")).to_have_count(0)
         expect(selected.locator(".sheet-cell-render")).to_contain_text("به‌روزرسانی Sheet")
         assert all(
             [cell["id"] for cell in draft["pages"][0]["cells"]] == [target_id]
             for draft in preview_inputs[1:]
         )
         assert len(preview_inputs) >= 2
+        assert not measure_calls
+        zoom = sheet.locator('[data-sheet-action="sheet-zoom"]')
+        zoom.select_option("fit-page")
+        expect(sheet.locator(".sheet-paper")).to_have_attribute("data-zoom", "fit-page")
+        assert (
+            sheet.locator(".sheet-paper").bounding_box()["height"]
+            <= scroller.bounding_box()["height"]
+        )
+        selected.press("Enter")
+        expect(writer).to_have_attribute("data-placement", "expanded")
+        editor.press("Escape")
+        expect(selected).to_be_focused()
+        sheet.locator('[data-sheet-action="sheetCheckFit"]').click()
+        expect(sheet.locator(".sheet-fit-bar")).to_have_attribute("data-state", "ok")
+        assert len(measure_calls) == 1
         assert source.read_text(encoding="utf-8") == original
         assert not errors, errors

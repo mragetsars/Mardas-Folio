@@ -1,6 +1,6 @@
 import { DEFAULT_WORKSPACE_LAYOUT as cleanLayout } from "./features/workspace/workspace-layout.mjs";
 import { createJsonView } from "./features/documents/json-view.mjs";
-import { createResumeView } from "./features/documents/resume-view.mjs";
+import { createResumeDocumentView } from "./features/documents/resume-native-view.mjs";
 import {
   importReferenceResume,
   ReferenceResumeError,
@@ -125,7 +125,6 @@ import {
   previewPublication,
   previewDocumentText,
   measureSheet,
-  measureResume,
   continueSheetCell,
   readDocument,
   readTextDocument,
@@ -217,18 +216,11 @@ const jsonView = createJsonView($("#json-document"), {
   apply: applyEditorContent,
   sourceMode: () => setViewMode("source"),
 });
-const resumeView = createResumeView($("#resume-document"), {
+const resumeView = createResumeDocumentView($("#resume-document"), {
   t,
   current: activeDocument,
   editable: documentEditable,
-  apply: (content, isolate) => {
-    const editor = currentEditor();
-    const cursor = Math.min(editor.selectionStart, content.length);
-    return editor.replaceRange(0, editor.value.length, content, cursor, cursor, {
-      focus: false,
-      isolate,
-    });
-  },
+  apply: applyStructuredContent,
   undo: (command) => currentEditor().runCommand?.(command),
   sourceMode: () => setViewMode("source"),
   importReference: importReferenceResumeDraft,
@@ -240,41 +232,13 @@ const resumeView = createResumeView($("#resume-document"), {
       confirmLabel: title,
       danger: true,
     }),
-  // Composition and measurement use the same source identity and options for each revision.
-  output: {
-    capture: (model) => ({ path: model?.path, options: previewOptions() }),
-    preview: (content, { signal, context } = {}) =>
-      previewDocumentPage({
-        ...(context || { path: activeDocument()?.path, options: previewOptions() }),
-        untitled: "untitled.json",
-        content,
-        signal,
-      }),
-    measure: (content, { signal, context } = {}) =>
-      measureResume({
-        ...(context || { path: activeDocument()?.path, options: previewOptions() }),
-        content,
-        signal,
-      }),
-    supports: (method) => engineSupports(method),
-    failure: (error) => {
-      const payload = errorPayload(error);
-      return { message: payload?.message, details: diagnosticLines(payload) };
-    },
-  },
+  publish: openWorkspaceStudio,
 });
 const sheetView = createSheetView($("#sheet-document"), {
   t,
   current: activeDocument,
   editable: documentEditable,
-  apply: (content, isolate) => {
-    const editor = currentEditor();
-    const cursor = Math.min(editor.selectionStart, content.length);
-    return editor.replaceRange(0, editor.value.length, content, cursor, cursor, {
-      focus: false,
-      isolate,
-    });
-  },
+  apply: applyStructuredContent,
   undo: (command) => currentEditor().runCommand?.(command),
   sourceMode: () => setViewMode("source"),
   confirm: (key) =>
@@ -307,15 +271,18 @@ const sheetView = createSheetView($("#sheet-document"), {
       cellId,
       options: previewOptions(),
     }),
-  cellEditor: (textarea, handlers) => sheetCellEditor(textarea, handlers),
+  cellEditor: sheetCellEditor,
+  importImage: importSheetImage,
   supports: (method) => engineSupports(method),
   copyText: (text) => copyToClipboard(text),
 });
 // Set once the editor bundle has loaded: the factory and the options every editor shares.
 let markdownEditorFactory = null;
 let sharedEditorOptions = null;
+let visibleStructuredView = null;
+let visibleStructuredModel = null;
 
-/** A second instance of the document editor, for the selected Sheet cell. */
+/** Mount the same Markdown tools in the one active Sheet cell. */
 function sheetCellEditor(textarea, { onChange, label, placeholder }) {
   if (!markdownEditorFactory || !sharedEditorOptions) return null;
   const adapter = markdownEditorFactory(textarea, {
@@ -323,7 +290,7 @@ function sheetCellEditor(textarea, { onChange, label, placeholder }) {
     locale: state.locale,
     strings: editorStrings(),
     theme: document.documentElement.dataset.theme,
-    mode: editorModeForView(state.preferences.viewMode),
+    mode: "live",
     typewriter: false,
     // Escape, then Tab, leaves the cell editor in the Sheet's own focus order.
     onLeaveEditor: (backwards) => moveFocusOutOfEditor(backwards, textarea.parentElement),
@@ -331,7 +298,6 @@ function sheetCellEditor(textarea, { onChange, label, placeholder }) {
   });
   adapter.setAriaLabel?.(label);
   adapter.setTextPresentation?.({ wrap: true, prompt: placeholder });
-  bindEditorHistoryShortcuts(adapter);
   return adapter;
 }
 const { toast } = createNotifications({ query: $ });
@@ -422,7 +388,7 @@ const {
 } = createDocumentPersistence({
   state,
   query: $,
-  getEditor: () => editorAdapter,
+  commitDrafts: commitAuthoringDrafts,
   activeDocument,
   isMarkdownModel,
   saveCoordinator,
@@ -565,6 +531,19 @@ function currentEditor() {
   return editorAdapter || $("#markdown-editor");
 }
 
+function commitAuthoringDrafts() {
+  return (
+    visibleStructuredView?.commitPendingDrafts?.() !== false &&
+    editorAdapter?.commitPendingDrafts?.() !== false
+  );
+}
+
+function releaseStructuredView() {
+  visibleStructuredView?.deactivate?.();
+  visibleStructuredView = null;
+  visibleStructuredModel = null;
+}
+
 function requestId(prefix) {
   return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
@@ -605,6 +584,7 @@ function contentViewVisible() {
 function focusDocument() {
   if (document.body.dataset.view === "library") library.focusNew();
   else if (!activeDocument()) $("#editor-create").focus();
+  else if (visibleStructuredView?.focus) visibleStructuredView.focus();
   else if (!$("#sheet-document").hidden)
     $("#sheet-document").querySelector("select,button")?.focus();
   else if (!$("#resume-document").hidden)
@@ -717,6 +697,7 @@ function showView(name) {
   // Leaving the workspace is a newer intent than any pending file activation.
   if (name !== "workspace") state.documentActivationSequence += 1;
   const previous = document.body.dataset.view;
+  if (previous === "workspace" && name !== "workspace") releaseStructuredView();
   if (name === "export" && previous !== "export") exportReturnArea = previous || "library";
   for (const button of $$(".area-nav [data-area]")) {
     if (button.dataset.area === name) button.setAttribute("aria-current", "page");
@@ -806,6 +787,7 @@ function onlineImageOptions(model = activeDocument()) {
       requestAnimationFrame(() => {
         if (activeDocument() !== model) return;
         editorAdapter?.refreshAssets?.();
+        sheetView.refreshAssets?.();
         renderPreview(model);
       });
       return true;
@@ -867,9 +849,20 @@ function applyViewMode() {
   $("#sheet-document").hidden = !sheet;
   $("#resume-document").hidden = !resume;
   $("#json-document").hidden = !structured || sheet || resume;
-  if (sheet) sheetView.render(model, state.locale);
-  else if (resume) resumeView.render(model, state.locale);
-  else if (structured) jsonView.render(model, state.locale);
+  let documentView = null;
+  if (document.body.dataset.view === "workspace") {
+    if (sheet) documentView = sheetView;
+    else if (resume) documentView = resumeView;
+  }
+  if (visibleStructuredView !== documentView || visibleStructuredModel !== model) {
+    releaseStructuredView();
+    if (documentView) {
+      visibleStructuredView = documentView;
+      visibleStructuredModel = model;
+    }
+  }
+  if (documentView) documentView.render(model, state.locale);
+  else if (structured && !sheet && !resume) jsonView.render(model, state.locale);
   $(".editor-surface").inert = !model;
   $(".editor-surface").classList.toggle("structured-buffer", structured);
   $(".editor-surface").classList.toggle(
@@ -888,7 +881,7 @@ function setViewMode(mode) {
   const model = activeDocument();
   if (!model || isNoteModel(model) || !["write", "source"].includes(mode)) return;
   if (mode === "write" && !supportsDocumentView(model)) return;
-  if (mode === effectiveViewMode() || editorAdapter?.commitPendingDrafts?.() === false) return;
+  if (mode === effectiveViewMode() || !commitAuthoringDrafts()) return;
   model.viewMode = mode;
   applyViewMode();
   renderDocumentViewControls();
@@ -2187,13 +2180,23 @@ function openExportFormat(selectFormat, { book = false, returnFocus } = {}) {
 }
 
 function openFileExport() {
+  if (!commitAuthoringDrafts()) return;
   openExportFormat((format) => openExportSource("", format));
 }
 
 const workspaceExports = new Set();
 
+function openWorkspaceStudio() {
+  if (!commitAuthoringDrafts()) return;
+  const model = activeDocument();
+  if (!model || !canPublishWorkspaceDocument(model)) return;
+  const format = state.sourcePath ? state.outputFormat : "pdf";
+  if (model.path) void openWorkspaceExport(format);
+  else openExportSource("", format, model);
+}
+
 async function openWorkspaceExport(format = "pdf") {
-  if (editorAdapter?.commitPendingDrafts?.() === false) return;
+  if (!commitAuthoringDrafts()) return;
   const model = activeDocument();
   const intent = state.documentActivationSequence;
   const current = () =>
@@ -2434,9 +2437,16 @@ function updateLineGutter() {
   gutter.scrollTop = editor.scrollTop;
 }
 
+let metricsTimer;
+function scheduleStructuredMetrics() {
+  clearTimeout(metricsTimer);
+  metricsTimer = setTimeout(updateEditorMetrics, 140);
+}
+
 function updateEditorMetrics() {
+  clearTimeout(metricsTimer);
   const model = activeDocument();
-  // A sheet, résumé or JSON form has no text cursor; count what it shows, not its JSON.
+  // In Document mode the status shows semantic text. Source mode shows the JSON cursor.
   const structured = effectiveViewMode() === "write" && model?.kind === "json";
   const position =
     editorAdapter?.lineAtOffset?.() ||
@@ -2931,6 +2941,24 @@ function renderWorkspace() {
   renderPreview(model);
 }
 
+/** A Sheet stores Markdown as decoded cell strings rather than raw JSON escapes. */
+function imageSourcesForDocument(model) {
+  if (model.libraryType !== "sheet") return documentImageSources(model.content);
+  const pages = sheetData(model.content)?.pages;
+  if (!Array.isArray(pages)) return [];
+  const sources = new Set();
+  for (const page of pages) {
+    if (!Array.isArray(page?.cells)) continue;
+    for (const cell of page.cells) {
+      for (const source of documentImageSources(cell?.markdown)) {
+        sources.add(source);
+        if (sources.size === 4096) return [...sources];
+      }
+    }
+  }
+  return [...sources];
+}
+
 /**
  * Let the webview read images from a document's own directory.
  *
@@ -2939,12 +2967,15 @@ function renderWorkspace() {
 async function allowDocumentImages(model) {
   if (!model?.path || isNoteModel(model)) return;
   const path = model.path;
-  const sources = documentImageSources(model.content);
+  const sources = imageSourcesForDocument(model);
   try {
     await invoke("allow_document_images", { path, sources });
     if (model.path === path) {
       documentImageScopes.set(model, { path, sources: new Set(sources) });
-      if (activeDocument() === model) editorAdapter?.refreshAssets?.();
+      if (activeDocument() === model) {
+        editorAdapter?.refreshAssets?.();
+        sheetView.refreshAssets?.();
+      }
     }
   } catch {
     // Images stay as Markdown text; nothing else about the document changes.
@@ -2957,7 +2988,7 @@ function scheduleDocumentImages(model) {
   imageScopeTimer = setTimeout(() => {
     if (!state.documents.includes(model)) return;
     const granted = documentImageScopes.get(model);
-    const sources = documentImageSources(model.content);
+    const sources = imageSourcesForDocument(model);
     if (
       granted?.path === model.path &&
       sources.length === granted.sources.size &&
@@ -2971,7 +3002,7 @@ function scheduleDocumentImages(model) {
 async function activateDocument(id, { focus = "editor" } = {}) {
   const model = state.documents.find((document) => document.id === id);
   if (!model) return;
-  if (state.activeDocumentId !== id && editorAdapter?.commitPendingDrafts?.() === false) return;
+  if (state.activeDocumentId !== id && !commitAuthoringDrafts()) return;
   closeTabPopup();
   toggleHeadingMenu(false);
   toggleInsertMenu(false);
@@ -2979,6 +3010,7 @@ async function activateDocument(id, { focus = "editor" } = {}) {
   const sequence = ++state.documentActivationSequence;
   await allowDocumentImages(model);
   if (sequence !== state.documentActivationSequence || !state.documents.includes(model)) return;
+  if (state.activeDocumentId !== id && !commitAuthoringDrafts()) return;
   state.activeDocumentId = id;
   if (focus !== "background") showView("workspace");
   state.validationSequence += 1;
@@ -3001,7 +3033,7 @@ function createUntitledDocument() {
 }
 
 function activateNewDraft(model) {
-  if (editorAdapter?.commitPendingDrafts?.() === false) return null;
+  if (!commitAuthoringDrafts()) return null;
   state.documentActivationSequence += 1;
   state.documents.push(model);
   state.activeDocumentId = model.id;
@@ -3064,7 +3096,7 @@ async function importReferenceResumeDraft() {
 async function openAuthoringPaths(paths, { catalogue = true, background = false } = {}) {
   const values = [...new Set((Array.isArray(paths) ? paths : [paths]).filter(Boolean))];
   if (!values.length) return;
-  if (!background && editorAdapter?.commitPendingDrafts?.() === false) return null;
+  if (!background && !commitAuthoringDrafts()) return null;
   const sequence = ++state.documentActivationSequence;
   let intendedDocument = null;
   for (const path of values) {
@@ -3118,7 +3150,11 @@ async function openAuthoringPaths(paths, { catalogue = true, background = false 
   }
   // Keep the owner of the visible buffer unchanged throughout every file read
   // and scope grant, including when several files are opened together.
-  if (sequence === state.documentActivationSequence && state.documents.includes(intendedDocument)) {
+  if (
+    sequence === state.documentActivationSequence &&
+    state.documents.includes(intendedDocument) &&
+    (activeDocument() === intendedDocument || commitAuthoringDrafts())
+  ) {
     state.activeDocumentId = intendedDocument.id;
     if (!background) showView("workspace");
     state.validationSequence += 1;
@@ -3146,7 +3182,7 @@ async function chooseAuthoringFiles() {
 async function openProjectRelativeFile(relativePath, { line = null, column = 1 } = {}) {
   const projectPath = state.project?.path;
   const projectGeneration = state.projectGeneration;
-  if (!projectPath) return;
+  if (!projectPath || !commitAuthoringDrafts()) return;
   const sequence = ++state.documentActivationSequence;
   try {
     const requestKey = `${projectGeneration}:${relativePath}`;
@@ -3185,6 +3221,7 @@ async function openProjectRelativeFile(relativePath, { line = null, column = 1 }
       state.projectGeneration !== projectGeneration
     )
       return;
+    if (activeDocument() !== model && !commitAuthoringDrafts()) return;
     // Recheck unsaved edits after the asynchronous grant. An existing document
     // may still be visible and editable while this request is pending.
     if (existing && result.content !== model.savedContent) {
@@ -3407,6 +3444,7 @@ function resolveRecovery(restore) {
 function onEditorInput(content = currentEditor().value) {
   const model = activeDocument();
   if (!model) return;
+  const wasDirty = documentDirty(model);
   updateDocumentContent(model, content);
   if (!isNoteModel(model)) scheduleDocumentImages(model);
   if (!$("#find-bar").classList.contains("hidden")) updateFindMatches();
@@ -3416,14 +3454,20 @@ function onEditorInput(content = currentEditor().value) {
   model.bibliographyDiagnostics = [];
   renderProblems(model);
   if (model.saveState !== "saving") model.saveState = null;
-  setSaveState(model.saveState || (documentDirty(model) ? "dirty" : "saved"));
-  renderDocumentTabs();
-  renderOutline(isNoteModel(model) ? null : model);
-  renderCitations(isNoteModel(model) ? null : model);
-  updateLineGutter();
-  updateEditorMetrics();
+  const dirty = documentDirty(model);
+  setSaveState(model.saveState || (dirty ? "dirty" : "saved"));
+  if (visibleStructuredView) {
+    if (wasDirty !== dirty) renderDocumentTabs();
+    scheduleStructuredMetrics();
+  } else {
+    renderDocumentTabs();
+    renderOutline(isNoteModel(model) ? null : model);
+    renderCitations(isNoteModel(model) ? null : model);
+    updateLineGutter();
+    updateEditorMetrics();
+    schedulePreview();
+  }
   scheduleRecovery();
-  schedulePreview();
 }
 
 function renderContentStatus() {
@@ -3893,6 +3937,35 @@ async function importAsset() {
   }
 }
 
+async function importSheetImage() {
+  const model = activeDocument();
+  if (!documentEditable() || !model?.path) {
+    toast(t("saveBeforeAsset"), "error");
+    return null;
+  }
+  const context = requestContext(model);
+  const intent = state.documentActivationSequence;
+  const current = () =>
+    intent === state.documentActivationSequence &&
+    documentEditable() &&
+    contextIsCurrent(context, { requireContent: false });
+  try {
+    const source = await invoke("pick_document_asset");
+    if (!source || !current()) return null;
+    if (!/\.(?:png|jpe?g|webp|gif|svg|avif|bmp)$/i.test(source)) {
+      toast(t("sheetImageType"), "error");
+      return null;
+    }
+    const asset = await importDocumentAsset(model.path, source);
+    if (!current()) return null;
+    void refreshAssets();
+    return asset;
+  } catch (error) {
+    if (current()) toast(errorText(error), "error");
+    return null;
+  }
+}
+
 async function importResumeAsset() {
   const model = activeDocument();
   if (!model?.path || !documentEditable()) return null;
@@ -4155,6 +4228,38 @@ function applyEditorContent(content) {
   editor.value = content;
   editor.setSelectionRange(cursor, cursor);
   onEditorInput(content);
+}
+
+/** Apply a single range transaction to preserve source caret and history. */
+function applyStructuredContent(content, isolate) {
+  if (!documentEditable()) return false;
+  const editor = currentEditor();
+  const previous = editor.value;
+  const next = content.replace(/\r\n?/g, "\n");
+  if (previous === next) return true;
+
+  let from = 0;
+  let previousEnd = previous.length;
+  let nextEnd = next.length;
+  while (from < previousEnd && from < nextEnd && previous[from] === next[from]) from += 1;
+  while (previousEnd > from && nextEnd > from && previous[previousEnd - 1] === next[nextEnd - 1]) {
+    previousEnd -= 1;
+    nextEnd -= 1;
+  }
+
+  const mapOffset = (offset) => {
+    if (offset <= from) return offset;
+    if (offset >= previousEnd) return offset + nextEnd - previousEnd;
+    return Math.min(offset, nextEnd);
+  };
+  return editor.replaceRange(
+    from,
+    previousEnd,
+    next.slice(from, nextEnd),
+    mapOffset(editor.selectionStart),
+    mapOffset(editor.selectionEnd),
+    { focus: false, isolate },
+  );
 }
 
 function insertAtCursor(value) {
@@ -4864,7 +4969,7 @@ function bindEvents() {
   );
   function navigateArea(name) {
     if (name === document.body.dataset.view) return;
-    if (editorAdapter?.commitPendingDrafts?.() === false) return;
+    if (!commitAuthoringDrafts()) return;
     if (name === "export" && !state.activeRequestId) {
       const active = activeDocument();
       const selected = active && active.id !== state.publishedDocumentId;
@@ -5614,7 +5719,8 @@ function bindEvents() {
     const tableEditorShortcut =
       event.target.closest?.(".cm-table-cell-editor, .cm-table-cell-input") &&
       ["s", "f", "h", "p", "o", "n", "\\", "+", "=", "-", "0"].includes(key);
-    if (formControl && !tableEditorShortcut) return;
+    const structuredSave = key === "s" && visibleStructuredView;
+    if (formControl && !tableEditorShortcut && !structuredSave) return;
     if (
       $("#workspace-view").classList.contains("active") &&
       !event.altKey &&
@@ -5701,9 +5807,8 @@ function bindEvents() {
   );
 
   window.addEventListener("beforeunload", (event) => {
-    // A visible table-cell draft belongs to this document too. Flush it before
-    // serializing recovery rather than relying on a preceding blur event.
-    if (editorAdapter?.commitPendingDrafts?.() === false) {
+    // Flush contextual edits before serializing recovery, even without blur.
+    if (!commitAuthoringDrafts()) {
       event.preventDefault();
       event.returnValue = "";
     }
@@ -5949,6 +6054,7 @@ async function boot() {
       activeDocument()?.projectPath === state.project?.path ? state.bibliographyEntries : [],
     onChange: onEditorInput,
     onSelectionChange: () => {
+      if (visibleStructuredView) return;
       updateEditorMetrics();
       const position = editorAdapter.lineAtOffset();
       syncPreviewToEditorLine(position.line);

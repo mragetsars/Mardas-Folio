@@ -58,6 +58,8 @@ def test_studio_retains_the_current_artifact_and_takes_new_saved_content(
                     ],
                     "output_formats": ["pdf"],
                 }
+            if method in {"preview.document_page", "resume.measure"}:
+                requests.append(method)
             if method == "preview.pdf":
                 requests.append(method)
                 current = Path(params["input_path"]).read_bytes()
@@ -105,13 +107,20 @@ def test_studio_retains_the_current_artifact_and_takes_new_saved_content(
         printed = page.frame_locator("#export-preview iframe").locator(".pv-pdf-image").first
         ready = page.locator("#export-preview-state")
 
+        name = page.locator('#resume-document [data-resume-focus="name"]')
+        expect(name).to_have_text("Ari Quinn")
+        name.fill("Ari Draft")
+        expect(name).to_have_text("Ari Draft")
+        assert "preview.document_page" not in requests and "resume.measure" not in requests
         studio.click()
         expect(page.locator("#export-source-name")).to_have_text(résumé.name)
+        assert json.loads(résumé.read_text(encoding="utf-8"))["basics"]["name"] == "Ari Draft"
         expect(printed).to_be_visible(timeout=12000)
         expect(ready).to_have_text("")
         printed.evaluate("image => image.dataset.qaOriginal = 'true'")
         rasters = requests.count("preview.pdf_page")
         authoring.click()
+        expect(name).to_be_focused()
         studio.click()
         expect(ready).to_have_text("", timeout=60000)
         expect(printed).to_have_attribute("data-qa-original", "true")
@@ -147,7 +156,7 @@ def test_studio_retains_the_current_artifact_and_takes_new_saved_content(
         page.locator(
             '.library-item[data-type="resume"]:not([data-id="sample"]) .library-open'
         ).click()
-        expect(page.locator('#resume-document [data-resume-focus="name"]')).to_have_value("")
+        expect(name).to_have_text("")
         studio.click()
         expect(page.locator("#preview-use-draft")).to_be_visible()
         expect(page.locator("#export-source-name")).to_have_text("")

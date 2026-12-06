@@ -122,6 +122,8 @@ def test_sheet_authoring_preserves_grid_and_markdown_across_save_and_reopen(
             return editor.locator(f'[data-sheet-action="{key}"]')
 
         def write(text: str) -> None:
+            if content.count() == 0:
+                action("sheetWritingView").click()
             content.focus()
             content.press("Control+a")
             page.keyboard.insert_text(text)
@@ -139,10 +141,15 @@ def test_sheet_authoring_preserves_grid_and_markdown_across_save_and_reopen(
         expect(editor.locator(".sheet-cell-tile")).to_have_count(2)
         expect(content).to_be_focused()
         write("```python\nprint(42)\n```")
+        action("sheetCellActions").click()
         action("sheetCellLayout").click()
         action("sheetMergeCell").click()
         expect(editor.locator(".sheet-cell-tile")).to_have_count(1)
+        if content.count() == 0:
+            action("sheetWritingView").click()
         expect(markdown).to_have_value("**فرمول** $x^2$\n\n```python\nprint(42)\n```")
+        if not editor.locator(".sheet-cell-actions").evaluate("panel => panel.open"):
+            action("sheetCellActions").click()
         action("sheetSplitCell").click()
         expect(editor.locator(".sheet-cell-tile")).to_have_count(2)
         action("undo").click()
@@ -153,7 +160,7 @@ def test_sheet_authoring_preserves_grid_and_markdown_across_save_and_reopen(
         action("sheetColumnCount").fill("1")
         expect(editor.locator(".sheet-grid-plan")).to_have_attribute("data-valid", "false")
         action("sheetApplyGrid").click()
-        expect(editor.get_by_role("status")).to_be_visible()
+        expect(editor.locator(".sheet-form-error")).to_be_visible()
         expect(editor.locator(".sheet-cell-tile")).to_have_count(2)
         page.keyboard.press("Escape")
         expect(action("sheetPageSetup")).to_be_focused()
@@ -168,6 +175,7 @@ def test_sheet_authoring_preserves_grid_and_markdown_across_save_and_reopen(
             page.locator("#open-library").click()
         page.locator('.library-item[data-type="sheet"] .library-open').click()
         expect(editor.locator(".sheet-cell-tile")).to_have_count(2)
+        action("sheetWritingView").click()
         expect(markdown).to_have_value(sheet.pages[0].cells[0].markdown)
 
         action("sheetPageSetup").click()
@@ -210,6 +218,8 @@ def test_sheet_authoring_preserves_grid_and_markdown_across_save_and_reopen(
         expect(content).to_be_focused()
         action("sheetPageSetup").click()
         action("sheetDuplicatePage").click()
+        if content.count() == 0:
+            action("sheetWritingView").click()
         expect(markdown).to_have_value(
             f"فارسی and English\n\n| Revenue ۱۴۰۵ | {header} |\n| --- | --- |\n| ۹ \\| ۲ |  |\n"
         )
@@ -562,7 +572,9 @@ def test_sheet_cells_move_resize_and_style_by_keyboard_and_pointer(
         expect(editor.locator(".sheet-slot")).to_have_count(6)
 
         # Alt+Arrow moves the selected cell one slot; Alt+Shift+Arrow resizes it.
+        action("sheetDoneEditing").click()
         tiles.first.click()
+        action("sheetCellActions").click()
         action("sheetCellLayout").click()
         tiles.first.focus()
         page.keyboard.press("Alt+ArrowRight")  # slot (0, 1) is taken by the second cell
@@ -576,6 +588,7 @@ def test_sheet_cells_move_resize_and_style_by_keyboard_and_pointer(
         page.keyboard.press("ArrowUp")
         expect(tiles.nth(1)).to_have_attribute("aria-pressed", "true")
         expect(tiles.nth(1)).to_be_focused()
+        action("sheetCellActions").click()
 
         # A drag that leaves the canvas after finding free space must leave the cell in place.
         slot = editor.locator('.sheet-slot[data-row="0"][data-column="2"]').bounding_box()
@@ -601,6 +614,7 @@ def test_sheet_cells_move_resize_and_style_by_keyboard_and_pointer(
         expect(action("column")).to_have_value("3")
 
         # The visible move task works from the keyboard without requiring a drag or coordinate edits.
+        action("sheetCellActions").click()
         action("sheetChoosePosition").click()
         expect(editor.locator("button[data-move-target]").first).to_be_focused()
         page.keyboard.press("Escape")
@@ -705,12 +719,15 @@ def test_sheet_canvas_checks_print_fit_continues_and_copies_cells(
             assert paper and abs(paper["height"] / paper["width"] - 297 / 210) < 0.01
 
             expect(tiles).to_have_count(1)
+            action("sheetWritingView").click()
             content.focus()
             content.press("Control+a")
             page.keyboard.insert_text(long_text)
             tile = tiles.first
             # The browser's own layout gives an estimate at once; the print layout confirms it.
             expect(tile).to_have_attribute("data-fit", "overflow")
+            action("sheetDoneEditing").click()
+            action("sheetCheckFit").click()
             expect(tile).to_have_attribute("data-exact", "true", timeout=60_000)
             expect(tile).to_have_attribute("data-fit", "overflow")
             expect(tile.locator(".sheet-fit-badge")).to_be_visible()
@@ -738,12 +755,14 @@ def test_sheet_canvas_checks_print_fit_continues_and_copies_cells(
             assert "".join(pieces) == long_text
             assert all(piece.startswith("## Part") for piece in pieces)
             # The first piece now fits its area in the print layout.
+            action("sheetCheckFit").click()
             expect(tile).to_have_attribute("data-exact", "true", timeout=60_000)
             expect(tile).not_to_have_attribute("data-fit", "overflow")
 
             # Undo brings the whole cell back in one step.
             action("undo").click()
             expect(pages).to_have_count(1)
+            action("sheetWritingView").click()
             expect(editor.locator("textarea.sheet-cell-source")).to_have_value(long_text)
 
             # Copy, paste, duplicate and delete work on the selected tile from the keyboard.
@@ -756,6 +775,8 @@ def test_sheet_canvas_checks_print_fit_continues_and_copies_cells(
                 "1 1".translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹") if locale == "fa" else {})
             )
             action("sheetApplyGrid").click()
+            if content.count():
+                action("sheetDoneEditing").click()
             tile.focus()
             page.keyboard.press("Control+c")
             page.keyboard.press("Control+v")
