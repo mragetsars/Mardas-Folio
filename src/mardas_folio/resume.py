@@ -673,7 +673,7 @@ def _render_entry(
         )
     parts = [
         f'<h3 dir="{direction}">{title}</h3>' if title else "",
-        _line("folio-resume-detail", facts, " · ", direction),
+        _line("folio-resume-detail", facts, " | ", direction),
         _paragraph(entry.summary),
         _item_list(entry.highlights),
         keyword_line,
@@ -766,18 +766,19 @@ def render_resume(text: str, *, source_path: str | Path) -> MarkdownRenderResult
     ]
     if resume.headline.strip():
         masthead.append(_paragraph(resume.headline, class_name="folio-resume-headline"))
+    # Where, then how to reach, then where to read more: the order recruiters scan in.
     contacts = []
-    email = person["email"].strip()
-    if email:
-        url = f"mailto:{email}" if re.fullmatch(r"[^@\s:?&#]+@[^@\s:?&#]+", email) else ""
-        contacts.append(_link(email, url))
+    if location := person["location"].strip():
+        contacts.append(escape(location))
     phone = person["phone"].strip()
     if phone:
         digits = re.sub(r"[(). -]", "", phone)
         url = f"tel:{digits}" if re.fullmatch(r"\+?[0-9]+", digits) else ""
         contacts.append(_link(phone, url))
-    if location := person["location"].strip():
-        contacts.append(escape(location))
+    email = person["email"].strip()
+    if email:
+        url = f"mailto:{email}" if re.fullmatch(r"[^@\s:?&#]+@[^@\s:?&#]+", email) else ""
+        contacts.append(_link(email, url))
     if person["url"]:
         contacts.append(_link("", person["url"]))
     contacts.extend(_link(label, url, expose=plain) for label, url in resume.profiles)
@@ -791,7 +792,7 @@ def render_resume(text: str, *, source_path: str | Path) -> MarkdownRenderResult
             _line(
                 "folio-resume-contacts",
                 [_isolated(item) for item in contacts],
-                " | " if plain else " · ",
+                " | ",
                 direction,
             )
         )
