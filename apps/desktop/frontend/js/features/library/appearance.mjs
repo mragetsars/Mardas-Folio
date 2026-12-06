@@ -71,11 +71,16 @@ async function fontSource(file) {
   return data;
 }
 
-export function editAppearance(item, t, save, restore) {
+/**
+ * Edit how a document looks on the shelf. The same editor adds a document to
+ * the Library (with its own heading and submit label) and, given `remove`,
+ * offers to take a document off the shelf.
+ */
+export function editAppearance(item, t, save, restore, { heading, submit, remove } = {}) {
   let type = item.type;
   const dialog = element("dialog", "library-form library-appearance");
   const form = element("form");
-  const title = element("h2", "", t("shelfAppearance"));
+  const title = element("h2", "", heading || t("shelfAppearance"));
   title.id = "shelf-appearance-heading";
   dialog.setAttribute("aria-labelledby", title.id);
   const section = element("div", "library-appearance-main");
@@ -99,7 +104,11 @@ export function editAppearance(item, t, save, restore) {
   const actions = element("div", "library-form-actions");
   const reset = element("button", "library-action", t("shelfAuto"));
   const cancel = element("button", "library-action", t("cancel"));
-  const apply = element("button", "button primary", t("save"));
+  const apply = element("button", "button primary", submit || t("save"));
+  const removal = remove
+    ? element("button", "library-action library-remove-entry", remove.label)
+    : null;
+  if (removal) removal.type = "button";
   reset.type = cancel.type = "button";
   apply.type = "submit";
   let busy = 0;
@@ -109,6 +118,7 @@ export function editAppearance(item, t, save, restore) {
     apply.disabled = Boolean(busy) || saving;
     reset.disabled = Boolean(busy) || saving;
     cancel.disabled = saving;
+    if (removal) removal.disabled = saving;
     const typeSelect = body.querySelector("#shelf-appearance-type");
     if (typeSelect) typeSelect.disabled = Boolean(busy) || saving;
   }
@@ -343,13 +353,12 @@ export function editAppearance(item, t, save, restore) {
     },
     { once: true },
   );
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
+  async function settle(task) {
     if (busy || saving) return;
     saving = true;
     disabled();
     try {
-      await save({ ...values }, type);
+      await task();
       dialog.close();
     } catch {
       error.textContent = t("shelfWriteError");
@@ -357,9 +366,14 @@ export function editAppearance(item, t, save, restore) {
       saving = false;
       disabled();
     }
+  }
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    void settle(() => save({ ...values }, type));
   });
+  removal?.addEventListener("click", () => void settle(remove.run));
   build();
-  actions.append(reset, cancel, apply);
+  actions.append(...(removal ? [removal] : []), reset, cancel, apply);
   title.prepend(libraryIcon("edit"));
   form.append(title, section, error, actions);
   dialog.append(form);

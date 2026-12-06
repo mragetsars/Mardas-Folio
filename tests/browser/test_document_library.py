@@ -341,6 +341,110 @@ def test_library_keyboard_create_save_reorder_and_reopen(
 
 
 @pytest.mark.parametrize("locale", ["en", "fa"])
+def test_opened_documents_join_the_library_only_when_added(
+    component_browser, frontend_url, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, locale: str
+) -> None:
+    monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "profile"))
+    engine = EngineService()
+    opened = tmp_path / "field notes یادداشت.md"
+    opened.write_text("# Field notes\n\nA short paragraph.\n", encoding="utf-8")
+    errors: list[str] = []
+
+    def native(command, args):
+        if command == "sidecar_request":
+            method = args["method"]
+            if method == "system.health":
+                return {"engine_version": "component", "runtime": {"platform": "test"}}
+            if method == "system.capabilities":
+                return engine.capabilities()
+            return engine.dispatch(method, args.get("params", {}))
+        if command == "take_launch_files":
+            return []
+        if command == "pick_library_files":
+            return [str(opened)]
+        return None
+
+    with component_browser.new_context(viewport={"width": 1200, "height": 800}) as context:
+        page = context.new_page()
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.set_default_timeout(7000)
+        page.expose_function("nativeInvoke", native)
+        page.add_init_script(
+            "localStorage.setItem('mardas.desktop.locale'," + json.dumps(locale) + ");"
+            """localStorage.setItem('mardas.desktop.preferences.v1',JSON.stringify({
+            onboardingComplete:true,autoPreview:false,viewMode:'source'}));
+            globalThis.__TAURI__={core:{invoke:(c,a={})=>nativeInvoke(c,a)},
+            event:{listen:async()=>()=>{}}};"""
+        )
+        page.goto(frontend_url)
+        cards = page.locator(".library-item")
+        editor_area = page.locator('.activity-button[data-area="workspace"]')
+        membership = page.locator("#workspace-library")
+        menu = page.locator("#document-actions-menu > summary")
+        manage = page.locator("#workspace-library-manage")
+        remove = page.locator("#workspace-library-remove")
+        expect(cards).to_have_count(0)
+
+        # Opening a file does not put it on the shelf.
+        page.locator("#shelf-import").click()
+        expect(page.locator("body")).to_have_attribute("data-view", "workspace")
+        expect(page.locator("#editor-title")).to_contain_text("field notes")
+        expect(membership).to_have_attribute("data-member", "false")
+        menu.click()
+        expect(page.locator(".document-actions-popover .popover-label")).to_have_count(3)
+        expect(manage).to_have_text("Add to library…" if locale == "en" else "افزودن به کتابخانه…")
+        expect(remove).to_be_hidden()
+        expect(page.locator("#workspace-new, #workspace-open")).to_have_count(0)
+        page.keyboard.press("Escape")
+        expect(menu).to_be_focused()
+        page.locator("#open-library").click()
+        expect(page.locator("body")).to_have_attribute("data-view", "library")
+        page.wait_for_timeout(300)
+        expect(cards).to_have_count(0)
+
+        # The author adds it, choosing how it appears there.
+        editor_area.click()
+        membership.click()
+        dialog = page.locator("dialog.library-appearance")
+        expect(dialog.locator("h2")).to_contain_text(
+            "Add to library" if locale == "en" else "افزودن به کتابخانه"
+        )
+        expect(dialog.locator(".library-remove-entry")).to_have_count(0)
+        dialog.locator("button[type=submit]").click()
+        expect(dialog).to_have_count(0)
+        expect(membership).to_be_focused()
+        expect(membership).to_have_attribute("data-member", "true")
+        page.locator("#open-library").click()
+        expect(cards).to_have_count(1)
+        expect(cards.first.locator(".library-open")).to_have_attribute("title", "Field notes")
+        page.reload()
+        expect(cards).to_have_count(1)
+
+        # Once there, the same control edits its entry, and the menu takes it off again.
+        cards.first.locator(".library-open").click()
+        expect(page.locator("body")).to_have_attribute("data-view", "workspace")
+        expect(membership).to_have_attribute("data-member", "true")
+        membership.click()
+        expect(dialog.locator(".library-remove-entry")).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(dialog).to_have_count(0)
+        menu.click()
+        expect(manage).to_have_text(
+            "Library appearance…" if locale == "en" else "ظاهر در کتابخانه…"
+        )
+        remove.click()
+        expect(membership).to_have_attribute("data-member", "false")
+        expect(menu).to_be_focused()
+        page.locator("#open-library").click()
+        expect(cards).to_have_count(0)
+        page.reload()
+        page.wait_for_timeout(300)
+        expect(cards).to_have_count(0)
+        assert opened.read_text(encoding="utf-8").startswith("# Field notes")
+        assert not errors
+
+
+@pytest.mark.parametrize("locale", ["en", "fa"])
 def test_library_specimens_pointer_reorder_and_live_appearance(
     component_browser, frontend_url, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, locale: str
 ) -> None:

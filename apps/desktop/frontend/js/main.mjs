@@ -3012,9 +3012,55 @@ function setTruncatableText(element, value) {
   else element.removeAttribute("title");
 }
 
+/**
+ * Show whether the active document is on the Library shelf. Opening a file
+ * does not put it there; the header's Library button and the document menu
+ * add it, change how it appears there, or take it off again.
+ */
+function renderLibraryMembership() {
+  const model = activeDocument();
+  const member = Boolean(model && library.entryFor(model));
+  const trigger = $("#workspace-library");
+  const label = t(member ? "libraryMemberHelp" : "libraryAdd");
+  trigger.dataset.member = String(member);
+  trigger.title = label;
+  trigger.setAttribute("aria-label", label);
+  trigger.disabled = !model;
+  const manage = $("#workspace-library-manage");
+  manage.querySelector("span").textContent = t(member ? "libraryEdit" : "libraryAdd");
+  manage.disabled = !model;
+  $("#workspace-library-remove").hidden = !member;
+}
+
+function manageLibraryEntry(returnFocus) {
+  const model = activeDocument();
+  $("#document-actions-menu").open = false;
+  if (!model) return;
+  library.manage(model, {
+    restore: () => $(returnFocus)?.focus(),
+    done: (outcome) => {
+      renderWorkspace();
+      persistSession();
+      const message = { added: "libraryAdded", removed: "shelfRemoved" }[outcome];
+      toast(t(message || "libraryUpdated"), "success");
+    },
+  });
+}
+
+async function removeFromLibrary() {
+  const model = activeDocument();
+  $("#document-actions-menu").open = false;
+  if (!model || !(await library.remove(model))) return;
+  renderWorkspace();
+  persistSession();
+  toast(t("shelfRemoved"), "success");
+  $("#document-actions-menu > summary")?.focus();
+}
+
 function renderWorkspace() {
   const model = activeDocument();
   library.render();
+  renderLibraryMembership();
   $("#workspace-empty-title").textContent = t("shelfTitle");
   $("#shelf-resume-fields").hidden =
     !model ||
@@ -3302,6 +3348,8 @@ async function openAuthoringPaths(paths, { catalogue = true, background = false 
           kind: result.kind || (isMarkdownPath(result.path) ? "markdown" : "text"),
         });
       model.libraryType = describe(model, { type: library.typeFor(model.path) })?.type;
+      // An opened file is on the shelf only if the author put it there.
+      model.libraryMember = library.contains(model.path);
       attachProjectMembership(model, state.project);
       if (!duplicate) state.documents.push(model);
       await allowDocumentImages(model);
@@ -3383,6 +3431,7 @@ async function openProjectRelativeFile(relativePath, { line = null, column = 1 }
         readOnly: result.read_only,
         kind,
       });
+      model.libraryMember = library.contains(model.path);
       state.documents.push(model);
     }
     await allowDocumentImages(model);
@@ -5466,8 +5515,11 @@ function bindEvents() {
     if (!$("#workspace-export-menu").classList.contains("hidden"))
       positionToolbarPopover($("#workspace-export-menu"), $("#workspace-export-formats"));
   });
-  $("#workspace-new").addEventListener("click", createUntitledDocument);
-  $("#workspace-open").addEventListener("click", chooseAuthoringFiles);
+  $("#workspace-library").addEventListener("click", () => manageLibraryEntry("#workspace-library"));
+  $("#workspace-library-manage").addEventListener("click", () =>
+    manageLibraryEntry("#document-actions-menu > summary"),
+  );
+  $("#workspace-library-remove").addEventListener("click", () => void removeFromLibrary());
   $("#workspace-save").addEventListener("click", () => saveActiveDocument());
   $("#workspace-save-as").addEventListener("click", () => saveActiveDocument({ saveAs: true }));
   $("#workspace-validate").addEventListener("click", validateActiveDocument);
@@ -6086,6 +6138,7 @@ const library = createShelf({
     const model = await openAuthoringPaths([item.path], { catalogue: false });
     if (!model) return false;
     model.libraryType = describe(model, item)?.type;
+    model.libraryMember = true;
     await library.remember(model);
     return true;
   },
@@ -6139,6 +6192,7 @@ const library = createShelf({
     const data = errorPayload(error);
     return data.application_code || data.data?.application_code || data.code;
   },
+  onChange: () => renderLibraryMembership(),
 });
 
 const newTabPage = createNewTabPage($("#new-tab-page"), {
@@ -6283,7 +6337,7 @@ async function boot() {
   renderAdvancedOptions();
   selectPreset("automatic");
   bindEvents();
-  void library.initialize(state.recents);
+  void library.initialize();
   renderAssets([]);
   renderProblems(null);
   renderCitations(null);
@@ -6360,6 +6414,7 @@ async function boot() {
     const model = createDocument({ content: recovery.content, kind: recovery.kind || "markdown" });
     if (recovery.libraryType) model.libraryType = recovery.libraryType;
     if (recovery.libraryAppearance) model.libraryAppearance = recovery.libraryAppearance;
+    if (recovery.libraryHidden) model.libraryMember = false;
     if (recoveredId) model.id = recoveredId;
     model.title = recovery.title || model.title;
     state.documents.push(model);

@@ -27,6 +27,7 @@ function safeEntries(value) {
       ...(item.libraryAppearance
         ? { libraryAppearance: restoredAppearance(item.libraryAppearance) }
         : {}),
+      ...(item.libraryHidden === true ? { libraryHidden: true } : {}),
       revision: typeof item.revision === "string" ? item.revision : null,
       updatedAt: Number.isFinite(updatedAt) ? updatedAt : Date.now(),
     });
@@ -87,6 +88,8 @@ export function saveRecovery(document, storage = undefined, now = Date.now()) {
       kind: document.kind,
       libraryType: document.libraryType,
       libraryAppearance: document.libraryAppearance,
+      // A draft taken off the Library shelf stays off it after a restart.
+      libraryHidden: document.libraryMember === false,
       revision: document.revision,
       updatedAt: now,
     },

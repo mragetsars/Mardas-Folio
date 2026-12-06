@@ -3885,6 +3885,32 @@ body[data-view="workspace"] .author-toolbar .toolbar-icon-button {
   background: var(--ui-panel-muted);
   color: var(--ui-text);
 }
+.document-actions-popover button[hidden] {
+  display: none;
+}
+/* Commands are grouped by what they act on: the file, its Library entry, the document. */
+.document-actions-popover .popover-group + .popover-group {
+  margin-block-start: 6px;
+  padding-block-start: 6px;
+  border-block-start: 1px solid var(--ui-border);
+}
+.document-actions-popover .popover-label {
+  display: block;
+  padding: 4px 8px 2px;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-2xs);
+  font-weight: 500;
+}
+.document-actions-popover .popover-group:not(:has(button:not([hidden]))) {
+  display: none;
+}
+/* The bookmark fills in once the document is on the Library shelf. */
+.toolbar-icon-button.library-membership[data-member="true"] {
+  color: var(--ui-text);
+}
+.toolbar-icon-button.library-membership[data-member="true"] .ui-icon {
+  fill: currentColor;
+}
 body[data-view="workspace"] .authoring-grid {
   --files-track: var(--files-width, 248px);
   --files-divider: 4px;

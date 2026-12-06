@@ -662,7 +662,7 @@ def responsive(dist: Path, *, locale: str = "en", theme: str = "light") -> dict[
                 page.locator("#document-actions-menu > summary").click()
                 findings[key].extend(
                     page.locator(
-                        "#workspace-new, #workspace-open, #workspace-save-as, "
+                        "#workspace-save-as, #workspace-library-manage, "
                         "#workspace-validate, #workspace-commands, #workspace-settings"
                     ).evaluate_all(FOCUS_REACHABILITY_JS)
                 )

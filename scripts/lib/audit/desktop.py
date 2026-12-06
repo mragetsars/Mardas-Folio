@@ -147,9 +147,8 @@ def create_article(page: Any) -> None:
 
 
 def open_files_from_editor(page: Any) -> None:
-    """Use the document actions menu's Open command, which asks for Markdown files."""
-    page.locator("#document-actions-menu > summary").click()
-    page.locator("#workspace-open").click()
+    """Press Ctrl+O in the editor, which asks for Markdown files."""
+    page.keyboard.press("Control+o")
 
 
 def open_template(page: Any, template_id: str) -> None:

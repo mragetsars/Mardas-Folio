@@ -1628,6 +1628,11 @@ body:not([data-view="library"]) :is(.library-type-deck, .library-fab) {
   padding: 12px 22px;
   border-block-start: 1px solid var(--ui-border);
 }
+/* Taking a document off the shelf stands apart from the editor's other actions. */
+.library-appearance .library-remove-entry {
+  margin-inline-end: auto;
+  color: var(--ui-danger);
+}
 .library-appearance .library-form-error:not(:empty) {
   padding: 5px 22px;
 }

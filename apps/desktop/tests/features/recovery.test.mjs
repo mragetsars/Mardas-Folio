@@ -32,6 +32,17 @@ test("recovery snapshots are bounded and addressable by path", () => {
   assert.equal(readRecoveries(storage).length, 0);
 });
 
+test("a draft taken off the Library stays off it after recovery", () => {
+  const storage = memoryStorage();
+  const draft = { id: "d1", path: null, title: "Draft", content: "x", revision: null };
+  saveRecovery({ ...draft, libraryMember: false }, storage, 10);
+  assert.equal(readRecoveries(storage)[0].libraryHidden, true);
+  saveRecovery({ ...draft, libraryMember: true }, storage, 20);
+  assert.equal("libraryHidden" in readRecoveries(storage)[0], false);
+  saveRecovery(draft, storage, 30);
+  assert.equal("libraryHidden" in readRecoveries(storage)[0], false);
+});
+
 test("oversized browser recovery is rejected without throwing", () => {
   const storage = memoryStorage();
   const result = saveRecovery(

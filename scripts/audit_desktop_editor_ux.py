@@ -673,9 +673,8 @@ def run_responsive(page: Any, output: Path, locale: str, theme: str, width: int)
         expect(page.locator(control)).to_be_visible()
     page.locator("#document-actions-menu > summary").click()
     for action in (
-        "#workspace-new",
-        "#workspace-open",
         "#workspace-save-as",
+        "#workspace-library-manage",
         "#workspace-validate",
     ):
         expect(page.locator(action)).to_be_visible()

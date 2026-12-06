@@ -29,6 +29,7 @@ export function createShelf({
   editDraft,
   discardDraft,
   errorCode,
+  onChange = () => {},
 }) {
   const grid = document.getElementById("shelf-grid"),
     search = document.getElementById("shelf-search");
@@ -66,7 +67,10 @@ export function createShelf({
         throw Object.assign(new Error("Shelf write"), { code: errorCode(e) });
       }
     },
-    changed: render,
+    changed: () => {
+      render();
+      onChange();
+    },
   });
   const pinKey = "mardas.desktop.shelf-draft-order.v1";
   let pins = [];
@@ -141,13 +145,24 @@ export function createShelf({
       appearance,
     };
   }
+  function catalogued(path) {
+    const key = pathIdentity(path);
+    return path ? catalogue.items.find((item) => pathIdentity(item.path) === key) : undefined;
+  }
+  /**
+   * Keep a document's shelf entry current. A document joins the Library only if
+   * it belongs there: one started in Folio (a draft, until it is taken off the
+   * shelf) or one the author added. A file that was merely opened stays off it.
+   */
   function remember(model) {
     if (!model?.path) return;
+    if (model.libraryMember === false && !catalogued(model.path)) return;
     let promoted = null;
     return guard(
       catalogue
         .change((items) => {
           const existing = items.find((i) => pathIdentity(i.path) === pathIdentity(model.path));
+          if (!existing && model.libraryMember === false) return items;
           // A chapter is represented by its project unless explicitly catalogued on its own.
           if (
             model.projectPath &&
@@ -165,11 +180,88 @@ export function createShelf({
           return upsert(items, entry);
         })
         .then(() => {
+          if (catalogued(model.path)) model.libraryMember = true;
           if (promoted) {
             rememberPins(promoted.pins);
             render();
           }
         }),
+    );
+  }
+  /** The shelf entry a workspace document has, or null when it is not on the shelf. */
+  function entryFor(model) {
+    if (!model) return null;
+    if (!model.path) return model.libraryMember === false ? null : record(model);
+    const item = catalogued(model.path);
+    if (!item) return null;
+    return item.type === "book" ? item : { ...item, ...record(model, item) };
+  }
+  async function addDocument(model, appearance, type) {
+    model.libraryMember = true;
+    if (!model.path) {
+      await changeAppearance(record(model), appearance, type);
+      return;
+    }
+    await catalogue.change((items) => {
+      if (items.some((item) => pathIdentity(item.path) === pathIdentity(model.path))) return items;
+      const entry = record({ ...model, libraryType: type, libraryAppearance: appearance });
+      return entry ? upsert(items, { ...entry, type, appearance }) : items;
+    });
+    model.libraryType = type;
+  }
+  async function removeDocument(model) {
+    model.libraryMember = false;
+    if (!model.path) {
+      editDraft(model);
+      render();
+      return;
+    }
+    const key = pathIdentity(model.path);
+    await catalogue.change((items) => items.filter((item) => pathIdentity(item.path) !== key));
+  }
+  /**
+   * Add a workspace document to the Library, or change or remove its entry,
+   * through the same appearance editor the shelf uses, with its live proof.
+   */
+  function manage(model, { restore, done }) {
+    const entry = entryFor(model);
+    if (entry) {
+      editAppearance(
+        entry,
+        t,
+        async (appearance, type) => {
+          await changeAppearance(entry, appearance, type);
+          done("changed");
+        },
+        restore,
+        {
+          remove: {
+            label: t("shelfRemove"),
+            run: async () => {
+              await removeDocument(model);
+              done("removed");
+            },
+          },
+        },
+      );
+      return;
+    }
+    const draft = record(model) || {
+      id: model.id,
+      path: model.path,
+      type: "article",
+      title: model.title,
+      appearance: {},
+    };
+    editAppearance(
+      { ...draft, appearance: { ...(model.libraryAppearance || {}) } },
+      t,
+      async (appearance, type) => {
+        await addDocument(model, appearance, type);
+        done("added");
+      },
+      restore,
+      { heading: t("libraryAddTitle"), submit: t("libraryAddSubmit") },
     );
   }
   function rememberBook(project) {
@@ -195,7 +287,7 @@ export function createShelf({
   }
   function shelfDrafts() {
     return state.documents
-      .filter((model) => !model.path)
+      .filter((model) => !model.path && model.libraryMember !== false)
       .map((model) => record(model))
       .filter(Boolean);
   }
@@ -570,38 +662,17 @@ export function createShelf({
     search.focus();
   });
   sort.addEventListener("change", render);
-  async function initialize(recents) {
+  // Recently opened files are listed on the new tab page; they join the shelf only when added.
+  async function initialize() {
     try {
       await catalogue.refresh();
-      if (!catalogue.revision && recents.length)
-        await catalogue.change((items) =>
-          recents.reduce((next, r) => {
-            const type = /\.txt$/i.test(r.path)
-              ? "note"
-              : /\.(?:md|markdown)$/i.test(r.path)
-                ? "article"
-                : null;
-            if (!type || next.some((i) => pathIdentity(i.path) === pathIdentity(r.path)))
-              return next;
-            return [
-              ...next,
-              {
-                id: newId(),
-                path: r.path,
-                type,
-                title: basename(r.path).slice(0, 240),
-                appearance: {},
-              },
-            ];
-          }, items),
-        );
     } catch {
       say("shelfReadError", {
         label: "shelfRetry",
         run: () => {
           feedback = null;
           drawNotice();
-          void initialize(recents);
+          void initialize();
         },
       });
     }
@@ -619,5 +690,17 @@ export function createShelf({
     focusNew: () => menu.focus(),
     items: () => catalogue.items,
     count: () => listing().length,
+    contains: (path) => Boolean(catalogued(path)),
+    entryFor,
+    manage,
+    /** Take a workspace document off the shelf; resolves false if the catalogue write failed. */
+    remove: (model) =>
+      removeDocument(model).then(
+        () => true,
+        () => {
+          say("shelfWriteError");
+          return false;
+        },
+      ),
   };
 }
