@@ -194,24 +194,12 @@ def test_convert_skips_full_debug_html_when_debug_output_is_disabled(
         html_calls.append((kwargs.get("include_cover", True), kwargs.get("include_content", True)))
         return original_build_html(result, options, **kwargs)
 
-    @contextmanager
-    def fake_page(options, session):
-        yield object(), False
-
-    def fake_render_pdf(page, html, options, output_path, **kwargs):
-        output_path.write_bytes(b"%PDF-1.7\n")
-
-    def fake_merge(parts, output_path, *args, **kwargs):
-        output_path.write_bytes(b"%PDF-1.7\n")
-
     monkeypatch.setattr(renderer, "build_html", record_build_html)
-    monkeypatch.setattr(renderer, "_render_page", fake_page)
-    monkeypatch.setattr(renderer, "_render_pdf", fake_render_pdf)
-    monkeypatch.setattr(renderer, "_merge_pdfs", fake_merge)
-    monkeypatch.setattr(renderer, "PdfReader", lambda path: type("Reader", (), {"pages": [1]})())
 
     renderer.convert_render_result(result, PdfOptions(source, output, cover=True))
-    assert html_calls == [(True, False), (False, True)]
+    # The native typesetter reads the semantic body directly; no print HTML is assembled.
+    assert html_calls == []
+    assert output.read_bytes().startswith(b"%PDF-")
 
 
 def test_cancellation_is_checked_before_browser_start(
@@ -254,11 +242,7 @@ def test_book_preparation_honors_cancellation_before_parsing(tmp_path: Path) -> 
         render_book(manifest, cancelled=lambda: True)
 
 
-def test_render_session_reuses_chromium_for_real_smoke_when_enabled(tmp_path: Path) -> None:
-    import os
-
-    if os.environ.get("MARDAS_RENDER_SMOKE") != "1":
-        pytest.skip("Set MARDAS_RENDER_SMOKE=1 to run Chromium reuse smoke")
+def test_markdown_exports_never_start_a_browser(tmp_path: Path) -> None:
     source = tmp_path / "input.md"
     source.write_text("# Title\n\nMixed فارسی English.\n", encoding="utf-8")
     with RenderSession() as session:
@@ -267,5 +251,6 @@ def test_render_session_reuses_chromium_for_real_smoke_when_enabled(tmp_path: Pa
                 PdfOptions(source, tmp_path / f"output-{index}.pdf", cover=False),
                 session=session,
             )
-        assert session.launch_count == 1
-        assert session.page_count == 2
+        assert session.launch_count == 0
+        assert session.page_count == 0
+    assert all((tmp_path / f"output-{index}.pdf").stat().st_size > 1000 for index in range(2))

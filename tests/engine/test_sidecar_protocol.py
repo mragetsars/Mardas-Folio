@@ -6,13 +6,13 @@ import json
 import os
 import threading
 import time
-from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
 
 from mardas_folio import application, file_io, protocol, renderer, runtime, sidecar
 from mardas_folio.application import EngineError
+from mardas_folio.publishing import native_pdf
 from mardas_folio.render_contracts import PublicationCancellation
 from tests._paths import ROOT
 
@@ -315,8 +315,6 @@ def test_sidecar_cancels_an_active_job(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_publication_commit_and_cancel_are_ordered(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, suffix: str, phase: str
 ) -> None:
-    from pypdf import PdfWriter
-
     source = tmp_path / "یادداشت نمونه.txt"
     target = tmp_path / f"خروجی آزمایشی.{suffix}"
     source.write_text("متن اصلی", encoding="utf-8")
@@ -334,25 +332,25 @@ def test_publication_commit_and_cancel_are_ordered(
         paused.set()
         assert resume.wait(timeout=5)
 
-    @contextmanager
-    def render_context(*args: object):
+    typeset_document = native_pdf.render_document
+    render_native_pdf = renderer.render_native_pdf
+
+    def typeset(*args, **kwargs):
         try:
-            yield object(), False
+            if phase in {"renderer_failure", "during_renderer"}:
+                wait_on_barrier()
+            if phase == "renderer_failure":
+                raise OSError("Injected renderer failure")
+            return typeset_document(*args, **kwargs)
         finally:
             renderer_closed.set()
 
-    def render_pdf(_page, _html, _options, output_path, **_kwargs):
-        renderer_temps.append(output_path.parent)
-        if phase in {"renderer_failure", "during_renderer"}:
-            wait_on_barrier()
-        if phase == "renderer_failure":
-            raise OSError("Injected renderer failure")
-        with PdfWriter() as writer:
-            writer.add_blank_page(width=100, height=100)
-            writer.write(output_path)
+    def render_native(*args, workdir: Path, **kwargs):
+        renderer_temps.append(workdir)
+        return render_native_pdf(*args, workdir=workdir, **kwargs)
 
-    monkeypatch.setattr(renderer, "_render_page", render_context)
-    monkeypatch.setattr(renderer, "_render_pdf", render_pdf)
+    monkeypatch.setattr(native_pdf, "render_document", typeset)
+    monkeypatch.setattr(renderer, "render_native_pdf", render_native)
 
     open_temporary = file_io.open_atomic_output
     replace_file = os.replace

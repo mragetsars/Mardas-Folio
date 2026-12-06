@@ -85,7 +85,7 @@ def test_cli_invalid_encoding_returns_concise_error(tmp_path: Path, capsys) -> N
     assert "Traceback" not in captured.err
 
 
-def test_cli_missing_chromium_path_returns_concise_error(tmp_path: Path, capsys) -> None:
+def test_cli_markdown_export_does_not_need_chromium(tmp_path: Path, capsys) -> None:
     input_path = tmp_path / "report.md"
     input_path.write_text("# Report\n", encoding="utf-8")
 
@@ -102,7 +102,6 @@ def test_cli_missing_chromium_path_returns_concise_error(tmp_path: Path, capsys)
     )
 
     captured = capsys.readouterr()
-    assert exit_code == 1
-    assert captured.err.startswith("Error:")
-    assert "missing-chromium" in captured.err
+    assert exit_code == 0, captured.err
+    assert (tmp_path / "report.pdf").read_bytes().startswith(b"%PDF-")
     assert "Traceback" not in captured.err

@@ -4,6 +4,12 @@ All notable changes to Mardas Folio are tracked here.
 
 Pre-1.0 headings identify development milestones. Dates mark their first contributing commits.
 
+## 1.0.0-beta.12 - 2026-12-07
+
+### Changed
+
+- Connected Markdown, Note and Book exports to the native typesetter.
+
 ## 1.0.0-beta.11 - 2026-12-06
 
 ### Added
