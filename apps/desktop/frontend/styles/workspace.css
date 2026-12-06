@@ -2414,6 +2414,11 @@ body {
   pointer-events: none;
 }
 
+/* The activity rail stays on the physical left, which is the inline end in RTL. */
+html[dir="rtl"] .toasts {
+  inset-inline-end: calc(var(--activity-rail-width, 52px) + var(--ui-space-5));
+}
+
 body[data-view="export"] .toasts {
   inset-inline-start: var(--export-toast-start, var(--ui-space-5));
   inset-inline-end: auto;

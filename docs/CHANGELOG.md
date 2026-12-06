@@ -22,6 +22,10 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 - **+** next to the tabs (and **Ctrl+T**) opens a **New tab** instead of sending you to the Library: it lists recent documents (each can be removed from the list) with **Open document…**, offers the Library's document types to start one, and links to the Library with its item count. What you open or start takes the new tab's place; closing it (or **Ctrl+W**) returns to the tab it was opened from. The workspace with no documents open is this page too, under a lone **New tab**, instead of a bare Open/New prompt.
 - When the Library is scrolled past its **New document** deck, a small round plus appears in the shelf's corner (scaling in, and out again when the deck returns). Pointing at it or pressing the down arrow fans the same five types out on a quarter circle toward the shelf; the plus turns into a close mark while they are out.
 
+### Fixed
+
+- In the Persian (RTL) interface, notifications no longer slide under the activity rail, which stays on the left in both directions.
+
 ## 1.0.0-beta.9 - 2026-12-02
 
 ### Added
