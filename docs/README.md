@@ -21,11 +21,19 @@ Sheets and résumés are JSON documents, so each has its own guide written in it
 - [English Sheet guide](./guides/GUIDE.en.sheet.json) and [راهنمای برگه](./guides/GUIDE.fa.sheet.json): pages, sizes, orientation and margins; grids and spans; cell appearance; Markdown inside cells; direction and alignment; fitting, continuation and overflow.
 - [English Résumé guide](./guides/GUIDE.en.resume.json) and [راهنمای رزومه](./guides/GUIDE.fa.resume.json): a clearly fictional résumé that uses every section kind and a custom section, optional fields, years, months and days in dates, ongoing entries, hidden data, and publication settings.
 
-In Sheet, use Canvas to arrange cells and Write for a wider Markdown editor.
-Page setup collects grid and paper settings and offers a measured continuation
-plan when content needs more space. In Résumé, search the outline, choose
-Appearance to change presentation and expand the preview to inspect page breaks.
-Publishing Studio checks the saved document with the selected output settings.
+In Sheet, double-click a cell or select it and press Enter to write on the
+page. A small cell opens a temporary larger editor. Use **Cell actions** for
+placement and **Page and grid settings** to plan continuation when content
+overflows. In Résumé, select content on the page to edit it, use the outline to
+find a section, or open Appearance to change the template. Publishing Studio
+previews the saved document with its selected output settings.
+
+در برگه، روی یک خانه دوبار کلیک کنید یا آن را انتخاب کنید و Enter بزنید تا
+روی همان صفحه بنویسید. برای خانهٔ کوچک، ویرایشگر بزرگ‌تری موقتاً باز می‌شود.
+برای جابه‌جایی از «ابزارهای خانه» و برای ادامهٔ متنِ سرریز از «تنظیمات صفحه
+و شبکه» استفاده کنید. در رزومه، محتوا را روی صفحه ویرایش کنید، بخش موردنظر
+را از فهرست بخش‌ها بیابید و قالب را از «ظاهر» عوض کنید. استودیو انتشار سند
+ذخیره‌شده را با تنظیمات انتخابی پیش‌نمایش می‌کند.
 
 Their published outputs are not committed. Build them as described in the [maintenance workflow](./MAINTENANCE.md#native-document-guides).
 

@@ -50,7 +50,7 @@ Mardas Folio is a local authoring and publishing workspace for Persian, English,
 
 Open existing Markdown files as Articles. Creating a blank Article leaves publication metadata optional. Use the professional report or academic paper template when you want a ready-made structure.
 
-In a Sheet, use **Write** to select a page and edit its cells. Enter relative row and column weights separated by spaces. For example, column weights `1 2` make the second column wider than the first. Merging adjacent cells joins their Markdown in reading order with a blank line. Splitting a cell keeps its Markdown at the top left. **Source** opens the versioned `.sheet.json` file for direct editing. **Save As** uses the compound extension.
+In a Sheet, activate a cell to edit its content on the page. Enter relative row and column weights separated by spaces. For example, column weights `1 2` make the second column wider than the first. Merging adjacent cells joins their Markdown in reading order with a blank line. Splitting a cell keeps its Markdown at the top left. **Source** opens the versioned `.sheet.json` file for direct editing. **Save As** uses the compound extension.
 
 Assign each cell to a page in the editor. If a cell cannot fit the PDF grid after any configured size reduction, Folio reports its page and cell and keeps the previous PDF. Make more room, shorten the content, or move a cell to another page. XeLaTeX checks the grid during compilation. When a grid does not fit, the compiler reports the affected page and lays out its cells in reading order.
 
@@ -1403,7 +1403,7 @@ An Article is plain Markdown with optional front matter, cover and contents. In 
 
 ## Résumé templates and page fit
 
-Open the [native English résumé guide](./GUIDE.en.resume.json) to work through a fictional CV. In the Résumé view, use **Add section** to choose a professional or custom section. Select a section to edit its entries and presentation. Use **Appearance** to choose a template, publication language, visibility, photo or watermark, and **Publishing Studio** to inspect and export a PDF, HTML file or editable LaTeX source.
+Open the native résumé guide to work through a fictional CV. Select a section or entry on the page to edit its contents. Use **Add section** for a professional or custom section. Use **Appearance** to choose the template, publication language, photo or watermark. **Publishing Studio** previews the saved document with the chosen output settings and exports PDF, HTML or editable LaTeX. [Native English résumé guide](./GUIDE.en.resume.json)
 
 The same choices are kept in the native source:
 

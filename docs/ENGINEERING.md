@@ -307,6 +307,12 @@ résumé revision cancels pending print measurement, and the engine checks the
 cancellation between print attempts. The composition can be inspected separately
 from the print check.
 
+The Sheet page and Résumé composition are authoring surfaces. Sheet keeps one
+active Markdown cell editor and reuses the Article adapter for visual tables,
+math and flowcharts. Résumé actions target the selected section or entry in
+the native JSON. View changes and temporary controls act on the same document
+history. Studio verifies the saved revision at publication settings.
+
 The Studio saves a modified workspace source before publishing it. Opening the
 Studio with an untitled draft offers an explicit Save and preview action.
 Changing the source, profile, format or settings invalidates older work. On

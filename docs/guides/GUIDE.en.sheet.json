@@ -52,7 +52,7 @@
         },
         {
           "id": "welcome-edit",
-          "markdown": "## Edit on the page\n\n1. Choose **New → Sheet**, or open this guide.\n2. Select a cell on the page to edit its Markdown.\n3. Select an empty slot and choose **Add cell**; **Move on grid** places a cell elsewhere.\n4. **Merge cells** joins a cell with a neighbour; **Split cell** divides it again.\n5. **Undo** reverses any change, grid edits included.\n",
+          "markdown": "## Edit on the page\n\n1. Open this guide or choose **New → Sheet**.\n2. Press **Enter** on a cell to write. Tables, formulas and flowcharts have their own tools.\n3. Add a cell in an empty slot or move an existing cell there.\n4. Merge or split from the cell's actions.\n5. **Undo** also reverses grid edits.\n",
           "row": 2,
           "column": 0,
           "row_span": 1,
@@ -68,7 +68,7 @@
         },
         {
           "id": "welcome-publish",
-          "markdown": "## Check and publish\n\n> [!TIP]\n> **Check print fit** measures every cell in the same print layout the PDF uses.\n\nOpen **Publishing Studio** to export the Sheet as a **PDF**, a standalone **HTML** page or editable **LaTeX** source.\n",
+          "markdown": "## Check and publish\n\n> [!TIP]\n> **Check print fit** measures every cell in the same print layout the PDF uses.\n\nSave the Sheet and open **Publishing Studio** for the exact PDF preview, standalone **HTML** or editable **LaTeX**.\n",
           "row": 2,
           "column": 2,
           "row_span": 1,
