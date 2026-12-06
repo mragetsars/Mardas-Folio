@@ -2007,9 +2007,8 @@ Object.assign(en, {
   sheetFormatNumbered: "Numbered list",
   sheetFormatMath: "Math",
   sheetCheckFit: "Check print fit",
-  designInStudio: "Design and publish",
-  designInStudioHelp:
-    "Open the Publishing Studio: template, page, print type, images, fit and preview.",
+  sheetTools: "Sheet tools",
+  resumeTools: "Résumé tools",
   studioDesignTitle: "Document design",
   studioDesignSheetHelp:
     "How this Sheet is printed: paper, type and cell styling for the whole Sheet, a page or one cell, and the print fit. Its grid and content are edited in the Editor.",
@@ -2443,9 +2442,8 @@ Object.assign(fa, {
   sheetFormatNumbered: "فهرست شماره‌دار",
   sheetFormatMath: "فرمول",
   sheetCheckFit: "بررسی جای‌گیری در چاپ",
-  designInStudio: "طراحی و انتشار",
-  designInStudioHelp:
-    "باز کردن استودیوی انتشار: قالب، صفحه، حروف چاپی، تصویرها، جای‌گیری و پیش‌نمایش.",
+  sheetTools: "ابزارهای برگه",
+  resumeTools: "ابزارهای رزومه",
   studioDesignTitle: "طراحی سند",
   studioDesignSheetHelp:
     "چگونگی چاپ این برگه: کاغذ، حروف و سبک خانه‌ها برای کل برگه، یک صفحه یا یک خانه، و جای‌گیری در چاپ. شبکه و محتوای برگه در ویرایشگر ویرایش می‌شود.",

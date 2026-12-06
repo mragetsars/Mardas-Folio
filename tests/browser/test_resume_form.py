@@ -92,7 +92,22 @@ def test_resume_document_editing_round_trips_source(
         expect(editor.locator("iframe,.resume-panel")).to_have_count(0)
 
         def control(key):
-            return editor.locator(f'[data-resume-focus="{key}"]')
+            # The document, and the résumé's tools in the workspace toolbar row.
+            return page.locator(f':is(#resume-document, #resume-tools) [data-resume-focus="{key}"]')
+
+        # Its tools take Markdown formatting's place in the shared row: no second toolbar.
+        expect(editor.locator(".resume-doc-toolbar")).to_have_count(0)
+        tools = page.locator(".document-toolbar #resume-tools")
+        expect(tools).to_be_visible()
+        for key in [
+            "resume-outline",
+            "pane-add-section",
+            "undo",
+            "redo",
+            "resume-document-actions",
+        ]:
+            expect(tools.locator(f'[data-resume-focus="{key}"]')).to_have_count(1)
+        expect(page.locator("#sheet-tools")).to_be_hidden()
 
         expect(control("name")).to_have_text("Ava")
         control("name").fill("آوا مهندس")
@@ -181,7 +196,8 @@ def test_resume_document_editing_round_trips_source(
         expect(save).to_have_attribute("data-state", "dirty")
         save.click()
         expect(save).to_have_attribute("data-state", "saved")
-        control("resume-publish").click()
+        expect(control("resume-publish")).to_have_count(0)
+        page.locator("#workspace-export").click()
         design = page.locator("#export-document-design")
         expect(design).to_be_visible()
 

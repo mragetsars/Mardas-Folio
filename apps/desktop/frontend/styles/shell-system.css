@@ -284,6 +284,35 @@ body[data-view="workspace"]
 .document-toolbar #format-bar .formatting-divider {
   margin-inline: 3px;
 }
+/* Sheet and résumé tools take formatting's place in the same row; narrow rows show icons. */
+body[data-view="workspace"] .document-toolbar .document-type-tools:not([hidden]) {
+  container: document-tools / inline-size;
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  min-width: 0;
+  height: 30px;
+}
+.document-type-tools > * {
+  min-width: 0;
+}
+.document-type-tools :is(.button, summary) {
+  height: 28px;
+  min-height: 28px;
+}
+@container document-tools (max-width: 52rem) {
+  .document-type-tools :is(.button, summary) {
+    padding-inline: 6px;
+  }
+  .document-type-tools :is(.button, summary) > span {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
 body[data-view="workspace"] .document-toolbar-actions {
   flex: 0 0 auto;
   display: flex;

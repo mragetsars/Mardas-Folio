@@ -290,7 +290,7 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
 }
 .sheet-editor {
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   block-size: 100%;
 }
 .sheet-toolbar,
@@ -301,15 +301,16 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
   align-items: end;
   gap: var(--space-2, 8px);
 }
+/* The Sheet's tools sit in the workspace toolbar row, in Markdown formatting's place. */
 .sheet-toolbar {
-  grid-row: 1;
+  flex-wrap: nowrap;
   align-items: center;
-  padding: var(--space-2, 8px) var(--space-3, 12px);
-  border-block-end: 1px solid var(--ui-border);
-  background: var(--ui-panel);
+  gap: 4px;
+  min-inline-size: 0;
 }
 .sheet-toolbar .sheet-control {
-  flex: 0 1 clamp(9rem, 16cqi, 13rem);
+  flex: 0 1 clamp(8rem, 18cqi, 12rem);
+  min-inline-size: 6rem;
 }
 .sheet-toolbar .sheet-control > span {
   position: absolute;
@@ -319,23 +320,23 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
   clip-path: inset(50%);
 }
 .sheet-toolbar .sheet-control select {
-  min-block-size: 29px;
-  padding-block: 4px;
+  block-size: 28px;
+  min-block-size: 28px;
+  padding-block: 2px;
 }
-/* One row: the page, the selected cell, then history and the way to the Studio. */
+/* One row: the page, the selected cell, then history. */
 .sheet-toolbar > .sheet-actions {
+  flex-wrap: nowrap;
   align-items: center;
-  gap: var(--space-1, 4px);
+  gap: 2px;
 }
 .sheet-toolbar > .sheet-cell-group:not(:empty) {
   padding-inline-start: var(--space-2, 8px);
   border-inline-start: 1px solid var(--ui-border);
 }
-.sheet-toolbar > .sheet-toolbar-end {
-  margin-inline-start: auto;
-}
-.sheet-toolbar .sheet-history {
-  gap: 2px;
+.sheet-toolbar > .sheet-history {
+  padding-inline-start: var(--space-2, 8px);
+  border-inline-start: 1px solid var(--ui-border);
 }
 .sheet-toolbar > .sheet-view-actions {
   order: 2;
@@ -359,7 +360,7 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
   order: 1;
 }
 .sheet-workbench {
-  grid-row: 3;
+  grid-row: 2;
   display: grid;
   min-block-size: 0;
   min-inline-size: 0;
@@ -1092,7 +1093,7 @@ button.sheet-slot:is(:hover, :focus-visible) {
   font-weight: 600;
 }
 .sheet-editor-status {
-  grid-row: 2;
+  grid-row: 1;
   margin: 0;
   padding: var(--space-2, 8px) var(--space-3, 12px);
   border-inline-start: 2px solid var(--ui-accent);
@@ -1114,22 +1115,7 @@ button.sheet-slot:is(:hover, :focus-visible) {
     transition: none;
   }
 }
-@container (max-width: 40rem) {
-  .sheet-toolbar .sheet-page-step,
-  .sheet-toolbar .sheet-history .button {
-    padding-inline: 5px;
-  }
-  .sheet-toolbar .sheet-history .button > span {
-    position: absolute;
-    clip-path: inset(50%);
-  }
-  .sheet-toolbar .sheet-control {
-    flex-grow: 1;
-  }
-  .sheet-toolbar > .sheet-view-actions {
-    margin-inline-start: 0;
-  }
-}
+
 .sheet-editor-status:empty {
   display: none;
 }

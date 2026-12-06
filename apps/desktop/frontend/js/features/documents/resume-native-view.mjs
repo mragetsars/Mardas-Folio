@@ -108,11 +108,23 @@ function restoreCaret(element, offset) {
  */
 export function createResumeDocumentView(
   host,
-  { t, current, editable, apply, undo, sourceMode, importReference, pickAsset, confirm, publish },
+  {
+    t,
+    current,
+    editable,
+    apply,
+    undo,
+    sourceMode,
+    importReference,
+    pickAsset,
+    confirm,
+    // The workspace's own toolbar row: the résumé's tools sit where Markdown's formatting does.
+    toolbar: toolbarHost = null,
+  },
 ) {
   const stateFor = new WeakMap();
   const surface = node("div", "resume-doc-surface");
-  const toolbar = node("header", "resume-doc-toolbar");
+  const toolbar = node("div", "resume-doc-toolbar");
   const desk = node("div", "resume-doc-desk");
   const paper = node("article", "resume-doc-paper");
   const status = node("p", "resume-doc-status");
@@ -128,7 +140,8 @@ export function createResumeDocumentView(
   dialogHeader.append(dialogTitle);
   dialog.append(dialogHeader, dialogBody);
   desk.append(paper);
-  surface.append(toolbar, desk, status, dialog);
+  surface.append(desk, status, dialog);
+  toolbarHost?.replaceChildren(toolbar);
   host.replaceChildren(surface);
   let mounted;
   let pendingSource;
@@ -137,7 +150,9 @@ export function createResumeDocumentView(
   let restoreDialog = true;
 
   function target(key) {
-    return key ? surface.querySelector(`[data-resume-focus="${CSS.escape(key)}"]`) : null;
+    if (!key) return null;
+    const selector = `[data-resume-focus="${CSS.escape(key)}"]`;
+    return surface.querySelector(selector) || toolbar.querySelector(selector);
   }
 
   function select(key, { scroll = false, offset = null } = {}) {
@@ -271,7 +286,8 @@ export function createResumeDocumentView(
     };
     stateFor.set(model, state);
     if (!same && mounted) mounted.state.scroll = desk.scrollTop;
-    const hadFocus = surface.contains(document.activeElement);
+    const hadFocus =
+      surface.contains(document.activeElement) || toolbar.contains(document.activeElement);
     mounted = { model, locale, content: model.content, state, writable };
     const data = resumeData(model.content);
     const versioned = isVersionedResume(data);
@@ -1328,11 +1344,6 @@ export function createResumeDocumentView(
       if (versioned && writable) {
         const add = button(toolbar, "pane-add-section", local("addSection"), "plus", addSection);
         add.disabled = sections.length >= 100;
-      }
-      // Templates, print type, page settings and images are designed in the Studio.
-      if (publish) {
-        const studio = button(toolbar, "resume-publish", t("designInStudio"), "export", publish);
-        studio.title = t("designInStudioHelp");
       }
       if (writable) {
         for (const command of ["undo", "redo"])

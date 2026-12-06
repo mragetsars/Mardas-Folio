@@ -105,15 +105,22 @@ def test_sheet_workspace_is_an_authoring_canvas(
         assert [page["id"] for page in preview_inputs[0]["pages"]] == [expected_page]
         expect(sheet.locator(".sheet-cell-editor .cm-content")).to_have_count(0)
 
-        # One toolbar, no paper, no print furniture: the canvas is the application's surface.
-        toolbar = sheet.locator(".sheet-toolbar")
+        # No paper, no print furniture: the canvas is the application's surface. Its tools
+        # take Markdown formatting's place in the workspace toolbar row, not a row of their own.
+        expect(sheet.locator(".sheet-toolbar")).to_have_count(0)
+        toolbar = page.locator(".document-toolbar #sheet-tools .sheet-toolbar")
+        expect(toolbar).to_be_visible()
+        expect(page.locator("#resume-tools")).to_be_hidden()
+        assert page.locator(".document-toolbar").evaluate("node => node.offsetHeight") == 40
         expect(sheet.locator(".sheet-canvas")).to_be_visible()
         for gone in [".sheet-paper", ".sheet-fit-bar", ".sheet-board-heading", ".sheet-fit-badge"]:
             expect(sheet.locator(gone)).to_have_count(0)
         for action in ["sheetCheckFit", "sheet-zoom", "sheetPageSize", "appearance-scope"]:
             expect(sheet.locator(f'[data-sheet-action="{action}"]')).to_have_count(0)
-        for action in ["sheetWritingView", "sheetCellActions", "sheetAddCell", "designInStudio"]:
+        for action in ["sheetWritingView", "sheetCellActions", "sheetAddCell", "undo", "redo"]:
             expect(toolbar.locator(f'[data-sheet-action="{action}"]')).to_have_count(1)
+        # The Studio is opened from Export, like every other document.
+        expect(page.locator('[data-sheet-action="designInStudio"]')).to_have_count(0)
         assert selected.evaluate(CONTRAST) >= 7
         if theme == "dark":
             assert selected.evaluate(
@@ -136,7 +143,7 @@ def test_sheet_workspace_is_an_authoring_canvas(
         editor = sheet.locator(".sheet-cell-editor .cm-content")
         writer = sheet.locator(".sheet-cell-writer")
         expect(editor).to_be_focused()
-        expect(sheet.locator('[data-sheet-action="sheetWritingView"]')).to_be_hidden()
+        expect(toolbar.locator('[data-sheet-action="sheetWritingView"]')).to_be_hidden()
         assert editor.evaluate(CONTRAST) >= 7
         if locale == "en":
             expect(writer).to_have_attribute("data-placement", "inline")
@@ -186,7 +193,7 @@ def test_sheet_workspace_is_an_authoring_canvas(
         )
         assert len(preview_inputs) == rendered_before + 1
         # The page panel opens beside its button and keeps only the logical grid.
-        setup = sheet.locator('[data-sheet-action="sheetPageSetup"]')
+        setup = toolbar.locator('[data-sheet-action="sheetPageSetup"]')
         setup.click()
         panel = sheet.locator("dialog.sheet-page-setup")
         expect(panel).to_be_visible()

@@ -119,7 +119,8 @@ def test_sheet_authoring_preserves_grid_and_markdown_across_save_and_reopen(
         content = editor.locator(".sheet-cell-editor .cm-content")
 
         def action(key: str):
-            return editor.locator(f'[data-sheet-action="{key}"]')
+            # The canvas, and the Sheet's tools in the workspace toolbar row.
+            return page.locator(f':is(#sheet-document, #sheet-tools) [data-sheet-action="{key}"]')
 
         def write(text: str) -> None:
             if content.count() == 0:
@@ -151,7 +152,7 @@ def test_sheet_authoring_preserves_grid_and_markdown_across_save_and_reopen(
         if content.count() == 0:
             action("sheetWritingView").click()
         expect(markdown).to_have_value("**فرمول** $x^2$\n\n```python\nprint(42)\n```")
-        if not editor.locator(".sheet-cell-actions").evaluate("panel => panel.open"):
+        if not page.locator("#sheet-tools .sheet-cell-actions").evaluate("panel => panel.open"):
             action("sheetCellActions").click()
         action("sheetSplitCell").click()
         expect(editor.locator(".sheet-cell-tile")).to_have_count(2)
@@ -562,7 +563,8 @@ def test_sheet_cells_move_resize_and_style_by_keyboard_and_pointer(
         expect(editor).to_be_visible()
 
         def action(key: str):
-            return editor.locator(f'[data-sheet-action="{key}"]')
+            # The canvas, and the Sheet's tools in the workspace toolbar row.
+            return page.locator(f':is(#sheet-document, #sheet-tools) [data-sheet-action="{key}"]')
 
         action("sheetPageSetup").click()
         action("sheetTrackSizes").click()
@@ -640,7 +642,8 @@ def test_sheet_cells_move_resize_and_style_by_keyboard_and_pointer(
             expect(action(key)).to_have_count(0)
         page.locator("#workspace-save").click()
         expect(page.locator("#editor-title")).to_contain_text(destination.name)
-        action("designInStudio").click()
+        expect(action("designInStudio")).to_have_count(0)
+        page.locator("#workspace-export").click()
         design = page.locator("#export-document-design")
         expect(design).to_be_visible()
 
@@ -749,10 +752,12 @@ def test_sheet_canvas_checks_print_fit_continues_and_copies_cells(
             expect(editor).to_be_visible()
             tiles = editor.locator(".sheet-cell-tile")
             content = editor.locator(".sheet-cell-editor .cm-content")
-            pages = editor.locator('[data-sheet-action="page-picker"] option')
+            pages = page.locator('#sheet-tools [data-sheet-action="page-picker"] option')
 
             def action(key: str):
-                return editor.locator(f'[data-sheet-action="{key}"]')
+                return page.locator(
+                    f':is(#sheet-document, #sheet-tools) [data-sheet-action="{key}"]'
+                )
 
             # The canvas is an authoring surface: no paper proportions and no print estimate.
             expect(editor.locator(".sheet-paper")).to_have_count(0)
@@ -770,7 +775,7 @@ def test_sheet_canvas_checks_print_fit_continues_and_copies_cells(
             # The print fit is checked in the Studio, measured as the PDF lays the Sheet out.
             page.locator("#workspace-save").click()
             expect(page.locator("#editor-title")).to_contain_text(destination.name)
-            action("designInStudio").click()
+            page.locator("#workspace-export").click()
             design = page.locator("#export-document-design")
             expect(design).to_be_visible()
 

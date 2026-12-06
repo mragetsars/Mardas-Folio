@@ -12,20 +12,29 @@
 
 .resume-doc-surface {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   block-size: 100%;
   min-inline-size: 0;
   background: var(--ui-desk);
 }
 
+/* The résumé's tools sit in the workspace toolbar row, in Markdown formatting's place. */
 .resume-doc-toolbar {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: var(--ui-space-1);
-  padding: 5px clamp(8px, 2vw, 22px);
-  border-block-end: 1px solid var(--ui-border);
-  background: var(--ui-panel);
+  gap: 2px;
+  min-inline-size: 0;
+}
+.resume-doc-toolbar .button.resume-doc-action {
+  block-size: 28px;
+  min-block-size: 28px;
+  padding-block: 0;
+  white-space: nowrap;
+}
+.resume-doc-toolbar .button.resume-doc-action.icon-only {
+  inline-size: 28px;
+  min-inline-size: 28px;
 }
 
 .resume-doc-history,
@@ -35,8 +44,10 @@
   gap: 2px;
 }
 
-.resume-doc-history {
-  margin-inline-start: auto;
+.resume-doc-toolbar > .resume-doc-history {
+  margin-inline-start: 4px;
+  padding-inline-start: 6px;
+  border-inline-start: 1px solid var(--ui-border);
 }
 
 .button.resume-doc-action {

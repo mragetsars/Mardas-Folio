@@ -6,7 +6,7 @@
   position: relative;
   z-index: 3;
 }
-#sheet-document :is(.sheet-toolbar, .sheet-cell-writer) button[hidden] {
+:is(#sheet-tools .sheet-toolbar, #sheet-document .sheet-cell-writer) button[hidden] {
   display: none;
 }
 .sheet-cell-actions {
@@ -49,7 +49,7 @@
   z-index: 5;
   display: grid;
   gap: var(--space-2, 8px);
-  inline-size: min(30rem, calc(100cqi - 24px));
+  inline-size: min(30rem, calc(100vw - 24px));
   max-block-size: min(31rem, 60vh);
   overflow: auto;
   overscroll-behavior: contain;

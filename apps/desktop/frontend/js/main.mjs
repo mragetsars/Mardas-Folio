@@ -233,7 +233,7 @@ const resumeView = createResumeDocumentView($("#resume-document"), {
       confirmLabel: title,
       danger: true,
     }),
-  publish: openWorkspaceStudio,
+  toolbar: $("#resume-tools"),
 });
 const sheetView = createSheetView($("#sheet-document"), {
   t,
@@ -265,7 +265,7 @@ const sheetView = createSheetView($("#sheet-document"), {
   cellEditor: sheetCellEditor,
   importImage: importSheetImage,
   copyText: (text) => copyToClipboard(text),
-  publish: openWorkspaceStudio,
+  toolbar: $("#sheet-tools"),
 });
 // Set once the editor bundle has loaded: the factory and the options every editor shares.
 let markdownEditorFactory = null;
@@ -576,12 +576,12 @@ function focusDocument() {
   if (document.body.dataset.view === "library") library.focusNew();
   else if (!activeDocument()) $("#editor-create").focus();
   else if (visibleStructuredView?.focus) visibleStructuredView.focus();
-  else if (!$("#sheet-document").hidden)
-    $("#sheet-document").querySelector("select,button")?.focus();
+  else if (!$("#sheet-document").hidden) $("#sheet-tools").querySelector("select,button")?.focus();
   else if (!$("#resume-document").hidden)
     (
       $("#resume-document").querySelector("[data-resume-focus=name]") ||
-      $("#resume-document").querySelector("[aria-current=true],button")
+      $("#resume-document").querySelector("[aria-current=true],button") ||
+      $("#resume-tools").querySelector("button")
     )?.focus();
   else if (!$("#json-document").hidden)
     $("#json-document").querySelector("input,button,summary")?.focus();
@@ -839,6 +839,9 @@ function applyViewMode() {
     structured && !sheet && (model.libraryType === "resume" || Boolean(resumeData(model.content)));
   $("#sheet-document").hidden = !sheet;
   $("#resume-document").hidden = !resume;
+  // Their tools take the place of Markdown formatting in the shared toolbar row.
+  $("#sheet-tools").hidden = !sheet;
+  $("#resume-tools").hidden = !resume;
   $("#json-document").hidden = !structured || sheet || resume;
   let documentView = null;
   if (document.body.dataset.view === "workspace") {
@@ -2296,15 +2299,6 @@ function openFileExport() {
 }
 
 const workspaceExports = new Set();
-
-function openWorkspaceStudio() {
-  if (!commitAuthoringDrafts()) return;
-  const model = activeDocument();
-  if (!model || !canPublishWorkspaceDocument(model)) return;
-  const format = state.sourcePath ? state.outputFormat : "pdf";
-  if (model.path) void openWorkspaceExport(format);
-  else openExportSource("", format, model);
-}
 
 async function openWorkspaceExport(format = "pdf") {
   if (!commitAuthoringDrafts()) return;

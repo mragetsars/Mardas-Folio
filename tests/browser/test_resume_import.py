@@ -83,7 +83,7 @@ def test_reference_import_creates_and_saves_a_new_native_resume(
         page.get_by_role("menuitem", name="Résumé").click()
         page.locator('.library-item[data-type="resume"] .library-open').click()
         editor = page.locator("#resume-document")
-        editor.get_by_role("button", name="Document actions").click()
+        page.locator("#resume-tools").get_by_role("button", name="Document actions").click()
         editor.get_by_role("button", name="Import reference JSON").click()
         expect(editor.locator('[data-resume-focus="name"]')).to_have_text("Aria Fiction")
         expect(editor).to_contain_text("Import notes")
