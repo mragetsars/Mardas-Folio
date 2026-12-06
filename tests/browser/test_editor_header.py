@@ -298,18 +298,29 @@ def test_document_header(component_browser, frontend_url, tmp_path: Path, monkey
         page.locator("#confirm-accept").click()
         expect(tabs).to_have_count(1)
         page.keyboard.press("Control+w")
-        expect(tabs).to_have_count(0)
-        expect(page.locator("#editor-create")).to_be_visible()
-        for expected_count, trigger in ((1, "#editor-create"), (2, "#tab-new-document")):
-            page.locator(trigger).click()
-            choice = page.locator('#shelf-type-list button:has([data-type="article"])')
-            expect(choice).to_be_visible()
-            choice.click()
-            report = page.locator('#shelf-grid [data-type="article"] .library-open:focus')
-            expect(report).to_be_focused()
-            page.keyboard.press("Enter")
+        # With every document closed, the workspace is a new tab: it starts a
+        # document in its own place, and "+" opens another one after the tabs.
+        new_tab = page.locator("#document-tab-new")
+        expect(tabs).to_have_count(1)
+        expect(new_tab).to_have_attribute("aria-selected", "true")
+        page_panel = page.locator("#new-tab-page")
+        expect(page_panel).to_be_visible()
+        expect(page.locator("#workspace-save")).to_be_hidden()
+        for expected_count in (1, 2):
+            if expected_count == 2:
+                page.locator("#tab-new-document").click()
+                expect(tabs).to_have_count(2)
+                expect(new_tab).to_have_attribute("aria-selected", "true")
+            page_panel.locator('.new-tab-type[data-type="article"]').click()
+            expect(new_tab).to_have_count(0)
             expect(tabs).to_have_count(expected_count)
             expect(tabs.last).to_have_attribute("aria-selected", "true")
+        # Closing a new tab returns to the tab it was opened from.
+        page.keyboard.press("Control+t")
+        expect(new_tab).to_be_visible()
+        page.keyboard.press("Control+w")
+        expect(new_tab).to_have_count(0)
+        expect(tabs.last).to_have_attribute("aria-selected", "true")
         first_new, second_new = [tab.get_attribute("aria-label") for tab in tabs.all()]
         assert first_new != second_new
         assert all(tr("New article", "مقالهٔ تازه") in name for name in [first_new, second_new])

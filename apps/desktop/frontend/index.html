@@ -31,6 +31,7 @@
   <link rel="stylesheet" href="./styles/document-geist.css">
   <link rel="stylesheet" href="./styles/editor-header.css">
   <link rel="stylesheet" href="./styles/note-editor.css">
+  <link rel="stylesheet" href="./styles/new-tab.css">
 </head>
 <body data-view="library">
 <a class="skip-link" href="#app-main" data-i18n="skipToContent">رفتن به محتوای اصلی</a>
@@ -368,7 +369,7 @@
         </div>
         <div class="tab-bar">
           <div class="document-tabs" id="document-tabs" role="tablist" data-i18n-aria-label="openTabs" aria-label="سندهای باز"></div>
-          <button class="toolbar-icon-button tab-new-document" id="tab-new-document" type="button" data-i18n-title="newDocument" data-i18n-aria-label="newDocument" title="تب جدید" aria-label="تب جدید"><svg class="ui-icon" aria-hidden="true"><use href="#icon-plus"></use></svg></button>
+          <button class="toolbar-icon-button tab-new-document" id="tab-new-document" type="button" aria-keyshortcuts="Control+T" data-i18n-title="newTabButton" data-i18n-aria-label="newTab" title="تب جدید" aria-label="تب جدید"><svg class="ui-icon" aria-hidden="true"><use href="#icon-plus"></use></svg></button>
           <div class="tab-strip-tools">
             <button class="toolbar-icon-button" type="button" id="open-tabs-button" aria-haspopup="dialog" aria-expanded="false" aria-controls="open-tabs-popup" data-i18n-title="openTabs" data-i18n-aria-label="openTabs"><svg class="ui-icon" aria-hidden="true"><use href="#icon-chevron-down"></use></svg></button>
             <button class="toolbar-icon-button" type="button" id="tab-actions-button" aria-haspopup="menu" aria-expanded="false" aria-controls="tab-actions-popup" data-i18n-title="tabActions" data-i18n-aria-label="tabActions"><svg class="ui-icon" aria-hidden="true"><use href="#icon-more"></use></svg></button>
@@ -395,11 +396,7 @@
           </details>
         </div>
       </div>
-      <section class="editor-empty" id="editor-empty" aria-labelledby="editor-empty-title">
-        <h1 id="editor-empty-title" data-i18n="editorArea">Editor</h1>
-        <button type="button" class="button secondary" id="editor-open" data-i18n="shelfImport">Open files</button>
-        <button type="button" class="button primary" id="editor-create" data-i18n="newDocument">New document</button>
-      </section>
+      <section class="new-tab-page" id="new-tab-page" role="tabpanel" aria-labelledby="document-tab-new"></section>
       <div class="authoring-grid" data-files-open="false" data-sidebar-open="false" data-preview-open="false" data-formatting-open="false">
         <aside class="file-navigator" id="file-navigator" inert data-i18n-aria-label="files" aria-label="فایل‌ها">
           <header class="navigator-heading"><strong class="visually-hidden" data-i18n="documentNavigation">ناوبری سند</strong>          <nav class="navigator-tabs" role="tablist" data-i18n-aria-label="documentNavigation" aria-label="ناوبری سند">

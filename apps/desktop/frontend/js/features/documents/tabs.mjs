@@ -19,10 +19,12 @@ export function createDocumentTabs({
   activateDocument,
   requestCloseDocuments,
   closeCompactDrawer,
+  closeNewTab,
   persistSession,
   t,
 }) {
   const elements = new Map();
+  let newTab;
   let navigatorKey;
   let pickerKey;
   const draftNumbers = new Map();
@@ -191,7 +193,8 @@ export function createDocumentTabs({
     const { tab, strip } = drag;
     tab.setPointerCapture(drag.pointer);
     closePopup();
-    const tabs = [...strip.children];
+    // Only document tabs trade places; a new tab stays at the end.
+    const tabs = [...strip.children].filter((item) => item.dataset.documentId);
     const scroll = strip.scrollLeft;
     drag.tabs = tabs;
     drag.index = tabs.indexOf(tab);
@@ -376,22 +379,79 @@ export function createDocumentTabs({
         void closeTabs([id]);
         return;
       }
-      const ids = orderedTabs().map((model) => model.id);
-      const step = document.documentElement.dir === "rtl" ? -1 : 1;
-      const index = ids.indexOf(id);
-      const next = {
-        ArrowRight: index + step,
-        ArrowLeft: index - step,
-        Home: 0,
-        End: ids.length - 1,
-      }[event.key];
-      if (next === undefined) return;
-      event.preventDefault();
-      const neighbor = elements.get(ids[(next + ids.length) % ids.length]);
-      neighbor?.firstElementChild.focus({ preventScroll: true });
-      if (neighbor) reveal(neighbor);
+      if (moveTabFocus(tab, event.key)) event.preventDefault();
     });
     return tab;
+  }
+
+  /** Arrow keys, Home and End move focus along the strip as it is shown, new tab included. */
+  function moveTabFocus(tab, key) {
+    const items = [...$("#document-tabs").children];
+    const index = items.indexOf(tab);
+    const step = document.documentElement.dir === "rtl" ? -1 : 1;
+    const next = {
+      ArrowRight: index + step,
+      ArrowLeft: index - step,
+      Home: 0,
+      End: items.length - 1,
+    }[key];
+    if (next === undefined || index < 0) return false;
+    const neighbor = items[(next + items.length) % items.length];
+    neighbor?.firstElementChild.focus({ preventScroll: true });
+    if (neighbor) reveal(neighbor);
+    return true;
+  }
+
+  /**
+   * The tab of the page that opens in place of a document: shown while no
+   * document is selected, at the end of the strip. Closing it goes back.
+   */
+  function makeNewTab() {
+    const tab = node("div", "document-tab new-tab active");
+    tab.setAttribute("role", "presentation");
+    const button = node("button", "tab-activate");
+    button.id = "document-tab-new";
+    button.setAttribute("role", "tab");
+    button.setAttribute("aria-selected", "true");
+    button.setAttribute("aria-controls", "new-tab-page");
+    button.setAttribute("aria-keyshortcuts", "Delete Control+W");
+    const name = node("bdi", "tab-name");
+    name.setAttribute("aria-hidden", "true");
+    name.append(node("span", "tab-name-text"));
+    button.append(spriteIcon("home"), name);
+    const close = node("button", "tab-close");
+    close.append(spriteIcon("close"));
+    close.tabIndex = -1;
+    tab.append(button, close);
+    close.addEventListener("click", () => closeNewTab());
+    tab.addEventListener("auxclick", (event) => {
+      if (event.button !== 1) return;
+      event.preventDefault();
+      closeNewTab();
+    });
+    tab.addEventListener("contextmenu", (event) => event.preventDefault());
+    button.addEventListener("keydown", (event) => {
+      if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key === "Delete") {
+        event.preventDefault();
+        closeNewTab();
+      } else if (moveTabFocus(tab, event.key)) event.preventDefault();
+    });
+    return tab;
+  }
+
+  function placeNewTab(strip, previous) {
+    newTab ??= makeNewTab();
+    const [button, close] = newTab.children;
+    const label = t("newTab");
+    button.querySelector(".tab-name-text").textContent = label;
+    button.title = label;
+    button.setAttribute("aria-label", label);
+    button.tabIndex = 0;
+    close.title = t("close") + " · " + label;
+    close.setAttribute("aria-label", close.title);
+    if (newTab.previousElementSibling !== previous || newTab.parentElement !== strip)
+      strip.insertBefore(newTab, previous ? previous.nextElementSibling : strip.firstElementChild);
   }
 
   function renderDocumentTabs() {
@@ -452,6 +512,9 @@ export function createDocumentTabs({
         strip.insertBefore(tab, previous ? previous.nextElementSibling : strip.firstElementChild);
       previous = tab;
     }
+    const showNewTab = !tabs.some((model) => model.id === state.activeDocumentId);
+    if (showNewTab) placeNewTab(strip, previous);
+    else newTab?.remove();
     if (strip.contains(focused) && focused !== document.activeElement)
       focused.focus({ preventScroll: true });
     const panel = $("#document-tab-panel");
@@ -459,7 +522,7 @@ export function createDocumentTabs({
       panel?.setAttribute("aria-labelledby", "document-tab-" + state.activeDocumentId);
     else panel?.removeAttribute("aria-labelledby");
     $("#open-tabs-button").disabled = !tabs.length;
-    $("#tab-actions-button").disabled = !tabs.length;
+    $("#tab-actions-button").disabled = !tabs.length || showNewTab;
     if (anchor && !$("#open-tabs-popup").hidden && keyForPicker(tabs) !== pickerKey) renderPicker();
     const key = JSON.stringify([
       state.locale,
@@ -505,7 +568,7 @@ export function createDocumentTabs({
   function revealActiveTab(force = false) {
     if (force !== true && lastRevealed === state.activeDocumentId) return;
     lastRevealed = state.activeDocumentId;
-    reveal(elements.get(lastRevealed));
+    reveal(elements.get(lastRevealed) || (newTab?.isConnected ? newTab : null));
   }
 
   function renderFileNavigator(tabs = orderedTabs()) {
@@ -548,10 +611,9 @@ export function createDocumentTabs({
     closePopup();
     const hadTabFocus = $("#document-tabs").contains(document.activeElement);
     const closed = await requestCloseDocuments(ids);
+    const selected = elements.get(state.activeDocumentId) || (newTab?.isConnected && newTab);
     if (hadTabFocus && closed)
-      (elements.get(state.activeDocumentId)?.firstElementChild || $("#tab-new-document"))?.focus({
-        preventScroll: true,
-      });
+      (selected?.firstElementChild || $("#tab-new-document"))?.focus({ preventScroll: true });
   }
 
   function closePopup(restore = false) {
@@ -779,7 +841,9 @@ export function createDocumentTabs({
     const index = tabs.findIndex(
       (model) => model.id === (pendingTab?.id ?? state.activeDocumentId),
     );
-    if (index >= 0 && tabs.length > 1)
+    // From the new tab at the end, forward wraps to the first tab and back reaches the last.
+    if (index < 0 && tabs.length) select(tabs[direction > 0 ? 0 : tabs.length - 1].id);
+    else if (index >= 0 && tabs.length > 1)
       select(tabs[(index + direction + tabs.length) % tabs.length].id);
   }
 

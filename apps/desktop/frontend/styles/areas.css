@@ -213,27 +213,14 @@ body[data-view="workspace"] #workspace-view > .editor-header {
   grid-column: 1;
   grid-row: 3;
 }
-#workspace-view .editor-empty {
+/* With no document selected, the new tab page takes the document's place under the tabs. */
+#workspace-view[data-empty="true"] > :is(.authoring-grid, #workspace-status) {
   display: none;
 }
-#workspace-view[data-empty="true"] .editor-empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  align-self: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  grid-column: 1;
-  grid-row: 2;
-  text-align: center;
-}
-.editor-empty h1 {
-  width: 100%;
-  margin-block-end: 8px;
-  font-size: 22px;
-}
-#workspace-view[data-empty="true"] > :is(.authoring-grid, .editor-header, #workspace-status) {
-  display: none;
+#workspace-view[data-empty="true"]
+  > .editor-header
+  :is(.workspace-navigation, .document-identity, .toolbar-publish-actions) {
+  visibility: hidden;
 }
 html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view > .editor-header {
   display: none;

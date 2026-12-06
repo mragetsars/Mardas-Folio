@@ -25,6 +25,10 @@ export function normalizeRecents(value, limit = MAX_RECENT_DOCUMENTS) {
 export function addRecent(recents, path, openedAt = Date.now()) {
   return normalizeRecents([{ path, openedAt }, ...(Array.isArray(recents) ? recents : [])]);
 }
+export function removeRecent(recents, path) {
+  const key = pathIdentity(path);
+  return normalizeRecents(recents).filter((item) => pathIdentity(item.path) !== key);
+}
 export function readRecents(storage = undefined) {
   const localStorage = optionalLocalStorage(storage);
   try {

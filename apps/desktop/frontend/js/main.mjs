@@ -40,7 +40,12 @@ import {
 import { PRESETS, presetById } from "./features/export/presets.mjs";
 import { createExportOptionsPanel } from "./features/export/export-options-panel.mjs";
 import { createDocumentDesign } from "./features/export/document-design.mjs";
-import { addRecent, readRecents, writeRecents } from "./features/documents/recents.mjs";
+import {
+  addRecent,
+  readRecents,
+  removeRecent,
+  writeRecents,
+} from "./features/documents/recents.mjs";
 import { invoke, listen } from "./adapters/tauri.mjs";
 import {
   createDocument,
@@ -104,6 +109,7 @@ import {
 } from "./features/settings/preferences.mjs";
 import { templateContent, templateList } from "./core/templates.mjs";
 import { readWorkspaceLayout } from "./features/workspace/workspace-layout.mjs";
+import { createNewTabPage } from "./features/workspace/new-tab.mjs";
 import { documentNavigationEntries } from "./core/document-navigation.mjs";
 import { createNavigationPicker } from "./ui/navigation-picker.mjs";
 import { fitToolbarGroups } from "./core/toolbar-overflow.mjs";
@@ -154,6 +160,8 @@ const state = {
   recents: readRecents(),
   documents: [],
   activeDocumentId: null,
+  // The document a new tab was opened from: closing the new tab returns to it.
+  newTabReturnId: null,
   tabOrder: [],
   documentActivationSequence: 0,
   previewTimer: null,
@@ -413,6 +421,7 @@ const {
   activateDocument,
   requestCloseDocuments,
   closeCompactDrawer,
+  closeNewTab: () => void closeNewTab(),
   persistSession,
   t,
 });
@@ -574,7 +583,7 @@ function contentViewVisible() {
 
 function focusDocument() {
   if (document.body.dataset.view === "library") library.focusNew();
-  else if (!activeDocument()) $("#editor-create").focus();
+  else if (!activeDocument()) newTabPage.focus();
   else if (visibleStructuredView?.focus) visibleStructuredView.focus();
   else if (!$("#sheet-document").hidden) $("#sheet-tools").querySelector("select,button")?.focus();
   else if (!$("#resume-document").hidden)
@@ -1155,6 +1164,15 @@ function commandDefinitions() {
       shortcut: "Ctrl N",
       priority: 100,
       run: () => createUntitledDocument(),
+    },
+    {
+      id: "new-tab",
+      symbol: "home",
+      label: t("newTab"),
+      keywords: "new tab start recent documents",
+      shortcut: "Ctrl T",
+      priority: 97,
+      run: () => openNewTab(),
     },
     {
       id: "open",
@@ -2497,7 +2515,10 @@ function exportSelectionValid() {
 // Authoring workspace
 // ---------------------------------------------------------------------------
 function persistSession() {
-  writeSession(orderedTabs(), activeDocument(), state.project?.path ?? null);
+  // A new tab is not restored: the next session reopens the document it replaced.
+  const selected =
+    activeDocument() ?? state.documents.find((model) => model.id === state.newTabReturnId);
+  writeSession(orderedTabs(), selected ?? null, state.project?.path ?? null);
 }
 
 function setSaveState(kind) {
@@ -3006,6 +3027,7 @@ function renderWorkspace() {
   renderProjectWorkspace();
   renderBookWorkspace();
   if (!model) {
+    newTabPage.render();
     closeFind({ restoreFocus: false });
     if (editor.setDocument) editor.setDocument(null, "");
     else editor.value = "";
@@ -3136,6 +3158,50 @@ async function activateDocument(id, { focus = "editor" } = {}) {
 
 function createUntitledDocument() {
   return activateNewDraft(createDocument({ content: "" }));
+}
+
+/**
+ * A draft of one of the Library's types, kept for recovery from the start so it
+ * stays on the Library shelf as a draft until it is saved. The Library's New
+ * document and the new tab both start documents here.
+ */
+function createTypedDraft(type) {
+  const seed = draftFor(type, t);
+  const model = createDocument({ kind: seed.kind, content: seed.content });
+  model.title = seed.title;
+  model.libraryType = type;
+  if (type === "sheet" || type === "resume") model.viewMode = "write";
+  const recovery = saveRecovery(model);
+  if (!recovery.ok) toast(t("shelfWriteError"), "error");
+  return model;
+}
+
+/**
+ * Show the new tab page in place of the selected document. The page is the
+ * workspace with nothing selected; opening or starting a document from it
+ * fills its place, and closing it returns to the document it was opened from.
+ */
+function openNewTab() {
+  if (activeDocument()) {
+    if (!commitAuthoringDrafts()) return;
+    state.newTabReturnId = state.activeDocumentId;
+    state.activeDocumentId = null;
+    state.documentActivationSequence += 1;
+  }
+  showView("workspace");
+  renderWorkspace();
+  newTabPage.focus();
+}
+
+async function closeNewTab() {
+  const tabs = orderedTabs();
+  const back = tabs.find((model) => model.id === state.newTabReturnId) ?? tabs.at(-1);
+  state.newTabReturnId = null;
+  if (back) await activateDocument(back.id, { focus: "tab" });
+  else {
+    showView("library");
+    library.focusNew();
+  }
 }
 
 function activateNewDraft(model) {
@@ -5112,12 +5178,10 @@ function bindEvents() {
   }
   for (const button of $$(".area-nav [data-area]"))
     button.addEventListener("click", () => navigateArea(button.dataset.area));
-  $("#editor-open").addEventListener("click", () => $("#shelf-import").click());
   function chooseNewType() {
     navigateArea("library");
     if (document.body.dataset.view === "library") library.openNew();
   }
-  $("#editor-create").addEventListener("click", chooseNewType);
   // The active document is retained while browsing the shelf. Shortcuts on the
   // shelf must never operate on a background editor.
   document.addEventListener(
@@ -5356,7 +5420,7 @@ function bindEvents() {
   $("#workspace-quick-open")?.addEventListener("click", () => navigationPicker.open("files"));
   $("#navigator-new")?.addEventListener("click", createUntitledDocument);
   bindDocumentTabs();
-  $("#tab-new-document")?.addEventListener("click", chooseNewType);
+  $("#tab-new-document")?.addEventListener("click", openNewTab);
   $("#navigator-open")?.addEventListener("click", chooseAuthoringFiles);
   $("#navigator-open-project")?.addEventListener("click", chooseProjectDirectory);
   $("#navigator-close")?.addEventListener("click", () => toggleWorkspacePane("files"));
@@ -5809,17 +5873,17 @@ function bindEvents() {
       !event.altKey &&
       !modalManager.hasOpenModal() &&
       !document.querySelector("dialog[open]") &&
-      document.body.dataset.view === "workspace" &&
-      activeDocument()
+      document.body.dataset.view === "workspace"
     ) {
       if (event.key === "Tab") {
         event.preventDefault();
         cycleDocuments(event.shiftKey ? -1 : 1);
         return;
       }
-      if (event.key.toLowerCase() === "w" && !event.shiftKey) {
+      if (authoringShortcutKey(event) === "w" && !event.shiftKey) {
         event.preventDefault();
-        void requestCloseDocument(activeDocument().id);
+        if (activeDocument()) void requestCloseDocument(activeDocument().id);
+        else void closeNewTab();
         return;
       }
     }
@@ -5874,6 +5938,9 @@ function bindEvents() {
     } else if (key === "n") {
       event.preventDefault();
       createUntitledDocument();
+    } else if (key === "t" && !event.shiftKey) {
+      event.preventDefault();
+      openNewTab();
     } else if (
       ["b", "i", "k"].includes(key) &&
       $("#workspace-view").classList.contains("active") &&
@@ -5997,13 +6064,7 @@ const library = createShelf({
       openNewBookModal({ stayInLibrary: true });
       return;
     }
-    const seed = draftFor(type, t);
-    const model = createDocument({ kind: seed.kind, content: seed.content });
-    model.title = seed.title;
-    model.libraryType = type;
-    if (type === "sheet" || type === "resume") model.viewMode = "write";
-    const recovery = saveRecovery(model);
-    if (!recovery.ok) toast(t("shelfWriteError"), "error");
+    const model = createTypedDraft(type);
     state.documents.push(model);
     renderWorkspace();
     return model.id;
@@ -6077,6 +6138,28 @@ const library = createShelf({
   errorCode: (error) => {
     const data = errorPayload(error);
     return data.application_code || data.data?.application_code || data.code;
+  },
+});
+
+const newTabPage = createNewTabPage($("#new-tab-page"), {
+  t,
+  locale: () => state.locale,
+  recents: () => state.recents,
+  typeOf: (path) => library.typeFor(path),
+  libraryCount: () => library.count(),
+  openFile: () => chooseAuthoringFiles(),
+  openRecent: (path) => openAuthoringPaths([path]),
+  forgetRecent(path) {
+    state.recents = writeRecents(removeRecent(state.recents, path));
+    newTabPage.render();
+  },
+  create(type) {
+    if (type === "book") openNewBookModal();
+    else activateNewDraft(createTypedDraft(type));
+  },
+  showLibrary: () => {
+    showView("library");
+    library.focusNew();
   },
 });
 

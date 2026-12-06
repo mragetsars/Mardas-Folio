@@ -1,0 +1,218 @@
+/*
+ * The new tab page: open a recent or another document, start one of any type, or
+ * go to the Library. It continues the selected tab's surface, as a document's
+ * toolbar does.
+ */
+#workspace-view > .new-tab-page {
+  display: none;
+}
+#workspace-view[data-empty="true"] > .new-tab-page {
+  display: block;
+  grid-column: 1;
+  grid-row: 2 / -1;
+}
+.new-tab-page {
+  container: new-tab / inline-size;
+  min-block-size: 0;
+  overflow: auto;
+  background: var(--ui-panel-soft);
+  color: var(--ui-text);
+}
+.new-tab-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  grid-template-areas:
+    "open create"
+    "open library";
+  align-content: start;
+  gap: var(--ui-space-8) var(--ui-space-10);
+  inline-size: min(100%, 980px);
+  margin-inline: auto;
+  padding: clamp(24px, 7vh, 72px) clamp(20px, 5vw, 48px) 48px;
+}
+@container new-tab (max-width: 820px) {
+  .new-tab-content {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "open" "create" "library";
+  }
+}
+.new-tab-open {
+  grid-area: open;
+}
+.new-tab-create {
+  grid-area: create;
+}
+.new-tab-library-section {
+  grid-area: library;
+}
+.new-tab-section {
+  display: grid;
+  align-content: start;
+  gap: var(--ui-space-3);
+  min-inline-size: 0;
+}
+.new-tab-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-3);
+  min-block-size: 32px;
+}
+.new-tab-heading h2 {
+  margin: 0;
+  font-size: var(--ui-text-sm);
+  font-weight: 600;
+  line-height: 20px;
+}
+.new-tab-open-file kbd {
+  margin-inline-start: var(--ui-space-1);
+  color: var(--ui-muted);
+  font: 500 var(--ui-text-2xs) / 1 var(--app-font);
+}
+
+/* Lists sit on one card each, with rows that highlight like menu items. */
+:is(.new-tab-recents, .new-tab-types) {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: var(--ui-space-1);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-panel);
+  list-style: none;
+}
+.new-tab-recent {
+  position: relative;
+}
+:is(.new-tab-recent-open, .new-tab-type, .new-tab-library) {
+  display: grid;
+  align-items: center;
+  inline-size: 100%;
+  border: 0;
+  border-radius: var(--ui-radius);
+  background: transparent;
+  color: var(--ui-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+:is(.new-tab-recent-open, .new-tab-type, .new-tab-library):hover {
+  background: var(--ui-control-hover);
+}
+:is(.new-tab-recent-open, .new-tab-type, .new-tab-library, .new-tab-recent-forget):focus-visible {
+  outline: var(--ui-focus-ring);
+  outline-offset: -2px;
+}
+.new-tab-recent-open {
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  column-gap: var(--ui-space-3);
+  min-block-size: 48px;
+  padding-block: 6px;
+  padding-inline: 10px 44px;
+}
+.new-tab-recent-open > .ui-icon {
+  grid-row: 1 / span 2;
+  inline-size: 16px;
+  block-size: 16px;
+  color: var(--ui-muted);
+}
+.new-tab-recent-name,
+.new-tab-recent-where {
+  overflow: hidden;
+  min-inline-size: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.new-tab-recent-name {
+  font-size: var(--ui-text-md);
+  font-weight: 500;
+  line-height: 20px;
+}
+.new-tab-recent-where {
+  grid-column: 2;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-xs);
+  line-height: 16px;
+}
+.new-tab-recent-where:empty {
+  display: none;
+}
+.new-tab-recent-when {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.new-tab-recent-forget {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: 8px;
+  inline-size: 28px;
+  block-size: 28px;
+  translate: 0 -50%;
+  opacity: 0;
+}
+.new-tab-recent:is(:hover, :focus-within) .new-tab-recent-forget {
+  opacity: 1;
+}
+.new-tab-empty {
+  margin: 0;
+  padding: var(--ui-space-6) var(--ui-space-4);
+  border: 1px dashed var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+  color: var(--ui-muted);
+  font-size: var(--ui-text-sm);
+  text-align: center;
+}
+.new-tab-type {
+  grid-template-columns: 32px minmax(0, 1fr);
+  column-gap: var(--ui-space-3);
+  min-block-size: 52px;
+  padding: 8px 10px;
+}
+.new-tab-type .library-mini {
+  justify-self: center;
+  opacity: 1;
+}
+.new-tab-type-text {
+  display: grid;
+  min-inline-size: 0;
+}
+.new-tab-type-text strong {
+  font-size: var(--ui-text-md);
+  font-weight: 500;
+  line-height: 20px;
+}
+.new-tab-type-text small {
+  overflow: hidden;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-xs);
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.new-tab-library {
+  grid-template-columns: 32px minmax(0, 1fr) 16px;
+  column-gap: var(--ui-space-3);
+  min-block-size: 60px;
+  padding: 10px 14px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-panel);
+}
+.new-tab-library > .ui-icon:first-child {
+  justify-self: center;
+  inline-size: 20px;
+  block-size: 20px;
+}
+.new-tab-chevron {
+  inline-size: 16px;
+  block-size: 16px;
+  color: var(--ui-muted);
+}
+:root[dir="rtl"] .new-tab-chevron {
+  transform: scaleX(-1);
+}

@@ -92,7 +92,8 @@ def test_sheet_authoring_preserves_grid_and_markdown_across_save_and_reopen(
         expect(save).to_have_attribute("data-state", "saved")
         assert report.read_text(encoding="utf-8") == edited
         page.locator("#document-tabs .document-tab.active .tab-close").click()
-        expect(page.locator("#document-tabs .document-tab")).to_have_count(0)
+        expect(page.locator("#document-tabs .document-tab[data-document-id]")).to_have_count(0)
+        expect(page.locator("#document-tabs .document-tab.new-tab.active")).to_have_count(1)
         page.locator("#open-library").click()
         expect(legacy.locator(".folio-a4-leaf")).to_have_count(5)
         legacy.locator(".library-open").click()

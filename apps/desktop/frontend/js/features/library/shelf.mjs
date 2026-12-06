@@ -618,5 +618,6 @@ export function createShelf({
     openNew: menu.open,
     focusNew: () => menu.trigger.focus(),
     items: () => catalogue.items,
+    count: () => listing().length,
   };
 }
