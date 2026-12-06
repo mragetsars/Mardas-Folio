@@ -137,7 +137,7 @@ class Line:
                     end -= 1
                 start_x = left + items[index].x
                 width = items[end].x + items[end].width - items[index].x
-                pad = style.size * 0.18
+                pad = style.size * 0.06
                 page.rect(
                     start_x - pad,
                     baseline - style.size * 0.82,
@@ -448,7 +448,7 @@ class Composer:
                     items.add(PENALTY, 0.0, penalty=INFINITY)
                     payload.append(None)
                 stretch = piece.width * 0.5 if justify else 0.0
-                shrink = piece.width / 3 if justify else piece.width * 0.1
+                shrink = piece.width / 4 if justify else piece.width * 0.1
                 items.add(GLUE, piece.width, stretch, shrink)
                 payload.append(piece)
             elif isinstance(piece, int):
