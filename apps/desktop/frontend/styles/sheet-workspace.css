@@ -2,17 +2,15 @@
 .sheet-workbench {
   position: relative;
 }
-.sheet-board-heading {
+.sheet-toolbar {
   position: relative;
   z-index: 3;
 }
-.sheet-board-heading .sheet-actions {
-  align-items: center;
-}
-#sheet-document :is(.sheet-board-heading, .sheet-cell-writer) button[hidden] {
+#sheet-document :is(.sheet-toolbar, .sheet-cell-writer) button[hidden] {
   display: none;
 }
 .sheet-cell-actions {
+  position: relative;
   min-inline-size: 0;
 }
 .sheet-cell-actions > summary,
@@ -47,12 +45,12 @@
 .sheet-arrange-body {
   position: absolute;
   inset-block-start: calc(100% + 4px);
-  inset-inline-end: var(--space-3, 12px);
+  inset-inline-start: 0;
   z-index: 5;
   display: grid;
   gap: var(--space-2, 8px);
-  inline-size: min(30rem, calc(100% - 24px));
-  max-block-size: min(31rem, 55vh);
+  inline-size: min(30rem, calc(100cqi - 24px));
+  max-block-size: min(31rem, 60vh);
   overflow: auto;
   overscroll-behavior: contain;
   padding: var(--space-3, 12px);
@@ -61,18 +59,6 @@
   background: var(--ui-panel);
   box-shadow: var(--ui-shadow-float);
 }
-.sheet-board > .sheet-cell-fit {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2, 8px);
-  padding-inline: var(--space-3, 12px);
-  border-radius: 0;
-}
-.sheet-board > .sheet-cell-fit[hidden] {
-  display: none;
-}
-
 .sheet-cell-writer {
   z-index: 2;
   min-inline-size: 0;
@@ -84,9 +70,14 @@
   background: var(--ui-panel);
   box-shadow: var(--ui-shadow-float);
 }
+/* On the cell, and never smaller than a comfortable writing area: a small cell's writer grows
+   over its neighbours while it is open. */
 .sheet-cell-writer[data-placement="inline"] {
   flex: none;
-  border-radius: 2px;
+  align-self: start;
+  min-inline-size: min(26rem, calc(100cqi - 32px));
+  min-block-size: max(100%, 16rem);
+  max-block-size: max(100%, 60vh);
 }
 .sheet-cell-writer[data-placement="expanded"] {
   position: absolute;

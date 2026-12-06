@@ -309,28 +309,33 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
   background: var(--ui-panel);
 }
 .sheet-toolbar .sheet-control {
-  flex: 0 1 clamp(10rem, 24cqi, 18rem);
+  flex: 0 1 clamp(9rem, 16cqi, 13rem);
 }
-.sheet-toolbar .sheet-control > span,
-.sheet-fit-bar .sheet-control > span {
+.sheet-toolbar .sheet-control > span {
   position: absolute;
   inline-size: 1px;
   block-size: 1px;
   overflow: hidden;
   clip-path: inset(50%);
 }
-.sheet-toolbar .sheet-control select,
-.sheet-fit-bar .sheet-control select {
+.sheet-toolbar .sheet-control select {
   min-block-size: 29px;
   padding-block: 4px;
 }
+/* One row: the page, the selected cell, then history and the way to the Studio. */
 .sheet-toolbar > .sheet-actions {
-  margin-inline-start: auto;
-  order: 1;
+  align-items: center;
+  gap: var(--space-1, 4px);
 }
-.sheet-toolbar > :is(.sheet-pager, .sheet-page-actions) {
-  margin-inline-start: 0;
-  order: 0;
+.sheet-toolbar > .sheet-cell-group:not(:empty) {
+  padding-inline-start: var(--space-2, 8px);
+  border-inline-start: 1px solid var(--ui-border);
+}
+.sheet-toolbar > .sheet-toolbar-end {
+  margin-inline-start: auto;
+}
+.sheet-toolbar .sheet-history {
+  gap: 2px;
 }
 .sheet-toolbar > .sheet-view-actions {
   order: 2;
@@ -543,9 +548,15 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
   padding: clamp(10px, 2cqi, 26px);
   background: var(--ui-panel-soft);
 }
+/* Panels attached to the control that opened them (ui/anchored-popover.mjs). */
+dialog.anchored-popover {
+  z-index: 40;
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow: var(--ui-shadow-float);
+}
 .sheet-page-setup {
-  inline-size: min(42rem, calc(100vw - 28px));
-  max-block-size: calc(100dvh - 28px);
+  inline-size: min(36rem, calc(100vw - 16px));
   padding: 0;
   border: 1px solid var(--ui-border-strong);
   border-radius: var(--ui-radius-md, 8px);
@@ -627,82 +638,77 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
 .sheet-track-sizes {
   background: var(--ui-panel-soft);
 }
-/* The page at print proportions. --mm is screen pixels per printed millimetre. */
-.sheet-paper {
-  --mm: 2px;
-  box-sizing: border-box;
+/* The authoring canvas: the Sheet's logical grid in the application's own theme and type.
+   Tracks keep the Sheet's proportions with a comfortable minimum, and the canvas scrolls when
+   a dense grid needs more room. Nothing here is paper, to scale, or printed. */
+.sheet-canvas {
   display: flex;
   flex-direction: column;
-  inline-size: 100%;
-  margin-inline: auto;
-  padding: calc(var(--mm) * var(--sheet-margin, 10));
-  border: 1px solid var(--ui-border);
-  background: var(--ui-page);
-  box-shadow:
-    0 1px 2px rgb(0 0 0 / 6%),
-    0 4px 14px rgb(0 0 0 / 6%);
+  gap: var(--space-2, 8px);
+  box-sizing: border-box;
+  block-size: 100%;
+  min-inline-size: 0;
 }
-.sheet-paper:not([data-zoom^="fit"]) {
+.sheet-canvas-title {
   flex: none;
-  max-inline-size: none;
-}
-.sheet-paper-title {
-  flex: none;
-  margin: 0 0 calc(var(--mm) * 3);
+  margin: 0;
   color: var(--ui-text);
-  font-size: calc(var(--mm) * 0.3528 * 11 * 1.35);
-  font-weight: 700;
-  line-height: 1.25;
+  font-size: var(--ui-text-md);
+  font-weight: 620;
+  line-height: 1.3;
   overflow-wrap: anywhere;
 }
 .sheet-grid-editor {
   position: relative;
   display: grid;
-  flex: 1 1 0;
-  gap: calc(var(--mm) * var(--sheet-gap, 3));
-  min-block-size: 0;
-  /* The printable area: a faint line where the margins end. */
-  outline: 1px dashed color-mix(in srgb, var(--ui-border-strong) 60%, transparent);
-  outline-offset: 0;
+  flex: 1 1 auto;
+  gap: var(--space-2, 8px);
 }
 .sheet-cell-tile {
-  --cell-scale: 1;
+  --tile-surface: var(--ui-page);
   display: flex;
   flex-direction: column;
-  justify-content: safe var(--cell-valign, start);
+  justify-content: flex-start;
   position: relative;
   min-inline-size: 0;
   min-block-size: 0;
   box-sizing: border-box;
-  padding: calc(var(--mm) * var(--cell-pad, 1.5));
-  border: 1px dashed color-mix(in srgb, var(--ui-border-strong) 70%, transparent);
+  padding: 10px 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-sm, 6px);
   color: var(--ui-text);
-  background: transparent;
-  border-radius: 0;
+  background: var(--tile-surface);
   font: inherit;
-  font-size: calc(var(--mm) * 0.3528 * var(--cell-pt, 11) * var(--cell-scale));
+  font-size: calc(14px * var(--document-text-scale, 1));
   font-weight: 400;
-  line-height: var(--cell-leading, 1.6);
-  text-align: var(--cell-align, justify);
+  line-height: 1.55;
+  text-align: start;
   overflow: hidden;
   cursor: pointer;
   touch-action: pan-x pan-y;
   user-select: none;
 }
-.sheet-cell-tile[data-border="true"] {
-  border: 1px solid var(--ui-text);
-}
 .sheet-cell-tile:not(:disabled):hover {
-  border-color: var(--ui-accent);
+  border-color: var(--ui-border-strong);
 }
-/* The selected cell is framed in the selection blue with a handle at each corner, so it reads
-   as the object being arranged, not as one more outlined box. The handles sit inside the
-   corners: the tile clips its content, and they must not cover the neighbouring cell. */
+/* Long content fades out at the tile's edge; the writer shows all of it. */
+.sheet-cell-tile[data-more="true"]::before {
+  content: "";
+  position: absolute;
+  inset-inline: 1px;
+  inset-block-end: 1px;
+  z-index: 1;
+  block-size: 2.6em;
+  background: linear-gradient(to bottom, transparent, var(--tile-surface));
+  pointer-events: none;
+}
+/* The selected cell is framed in the selection colour with a handle at each corner, so it
+   reads as the object being arranged. The handles sit inside the corners. */
 .sheet-cell-tile[aria-pressed="true"],
 .sheet-cell-tile[aria-pressed="true"]:not(:disabled):hover {
   --sheet-selection: var(--ui-info);
+  --tile-surface: color-mix(in srgb, var(--sheet-selection) 8%, var(--ui-page));
   border: 1px solid var(--sheet-selection);
-  background: color-mix(in srgb, var(--sheet-selection) 7%, transparent);
   box-shadow: inset 0 0 0 1px var(--sheet-selection);
 }
 .sheet-cell-tile[aria-pressed="true"]::after {
@@ -734,19 +740,10 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
   .sheet-cell-tile[aria-pressed="true"] {
     --sheet-selection: Highlight;
   }
-  .sheet-cell-tile[aria-pressed="true"]::after {
+  .sheet-cell-tile[aria-pressed="true"]::after,
+  .sheet-cell-tile[data-more="true"]::before {
     display: none;
   }
-}
-.sheet-cell-tile[data-fit="overflow"] {
-  border-color: var(--ui-danger);
-  box-shadow: inset 0 -3px 0 var(--ui-danger);
-}
-.sheet-cell-tile[data-fit="overflow"][aria-pressed="true"] {
-  border-color: var(--sheet-selection);
-  box-shadow:
-    inset 0 0 0 1px var(--sheet-selection),
-    inset 0 -3px 0 var(--ui-danger);
 }
 .sheet-cell-content {
   flex: none;
@@ -760,7 +757,7 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
 .sheet-cell-caption {
   display: block;
   color: var(--ui-muted);
-  font-size: max(11px, 0.9em);
+  font-size: var(--ui-text-sm);
   text-align: start;
   white-space: pre-line;
   overflow-wrap: anywhere;
@@ -768,7 +765,7 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
 .sheet-cell-caption {
   color: var(--ui-text-soft);
 }
-/* The engine's own rendering, scaled with the page; sizes follow the print stylesheet. */
+/* The cell's content in the application's reading type: structure, not print sizes. */
 .sheet-cell-render {
   overflow-wrap: anywhere;
 }
@@ -779,28 +776,37 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
   margin-block-end: 0;
 }
 .sheet-cell-render :is(p, ul, ol, blockquote, figure, pre, table, .table-wrap, .code-block) {
-  margin-block: 0 0.65em;
+  margin-block: 0 0.6em;
 }
 .sheet-cell-render :is(h1, h2, h3, h4, h5, h6) {
-  margin-block: 0.6em 0.3em;
-  line-height: 1.2;
-  font-weight: 700;
+  margin-block: 0.5em 0.3em;
+  line-height: 1.25;
+  font-weight: 640;
   text-align: start;
 }
 .sheet-cell-render h1 {
-  font-size: 1.55em;
+  font-size: 1.4em;
 }
 .sheet-cell-render h2 {
-  font-size: 1.35em;
+  font-size: 1.22em;
 }
 .sheet-cell-render h3 {
-  font-size: 1.15em;
+  font-size: 1.08em;
 }
 .sheet-cell-render :is(h4, h5, h6) {
   font-size: 1em;
 }
+.sheet-cell-render :is(p, li) {
+  text-align: start;
+}
 .sheet-cell-render :is(ul, ol) {
   padding-inline-start: 1.4em;
+}
+.sheet-cell-render blockquote {
+  margin-inline: 0;
+  padding-inline-start: 0.8em;
+  border-inline-start: 3px solid var(--ui-border-strong);
+  color: var(--ui-text-soft);
 }
 .sheet-cell-render table {
   border-collapse: collapse;
@@ -818,6 +824,7 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
 .sheet-cell-render pre {
   white-space: pre-wrap;
   padding: 0.4em 0.6em;
+  border-radius: var(--ui-radius-sm, 6px);
   background: var(--ui-panel-soft);
 }
 .sheet-cell-render :is(img, svg) {
@@ -826,68 +833,6 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
 }
 .sheet-cell-render a {
   color: var(--ui-accent);
-}
-.sheet-fit-badge {
-  position: absolute;
-  inset-block-end: 3px;
-  inset-inline-end: 3px;
-  z-index: 1;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--ui-panel);
-  color: var(--ui-text-soft);
-  border: 1px solid var(--ui-border);
-  font: 500 var(--ui-text-xs) / 1.5 var(--app-font, inherit);
-  white-space: nowrap;
-  pointer-events: none;
-}
-/* The selected tile's corner belongs to its resize handle. */
-.sheet-cell-tile[aria-pressed="true"] .sheet-fit-badge {
-  inset-inline-end: 28px;
-}
-.sheet-cell-tile[data-fit="overflow"] .sheet-fit-badge {
-  color: var(--ui-danger);
-  border-color: var(--ui-danger);
-}
-.sheet-cell-tile[data-exact="false"] .sheet-fit-badge {
-  border-style: dashed;
-}
-.sheet-fit-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2, 8px);
-  padding: var(--space-2, 8px) var(--space-3, 12px);
-  border-block-end: 1px solid var(--ui-border);
-}
-.sheet-fit-bar .sheet-fit-summary {
-  flex: 1 1 16rem;
-  align-self: center;
-}
-.sheet-fit-bar[data-state="overflow"] .sheet-fit-summary {
-  color: var(--ui-danger);
-}
-.sheet-fit-bar[data-state="ok"] .sheet-fit-summary {
-  color: var(--ui-text-soft);
-}
-.sheet-fit-bar .sheet-control {
-  flex: 0 1 8rem;
-}
-.sheet-cell-fit {
-  display: grid;
-  gap: var(--space-2, 8px);
-  padding: var(--space-2, 8px);
-  border-radius: var(--ui-radius-sm, 6px);
-  background: var(--ui-panel-soft);
-}
-.sheet-cell-fit[data-state="overflow"] {
-  background: color-mix(in srgb, var(--ui-danger) 9%, var(--ui-panel));
-}
-.sheet-cell-fit[hidden] {
-  display: none;
-}
-.sheet-cell-fit .button {
-  justify-self: start;
 }
 /* The document editor, inside the cell inspector. */
 .sheet-cell-editor {

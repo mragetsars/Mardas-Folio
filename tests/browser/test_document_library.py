@@ -131,8 +131,11 @@ def test_sheet_authoring_preserves_grid_and_markdown_across_save_and_reopen(
 
         write("**فرمول** $x^2$")
         assert not errors, errors
-        # Tiles show the engine's rendering of the cell at print scale, math included.
+        # A cell is not drawn while it is being written; once writing stops, its tile shows the
+        # engine's rendering in the application's type, math included.
         first_tile = editor.locator(".sheet-cell-tile").first
+        expect(first_tile).not_to_have_attribute("data-content", "rendered")
+        content.press("Escape")
         expect(first_tile).to_have_attribute("data-content", "rendered")
         expect(first_tile.locator(".sheet-cell-render strong")).to_have_text("فرمول")
         expect(first_tile.locator(".sheet-cell-render mjx-container")).to_have_count(1)
@@ -527,6 +530,8 @@ def test_sheet_cells_move_resize_and_style_by_keyboard_and_pointer(
 
     def native(command, args):
         if command == "sidecar_request":
+            if args["method"] in {"preview.pdf", "preview.document_page"}:
+                raise RuntimeError("This test draws no printed preview.")
             return engine_service.dispatch(args["method"], args.get("params", {}))
         if command == "take_launch_files":
             return []
@@ -630,17 +635,39 @@ def test_sheet_cells_move_resize_and_style_by_keyboard_and_pointer(
         editor.locator('button[data-move-target][data-row="0"][data-column="2"]').click()
         expect(action("column")).to_have_value("3")
 
-        # Appearance: the page level overrides the Sheet, presets fill values, reset inherits again.
-        editor.locator(".sheet-appearance > summary").click()
-        editor.locator('[data-sheet-action="appearance-scope"]').select_option("page")
-        action("appearance_font_size_pt").fill("12")
-        action("appearance_font_size_pt").press("Tab")
-        expect(action("appearance_font_size_pt")).to_have_value("12")
-        action("sheetPreset_compact").click()
-        expect(action("appearance_font_size_pt")).to_have_value("8.5")
-        action("appearance_fit").select_option("none")
+        # Presentation is not edited on the canvas: it is designed in the Publishing Studio.
+        for key in ["appearance-scope", "sheetPageSize", "sheetCheckFit", "sheet-zoom"]:
+            expect(action(key)).to_have_count(0)
         page.locator("#workspace-save").click()
         expect(page.locator("#editor-title")).to_contain_text(destination.name)
+        action("designInStudio").click()
+        design = page.locator("#export-document-design")
+        expect(design).to_be_visible()
+
+        def studio(key: str):
+            return design.locator(f'[data-design-action="{key}"]')
+
+        def saved_json():
+            return json.loads(destination.read_text(encoding="utf-8"))
+
+        def settles(check):
+            for _ in range(60):
+                if check(saved_json()):
+                    return True
+                page.wait_for_timeout(100)
+            return False
+
+        # The page level overrides the Sheet, presets fill values, reset inherits again.
+        studio("sheet-design-scope").select_option("page")
+        studio("appearance_font_size_pt").fill("12")
+        studio("appearance_font_size_pt").press("Tab")
+        expect(studio("appearance_font_size_pt")).to_have_value("12")
+        studio("sheetPreset_compact").click()
+        expect(studio("appearance_font_size_pt")).to_have_value("8.5")
+        studio("appearance_fit").select_option("none")
+        studio("sheet-design-page-size").select_option("A5")
+        assert settles(lambda data: data["pages"][0].get("appearance", {}).get("fit") == "none")
+        assert saved_json()["pages"][0]["layout"]["page_size"] == "A5"
         saved = parse_sheet(destination.read_text(encoding="utf-8"))
         appearance = saved.pages[0].appearance
         assert (appearance.font_size_pt, appearance.padding_mm, appearance.fit) == (8.5, 1, "none")
@@ -648,8 +675,17 @@ def test_sheet_cells_move_resize_and_style_by_keyboard_and_pointer(
         placements = sorted((c.row, c.column, c.row_span, c.column_span) for c in cells.values())
         # The first cell went down a row and grew across two columns; the second was dragged right.
         assert placements == [(0, 2, 1, 1), (1, 0, 1, 2)]
-        action("sheetResetAppearance").click()
-        expect(action("appearance_font_size_pt")).to_have_value("")
+        studio("sheetResetAppearance").click()
+        expect(studio("appearance_font_size_pt")).to_have_value("")
+        assert settles(lambda data: "appearance" not in data["pages"][0])
+
+        # The Studio's changes are in the Editor's history: Undo there brings the design back.
+        page.locator('.area-nav [data-area="workspace"]').click()
+        action("undo").click()
+        page.locator('.area-nav [data-area="export"]').click()
+        expect(design).to_be_visible()
+        studio("sheet-design-scope").select_option("page")
+        expect(studio("appearance_font_size_pt")).to_have_value("8.5")
         assert not errors, errors
 
 
@@ -668,6 +704,7 @@ def test_sheet_canvas_checks_print_fit_continues_and_copies_cells(
         "Fitting text on a printed sheet" if locale == "en" else "متن آزمایشی برای سنجش جای برگه"
     )
     long_text = "".join(f"## Part {n}\n\n{(words + ' ') * 24}\n\n" for n in range(1, 31))
+    sheet_calls: list[str] = []
     # The print layout runs Chromium on a worker thread of its own, as the sidecar's job worker does.
     layout_engine = EngineService()
     worker = ThreadPoolExecutor(max_workers=1)
@@ -675,7 +712,10 @@ def test_sheet_canvas_checks_print_fit_continues_and_copies_cells(
     def native(command, args):
         if command == "sidecar_request":
             method, params = args["method"], args.get("params", {})
+            if method in {"preview.pdf", "preview.document_page"}:
+                raise RuntimeError("This test draws no printed preview.")
             if method.startswith("sheet."):
+                sheet_calls.append(method)
                 return worker.submit(layout_engine.dispatch, method, params).result()
             return engine_service.dispatch(method, params)
         if command == "take_launch_files":
@@ -714,52 +754,57 @@ def test_sheet_canvas_checks_print_fit_continues_and_copies_cells(
             def action(key: str):
                 return editor.locator(f'[data-sheet-action="{key}"]')
 
-            # The canvas is the page at its real proportions, with the margins in millimetres.
-            paper = editor.locator(".sheet-paper").bounding_box()
-            assert paper and abs(paper["height"] / paper["width"] - 297 / 210) < 0.01
-
+            # The canvas is an authoring surface: no paper proportions and no print estimate.
+            expect(editor.locator(".sheet-paper")).to_have_count(0)
             expect(tiles).to_have_count(1)
             action("sheetWritingView").click()
             content.focus()
             content.press("Control+a")
             page.keyboard.insert_text(long_text)
             tile = tiles.first
-            # The browser's own layout gives an estimate at once; the print layout confirms it.
-            expect(tile).to_have_attribute("data-fit", "overflow")
             action("sheetDoneEditing").click()
-            action("sheetCheckFit").click()
-            expect(tile).to_have_attribute("data-exact", "true", timeout=60_000)
-            expect(tile).to_have_attribute("data-fit", "overflow")
-            expect(tile.locator(".sheet-fit-badge")).to_be_visible()
-            continue_cell = editor.locator(
-                '.sheet-cell-fit [data-sheet-action="sheetContinueCell"]'
-            )
-            expect(continue_cell).to_be_visible()
+            expect(tile).to_have_attribute("data-more", "true")
+            expect(tile).not_to_have_attribute("data-fit", "overflow")
+            assert not sheet_calls
 
-            # Continuing splits the text at block boundaries onto new pages: nothing is lost.
-            if locale == "fa":
-                action("sheetPageSetup").click()
-                action("sheetContinuePage").click()
-                apply_continuation = action("sheetApplyContinuation")
-                expect(apply_continuation).to_be_visible(timeout=120_000)
-                expect(pages).to_have_count(1)
-                apply_continuation.click()
-            else:
-                continue_cell.click()
-            expect(pages).not_to_have_count(1, timeout=120_000)
+            # The print fit is checked in the Studio, measured as the PDF lays the Sheet out.
             page.locator("#workspace-save").click()
             expect(page.locator("#editor-title")).to_contain_text(destination.name)
-            saved = parse_sheet(destination.read_text(encoding="utf-8"))
-            assert len(saved.pages) == pages.count() > 1
+            action("designInStudio").click()
+            design = page.locator("#export-document-design")
+            expect(design).to_be_visible()
+
+            def studio(key: str):
+                return design.locator(f'[data-design-action="{key}"]')
+
+            studio("sheetCheckFit").click()
+            report = design.locator(".studio-design-fit")
+            expect(report).to_have_attribute("data-state", "overflow", timeout=60_000)
+            first_page = parse_sheet(destination.read_text(encoding="utf-8")).pages[0].id
+            expect(report.locator(f'li[data-page="{first_page}"]')).to_have_count(1)
+
+            # Continuing splits the text at block boundaries onto new pages: nothing is lost.
+            studio("sheetContinuePage").click()
+            design_pages = studio("sheet-design-page").locator("option")
+            expect(design_pages).not_to_have_count(1, timeout=120_000)
+            for _ in range(60):
+                saved = parse_sheet(destination.read_text(encoding="utf-8"))
+                if len(saved.pages) > 1:
+                    break
+                page.wait_for_timeout(100)
+            assert len(saved.pages) == design_pages.count() > 1
             pieces = [cell.markdown for sheet_page in saved.pages for cell in sheet_page.cells]
             assert "".join(pieces) == long_text
             assert all(piece.startswith("## Part") for piece in pieces)
             # The first piece now fits its area in the print layout.
-            action("sheetCheckFit").click()
-            expect(tile).to_have_attribute("data-exact", "true", timeout=60_000)
-            expect(tile).not_to_have_attribute("data-fit", "overflow")
+            studio("sheetCheckFit").click()
+            expect(report.locator("p").first).not_to_have_text("", timeout=60_000)
+            expect(report).not_to_have_attribute("data-state", "", timeout=60_000)
+            expect(report.locator(f'li[data-page="{first_page}"]')).to_have_count(0)
 
-            # Undo brings the whole cell back in one step.
+            # Undo in the Editor brings the whole cell back in one step.
+            page.locator('.area-nav [data-area="workspace"]').click()
+            expect(pages).not_to_have_count(1)
             action("undo").click()
             expect(pages).to_have_count(1)
             action("sheetWritingView").click()

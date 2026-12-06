@@ -156,6 +156,10 @@ def test_resume_document_editing_round_trips_source(
         skills.locator(".resume-doc-add-line").click()
         skills.locator(".resume-doc-skills [contenteditable]").fill("PostgreSQL")
         control("resume-outline").click()
+        # The outline opens beside its button without blocking the document, as a hierarchy.
+        assert not dialog.evaluate("node => node.matches(':modal')")
+        expect(dialog.locator('[data-outline-level="1"]').first).to_be_visible()
+        expect(dialog.locator('[data-outline-level="2"]').first).to_be_visible()
         dialog.locator("input").fill("PostgreSQL")
         dialog.get_by_role("button", name="Tools").click()
         expect(skills.locator("h3 [contenteditable]")).to_be_focused()
@@ -167,25 +171,38 @@ def test_resume_document_editing_round_trips_source(
         page.locator('[data-view-mode="write"]').click()
         expect(skills.locator(".resume-doc-skills [contenteditable]")).to_have_text("PostgreSQL")
 
-        control("pane-publication").click()
-        control("template-modern").check()
-        control("page-fit").select_option("one-page")
-        dialog.get_by_text(
-            "Include profile photo" if locale == "en" else "نمایش عکس پروفایل", exact=True
-        ).click()
-        control("choose-photo").click()
-        expect(control("photo-path")).to_have_value("assets/fictional-headshot.png")
-        dialog.press("Escape")
-        expect(dialog).to_be_hidden()
-        expect(editor.locator(".resume-panel")).to_have_count(0)
-
+        # The editor holds no presentation: template, fit and photo belong to the Studio.
+        expect(control("pane-publication")).to_have_count(0)
+        assert not any(
+            method.startswith(("resume.measure", "preview.document_page", "preview.pdf"))
+            for method in calls
+        )
         save = page.locator("#workspace-save")
         expect(save).to_have_attribute("data-state", "dirty")
         save.click()
         expect(save).to_have_attribute("data-state", "saved")
-        written = source.read_text(encoding="utf-8")
+        control("resume-publish").click()
+        design = page.locator("#export-document-design")
+        expect(design).to_be_visible()
+
+        def studio(key):
+            return design.locator(f'[data-resume-focus="{key}"]')
+
+        studio("template-modern").check()
+        studio("page-fit").select_option("one-page")
+        design.get_by_text(
+            "Include profile photo" if locale == "en" else "نمایش عکس پروفایل", exact=True
+        ).click()
+        studio("choose-photo").click()
+        expect(studio("photo-path")).to_have_value("assets/fictional-headshot.png")
+        # Studio changes are saved to the document, which the preview reads.
+        for _ in range(80):
+            written = source.read_text(encoding="utf-8")
+            parsed = parse_resume(written)
+            if (parsed.template, parsed.fit, parsed.photo.enabled) == ("modern", "one-page", True):
+                break
+            page.wait_for_timeout(100)
         assert unknown in written
-        parsed = parse_resume(written)
         assert parsed.basics["name"] == "آوا مهندس"
         assert parsed.basics["summary"] == "تجربهٔ آزمایشی / Test experience"
         assert [item.title for item in parsed.sections[0].entries] == ["Designer", "Engineer"]
@@ -194,10 +211,6 @@ def test_resume_document_editing_round_trips_source(
         assert parsed.sections[1].entries[0].keywords == ("PostgreSQL",)
         assert (parsed.template, parsed.fit, parsed.photo.enabled) == ("modern", "one-page", True)
         assert (tmp_path / "assets" / asset.name).is_file()
-        assert not any(
-            method.startswith(("resume.measure", "preview.document_page", "preview.pdf"))
-            for method in calls
-        )
 
         page.locator("#open-library").click()
         page.locator('.library-item[data-id="legacy"] .library-open').click()

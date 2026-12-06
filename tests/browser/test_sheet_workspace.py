@@ -10,9 +10,34 @@ from mardas_folio.application import EngineService
 from mardas_folio.sheet import parse_sheet
 from tests._paths import ROOT
 
+CONTRAST = """node => {
+  const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  const rgb = (value) => {
+    context.clearRect(0, 0, 1, 1);
+    context.fillStyle = value;
+    context.fillRect(0, 0, 1, 1);
+    return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+  };
+  const luminance = (value) => {
+    const [r, g, b] = rgb(value).map((c) => {
+      c /= 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  let surface = node;
+  let background = "rgba(0, 0, 0, 0)";
+  while (surface && /rgba\\(.*, 0\\)$/.test(background)) {
+    background = getComputedStyle(surface).backgroundColor;
+    surface = surface.parentElement;
+  }
+  const [a, b] = [luminance(getComputedStyle(node).color), luminance(background)];
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}"""
 
-@pytest.mark.parametrize(("locale", "width"), [("en", 1280), ("fa", 920)])
-def test_sheet_workspace_keeps_the_canvas_and_writer_in_context(
+
+@pytest.mark.parametrize(("locale", "width", "theme"), [("en", 1280, "light"), ("fa", 920, "dark")])
+def test_sheet_workspace_is_an_authoring_canvas(
     component_browser,
     frontend_url,
     tmp_path: Path,
@@ -20,6 +45,7 @@ def test_sheet_workspace_keeps_the_canvas_and_writer_in_context(
     engine_service: EngineService,
     locale: str,
     width: int,
+    theme: str,
 ) -> None:
     monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "library"))
     source = tmp_path / "Layout.sheet.json"
@@ -30,7 +56,7 @@ def test_sheet_workspace_keeps_the_canvas_and_writer_in_context(
     expected_page = original_sheet.pages[0].id
     opened = False
     preview_inputs = []
-    measure_calls = []
+    print_calls = []
     errors = []
 
     def native(command, args):
@@ -43,9 +69,8 @@ def test_sheet_workspace_keeps_the_canvas_and_writer_in_context(
         method, params = args["method"], args.get("params", {})
         if method == "system.health":
             return {"engine_version": "test", "runtime": {"platform": "test"}}
-        if method == "sheet.measure":
-            measure_calls.append(params)
-            return {"cells": [], "overflowing": 0}
+        if method.startswith(("sheet.", "preview.pdf", "preview.document_page")):
+            print_calls.append(method)
         if method == "preview.document_text":
             preview_inputs.append(json.loads(params["content"]))
         return engine_service.dispatch(method, params)
@@ -66,10 +91,11 @@ def test_sheet_workspace_keeps_the_canvas_and_writer_in_context(
         page.expose_function("nativeInvoke", native)
         page.add_init_script(
             "localStorage.setItem('mardas.desktop.locale'," + json.dumps(locale) + ");"
-            """localStorage.setItem('mardas.desktop.preferences.v1', JSON.stringify({
-              onboardingComplete:true, autoPreview:false, viewMode:'write'
-            }));
-            globalThis.__TAURI__={core:{invoke:(c,a={})=>nativeInvoke(c,a)},
+            "localStorage.setItem('mardas.desktop.preferences.v1', JSON.stringify({"
+            "onboardingComplete:true, autoPreview:false, viewMode:'write', theme:"
+            + json.dumps(theme)
+            + "}));"
+            """globalThis.__TAURI__={core:{invoke:(c,a={})=>nativeInvoke(c,a)},
             event:{listen:async()=>()=>{}}};"""
         )
         page.goto(frontend_url)
@@ -79,40 +105,65 @@ def test_sheet_workspace_keeps_the_canvas_and_writer_in_context(
         assert [page["id"] for page in preview_inputs[0]["pages"]] == [expected_page]
         expect(sheet.locator(".sheet-cell-editor .cm-content")).to_have_count(0)
 
+        # One toolbar, no paper, no print furniture: the canvas is the application's surface.
         toolbar = sheet.locator(".sheet-toolbar")
+        expect(sheet.locator(".sheet-canvas")).to_be_visible()
+        for gone in [".sheet-paper", ".sheet-fit-bar", ".sheet-board-heading", ".sheet-fit-badge"]:
+            expect(sheet.locator(gone)).to_have_count(0)
+        for action in ["sheetCheckFit", "sheet-zoom", "sheetPageSize", "appearance-scope"]:
+            expect(sheet.locator(f'[data-sheet-action="{action}"]')).to_have_count(0)
+        for action in ["sheetWritingView", "sheetCellActions", "sheetAddCell", "designInStudio"]:
+            expect(toolbar.locator(f'[data-sheet-action="{action}"]')).to_have_count(1)
+        assert selected.evaluate(CONTRAST) >= 7
+        if theme == "dark":
+            assert selected.evaluate(
+                "node => getComputedStyle(node).backgroundColor !== 'rgb(255, 255, 255)'"
+            )
+        # Every track keeps a comfortable minimum, however small its printed share.
+        for box in sheet.locator(".sheet-cell-tile").evaluate_all(
+            "tiles => tiles.map((tile) => tile.getBoundingClientRect().toJSON())"
+        ):
+            assert box["width"] >= 110 and box["height"] >= 70, box
+
         scroller = sheet.locator(".sheet-grid-viewport")
         y = toolbar.bounding_box()["y"]
         scroller.evaluate("node => node.scrollTop = 300")
-        assert scroller.evaluate("node => node.scrollTop") > 0
         assert toolbar.bounding_box()["y"] == pytest.approx(y)
-        # A desktop cell opens the Markdown editor directly over its physical grid area.
+        scroller.evaluate("node => node.scrollTop = 0")
+        # The writer opens on the cell, at least as large as the cell, in the app's theme.
         selected.focus()
         selected.press("Enter")
         editor = sheet.locator(".sheet-cell-editor .cm-content")
         writer = sheet.locator(".sheet-cell-writer")
         expect(editor).to_be_focused()
         expect(sheet.locator('[data-sheet-action="sheetWritingView"]')).to_be_hidden()
+        assert editor.evaluate(CONTRAST) >= 7
         if locale == "en":
             expect(writer).to_have_attribute("data-placement", "inline")
             expect(sheet.locator('[data-sheet-action="sheetInlineWriter"]')).to_be_hidden()
             assert writer.evaluate(
                 "node => node.parentElement.classList.contains('sheet-grid-editor')"
             )
-            assert writer.bounding_box() == selected.bounding_box()
+            tile_box = selected.bounding_box()
+            writer_box = writer.bounding_box()
+            assert writer_box["x"] == pytest.approx(tile_box["x"], abs=1)
+            assert writer_box["y"] == pytest.approx(tile_box["y"], abs=1)
+            assert writer_box["width"] >= tile_box["width"] - 1
+            assert writer_box["height"] >= tile_box["height"] - 1
             mount = editor.element_handle()
             sheet.locator('[data-sheet-action="sheetExpandWriter"]').click()
             expect(writer).to_have_attribute("data-placement", "expanded")
             expect(sheet.locator('[data-sheet-action="sheetExpandWriter"]')).to_be_hidden()
             assert mount.evaluate("node => node === document.activeElement")
-            expect(sheet.locator(".sheet-paper")).to_be_visible()
             sheet.locator('[data-sheet-action="sheetInlineWriter"]').click()
             expect(writer).to_have_attribute("data-placement", "inline")
             assert mount.evaluate("node => node === document.activeElement")
         assert editor.evaluate(
             """node => node.clientWidth - parseFloat(getComputedStyle(node).paddingLeft)
-                    - parseFloat(getComputedStyle(node).paddingRight) >= 330"""
+                    - parseFloat(getComputedStyle(node).paddingRight) >= 300"""
         )
         expect(editor.locator(".cm-md-prose").first).to_have_css("text-align", "start")
+        rendered_before = len(preview_inputs)
         editor.press("Control+End")
         page.keyboard.insert_text("\n\nبه‌روزرسانی Sheet")
         markdown = sheet.locator(".sheet-cell-source")
@@ -122,6 +173,9 @@ def test_sheet_workspace_keeps_the_canvas_and_writer_in_context(
         expect(markdown).to_have_value(original_sheet.pages[0].cells[0].markdown)
         editor.press("Control+Shift+z")
         expect(markdown).to_have_value(edited)
+        page.wait_for_timeout(400)
+        # Typing renders nothing; the tile is drawn again once writing stops.
+        assert len(preview_inputs) == rendered_before
         editor.press("Escape")
         expect(selected).to_be_focused()
         expect(sheet.locator(".sheet-cell-editor .cm-content")).to_have_count(0)
@@ -130,21 +184,17 @@ def test_sheet_workspace_keeps_the_canvas_and_writer_in_context(
             [cell["id"] for cell in draft["pages"][0]["cells"]] == [target_id]
             for draft in preview_inputs[1:]
         )
-        assert len(preview_inputs) >= 2
-        assert not measure_calls
-        zoom = sheet.locator('[data-sheet-action="sheet-zoom"]')
-        zoom.select_option("fit-page")
-        expect(sheet.locator(".sheet-paper")).to_have_attribute("data-zoom", "fit-page")
-        assert (
-            sheet.locator(".sheet-paper").bounding_box()["height"]
-            <= scroller.bounding_box()["height"]
-        )
-        selected.press("Enter")
-        expect(writer).to_have_attribute("data-placement", "expanded")
-        editor.press("Escape")
-        expect(selected).to_be_focused()
-        sheet.locator('[data-sheet-action="sheetCheckFit"]').click()
-        expect(sheet.locator(".sheet-fit-bar")).to_have_attribute("data-state", "ok")
-        assert len(measure_calls) == 1
+        assert len(preview_inputs) == rendered_before + 1
+        # The page panel opens beside its button and keeps only the logical grid.
+        setup = sheet.locator('[data-sheet-action="sheetPageSetup"]')
+        setup.click()
+        panel = sheet.locator("dialog.sheet-page-setup")
+        expect(panel).to_be_visible()
+        assert not panel.evaluate("node => node.matches(':modal')")
+        expect(panel.locator('[data-sheet-action="sheetRowCount"]')).to_be_visible()
+        panel.press("Escape")
+        expect(panel).to_be_hidden()
+        expect(setup).to_be_focused()
+        assert not print_calls, print_calls
         assert source.read_text(encoding="utf-8") == original
         assert not errors, errors

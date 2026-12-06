@@ -1,3 +1,4 @@
+import { anchorPopover } from "../../ui/anchored-popover.mjs";
 import { spriteIcon } from "../../ui/icons.mjs";
 import {
   labels,
@@ -98,8 +99,12 @@ function restoreCaret(element, offset) {
 }
 
 /**
- * The paper is a semantic view of the current JSON. Direct field edits patch the original
- * source string, so source mode, save, publishing and undo observe the same document.
+ * The résumé editor: a structured, template-independent view of the current JSON in the
+ * application's own theme and type. It shows content and its order, never the published
+ * template: templates, print type, colours, page settings, photo presentation and the
+ * watermark belong to the Publishing Studio. Direct field edits patch the original source
+ * string, so source mode, save, publishing and undo observe the same document. Menus, the
+ * outline and detail forms open as panels beside the control that asked for them.
  */
 export function createResumeDocumentView(
   host,
@@ -180,29 +185,36 @@ export function createResumeDocumentView(
     if (dialog.open) return;
     const previous = modalOrigin;
     const dirty = modalChanged;
+    // A press elsewhere closed the panel: focus stays where the person put it.
+    const restore = restoreDialog && dialog.dataset.dismissedBy !== "pointer";
     modalOrigin = null;
     modalChanged = false;
     dialogBody.replaceChildren();
     if (!mounted || current() !== mounted.model) return;
     if (dirty) render(mounted.model, mounted.locale, { force: true });
-    if (restoreDialog) select(previous || mounted.state.field || "name");
+    if (restore) select(previous || mounted.state.field || "name");
   });
 
-  function openDialog(title, trigger, build) {
+  /** A panel beside `trigger`: a menu, a finder or a small form, never a centred modal. */
+  function openDialog(title, trigger, build, kind = "form") {
     if (!mounted) return;
     if (!dialog.open) {
       modalOrigin = trigger?.dataset.resumeFocus || document.activeElement?.dataset.resumeFocus;
       modalChanged = false;
     }
     restoreDialog = true;
+    // Read before the body is replaced: a menu item that opens a form keeps the menu's place.
+    const anchor = trigger?.isConnected ? trigger : toolbar;
+    dialog.dataset.kind = kind;
     dialogTitle.textContent = title;
     dialogHeader.replaceChildren(
       dialogTitle,
       action(t("close"), "close", () => closeDialog(), "secondary icon-only"),
     );
     dialogBody.replaceChildren();
-    if (!dialog.open) dialog.showModal();
+    const reposition = anchorPopover(dialog, anchor);
     build(dialogBody);
+    reposition();
   }
 
   function changeHistory(command) {
@@ -446,51 +458,57 @@ export function createResumeDocumentView(
       local("draftEntry");
 
     function filteredDialog(title, trigger, placeholder, groups) {
-      openDialog(title, trigger, (body) => {
-        const search = node("input", "resume-doc-search");
-        search.type = "search";
-        search.placeholder = placeholder;
-        search.setAttribute("aria-label", placeholder);
-        const results = node("div", "resume-doc-results");
-        const empty = node("p", "resume-doc-muted", local("noMatches"));
-        empty.setAttribute("role", "status");
-        body.append(search, results, empty);
-        const choices = groups.map(({ label, items, tiles }) => {
-          const section = node(
-            "section",
-            `resume-doc-result-group ${tiles ? "resume-doc-presets" : ""}`,
-          );
-          if (label) section.append(node("h3", "", label));
-          const itemsHost = node("div", "resume-doc-result-items");
-          section.append(itemsHost);
-          results.append(section);
-          const buttons = items.map(({ name, icon, key, search, choose }) => ({
-            target: button(itemsHost, key, name, icon, choose, "secondary"),
-            search: searchKey(search || name),
-          }));
-          return { section, buttons };
-        });
-        function filter() {
-          const terms = searchKey(search.value.trim()).split(/\s+/u).filter(Boolean);
-          for (const { section, buttons } of choices) {
-            for (const item of buttons)
-              item.target.hidden = !terms.every((term) => item.search.includes(term));
-            section.hidden = buttons.every((item) => item.target.hidden);
+      openDialog(
+        title,
+        trigger,
+        (body) => {
+          const search = node("input", "resume-doc-search");
+          search.type = "search";
+          search.placeholder = placeholder;
+          search.setAttribute("aria-label", placeholder);
+          const results = node("div", "resume-doc-results");
+          const empty = node("p", "resume-doc-muted", local("noMatches"));
+          empty.setAttribute("role", "status");
+          body.append(search, results, empty);
+          const choices = groups.map(({ label, items, tiles }) => {
+            const section = node(
+              "section",
+              `resume-doc-result-group ${tiles ? "resume-doc-presets" : ""}`,
+            );
+            if (label) section.append(node("h3", "", label));
+            const itemsHost = node("div", "resume-doc-result-items");
+            section.append(itemsHost);
+            results.append(section);
+            const buttons = items.map(({ name, icon, key, search, choose, level }) => {
+              const target = button(itemsHost, key, name, icon, choose, "secondary");
+              if (level) target.dataset.outlineLevel = String(level);
+              return { target, search: searchKey(search || name) };
+            });
+            return { section, buttons };
+          });
+          function filter() {
+            const terms = searchKey(search.value.trim()).split(/\s+/u).filter(Boolean);
+            for (const { section, buttons } of choices) {
+              for (const item of buttons)
+                item.target.hidden = !terms.every((term) => item.search.includes(term));
+              section.hidden = buttons.every((item) => item.target.hidden);
+            }
+            empty.hidden = choices.some(({ section }) => !section.hidden);
           }
-          empty.hidden = choices.some(({ section }) => !section.hidden);
-        }
-        search.addEventListener("input", filter);
-        search.addEventListener("keydown", (event) => {
-          if (event.isComposing || !["Enter", "ArrowDown"].includes(event.key)) return;
-          const matches = results.querySelectorAll("button:not([hidden])");
-          if (!matches.length) return;
-          event.preventDefault();
-          if (event.key === "Enter" && matches.length === 1) matches[0].click();
-          else matches[0].focus();
-        });
-        filter();
-        search.focus();
-      });
+          search.addEventListener("input", filter);
+          search.addEventListener("keydown", (event) => {
+            if (event.isComposing || !["Enter", "ArrowDown"].includes(event.key)) return;
+            const matches = results.querySelectorAll("button:not([hidden])");
+            if (!matches.length) return;
+            event.preventDefault();
+            if (event.key === "Enter" && matches.length === 1) matches[0].click();
+            else matches[0].focus();
+          });
+          filter();
+          search.focus();
+        },
+        "finder",
+      );
     }
 
     function addSection(trigger) {
@@ -535,6 +553,7 @@ export function createResumeDocumentView(
           key: "outline-name",
           name: currentName || local("personal"),
           icon: "metadata",
+          level: 1,
           choose: choose("name"),
         },
       ];
@@ -543,6 +562,7 @@ export function createResumeDocumentView(
           key: "outline-summary",
           name: local("profileSummary"),
           icon: "format-text",
+          level: 2,
           choose: choose("summary"),
         });
       for (const [index, section] of list(currentData?.sections).entries()) {
@@ -552,6 +572,7 @@ export function createResumeDocumentView(
           key: `outline-${key}`,
           name: sectionTitle(section),
           icon: "contents",
+          level: 1,
           choose: choose(key),
         });
         for (const [entryIndex, entry] of list(section.entries).entries()) {
@@ -561,6 +582,7 @@ export function createResumeDocumentView(
             key: `outline-${itemKey}`,
             name: entryTitle(entry),
             icon: "file",
+            level: 2,
             search: [entryTitle(entry), entry.organization, entry.subtitle, entry.keywords].join(
               " ",
             ),
@@ -572,15 +594,20 @@ export function createResumeDocumentView(
     }
 
     function actions(title, trigger, commands) {
-      openDialog(title, trigger, (body) => {
-        const options = node("div", "resume-doc-commands");
-        for (const { id, label, icon, run, disabled, danger } of commands) {
-          const option = button(options, id, label, icon, run, danger ? "danger" : "secondary");
-          option.disabled = Boolean(disabled);
-        }
-        body.append(options);
-        options.querySelector("button:enabled")?.focus({ preventScroll: true });
-      });
+      openDialog(
+        title,
+        trigger,
+        (body) => {
+          const options = node("div", "resume-doc-commands");
+          for (const { id, label, icon, run, disabled, danger } of commands) {
+            const option = button(options, id, label, icon, run, danger ? "danger" : "secondary");
+            option.disabled = Boolean(disabled);
+          }
+          body.append(options);
+          options.querySelector("button:enabled")?.focus({ preventScroll: true });
+        },
+        "menu",
+      );
     }
 
     function reorder(path, index, amount, nextFocus) {
@@ -1302,11 +1329,11 @@ export function createResumeDocumentView(
         const add = button(toolbar, "pane-add-section", local("addSection"), "plus", addSection);
         add.disabled = sections.length >= 100;
       }
-      if (versioned)
-        button(toolbar, "pane-publication", t("resumePublication"), "appearance", (origin) =>
-          inspect(origin, t("resumePublication"), { pane: "publication" }),
-        );
-      if (publish) button(toolbar, "resume-publish", t("publishArea"), "export", publish);
+      // Templates, print type, page settings and images are designed in the Studio.
+      if (publish) {
+        const studio = button(toolbar, "resume-publish", t("designInStudio"), "export", publish);
+        studio.title = t("designInStudioHelp");
+      }
       if (writable) {
         for (const command of ["undo", "redo"])
           button(

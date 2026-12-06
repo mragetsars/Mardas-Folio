@@ -221,6 +221,115 @@ body[data-view="export"] #app-main {
 .export-format-choices input:disabled {
   cursor: default;
 }
+/* Document design: the presentation a Sheet or a résumé keeps in its own file. */
+.studio-design {
+  display: grid;
+  gap: 8px;
+  padding-block: 12px;
+  border-block: 1px solid var(--ui-border);
+}
+.studio-design[hidden] {
+  display: none;
+}
+.studio-design > h3,
+.studio-design-group > h4 {
+  margin: 0;
+  font-size: var(--ui-text-sm);
+  font-weight: 650;
+}
+.studio-design-body,
+.studio-sheet-design,
+.studio-design-group,
+.studio-design-fields {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+}
+.studio-sheet-design {
+  gap: 14px;
+}
+.studio-design-group + .studio-design-group {
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--ui-border);
+}
+.studio-design-fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(8.5rem, 100%), 1fr));
+  align-items: end;
+}
+.studio-design-field {
+  display: grid;
+  gap: 4px;
+  min-inline-size: 0;
+  font-size: var(--ui-text-xs);
+  font-weight: 550;
+  color: var(--ui-text-soft);
+}
+.studio-design-field :is(input, select) {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 32px;
+  padding: 5px 8px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-sm, 6px);
+  background: var(--ui-page);
+  color: var(--ui-text);
+  font: inherit;
+  font-size: var(--ui-text-sm);
+  font-weight: 400;
+}
+.studio-design-field :is(input, select):focus-visible {
+  outline: var(--ui-focus-ring);
+  outline-offset: 1px;
+}
+.studio-design-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.studio-design-help,
+.studio-design-status,
+.studio-design-fit {
+  margin: 0;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-xs);
+  line-height: 1.55;
+}
+.studio-design-status:empty {
+  display: none;
+}
+.studio-design-fit {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.studio-design-fit p {
+  margin: 0;
+}
+.studio-design-fit[data-state="overflow"] > p:first-child {
+  color: var(--ui-danger);
+}
+.studio-design-fit-list {
+  margin: 0;
+  padding-inline-start: 1.2em;
+  color: var(--ui-text-soft);
+}
+.studio-resume-design .resume-panel {
+  overflow: visible;
+  padding: 0;
+}
+/* The inspector's own headings sit under "Document design", one level below it (they outrank\n   .resume-card h2, which loads later). */
+.studio-resume-design .resume-panel :is(h2, h3, h4) {
+  margin-block: 4px 2px;
+  font-size: var(--ui-text-sm);
+  font-weight: 650;
+  line-height: 1.35;
+}
+.studio-resume-design .resume-panel :is(h2, h3, h4) + p {
+  margin-block-start: 0;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-xs);
+}
 .export-settings-shortcuts {
   display: grid;
   gap: 8px;

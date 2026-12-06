@@ -970,37 +970,6 @@ export function createResumeInspector(
         "page-numbers",
       );
       publicationImages(settings);
-      if (!sections?.length) return;
-      const visibility = card(t("resumeVisibility"), t("resumeVisibilityHelp"));
-      visibility.querySelector("h2").tabIndex = -1;
-      newFocus(visibility.querySelector("h2"), "visibility");
-      panel.append(visibility);
-      const hidden = settings.hiddenSections ?? [];
-      if (!Array.isArray(hidden)) {
-        error(visibility);
-        return;
-      }
-      for (const section of sections) {
-        visibility.append(
-          checkbox(sectionName(section), !hidden.includes(section.id), (input) => {
-            if (typeof section.id !== "string") {
-              input.checked = !input.checked;
-              announce(local("malformed"));
-              return;
-            }
-            const latestHidden = latest()?.publication?.hiddenSections ?? [];
-            if (
-              !publication(
-                "hiddenSections",
-                input.checked
-                  ? latestHidden.filter((id) => id !== section.id)
-                  : [...latestHidden, section.id],
-              )
-            )
-              input.checked = !input.checked;
-          }),
-        );
-      }
     }
 
     function publicationImages(settings) {

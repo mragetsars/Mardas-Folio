@@ -1,11 +1,7 @@
 import { authoringShortcutKey } from "../../core/keyboard-shortcuts.mjs";
+import { anchorPopover } from "../../ui/anchored-popover.mjs";
 import { spriteIcon } from "../../ui/icons.mjs";
-import { applySheetContinuations } from "./sheet-continuation.mjs";
 import {
-  APPEARANCE_BOOLEANS,
-  APPEARANCE_CHOICES,
-  APPEARANCE_NUMBERS,
-  APPEARANCE_PRESETS,
   MAX_CELL_MARKDOWN,
   MAX_SHEET_CELLS,
   MAX_SHEET_PAGES,
@@ -17,16 +13,12 @@ import {
   editableSheet,
   findCellPosition,
   gridTracks,
-  inheritedAppearance,
   mergePlacement,
   neighbourCell,
   newSheetCell,
   newSheetPage,
-  pageDimensionsMm,
-  resetAppearance,
   resizedPlacement,
   serializeSheet,
-  setAppearance,
   sheetCellCaption,
   sheetLayout,
   shiftedPlacement,
@@ -57,8 +49,6 @@ const ICONS = {
   sheetInsertBlock: "plus",
   sheetApplyGrid: "check",
   sheetTrackSizes: "margins",
-  sheetAppearance: "appearance",
-  sheetResetAppearance: "refresh",
   sheetAddCell: "plus",
   sheetDuplicateCell: "duplicate",
   sheetEarlierCell: "chevron-up",
@@ -86,9 +76,7 @@ const ICONS = {
   taskList: "list-task",
   sheetInsertFormulaBlock: "maths",
   sheetInsertDiagram: "layout",
-  sheetCheckFit: "quality",
-  sheetContinueCell: "page",
-  sheetContinuePage: "page",
+  designInStudio: "export",
 };
 
 function localNumber(text) {
@@ -117,20 +105,37 @@ function move(items, index, step) {
   [items[index], items[index + step]] = [items[index + step], items[index]];
 }
 
-// CSS pixels per printed millimetre at 100% zoom (the stylesheet turns points into mm itself).
-const PX_PER_MM = 96 / 25.4;
-// What the engine uses when neither the Sheet nor the export settings say otherwise.
-const PRINT_DEFAULTS = { font: 11, leading: 1.6, padding: 1.5, margin: 10, gap: 3, minimum: 7 };
-const ZOOMS = ["fit", "fit-page", "0.5", "0.75", "1", "1.25", "1.5", "2"];
 const RENDER_CACHE_LIMIT = 400;
+// Comfortable minimum track sizes on the authoring canvas, in rem, for a track of average weight.
+const ROW_COMFORT = 7.5;
+const COLUMN_COMFORT = 12;
 
 /**
- * The Sheet editor.
+ * Proportional tracks that never shrink below a size a person can read and point at. `minimum`
+ * is their sum in rem: the grid is given it as its own minimum, so long content is clipped by
+ * its tile instead of stretching the track it sits in.
+ */
+function comfortableTracks(weights, comfort) {
+  const average = weights.reduce((sum, weight) => sum + weight, 0) / weights.length || 1;
+  const minimums = weights.map((weight) =>
+    Math.max(comfort * 0.6, Math.min(comfort * 2, (comfort * weight) / average)),
+  );
+  return {
+    template: weights
+      .map((weight, index) => `minmax(${minimums[index].toFixed(2)}rem, ${weight}fr)`)
+      .join(" "),
+    minimum: minimums.reduce((sum, value) => sum + value, 0),
+  };
+}
+
+/**
+ * The Sheet editor: an authoring canvas, not the printed page.
  *
- * The canvas is the page at its real proportions: margins, gaps, padding and type are drawn in
- * millimetres and points, and every cell shows the engine's own rendering of its Markdown. It is
- * an authoring view, not the print: the overflow it shows is measured in the browser, and the
- * exact answer comes from `measure`, which asks the engine to lay the Sheet out as the PDF will.
+ * It keeps the Sheet's logical structure (pages, the grid, its proportions, every cell's place
+ * and span) and shows it in the application's own theme and type, with each track wide enough
+ * to read and write in. Paper size, margins, print type, fitting and pagination belong to the
+ * Publishing Studio: nothing here measures, rasterises or prints, and nothing here rewrites the
+ * grid to make content fit.
  */
 export function createSheetView(
   host,
@@ -145,19 +150,16 @@ export function createSheetView(
     renderSheet,
     renderContext = () => "",
     typeset,
-    measure,
-    continueCell,
     cellEditor,
     importImage,
-    supports = () => false,
     copyText,
+    publish: openStudio,
+    theme = () => document.documentElement.dataset.theme,
   },
 ) {
   const selections = new WeakMap();
-  // Document render context and Markdown → the engine's typeset cell fragment.
+  // Document render context and Markdown → the engine's HTML for a cell, shown in app type.
   const rendered = new Map();
-  // Model → the last exact print measurement and the source it was taken from.
-  const measurements = new WeakMap();
   let clipboardCell = null;
   let engineQueue = Promise.resolve();
   let renderTimer = 0;
@@ -200,8 +202,11 @@ export function createSheetView(
         current() === model &&
         model.content === source &&
         renderContext() === context;
+      // The cell being written is shown by its editor; it is rendered once writing stops.
+      const writing = active.writingId();
       const missing = page.cells.filter(
-        (cell) => cell.markdown?.trim() && !rendered.has(cacheKey(cell.markdown)),
+        (cell) =>
+          cell.id !== writing && cell.markdown?.trim() && !rendered.has(cacheKey(cell.markdown)),
       );
       if (missing.length) {
         // All cells are composed independently with the same source path and document options.
@@ -221,9 +226,12 @@ export function createSheetView(
               `[data-sheet-cell="${CSS.escape(String(cell.id))}"] > .folio-sheet-cell-content`,
             );
             if (element) {
-              // Tiles are inert, with no duplicated IDs or editor-only heading anchors.
+              // Tiles are inert, with no duplicated IDs or editor-only heading anchors, and
+              // they take the application's type: print sizes and spacing stay with the Studio.
               for (const named of element.querySelectorAll("[id]")) named.removeAttribute("id");
               for (const anchor of element.querySelectorAll(".heading-anchor")) anchor.remove();
+              for (const styled of [element, ...element.querySelectorAll("[style]")])
+                styled.removeAttribute("style");
               element.className = "sheet-cell-render";
               element.dataset.typeset = "false";
               remember(cacheKey(cell.markdown), element);
@@ -233,36 +241,6 @@ export function createSheetView(
         });
       }
     }, delay);
-  }
-
-  function runMeasurement(model, source) {
-    const context = renderContext();
-    const currentRevision = () =>
-      !host.hidden &&
-      current() === model &&
-      model.content === source &&
-      renderContext() === context;
-    return enqueue(async () => {
-      if (!currentRevision()) return false;
-      const previous = measurements.get(model);
-      if (previous?.source === source && previous.context === context) return true;
-      if (live?.model === model) live.setChecking(true);
-      try {
-        const report = await measure(source);
-        if (!currentRevision()) return false;
-        const cells = new Map((report?.cells || []).map((item) => [item.cell, item]));
-        measurements.set(model, { source, context, cells, report });
-        return true;
-      } catch {
-        measurements.delete(model);
-        return false;
-      } finally {
-        if (live?.model === model) {
-          live.setChecking(false);
-          live.applyFit();
-        }
-      }
-    });
   }
 
   function render(model, locale, force = false) {
@@ -451,10 +429,12 @@ export function createSheetView(
       pager.append(compactIcon(jump));
     }
     toolbar.append(pager);
+    // One toolbar: the page, then the selected cell, then history and the way to the Studio.
+    const cellGroup = node("div", "sheet-actions sheet-cell-group");
     if (writable) {
       history.append(
-        button("undo", () => historyStep("undo")),
-        button("redo", () => historyStep("redo")),
+        compactIcon(button("undo", () => historyStep("undo"))),
+        compactIcon(button("redo", () => historyStep("redo"))),
       );
       toolbar.append(
         button(
@@ -471,7 +451,6 @@ export function createSheetView(
           },
           sheet.pages.length >= MAX_SHEET_PAGES,
         ),
-        history,
       );
       pageActions.append(
         button(
@@ -516,10 +495,21 @@ export function createSheetView(
       pageActions.lastElementChild.classList.replace("secondary", "danger");
     }
     const pageSetup = button("sheetPageSetup", () => {
-      if (commitPendingDrafts()) settings.showModal();
+      if (settings.open) settings.close();
+      else if (commitPendingDrafts()) anchorPopover(settings, pageSetup);
     });
     pageSetup.setAttribute("aria-haspopup", "dialog");
-    toolbar.append(pageSetup);
+    toolbar.append(pageSetup, cellGroup);
+    const trailing = node("div", "sheet-actions sheet-toolbar-end");
+    trailing.append(history);
+    if (openStudio) {
+      const studio = button("designInStudio", () => {
+        if (commitPendingDrafts()) openStudio();
+      });
+      studio.title = t("designInStudioHelp");
+      trailing.append(studio);
+    }
+    toolbar.append(trailing);
     const general = node("div", "sheet-form");
     const heading = node("header", "sheet-heading");
     heading.append(
@@ -530,16 +520,6 @@ export function createSheetView(
         paperTitle.hidden = !page.title.trim();
       }),
     );
-    const size = node("select");
-    size.dataset.sheetAction = "sheetPageSize";
-    controls.push(size);
-    const pageSizes = ["A4", "A4 landscape", "A5", "A5 landscape", "Letter", "Letter landscape"];
-    const currentSize = layout.page_size || "A4";
-    if (!pageSizes.includes(currentSize)) pageSizes.push(currentSize);
-    const paperLabel = (value) => value.replace(/ landscape$/i, " · " + t("sheetLandscape"));
-    size.append(...pageSizes.map((value) => option(value, paperLabel(value))));
-    size.value = currentSize;
-    size.disabled = !writable;
     const plan = node("div", "sheet-grid-plan");
     plan.setAttribute("aria-hidden", "true");
     const gridHint = node("p", "sheet-context sheet-grid-hint", t("sheetGridSetupHelp"));
@@ -609,11 +589,7 @@ export function createSheetView(
     for (const field of [row.count, column.count, row.field, column.field]) {
       field.setAttribute("aria-describedby", gridError.id);
     }
-    general.append(
-      label("sheetPageSize", size),
-      label("sheetRowCount", row.count),
-      label("sheetColumnCount", column.count),
-    );
+    general.append(label("sheetRowCount", row.count), label("sheetColumnCount", column.count));
     const setupGrid = node("div", "sheet-grid-setup");
     const layoutHelp = node("div", "sheet-grid-setup-aside");
     layoutHelp.append(plan, gridHint);
@@ -641,7 +617,8 @@ export function createSheetView(
             gridError.textContent = status.textContent = t("sheetGridWouldCrop");
             return;
           }
-          page.layout = { ...page.layout, page_size: size.value, ...next };
+          // Only the logical grid changes here; page size and margins stay with the Studio.
+          page.layout = { ...page.layout, ...next };
           announcement = t("sheetGridApplied");
           publish();
           host.querySelector('[data-sheet-action="sheetPageSetup"]')?.focus();
@@ -659,167 +636,23 @@ export function createSheetView(
       button("close", () => settings.close()),
     );
     const settingsBody = node("div", "sheet-settings-body");
-    const paginationPreview = node("section", "sheet-pagination-preview");
-    paginationPreview.setAttribute("aria-live", "polite");
-    let paginate;
-    if (
-      writable &&
-      page.cells.length &&
-      continueCell &&
-      measure &&
-      supports("sheet.continue_cell") &&
-      supports("sheet.measure")
-    ) {
-      paginate = button("sheetContinuePage", () => void previewContinuation());
-      pageActions.prepend(paginate);
-    }
-    settingsBody.append(
-      heading,
-      setupGrid,
-      gridError,
-      advanced,
-      gridActions,
-      pageActions,
-      paginationPreview,
-    );
+    settingsBody.append(heading, setupGrid, gridError, advanced, gridActions, pageActions);
     settings.append(settingsHeader, settingsBody);
-    settings.addEventListener("close", () => {
-      if (settings.isConnected) pageSetup.focus({ preventScroll: true });
-    });
-
-    // Appearance is edited for the Sheet, the page or the selected cell; an empty field inherits.
-    const scope =
-      select.scope === "page" || (select.scope === "cell" && cell) ? select.scope : "sheet";
-    const subject = scope === "cell" ? cell : scope === "page" ? page : sheet;
-    const inherited = inheritedAppearance(sheet, page, scope);
-    const own = subject.appearance || {};
-    const appearanceFields = node("div", "sheet-form");
-    const presets = node("div", "sheet-actions");
-    let reset;
-    function publishAppearance() {
-      if (!publish(false)) return;
-      if (reset) reset.disabled = !subject.appearance;
-      for (const item of page.cells) refreshCellAppearance(item);
-      reassess();
-    }
-    const scopeChoice = node("select");
-    scopeChoice.append(
-      option("sheet", t("sheetScopeSheet")),
-      option("page", t("sheetScopePage")),
-      ...(cell ? [option("cell", t("sheetScopeCell"))] : []),
-    );
-    scopeChoice.value = scope;
-    scopeChoice.dataset.sheetAction = "appearance-scope";
-    controls.push(scopeChoice);
-    scopeChoice.addEventListener("change", () => {
-      select.scope = scopeChoice.value;
-      select.sheetAppearance = true;
-      render(model, locale, true);
-    });
-    for (const [key, range] of Object.entries(APPEARANCE_NUMBERS)) {
-      const control = input("appearance_" + key, own[key] ?? "", "number");
-      Object.assign(control, { min: range.min, max: range.max, step: range.step });
-      control.placeholder = inherited[key] === undefined ? "" : String(inherited[key]);
-      control.readOnly = !writable;
-      control.addEventListener("change", () => {
-        const value = control.value.trim() === "" ? undefined : control.valueAsNumber;
-        if (
-          control.validity.badInput ||
-          (value !== undefined && !(value >= range.min && value <= range.max))
-        ) {
-          status.textContent = `${t("sheetAppearanceRange")} ${number.format(range.min)}–${number.format(range.max)}`;
-          control.value = subject.appearance?.[key] ?? "";
-          return;
-        }
-        setAppearance(subject, key, value);
-        status.textContent = "";
-        publishAppearance();
-      });
-      appearanceFields.append(label("sheetField_" + key, control));
-    }
-    function choice(key, values) {
-      const control = node("select");
-      control.dataset.sheetAction = "appearance_" + key;
-      controls.push(control);
-      const shown = inherited[key] === undefined ? "" : ` (${t("sheetValue_" + inherited[key])})`;
-      control.append(
-        option("", t("sheetInherit") + shown),
-        ...values.map((value) => option(String(value), t("sheetValue_" + value))),
-      );
-      control.value = own[key] === undefined ? "" : String(own[key]);
-      control.disabled = !writable;
-      control.addEventListener("change", () => {
-        const value = control.value;
-        setAppearance(subject, key, value === "true" ? true : value === "false" ? false : value);
-        publishAppearance();
-      });
-      appearanceFields.append(label("sheetField_" + key, control));
-    }
-    for (const [key, values] of Object.entries(APPEARANCE_CHOICES)) choice(key, values);
-    for (const key of APPEARANCE_BOOLEANS) choice(key, [true, false]);
-    if (writable) {
-      for (const name of Object.keys(APPEARANCE_PRESETS)) {
-        presets.append(
-          button("sheetPreset_" + name, () => {
-            for (const [key, value] of Object.entries(APPEARANCE_PRESETS[name]))
-              setAppearance(subject, key, value);
-            publish();
-          }),
-        );
-      }
-      reset = button(
-        "sheetResetAppearance",
-        () => {
-          resetAppearance(subject);
-          publish();
-        },
-        !subject.appearance,
-      );
-      presets.append(reset);
-    }
-    const appearance = disclosure(
-      "sheetAppearance",
-      "sheet-disclosure sheet-appearance",
-      label("sheetScope", scopeChoice),
-      node("p", "sheet-context", t("sheetAppearanceHelp")),
-      presets,
-      appearanceFields,
-    );
 
     const canvas = node("div", "sheet-grid-editor");
     const viewport = node("div", "sheet-grid-viewport");
-    // The page itself: real proportions, margins and gaps in millimetres. `--mm` is the number
-    // of screen pixels one printed millimetre takes at the current zoom.
-    const paperSize = pageDimensionsMm(layout.page_size);
-    const paper = node("div", "sheet-paper");
-    let zoom = ZOOMS.includes(select.zoom) ? select.zoom : "fit";
-    paper.style.aspectRatio = `${paperSize.width} / ${paperSize.height}`;
-    paper.style.setProperty("--sheet-margin", String(layout.margin_mm ?? PRINT_DEFAULTS.margin));
-    paper.style.setProperty("--sheet-gap", String(layout.gap_mm ?? PRINT_DEFAULTS.gap));
-    function measurePaper() {
-      const style = getComputedStyle(viewport);
-      paper.dataset.zoom = zoom;
-      if (zoom.startsWith("fit")) {
-        const available =
-          viewport.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-        const fitPage = (Math.max(12, available) * paperSize.width) / paperSize.height;
-        const capWidth = paperSize.width * PX_PER_MM * 1.5;
-        paper.style.inlineSize = "100%";
-        paper.style.maxInlineSize = `${Math.floor(zoom === "fit-page" ? Math.min(fitPage, capWidth) : capWidth)}px`;
-      } else {
-        paper.style.maxInlineSize = "none";
-        paper.style.inlineSize = `${Math.round(paperSize.width * PX_PER_MM * Number(zoom))}px`;
-      }
-      const width = paper.getBoundingClientRect().width;
-      if (width > 0) paper.style.setProperty("--mm", `${(width / paperSize.width).toFixed(4)}px`);
-    }
-    const paperTitle = node("p", "sheet-paper-title", page.title);
+    // The authoring surface: the logical grid in the application's theme, its tracks kept in
+    // proportion and never narrower than a comfortable minimum. Not paper, not to scale.
+    const sheetCanvas = node("div", "sheet-canvas");
+    const paperTitle = node("p", "sheet-canvas-title", page.title);
     paperTitle.dir = "auto";
     paperTitle.hidden = !page.title?.trim();
-    paper.append(paperTitle, canvas);
-    viewport.append(paper);
-    canvas.style.gridTemplateRows = layout.rows.map((v) => `minmax(0, ${v}fr)`).join(" ");
-    canvas.style.gridTemplateColumns = layout.columns.map((v) => `minmax(0, ${v}fr)`).join(" ");
+    sheetCanvas.append(paperTitle, canvas);
+    viewport.append(sheetCanvas);
+    const rowTracks = comfortableTracks(layout.rows, ROW_COMFORT);
+    canvas.style.gridTemplateRows = rowTracks.template;
+    canvas.style.gridTemplateColumns = comfortableTracks(layout.columns, COLUMN_COMFORT).template;
+    canvas.style.minBlockSize = `calc(${rowTracks.minimum.toFixed(2)}rem + ${layout.rows.length - 1} * var(--space-2, 8px))`;
     canvas.setAttribute("role", "group");
     canvas.setAttribute("aria-label", t("sheetGrid"));
     const tiles = new Map();
@@ -1154,24 +987,6 @@ export function createSheetView(
     function caption(text) {
       return sheetCellCaption(text) || t("sheetEmptyCell");
     }
-    function refreshCellAppearance(item) {
-      const tile = tiles.get(item.id);
-      const effective = { ...inheritedAppearance(sheet, page, "cell"), ...item.appearance };
-      tile.dir = effective.direction || "auto";
-      const values = {
-        "--cell-pt": effective.font_size_pt ?? PRINT_DEFAULTS.font,
-        "--cell-leading": effective.line_height ?? PRINT_DEFAULTS.leading,
-        "--cell-pad": effective.padding_mm ?? PRINT_DEFAULTS.padding,
-        "--cell-align": effective.align || "justify",
-        "--cell-valign": effective.vertical_align || "start",
-      };
-      for (const [name, value] of Object.entries(values)) tile.style.setProperty(name, value);
-      // A printed border is drawn in ink; without one the tile keeps a faint guide line.
-      tile.dataset.border = String(effective.border === true);
-      tile.dataset.policy = effective.fit || "shrink";
-      tile.dataset.minimum = String(effective.min_font_size_pt ?? PRINT_DEFAULTS.minimum);
-      tile.dataset.base = String(values["--cell-pt"]);
-    }
     /** Put the engine's rendering of a cell in its tile, or a caption until it arrives. */
     function fillTile(item) {
       const tile = tiles.get(item.id);
@@ -1204,6 +1019,7 @@ export function createSheetView(
       holder.append(body);
       tile.querySelector(".sheet-cell-content")?.remove();
       tile.prepend(holder);
+      markOverflow(item);
       if (body.dataset?.typeset === "false" && typeset && body.querySelector(".math")) {
         void Promise.resolve(typeset(holder, () => tile.isConnected && item.markdown === markdown))
           .then(() => {
@@ -1211,81 +1027,19 @@ export function createSheetView(
             const settled = holder.firstElementChild.cloneNode(true);
             settled.dataset.typeset = "true";
             remember(key, settled);
-            assess(item);
+            markOverflow(item);
           })
           .catch(() => {});
       }
     }
-    function exactFit(item) {
-      const measured = measurements.get(model);
-      return measured?.source === model.content && measured.context === context
-        ? measured.cells.get(item.id)
-        : null;
-    }
     /**
-     * Mark how a cell sits in its area. The exact answer from the print measurement is used
-     * while it matches the source; until then the browser's own layout gives an estimate.
+     * A tile clips long content and fades its last line to say there is more. This is a
+     * reading aid on the canvas, not a print check: fitting belongs to the Studio.
      */
-    function assess(item) {
+    function markOverflow(item) {
       const tile = tiles.get(item.id);
-      const holder = tile?.querySelector(".sheet-cell-content");
-      if (!holder || !tile.isConnected) return;
-      const exact = exactFit(item);
-      const base = Number(tile.dataset.base) || PRINT_DEFAULTS.font;
-      let state = "fits";
-      let size = base;
-      tile.style.removeProperty("--cell-scale");
-      if (exact) {
-        size = Number(exact.fitted_pt) || base;
-        state = !exact.fits ? "overflow" : size < Number(exact.base_pt) - 0.01 ? "shrunk" : "fits";
-        if (size < base) tile.style.setProperty("--cell-scale", String(size / base));
-      } else if (tile.dataset.content === "rendered" || tile.dataset.content === "updating") {
-        const style = getComputedStyle(tile);
-        const room =
-          tile.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-        const exceeds = () =>
-          holder.getBoundingClientRect().height > room + 1 ||
-          holder.scrollWidth > holder.clientWidth + 1;
-        if (room > 0 && exceeds()) {
-          state = "overflow";
-          if (tile.dataset.policy === "shrink") {
-            const floor = Math.min(1, (Number(tile.dataset.minimum) || 7) / base);
-            const scale = (value) => tile.style.setProperty("--cell-scale", String(value));
-            scale(floor);
-            if (!exceeds()) {
-              let low = floor;
-              let high = 1;
-              for (let step = 0; step < 7; step += 1) {
-                const middle = (low + high) / 2;
-                scale(middle);
-                if (exceeds()) high = middle;
-                else low = middle;
-              }
-              scale(low);
-              size = base * low;
-              state = "shrunk";
-            } else {
-              size = base * floor;
-            }
-          }
-        }
-      } else {
-        state = "unknown";
-      }
-      tile.dataset.fit = state;
-      tile.dataset.exact = String(Boolean(exact));
-      const badge = tile.querySelector(".sheet-fit-badge");
-      const label =
-        state === "overflow"
-          ? t("sheetFitOverflow")
-          : state === "shrunk"
-            ? t("sheetFitShrunk").replace("%s", number.format(Math.round(size * 10) / 10))
-            : "";
-      badge.textContent = label;
-      badge.hidden = !label;
-      tile.title = label ? `${label}${exact ? "" : ` · ${t("sheetFitEstimate")}`}` : "";
-      tile.setAttribute("aria-label", [placementMessage(item), label].filter(Boolean).join(" · "));
-      return { state, size, exact: Boolean(exact) };
+      if (!tile?.isConnected) return;
+      tile.dataset.more = String(tile.scrollHeight > tile.clientHeight + 1);
     }
     for (const item of page.cells) {
       const { row, column, row_span, column_span } = cellPlacement(item);
@@ -1385,11 +1139,8 @@ export function createSheetView(
       });
       tile.setAttribute("aria-pressed", String(item === cell));
       tile.setAttribute("aria-label", placementMessage(item));
-      const badge = node("span", "sheet-fit-badge");
-      badge.hidden = true;
-      badge.setAttribute("aria-hidden", "true");
-      tile.replaceChildren(badge);
-      refreshCellAppearance(item);
+      tile.dir = "auto";
+      tile.replaceChildren();
       fillTile(item);
       canvas.append(tile);
       if (writable && !placing && item === cell) {
@@ -1424,9 +1175,9 @@ export function createSheetView(
     inspectorHeading.append(panelTitle);
     inspector.append(inspectorHeading);
     if (writable && !placing) {
-      actions.append(button("sheetAddCell", () => addCell(free.row, free.column), !free));
-      actions.firstElementChild.classList.replace("secondary", "primary");
-      if (!free) actions.append(node("span", "sheet-context", t("sheetNoSpace")));
+      const add = button("sheetAddCell", () => addCell(free.row, free.column), !free);
+      if (!free) add.title = t("sheetNoSpace");
+      actions.append(add);
     }
     const surface = node("div", "sheet-editor");
     surface.addEventListener("keydown", (event) => {
@@ -1444,21 +1195,22 @@ export function createSheetView(
     const board = node("section", "sheet-board");
     board.setAttribute("aria-label", t("sheetCanvasView"));
     board.dataset.placing = String(Boolean(placing));
-    const boardHeader = node("div", "sheet-board-heading");
-    const captionGroup = node("div", "sheet-board-caption");
-    const boardTitle = node("h2");
-    titleContent(boardTitle, "sheetGrid", "table");
-    captionGroup.append(
-      boardTitle,
-      node(
-        "p",
-        "sheet-context",
-        `${paperLabel(currentSize)} · ${number.format(layout.rows.length)} × ${number.format(layout.columns.length)}`,
-      ),
+    canvas.setAttribute(
+      "aria-label",
+      `${t("sheetGrid")} · ${number.format(layout.rows.length)} × ${number.format(layout.columns.length)}`,
     );
     const arrangeBody = node("div", "sheet-arrange-body");
     const arrangement = disclosure("sheetCellActions", "sheet-cell-actions", arrangeBody);
     arrangeBody.append(cellInfo);
+    // The menu drops from its button; near the window's edge it slides back inside it.
+    arrangement.addEventListener("toggle", () => {
+      arrangeBody.style.translate = "";
+      if (!arrangement.open || !arrangement.isConnected) return;
+      const box = arrangeBody.getBoundingClientRect();
+      const limit = document.documentElement.clientWidth - 8;
+      const shift = Math.max(8 - box.left, Math.min(0, limit - box.right));
+      if (shift) arrangeBody.style.translate = `${Math.round(shift)}px 0`;
+    });
     arrangement.addEventListener(
       "click",
       (event) => {
@@ -1479,94 +1231,24 @@ export function createSheetView(
     const edit =
       cell && writable && !placing ? button("sheetWritingView", () => focusEditor()) : null;
     if (edit) actions.prepend(edit, arrangement);
-    else if (!cell) settingsBody.append(appearance);
-    boardHeader.append(captionGroup, actions);
-    // The canvas is an estimate; this line says so, and reports the exact print check.
-    const fitBar = node("div", "sheet-fit-bar");
-    const fitSummary = node("p", "sheet-context sheet-fit-summary");
-    fitSummary.setAttribute("aria-live", "polite");
-    const zoomChoice = node("select");
-    zoomChoice.dataset.sheetAction = "sheet-zoom";
-    controls.push(zoomChoice);
-    zoomChoice.append(
-      ...ZOOMS.map((value) =>
-        option(
-          value,
-          value === "fit"
-            ? t("sheetZoomFit")
-            : value === "fit-page"
-              ? t("sheetZoomPage")
-              : `${number.format(Number(value) * 100)}%`,
-        ),
-      ),
-    );
-    zoomChoice.value = zoom;
-    zoomChoice.addEventListener("change", () => {
-      zoom = select.zoom = zoomChoice.value;
-      measurePaper();
-      reassess();
-      if (zoom === "fit-page") viewport.scrollTo(0, 0);
-      else if (cell && !select.writing)
-        tiles.get(cell.id)?.scrollIntoView({ block: "nearest", inline: "nearest" });
-    });
-    const checkFit = button("sheetCheckFit", () => {
-      if (commitPendingDrafts()) void runMeasurement(model, model.content);
-    });
-    checkFit.hidden = !(measure && supports("sheet.measure"));
-    fitBar.append(fitSummary, checkFit, label("sheetZoom", zoomChoice));
-    function updateFitSummary() {
-      const measured = measurements.get(model);
-      const fresh = measured?.source === model.content && measured.context === context;
-      const states = page.cells.map((item) => tiles.get(item.id)?.dataset.fit);
-      const overflowing = states.filter((state) => state === "overflow").length;
-      const shrunk = states.filter((state) => state === "shrunk").length;
-      let message;
-      if (board.dataset.checking === "true") message = t("sheetFitChecking");
-      else if (fresh) {
-        const all = measured.report?.overflowing ?? 0;
-        message =
-          all > 0
-            ? t("sheetFitPrintOverflow").replace("%s", number.format(all))
-            : shrunk
-              ? t("sheetFitPrintShrunk").replace("%s", number.format(shrunk))
-              : t("sheetFitPrintOk");
-      } else {
-        message = overflowing
-          ? t("sheetFitEstimateOverflow").replace("%s", number.format(overflowing))
-          : t("sheetFitEstimateNote");
-      }
-      fitSummary.textContent = message;
-      fitBar.dataset.state = fresh
-        ? measured.report?.overflowing
-          ? "overflow"
-          : "ok"
-        : "estimate";
-      checkFit.disabled = board.dataset.checking === "true" || Boolean(fresh);
-    }
+    cellGroup.append(...actions.childNodes);
     if (placing) {
       const instruction = node("div", "sheet-placement-help");
       instruction.append(
         node("p", "", t("sheetChoosePositionHelp")),
         button("cancel", stopChoosingPosition),
       );
-      board.append(boardHeader, instruction, fitBar, viewport);
+      board.append(instruction, viewport);
     } else {
-      const boardHelp = node("p", "sheet-context sheet-board-help");
-      boardHelp.textContent = t(writable ? "sheetBoardHelp" : "sheetReadOnlyHelp");
-      boardHeader.title = boardHelp.textContent;
-      board.append(boardHeader, fitBar, viewport);
-      if (!cell) fitBar.before(boardHelp);
+      const boardHelp = node("p", "sr-only", t(writable ? "sheetBoardHelp" : "sheetReadOnlyHelp"));
+      boardHelp.id = "sheet-board-help";
+      canvas.setAttribute("aria-describedby", boardHelp.id);
+      board.append(boardHelp, viewport);
     }
     const workspace = node("div", "sheet-workbench");
     workspace.append(board);
     let writer = null;
     surface.append(toolbar, status, workspace, settings);
-    const fitPanel = node("div", "sheet-cell-fit");
-    fitPanel.setAttribute("aria-live", "polite");
-    const continueButton =
-      writable && continueCell && supports("sheet.continue_cell") && !placing
-        ? button("sheetContinueCell", () => void continueSelected())
-        : null;
     if (cell && writable && !placing) {
       const markdown = node("textarea", "sheet-cell-source");
       markdown.maxLength = MAX_CELL_MARKDOWN;
@@ -1630,12 +1312,8 @@ export function createSheetView(
         }
         cellInfo.textContent = placementMessage(cell);
         fillTile(cell);
-        requestAnimationFrame(() => {
-          assess(cell);
-          updateFitSummary();
-          updateFitPanel();
-        });
-        scheduleRendering(model);
+        // While the writer is open the tile is behind it: typing renders nothing.
+        if (!inspector.isConnected) scheduleRendering(model);
         if (editTable) editTable.hidden = !editableTailTable(value);
         return true;
       }
@@ -1680,13 +1358,12 @@ export function createSheetView(
       inspectorHeading.append(expand, inline, done);
       const tile = tiles.get(cell.id);
       select.carets ||= new Map();
+      // The writer opens on the cell and is never smaller than a comfortable writing area:
+      // a small cell's writer grows over its neighbours while it is open. It takes the
+      // application's theme, wherever it is.
       function repositionWriter() {
-        const bounds = tile.getBoundingClientRect();
-        const expanded =
-          select.writerPlacement === "expanded" ||
-          bounds.width < 345 ||
-          bounds.height < 186 ||
-          viewport.clientWidth < 445;
+        const narrow = viewport.clientWidth < 445;
+        const expanded = select.writerPlacement === "expanded" || narrow;
         const parent = expanded ? workspace : canvas;
         if (inspector.parentElement !== parent) {
           const focused = document.activeElement;
@@ -1696,10 +1373,8 @@ export function createSheetView(
         }
         inspector.style.gridArea = expanded ? "" : tile.style.gridArea;
         inspector.dataset.placement = expanded ? "expanded" : "inline";
-        cellAdapter?.setTheme?.(expanded ? document.documentElement.dataset.theme : "light");
         expand.hidden = expanded;
-        inline.hidden =
-          !expanded || bounds.width < 345 || bounds.height < 186 || viewport.clientWidth < 445;
+        inline.hidden = !expanded || narrow;
         workspace.dataset.writer = expanded ? "expanded" : "inline";
       }
       function focusWriter() {
@@ -1736,11 +1411,7 @@ export function createSheetView(
             if (edit) edit.hidden = true;
             markdown.value = cell.markdown || "";
             mountEditor();
-            cellAdapter?.setTheme?.(
-              inspector.dataset.placement === "inline"
-                ? "light"
-                : document.documentElement.dataset.theme,
-            );
+            cellAdapter?.setTheme?.(theme());
             const caret = select.carets.get(cell.id);
             if (caret) {
               (cellAdapter || markdown).setSelectionRange(caret.from, caret.to);
@@ -1755,6 +1426,7 @@ export function createSheetView(
           select.writing = null;
           suspendWriter();
           tile.focus({ preventScroll: true });
+          scheduleRendering(model, 0);
         },
         suspend: suspendWriter,
         layout() {
@@ -1909,149 +1581,6 @@ export function createSheetView(
         field.before(contentActions);
       }
     }
-    if (cell && !placing) viewport.before(fitPanel);
-    /** The selected cell's fit, with the way out when it does not fit its area. */
-    function updateFitPanel() {
-      if (!cell) return;
-      const tile = tiles.get(cell.id);
-      const state = tile?.dataset.fit;
-      const exact = tile?.dataset.exact === "true";
-      const fitLabel = tile?.querySelector(".sheet-fit-badge")?.textContent || "";
-      const next = JSON.stringify([state, exact, fitLabel]);
-      if (fitPanel.dataset.content === next) return;
-      fitPanel.dataset.content = next;
-      fitPanel.replaceChildren();
-      fitPanel.dataset.state = state || "unknown";
-      if (!state || state === "unknown" || state === "fits") {
-        fitPanel.hidden = true;
-        return;
-      }
-      fitPanel.hidden = false;
-      const message = node("p", "sheet-context");
-      message.append(
-        node("strong", "", `${fitLabel}.`),
-        ` ${t(state === "overflow" ? "sheetFitOverflowHelp" : "sheetFitShrunkHelp")}`,
-      );
-      fitPanel.append(message);
-      if (continueButton) {
-        continueButton.classList.toggle("secondary", state !== "overflow");
-        continueButton.classList.toggle("primary", state === "overflow");
-        fitPanel.append(continueButton);
-      }
-      if (!exact && measure && supports("sheet.measure")) {
-        fitPanel.append(node("p", "sheet-context", t("sheetFitEstimate")));
-      }
-    }
-    function continuationPlan(target, result) {
-      return { cellId: target.id, pieces: result?.pieces, oversized: result?.oversized };
-    }
-
-    function continuationMessage(result) {
-      return t("sheetContinuationResult")
-        .replace("%s", number.format(result.continued))
-        .replace("%n", number.format(result.added));
-    }
-
-    /** Split the selected cell at engine-measured Markdown boundaries. */
-    async function continueSelected() {
-      if (!commitPendingDrafts()) return;
-      const target = cell;
-      const from = model.content;
-      status.textContent = t("sheetContinuing");
-      let result;
-      try {
-        result = await enqueue(() => continueCell(from, page.id, target.id));
-      } catch {
-        status.textContent = t("sheetContinueFailed");
-        return;
-      }
-      if (!ready() || model.content !== from) {
-        status.textContent = t("sheetChangedWhileMeasuring");
-        return;
-      }
-      const draft = applySheetContinuations(sheet, page.id, [continuationPlan(target, result)]);
-      if (!draft) {
-        status.textContent = t("sheetContinueLimit");
-        return;
-      }
-      if (!draft.continued) {
-        status.textContent = t(
-          draft.oversized ? "sheetContinueOversized" : "sheetContinueNotNeeded",
-        );
-        return;
-      }
-      measurements.delete(model);
-      announcement = continuationMessage(draft);
-      if (draft.oversized) announcement += ` ${t("sheetContinueOversized")}`;
-      publishSheet(draft.sheet);
-    }
-
-    /** Use exact fit to select only overflowing cells, preserving the manual page grid. */
-    async function previewContinuation() {
-      const from = model.content;
-      const stillCurrent = () =>
-        ready() &&
-        model.content === from &&
-        settings.isConnected &&
-        settings.open &&
-        renderContext() === context;
-      const show = (key) => paginationPreview.replaceChildren(node("p", "sheet-context", t(key)));
-      show("sheetPlanningContinuation");
-      paginate.disabled = true;
-      try {
-        let measured = measurements.get(model);
-        if (measured?.source !== from || measured.context !== context) {
-          if (!(await runMeasurement(model, from))) {
-            if (stillCurrent()) show("sheetContinueFailed");
-            return;
-          }
-          measured = measurements.get(model);
-        }
-        if (!stillCurrent()) return;
-        const overflowing = page.cells.filter(
-          (item) => measured.cells.get(item.id)?.fits === false,
-        );
-        if (!overflowing.length) {
-          show("sheetPageAlreadyFits");
-          return;
-        }
-        const plans = [];
-        for (const target of overflowing) {
-          const result = await enqueue(() =>
-            stillCurrent() ? continueCell(from, page.id, target.id) : null,
-          );
-          if (!stillCurrent()) return;
-          plans.push(continuationPlan(target, result));
-        }
-        const draft = applySheetContinuations(sheet, page.id, plans);
-        if (!draft) show("sheetContinueLimit");
-        else if (!draft.continued)
-          show(draft.oversized ? "sheetContinueOversized" : "sheetPageAlreadyFits");
-        else {
-          const message = continuationMessage(draft);
-          const apply = button("sheetApplyContinuation", () => {
-            if (!stillCurrent()) {
-              show("sheetChangedWhileMeasuring");
-              return;
-            }
-            measurements.delete(model);
-            announcement = message;
-            if (draft.oversized) announcement += ` ${t("sheetContinueOversized")}`;
-            publishSheet(draft.sheet);
-            host.querySelector('[data-sheet-action="sheetPageSetup"]')?.focus();
-          });
-          apply.classList.replace("secondary", "primary");
-          paginationPreview.replaceChildren(node("p", "sheet-context", message));
-          if (draft.oversized)
-            paginationPreview.append(node("p", "sheet-context", t("sheetContinueOversized")));
-          paginationPreview.append(apply);
-        }
-      } catch {
-        if (stillCurrent()) show("sheetContinueFailed");
-      } finally {
-        paginate.disabled = false;
-      }
-    }
     if (writable && cell && !placing) {
       const position = node("div", "sheet-form");
       const fields = Object.entries(cellPlacement(cell)).map(([key, value]) => {
@@ -2192,35 +1721,30 @@ export function createSheetView(
           shortcuts,
           returnToCell,
         ),
-        appearance,
       );
     }
     host.append(surface);
     const viewportPosition = select.scrolls?.get(page.id);
     if (viewportPosition) [viewport.scrollLeft, viewport.scrollTop] = viewportPosition;
-    function assessAll() {
-      for (const item of page.cells) assess(item);
-      updateFitSummary();
-      updateFitPanel();
-    }
-    let assessFrame = 0;
-    const reassess = () => {
-      cancelAnimationFrame(assessFrame);
-      assessFrame = requestAnimationFrame(() => {
-        if (live?.paper === paper) assessAll();
+    let overflowFrame = 0;
+    const remeasureTiles = () => {
+      cancelAnimationFrame(overflowFrame);
+      overflowFrame = requestAnimationFrame(() => {
+        if (live?.canvas !== canvas) return;
+        for (const item of page.cells) markOverflow(item);
       });
     };
     live = {
       model,
       sheet,
       page,
-      paper,
+      canvas,
       cacheKey,
       context,
+      writingId: () => select.writing,
       openWriter: () => writer?.open(),
       suspendWriter: () => writer?.suspend(),
-      theme: (mode) =>
-        cellAdapter?.setTheme?.(inspector.dataset.placement === "inline" ? "light" : mode),
+      theme: (mode) => cellAdapter?.setTheme?.(mode),
       refreshAssets() {
         cellAdapter?.refreshAssets?.();
         let changed = false;
@@ -2234,7 +1758,6 @@ export function createSheetView(
         for (const tile of tiles.values()) {
           if (tile.querySelector("img")) tile.dataset.content = "updating";
         }
-        measurements.delete(model);
         scheduleRendering(model, 0);
       },
       focus() {
@@ -2243,26 +1766,18 @@ export function createSheetView(
       },
       paint() {
         for (const item of page.cells) fillTile(item);
-        reassess();
-      },
-      applyFit: reassess,
-      setChecking(on) {
-        board.dataset.checking = String(on);
-        updateFitSummary();
+        remeasureTiles();
       },
     };
-    measurePaper();
     if (writer && select.writing === cell?.id) writer.open(restoreEditor);
     if (typeof ResizeObserver === "function") {
       observer = new ResizeObserver(() => {
-        measurePaper();
         writer?.layout();
-        reassess();
+        remeasureTiles();
       });
       observer.observe(viewport);
-      observer.observe(host);
     }
-    reassess();
+    remeasureTiles();
     scheduleRendering(model, 0);
     if (action)
       controls

@@ -329,10 +329,10 @@ ul.resume-doc-entries > .resume-doc-entry::before {
   display: none;
 }
 
+/* Menus, the outline and detail forms open beside their control (ui/anchored-popover.mjs). */
 .resume-doc-dialog {
   box-sizing: border-box;
-  inline-size: min(42rem, calc(100% - 24px));
-  max-block-size: min(76vh, 48rem);
+  inline-size: min(34rem, calc(100vw - 16px));
   overflow: auto;
   padding: 0;
   border: 1px solid var(--ui-border-strong);
@@ -342,8 +342,52 @@ ul.resume-doc-entries > .resume-doc-entry::before {
   scrollbar-gutter: stable;
 }
 
-.resume-doc-dialog::backdrop {
-  background: rgb(0 0 0 / 42%);
+.resume-doc-dialog[data-kind="menu"] {
+  inline-size: min(17rem, calc(100vw - 16px));
+}
+
+.resume-doc-dialog[data-kind="finder"] {
+  inline-size: min(26rem, calc(100vw - 16px));
+}
+
+.resume-doc-dialog[data-kind="menu"] .resume-doc-dialog-body {
+  padding: var(--ui-space-1);
+}
+
+.resume-doc-dialog[data-kind="menu"] .resume-doc-commands {
+  gap: 1px;
+}
+
+.resume-doc-dialog[data-kind="menu"] .resume-doc-commands .button {
+  justify-content: flex-start;
+  border-color: transparent;
+}
+
+/* The outline: sections at the first level, their entries indented beneath them. */
+.resume-doc-results .button[data-outline-level] {
+  justify-content: flex-start;
+  border-color: transparent;
+  text-align: start;
+}
+
+.resume-doc-results .button[data-outline-level="1"] {
+  font-weight: 620;
+}
+
+.resume-doc-results .button[data-outline-level="2"] {
+  margin-inline-start: var(--ui-space-4);
+  border-inline-start: 1px solid var(--ui-border);
+  border-radius: 0 var(--ui-radius-sm, 6px) var(--ui-radius-sm, 6px) 0;
+  color: var(--ui-text-soft);
+  font-weight: 450;
+}
+
+.resume-doc-results .button[data-outline-level="2"]:dir(rtl) {
+  border-radius: var(--ui-radius-sm, 6px) 0 0 var(--ui-radius-sm, 6px);
+}
+
+.resume-doc-results .resume-doc-result-items:has([data-outline-level]) {
+  gap: 1px;
 }
 
 .resume-doc-dialog-header {

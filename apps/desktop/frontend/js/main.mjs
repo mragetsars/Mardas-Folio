@@ -39,6 +39,7 @@ import {
 } from "./core/onboarding.mjs";
 import { PRESETS, presetById } from "./features/export/presets.mjs";
 import { createExportOptionsPanel } from "./features/export/export-options-panel.mjs";
+import { createDocumentDesign } from "./features/export/document-design.mjs";
 import { addRecent, readRecents, writeRecents } from "./features/documents/recents.mjs";
 import { invoke, listen } from "./adapters/tauri.mjs";
 import {
@@ -249,7 +250,7 @@ const sheetView = createSheetView($("#sheet-document"), {
       danger: true,
     }),
   renderContext: () => JSON.stringify(previewOptions()),
-  // The canvas shows the engine's rendering of the visible cells.
+  // Tiles show the engine's HTML for the visible cells, in the application's own type.
   renderSheet: async (content) => {
     const result = await previewDocumentText({
       path: activeDocument()?.path,
@@ -261,20 +262,10 @@ const sheetView = createSheetView($("#sheet-document"), {
   },
   typeset: (container, isCurrent) =>
     typesetPreviewMath(container, { isCurrent, errorLabel: t("previewMathFailed") }),
-  measure: (content) =>
-    measureSheet({ path: activeDocument()?.path, content, options: previewOptions() }),
-  continueCell: (content, pageId, cellId) =>
-    continueSheetCell({
-      path: activeDocument()?.path,
-      content,
-      pageId,
-      cellId,
-      options: previewOptions(),
-    }),
   cellEditor: sheetCellEditor,
   importImage: importSheetImage,
-  supports: (method) => engineSupports(method),
   copyText: (text) => copyToClipboard(text),
+  publish: openWorkspaceStudio,
 });
 // Set once the editor bundle has loaded: the factory and the options every editor shares.
 let markdownEditorFactory = null;
@@ -1502,6 +1493,125 @@ const exportOptions = createExportOptionsPanel({
   onError: (error) => toast(errorText(error), "error"),
 });
 
+/*
+ * Document design in the Studio: the presentation a Sheet or a résumé keeps in its own file.
+ * A change goes into the same document the Editor holds (its history included) when that is
+ * the active document, or straight into the file otherwise, and is saved before the preview
+ * is drawn again, because the preview reads the saved file.
+ */
+const documentDesign = createDocumentDesign($("#export-document-design"), {
+  t,
+  confirm: (title, message) =>
+    askConfirmation({ title, message, confirmLabel: title, danger: true }),
+  pickAsset: importStudioResumeAsset,
+  sheet: {
+    measure: (content) =>
+      measureSheet({ path: state.sourcePath, content, options: exportOverrides() }),
+    continueCell: (content, pageId, cellId) =>
+      continueSheetCell({
+        path: state.sourcePath,
+        content,
+        pageId,
+        cellId,
+        options: exportOverrides(),
+      }),
+    supports: (method) => engineSupports(method),
+  },
+});
+let studioDesignSequence = 0;
+let studioDesignTimer = 0;
+let studioDesignWrite = Promise.resolve();
+
+async function renderStudioDesign() {
+  const sequence = ++studioDesignSequence;
+  const path = state.sourcePath;
+  const kind = path ? publicationSourceType(path) : "";
+  if (kind !== "sheet" && kind !== "resume") {
+    documentDesign.show(null);
+    return;
+  }
+  const isCurrent = () =>
+    sequence === studioDesignSequence && state.sourcePath === path && !state.activeRequestId;
+  const open = state.documents.find((item) => item.path && pathKey(item.path) === pathKey(path));
+  if (open && open.id !== state.activeDocumentId) {
+    // Open in another tab: design that document, so the Editor and the file stay one.
+    await activateDocument(open.id, { focus: "background" });
+    if (!isCurrent()) return;
+    if (state.activeDocumentId !== open.id) {
+      documentDesign.show(null);
+      return;
+    }
+  }
+  let target;
+  if (open && open.id === state.activeDocumentId) {
+    target = {
+      model: open,
+      editable: documentEditable(),
+      apply(next, isolate) {
+        if (activeDocument() !== open || applyStructuredContent(next, isolate) === false)
+          return false;
+        queueStudioDesignSave(open);
+        return true;
+      },
+    };
+  } else {
+    // Not the document in the Editor: design the saved file itself.
+    try {
+      await studioDesignWrite;
+      const content = await readExportSource(path);
+      if (!isCurrent()) return;
+      const model = { id: `studio:${path}`, path, content, studio: true };
+      target = {
+        model,
+        editable: true,
+        apply(next) {
+          if (documentDesign.model !== model) return false;
+          model.content = next;
+          queueStudioDesignSave(model);
+          return true;
+        },
+      };
+    } catch {
+      if (isCurrent()) documentDesign.show(null);
+      return;
+    }
+  }
+  const parsed =
+    kind === "sheet" ? sheetData(target.model.content) : resumeData(target.model.content);
+  if (!isCurrent()) return;
+  documentDesign.show(
+    parsed ? { ...target, kind, context: JSON.stringify(exportOverrides()) } : null,
+    state.locale,
+  );
+}
+
+function queueStudioDesignSave(model) {
+  invalidateExportStatus();
+  setExportPreviewState("previewUpdating");
+  clearTimeout(studioDesignTimer);
+  studioDesignTimer = setTimeout(() => {
+    studioDesignWrite = studioDesignWrite.then(async () => {
+      try {
+        if (model.studio) await saveDocument({ path: model.path, content: model.content });
+        else if (activeDocument() === model && documentDirty(model)) await saveActiveDocument();
+      } catch (error) {
+        toast(errorText(error), "error");
+      }
+      if (state.sourcePath && pathKey(state.sourcePath) === pathKey(model.path))
+        schedulePdfPreview(0);
+    });
+  }, 350);
+}
+
+async function importStudioResumeAsset(model) {
+  if (!model?.path) return null;
+  const source = await invoke("pick_document_asset");
+  if (!source || documentDesign.model !== model) return null;
+  if (!/\.(?:png|jpe?g)$/i.test(source)) throw new Error("Unsupported résumé image type.");
+  const asset = await importDocumentAsset(model.path, source);
+  return documentDesign.model === model ? asset.relative_path : null;
+}
+
 function renderAdvancedOptions() {
   exportOptions.render();
 }
@@ -1677,6 +1787,7 @@ function setExportPreviewHasSource(hasSource) {
 
 /** Put the export preview back into the interface language. */
 function retranslateExportPreview() {
+  if (documentDesign.model) void renderStudioDesign();
   setExportPreviewState(exportPreviewStateKey);
   renderPreviewNote(exportPreviewNotePayload);
   if (!pageDeck && !publicationView) return;
@@ -2320,6 +2431,7 @@ function openExportSource(path, format = state.outputFormat, draft = null) {
   exportOptions.render();
   renderSummary();
   renderExportFiles();
+  void renderStudioDesign();
   setExportPreviewHasSource(Boolean(path));
   setExportStatus("idle");
   if (entering) {
@@ -4999,7 +5111,10 @@ function bindEvents() {
         void refreshAssets();
       }
     }
-    if (name === "export" && state.sourcePath) schedulePdfPreview(0);
+    if (name === "export" && state.sourcePath) {
+      void renderStudioDesign();
+      schedulePdfPreview(0);
+    }
   }
   for (const button of $$(".area-nav [data-area]"))
     button.addEventListener("click", () => navigateArea(button.dataset.area));
@@ -5135,6 +5250,11 @@ function bindEvents() {
   $("#choose-output").addEventListener("click", chooseExportOutput);
   $("#validate-button").addEventListener("click", validateExportDocument);
   $("#export-form").addEventListener("submit", exportDocument);
+  // Enter in a design field commits that field; it does not start an export.
+  $("#export-document-design").addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.target.matches("input:not([type=checkbox], [type=radio])"))
+      event.preventDefault();
+  });
   $("#cancel-button").addEventListener("click", cancelExport);
   $("#export-show-details").addEventListener("click", () =>
     modalManager.open($("#export-details-modal"), {
