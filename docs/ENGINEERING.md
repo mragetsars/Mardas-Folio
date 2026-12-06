@@ -300,18 +300,41 @@ A control set to Inherit omits its key and can bypass a profile value. Off and
 zero are serialized as explicit values. Clearing an empty text control likewise
 requests inheritance. Reset per option, per category or for the whole panel
 removes the explicit choices in that scope and restores the current profile.
-Sheet page layout and Résumé templates remain source-owned.
+Sheet page layout and Résumé templates remain source-owned: the Studio edits them in the source.
 
 The authoring and Studio previews share the serial engine queue. A superseded
 résumé revision cancels pending print measurement, and the engine checks the
 cancellation between print attempts. The composition can be inspected separately
 from the print check.
 
-The Sheet page and Résumé composition are authoring surfaces. Sheet keeps one
-active Markdown cell editor and reuses the Article adapter for visual tables,
-math and flowcharts. Résumé actions target the selected section or entry in
-the native JSON. View changes and temporary controls act on the same document
-history. Studio verifies the saved revision at publication settings.
+**Editor and Studio boundary.** The Editor owns content and intrinsic
+structure; Publishing Studio owns presentation. Keep each control on its side of that line:
+
+- Editor: text, Markdown, sections and entries, their order and visibility,
+  Sheet pages, the logical grid (rows, columns, track weights, spans) and cell
+  placement, structural validation, undo and redo.
+- Studio: templates, page size and orientation, margins, type, colours, cell
+  styling, images and photo, watermark, headers and footers, numbering,
+  density, page fit, print measurement, continuation and pagination.
+
+The Editor follows the application theme and type. Publication styles, paper
+proportions and print scale do not reach it, and nothing in it prints, measures
+or rasterises while the author types; a Sheet tile is drawn again only after its
+writer closes. The Sheet canvas gives every track a comfortable minimum, so a
+cell that is small in print is still easy to read and to write in. Section,
+entry and outline actions open as non-modal panels anchored to their control
+(`js/ui/anchored-popover.mjs`), not as centred modals.
+
+Studio presentation controls (`js/features/export/document-design.mjs`) edit
+the same JSON source through the open document's history, save it, and refresh
+the preview. An edit made in the Studio is therefore undone from the Editor. A
+source that is not open is read and written directly.
+
+Sheet keeps one active Markdown cell editor and reuses the Article adapter for
+visual tables, math and flowcharts. Résumé actions target the selected section
+or entry in the native JSON. View changes and temporary controls act on the
+same document history. Studio verifies the saved revision at publication
+settings.
 
 The Studio saves a modified workspace source before publishing it. Opening the
 Studio with an untitled draft offers an explicit Save and preview action.
@@ -320,9 +343,9 @@ return, the engine verifies the source and resources before the Studio reuses
 decoded pages for the same PDF identifier. A single printed preview is held
 until it is replaced or released on idle.
 
-Sheet continues overflowing cells only after the author reviews the measured
-plan. Each continued cell retains its placement, and related pieces can share
-following pages. Applying the plan is a single undoable edit.
+Sheet print fit is measured and continued in the Studio. Continuing a page's
+overflowing cells keeps each piece's placement; related pieces can share
+following pages, and the whole continuation is one undoable edit.
 
 The Windows Trial uses the installed executable directory as its data root.
 It keeps the existing `.local-data` WebView2 profile, Library and temporary

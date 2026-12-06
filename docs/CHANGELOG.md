@@ -6,9 +6,16 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ## 1.0.0-beta.10 - 2026-12-06
 
+### Added
+
+- The Sheet editor is an authoring canvas in the application's theme: the logical grid with its spans and pages, each track kept at a comfortable minimum however small it prints, and each tile drawn from the engine's rendering once its writer closes, math included. A cell is written in place, in a writer at least as large as the cell and expandable; tiles are framed in the selection blue with corner handles and take Ctrl+C/X/V/D and Delete.
+- `sheet.measure` lays a Sheet out in Chromium as the PDF does and reports each cell's fill, shrink and fit; the Studio's **Document design** panel runs it on request and lists the cells that do not fit. `sheet.continue_cell` splits an overflowing cell's Markdown at block boundaries onto following pages in one undoable step, never losing or cropping text. Engine API 1.9.0.
+- The Résumé is edited directly on its page. An outline lists personal details, sections and their entries as a hierarchy; entries can be duplicated or hidden from every output with `"hidden": true`, and sections duplicated. Template, page fit, photo and the rest of the presentation are chosen in the Studio, whose template picker sketches each template.
+
 ### Changed
 
 - Separated document editing from publication design.
+- The Editor and Publishing Studio are separated by responsibility. The Editor holds content and intrinsic structure and follows the application theme; it no longer prints, measures or rasterises while the author types, shows no paper or zoom, and opens section, entry and outline actions as panels beside their control instead of centred modals. Sheet paper size, cell styling, print fit and continuation, and the Résumé's template, fit and photo, moved to **Document design** in the Studio, which edits the same source through the document's history, saves it and refreshes the preview. A dark-theme Sheet cell editor no longer shows dark text on a forced white surface.
 
 ## 1.0.0-beta.9 - 2026-12-02
 
@@ -16,9 +23,6 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 - Introduced Sheet and Résumé source documents and text publication formats.
 - Added measurement and continuation controls for Sheet cells.
-- The Sheet board is the printed page: real proportions, margins and gaps in millimetres, and each cell drawn from the engine's rendering at its print size, math included. The selected cell is edited in the document editor (Escape returns to its tile) and framed in the selection blue with corner handles; tiles take Ctrl+C/X/V/D and Delete, and the canvas zooms.
-- `sheet.measure` lays a Sheet out in Chromium as the PDF does and reports each cell's fill, shrink and fit; tiles show a browser estimate at once and the print check when idle. `sheet.continue_cell` splits an overflowing cell's Markdown at block boundaries onto following pages in one undoable step, never losing or cropping text. Engine API 1.9.0.
-- The Résumé editor shows the printed page beside the form at the scale `resume.measure` reports, and states pages, type size and whether a one-page fit held. The rail lists personal details, sections with their entries, Appearance and Review; selecting an item outlines what it prints. Entries can be duplicated or hidden from every output with `"hidden": true`, sections duplicated, and Review lists what a reader would miss with a button to the fixing control. The template picker sketches each template.
 - LaTeX one-page résumé fitting: `\FolioFitOnePage` lets XeLaTeX search the largest scale that fits, down to an 8 pt `\small`. Across English and Persian résumés of four lengths the compiled page count matches the PDF export's.
 - The Publishing Studio previews HTML as a web page at a wide, tablet or phone width, and LaTeX as the source the export writes, with its compiler, packages, fonts, companion files and warnings and a copy button (`preview.publication`). Exported HTML gains screen-only rules (reading measure, padding, wide content scrolling inside the article) and prints as before.
 - Native guides `docs/guides/GUIDE.{en,fa}.sheet.json` and `GUIDE.{en,fa}.resume.json`, with clearly fictional data. Tests hold them to their policy: they parse and round-trip, cover every résumé section kind, use only reserved domains and undiallable numbers, and every Sheet cell fits at its base size except the one that shows shrinking.

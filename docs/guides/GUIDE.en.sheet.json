@@ -60,7 +60,7 @@
         },
         {
           "id": "welcome-pages",
-          "markdown": "## Pages and grids\n\n- **Add page**, **Duplicate page** and **Page earlier / later** arrange the document.\n- **Page and grid settings** change the paper size, the number of rows and columns, and their weights.\n- Before a new grid is applied, filled slots show where the existing cells will stay.\n- **Move cell** sends a cell to another page.\n",
+          "markdown": "## Pages and grids\n\n- **Add page**, **Duplicate page** and **Page earlier / later** arrange the document.\n- **Page and grid settings** change the number of rows and columns and their weights; the paper size is chosen in the Studio.\n- Before a new grid is applied, filled slots show where the existing cells will stay.\n- **Move cell** sends a cell to another page.\n",
           "row": 2,
           "column": 1,
           "row_span": 1,
@@ -68,7 +68,7 @@
         },
         {
           "id": "welcome-publish",
-          "markdown": "## Check and publish\n\n> [!TIP]\n> **Check print fit** measures every cell in the same print layout the PDF uses.\n\nSave the Sheet and open **Publishing Studio** for the exact PDF preview, standalone **HTML** or editable **LaTeX**.\n",
+          "markdown": "## Check and publish\n\n> [!TIP]\n> In **Design and publish**, **Check print fit** measures every cell in the same print layout the PDF uses.\n\nThe Studio also shows the exact PDF preview and exports standalone **HTML** or editable **LaTeX**.\n",
           "row": 2,
           "column": 2,
           "row_span": 1,

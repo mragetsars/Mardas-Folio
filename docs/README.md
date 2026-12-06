@@ -21,19 +21,24 @@ Sheets and résumés are JSON documents, so each has its own guide written in it
 - [English Sheet guide](./guides/GUIDE.en.sheet.json) and [راهنمای برگه](./guides/GUIDE.fa.sheet.json): pages, sizes, orientation and margins; grids and spans; cell appearance; Markdown inside cells; direction and alignment; fitting, continuation and overflow.
 - [English Résumé guide](./guides/GUIDE.en.resume.json) and [راهنمای رزومه](./guides/GUIDE.fa.resume.json): a clearly fictional résumé that uses every section kind and a custom section, optional fields, years, months and days in dates, ongoing entries, hidden data, and publication settings.
 
-In Sheet, double-click a cell or select it and press Enter to write on the
-page. A small cell opens a temporary larger editor. Use **Cell actions** for
-placement and **Page and grid settings** to plan continuation when content
-overflows. In Résumé, select content on the page to edit it, use the outline to
-find a section, or open Appearance to change the template. Publishing Studio
-previews the saved document with its selected output settings.
+The Editor holds content and structure; **Design and publish** opens Publishing
+Studio, where presentation is decided. In Sheet, double-click a cell or select
+it and press Enter to write in it; the writer is never smaller than a
+comfortable size, however small the printed cell. Use **Cell actions** for
+placement and **Page and grid settings** for the grid. Paper size, cell styling,
+print fit and continuing overflowing cells are under **Document design** in the
+Studio. In Résumé, select content on the page to edit it and use the outline to
+find a section; the template, page fit, photo and the rest of the presentation
+are in the Studio.
 
-در برگه، روی یک خانه دوبار کلیک کنید یا آن را انتخاب کنید و Enter بزنید تا
-روی همان صفحه بنویسید. برای خانهٔ کوچک، ویرایشگر بزرگ‌تری موقتاً باز می‌شود.
-برای جابه‌جایی از «ابزارهای خانه» و برای ادامهٔ متنِ سرریز از «تنظیمات صفحه
-و شبکه» استفاده کنید. در رزومه، محتوا را روی صفحه ویرایش کنید، بخش موردنظر
-را از فهرست بخش‌ها بیابید و قالب را از «ظاهر» عوض کنید. استودیو انتشار سند
-ذخیره‌شده را با تنظیمات انتخابی پیش‌نمایش می‌کند.
+ویرایشگر محتوا و ساختار را نگه می‌دارد و «طراحی و انتشار» استودیو انتشار را
+باز می‌کند که ظاهر در آن تعیین می‌شود. در برگه، روی یک خانه دوبار کلیک کنید
+یا آن را انتخاب کنید و Enter بزنید تا در آن بنویسید؛ ویرایشگر خانه هرقدر هم
+خانهٔ چاپی کوچک باشد، اندازه‌ای راحت دارد. برای جابه‌جایی از «ابزارهای خانه» و
+برای شبکه از «تنظیمات صفحه و شبکه» استفاده کنید. اندازهٔ کاغذ، سبک خانه‌ها،
+جای‌گیری در چاپ و ادامهٔ خانه‌هایی که جا نمی‌شوند در بخش «طراحی سند» استودیو
+است. در رزومه، محتوا را روی صفحه ویرایش کنید و بخش موردنظر را از فهرست بخش‌ها
+بیابید؛ قالب، جای‌گیری در صفحه، عکس و بقیهٔ ظاهر در استودیو تنظیم می‌شوند.
 
 Their published outputs are not committed. Build them as described in the [maintenance workflow](./MAINTENANCE.md#native-document-guides).
 
