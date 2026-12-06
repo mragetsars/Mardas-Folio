@@ -68,7 +68,7 @@
         },
         {
           "id": "welcome-publish",
-          "markdown": "## Check and publish\n\n> [!TIP]\n> In **Design and publish**, **Check print fit** measures every cell in the same print layout the PDF uses.\n\nThe Studio also shows the exact PDF preview and exports standalone **HTML** or editable **LaTeX**.\n",
+          "markdown": "## Check and publish\n\n> [!TIP]\n> In the Studio, opened with **Export**, **Check print fit** measures every cell in the same print layout the PDF uses.\n\nThe Studio also shows the exact PDF preview and exports standalone **HTML** or editable **LaTeX**.\n",
           "row": 2,
           "column": 2,
           "row_span": 1,

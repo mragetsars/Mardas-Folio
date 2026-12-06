@@ -21,8 +21,9 @@ Sheets and résumés are JSON documents, so each has its own guide written in it
 - [English Sheet guide](./guides/GUIDE.en.sheet.json) and [راهنمای برگه](./guides/GUIDE.fa.sheet.json): pages, sizes, orientation and margins; grids and spans; cell appearance; Markdown inside cells; direction and alignment; fitting, continuation and overflow.
 - [English Résumé guide](./guides/GUIDE.en.resume.json) and [راهنمای رزومه](./guides/GUIDE.fa.resume.json): a clearly fictional résumé that uses every section kind and a custom section, optional fields, years, months and days in dates, ongoing entries, hidden data, and publication settings.
 
-The Editor holds content and structure; **Design and publish** opens Publishing
-Studio, where presentation is decided. In Sheet, double-click a cell or select
+The Editor holds content and structure; **Export** opens Publishing Studio,
+where presentation is decided. A Sheet's or Résumé's tools sit in the toolbar
+row under the tabs, where Markdown's formatting does. In Sheet, double-click a cell or select
 it and press Enter to write in it; the writer is never smaller than a
 comfortable size, however small the printed cell. Use **Cell actions** for
 placement and **Page and grid settings** for the grid. Paper size, cell styling,
@@ -31,8 +32,9 @@ Studio. In Résumé, select content on the page to edit it and use the outline t
 find a section; the template, page fit, photo and the rest of the presentation
 are in the Studio.
 
-ویرایشگر محتوا و ساختار را نگه می‌دارد و «طراحی و انتشار» استودیو انتشار را
-باز می‌کند که ظاهر در آن تعیین می‌شود. در برگه، روی یک خانه دوبار کلیک کنید
+ویرایشگر محتوا و ساختار را نگه می‌دارد و دکمهٔ «خروجی» استودیو انتشار را
+باز می‌کند که ظاهر در آن تعیین می‌شود. ابزارهای برگه و رزومه مانند ابزارهای
+قالب‌بندی Markdown در نوار ابزار زیر زبانه‌ها قرار دارند. در برگه، روی یک خانه دوبار کلیک کنید
 یا آن را انتخاب کنید و Enter بزنید تا در آن بنویسید؛ ویرایشگر خانه هرقدر هم
 خانهٔ چاپی کوچک باشد، اندازه‌ای راحت دارد. برای جابه‌جایی از «ابزارهای خانه» و
 برای شبکه از «تنظیمات صفحه و شبکه» استفاده کنید. اندازهٔ کاغذ، سبک خانه‌ها،

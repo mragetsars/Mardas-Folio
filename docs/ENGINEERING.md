@@ -317,6 +317,12 @@ structure; Publishing Studio owns presentation. Keep each control on its side of
   styling, images and photo, watermark, headers and footers, numbering,
   density, page fit, print measurement, continuation and pagination.
 
+A document type adds no toolbar row of its own: the Sheet and Résumé views
+render their tools into the workspace toolbar row (`#sheet-tools`,
+`#resume-tools`) in place of Markdown formatting, end them with undo and redo,
+and show icons only when the row is narrow. The Studio is reached through
+**Export**, as for every document.
+
 The Editor follows the application theme and type. Publication styles, paper
 proportions and print scale do not reach it, and nothing in it prints, measures
 or rasterises while the author types; a Sheet tile is drawn again only after its
