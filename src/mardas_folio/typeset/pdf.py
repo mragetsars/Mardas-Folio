@@ -21,6 +21,9 @@ if TYPE_CHECKING:
 hb: Any = uharfbuzz
 PRODUCER = "Mardas Folio Typesetter"
 _SHY = chr(0xAD)
+# Format controls that shape text but are not text: bidi marks and isolates, joiners,
+# the soft hyphen. They never reach a page, so extraction should not see them either.
+_INVISIBLE = frozenset("­؜​‌‍‎‏‪‫‬‭‮⁠⁦⁧⁨⁩﻿")
 _KAPPA = 0.5522847498
 _DROP_TABLES = (
     "GSUB", "GPOS", "GDEF", "BASE", "JSTF", "MATH", "kern", "DSIG", "STAT", "meta",
@@ -171,39 +174,49 @@ class PdfWriter:
 
     # Content -------------------------------------------------------------
     def _text(
-        self, out: list[str], height: float, x: float, baseline: float, run: GlyphRun
+        self, out: list[str], height: float, group: list[tuple[float, float, GlyphRun]]
     ) -> None:
-        if not run.glyphs:
-            return
-        resource = self._font(run.face)
-        face = run.face
+        """One text object for runs that share a font, size, colour and baseline.
+
+        Consecutive runs (the words and spaces of a line) become a single TJ array
+        whose numbers carry the gaps between them, which keeps content streams small.
+        """
+        x, baseline, first = group[0]
+        face = first.face
+        size = first.size
+        resource = self._font(face)
         scale = 1000 / face.upem
-        _record_text(resource.used, run)
-        slant = synthetic_slant() if run.synthetic_italic else 0.0
+        slant = synthetic_slant() if first.synthetic_italic else 0.0
         parts: list[str] = [
             "BT",
-            f"/{resource.name} {_num(round(run.size, 3))} Tf",
+            f"/{resource.name} {_num(round(size, 3))} Tf",
             f"1 0 {_num(slant)} 1 {_num(round(x, 3))} {_num(round(height - baseline, 3))} Tm",
-            _color(run.color),
+            _color(first.color),
         ]
         array: list[str] = []
         pending = 0.0
         rise = 0
-        for glyph in run.glyphs:
-            if glyph.dy != rise:
-                if array:
-                    parts.append("[" + "".join(array) + "] TJ")
-                    array = []
-                rise = glyph.dy
-                parts.append(f"{_num(round(rise * run.size / face.upem, 3))} Ts")
-            if glyph.dx:
-                pending -= glyph.dx * scale
-            if pending:
-                array.append(f" {_num(round(pending, 2))} ")
+        pen = x
+        for run_x, _, run in group:
+            _record_text(resource.used, run)
+            pending -= (run_x - pen) * 1000 / size
+            pen = run_x
+            for glyph in run.glyphs:
+                if glyph.dy != rise:
+                    if array:
+                        parts.append("[" + "".join(array) + "] TJ")
+                        array = []
+                    rise = glyph.dy
+                    parts.append(f"{_num(round(rise * size / face.upem, 3))} Ts")
+                if glyph.dx:
+                    pending -= glyph.dx * scale
+                if abs(pending) >= 0.005:
+                    array.append(f" {_num(round(pending, 2))} ")
                 pending = 0.0
-            array.append(f"<{glyph.gid:04X}>")
-            default = face.advance(glyph.gid)
-            pending += (default + glyph.dx - glyph.advance) * scale
+                array.append(f"<{glyph.gid:04X}>")
+                default = face.advance(glyph.gid)
+                pending += (default + glyph.dx - glyph.advance) * scale
+                pen += glyph.advance * size / face.upem
         if array:
             parts.append("[" + "".join(array) + "] TJ")
         if rise:
@@ -217,13 +230,24 @@ class PdfWriter:
         fonts: set[str] = set()
         images: set[str] = set()
         states: set[str] = set()
-        for op in page.ops:
+        ops = page.ops
+        index = 0
+        while index < len(ops):
+            op = ops[index]
+            index += 1
             kind = op[0]
             if kind == "text":
                 _, x, baseline, run = op
-                self._text(out, height, x, baseline, run)
-                if run.glyphs:
-                    fonts.add(self._fonts[run.face.key].name)
+                if not run.glyphs:
+                    continue
+                group = [(x, baseline, run)]
+                while index < len(ops) and _joins(ops[index], baseline, run):
+                    _, next_x, next_baseline, next_run = ops[index]
+                    if next_run.glyphs:
+                        group.append((next_x, next_baseline, next_run))
+                    index += 1
+                self._text(out, height, group)
+                fonts.add(self._fonts[run.face.key].name)
             elif kind == "rect":
                 _, x, y, w, h, fill, stroke, line_width, radius, opacity = op
                 if fill is None and stroke is None:
@@ -489,6 +513,21 @@ class PdfWriter:
         return bytes(out)
 
 
+def _joins(op: tuple, baseline: float, run: GlyphRun) -> bool:
+    """Whether a drawing operation continues the text object of ``run``."""
+    if op[0] != "text":
+        return False
+    other: GlyphRun = op[3]
+    return (
+        not other.glyphs
+        or abs(op[2] - baseline) < 1e-3
+        and other.face is run.face
+        and other.size == run.size
+        and other.color == run.color
+        and other.synthetic_italic == run.synthetic_italic
+    )
+
+
 def _record_text(used: dict[int, str], run: GlyphRun) -> None:
     clusters = sorted({glyph.cluster for glyph in run.glyphs})
     following = {value: clusters[i + 1] if i + 1 < len(clusters) else len(run.text)
@@ -500,7 +539,9 @@ def _record_text(used: dict[int, str], run: GlyphRun) -> None:
             continue
         seen.add(glyph.cluster)
         piece = "".join(
-            char for char in run.text[glyph.cluster : following[glyph.cluster]] if char != _SHY
+            char
+            for char in run.text[glyph.cluster : following[glyph.cluster]]
+            if char not in _INVISIBLE
         )
         if run.rtl and len(piece) > 1:
             # PDFium and Poppler rebuild right-to-left words from visual order and

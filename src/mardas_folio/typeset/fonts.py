@@ -116,6 +116,9 @@ class Face:
                 self._shapes.move_to_end(key)
                 return cached
         buffer = hb.Buffer()
+        # Joiners and bidi controls steer shaping but must not become glyphs: HarfBuzz
+        # would otherwise draw them as zero-width copies of the space glyph.
+        buffer.flags = hb.BufferFlags.REMOVE_DEFAULT_IGNORABLES
         buffer.add_str(text)
         buffer.direction = "rtl" if rtl else "ltr"
         if script:

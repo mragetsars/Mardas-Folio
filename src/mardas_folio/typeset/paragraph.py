@@ -92,6 +92,7 @@ class _Space:
     style: TextStyle
     index: int
     width: float
+    face: Face | None = None
 
 
 @dataclass(slots=True)
@@ -380,7 +381,7 @@ class Composer:
                     width *= 4
                 elif char == "　" or char == " ":
                     width = style.size
-                out.append(_Space(style, index, width))
+                out.append(_Space(style, index, width, face))
                 continue
             kind = _script_class(char)
             if kind in ("common", "inherit") and previous_face is not None:
@@ -543,7 +544,14 @@ class Composer:
                         ratio * items.stretch[k] if ratio > 0 else ratio * items.shrink[k]
                     )
                     level = paragraph.levels[value.index]
-                    elements.append((level, Placed(0.0, width, value.style, is_space=True)))
+                    elements.append(
+                        (
+                            level,
+                            Placed(
+                                0.0, width, value.style, _space_run(value, level), is_space=True
+                            ),
+                        )
+                    )
                 elif isinstance(value, _Piece):
                     elements.append((value.level, self._placed(value)))
                     line_levels[k] = value.level
@@ -560,7 +568,7 @@ class Composer:
             for placed in ordered:
                 placed.x = x
                 x += placed.width
-                if placed.run is not None:
+                if placed.run is not None and not placed.is_space:
                     a, d = _half_leading(placed.run.face, placed.style.size, line_height)
                     ascent = max(ascent, a + placed.style.rise)
                     descent = max(descent, d - placed.style.rise)
@@ -593,6 +601,17 @@ class Composer:
             bool(piece.level & 1),
         )
         return Placed(0.0, piece.width, piece.style, run=run)
+
+
+def _space_run(space: _Space, level: int) -> GlyphRun | None:
+    """An invisible space glyph, so text extraction and search see word boundaries."""
+    face = space.face
+    gid = face.glyph(0x20) if face is not None else 0
+    if face is None or not gid:
+        return None
+    glyph = Glyph(gid, 0, face.advance(gid), 0, 0)
+    style = space.style
+    return GlyphRun(face, style.size, (glyph,), style.color, " ", False, bool(level & 1))
 
 
 def _align_offset(align: str, base_dir: str, available: float, width: float, last: bool) -> float:
