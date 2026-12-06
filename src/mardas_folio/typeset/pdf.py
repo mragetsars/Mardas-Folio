@@ -295,6 +295,10 @@ class PdfWriter:
                     f"q {_num(round(w, 3))} 0 0 {_num(round(h, 3))} "
                     f"{_num(round(x, 3))} {_num(round(height - y - h, 3))} cm /{name} Do Q"
                 )
+            elif kind == "alpha":
+                state = self._state(op[1], op[1])
+                states.add(state)
+                out.append(f"/{state} gs")
             elif kind == "save":
                 out.append("q")
             elif kind == "restore":

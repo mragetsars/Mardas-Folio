@@ -130,6 +130,10 @@ class Page:
     def clip(self, x: float, y: float, width: float, height: float) -> None:
         self.ops.append(("clip", x, y, width, height))
 
+    def opacity(self, value: float) -> None:
+        """Set the constant alpha for what follows, until the enclosing ``restore``."""
+        self.ops.append(("alpha", max(0.0, min(1.0, value))))
+
     def transform(self, a: float, b: float, c: float, d: float, e: float, f: float) -> None:
         """Concatenate a matrix in page coordinates (y down)."""
         self.ops.append(("cm", a, b, c, d, e, f))
