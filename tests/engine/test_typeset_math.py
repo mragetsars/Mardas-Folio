@@ -7,7 +7,7 @@ import pytest
 from mardas_folio.typeset import mathparse as mp
 from mardas_folio.typeset.canvas import Page
 from mardas_folio.typeset.fonts import library
-from mardas_folio.typeset.mathlayout import MBox, MathFormula, math_char, typeset
+from mardas_folio.typeset.mathlayout import MathFormula, MBox, math_char, typeset
 
 
 def _text_box(text: str, size: float, bold: bool, italic: bool, color) -> MBox:
