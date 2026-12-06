@@ -15,7 +15,8 @@
   grid-template-rows: minmax(0, 1fr);
   block-size: 100%;
   min-inline-size: 0;
-  background: var(--ui-desk);
+  /* The Markdown editor's own surface. */
+  background: var(--ui-page);
 }
 
 /* The résumé's tools sit in the workspace toolbar row, in Markdown formatting's place. */
@@ -83,23 +84,27 @@
 
 .resume-doc-desk {
   overflow: auto;
-  padding: clamp(10px, 3vw, 36px);
   scrollbar-gutter: stable;
 }
 
+/* A résumé is written the way a Markdown document is: a text column on the
+   editor's own surface, sized and set by View settings (width, font, spacing,
+   text size). Paper, page size and print design belong to the Studio. */
 .resume-doc-paper {
   box-sizing: border-box;
-  max-inline-size: 55rem;
-  min-block-size: calc(100% - 1px);
+  inline-size: 100%;
+  max-inline-size: clamp(min(280px, 100%), var(--writing-column, 100%), 100%);
   margin-inline: auto;
-  padding: clamp(18px, 5vw, 58px);
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius);
-  background: var(--ui-page);
+  padding: 44px clamp(16px, 4vw, 54px) 45vh;
   color: var(--ui-text);
-  font-size: var(--ui-text-md);
-  line-height: 1.55;
+  font-family: var(--writing-font-family, var(--app-font));
+  font-size: calc(var(--ui-text-md) * var(--document-text-scale, 1));
+  line-height: var(--writing-line-height, 1.65);
   overflow-wrap: anywhere;
+}
+
+.resume-doc-paper:focus {
+  outline: none;
 }
 
 .resume-doc-paper :is(h1, h2, h3, p, ul, dl, dd) {
@@ -111,7 +116,7 @@
 }
 
 .resume-doc-paper h1 {
-  font-size: clamp(1.7rem, 3vw, 2.45rem);
+  font-size: 2.15em;
   font-weight: 680;
   letter-spacing: -0.02em;
 }
@@ -121,12 +126,12 @@
 }
 
 .resume-doc-paper h2 {
-  font-size: var(--ui-text-lg);
+  font-size: 1.2em;
   font-weight: 645;
 }
 
 .resume-doc-paper h3 {
-  font-size: var(--ui-text-md);
+  font-size: 1em;
   font-weight: 630;
 }
 
@@ -162,7 +167,7 @@
 
 .resume-doc-role {
   margin-block-start: var(--ui-space-1);
-  font-size: var(--ui-text-lg);
+  font-size: 1.2em;
   color: var(--ui-muted);
 }
 
@@ -175,7 +180,7 @@
   row-gap: 2px;
   margin-block-start: var(--ui-space-1);
   color: var(--ui-muted);
-  font-size: var(--ui-text-sm);
+  font-size: 0.875em;
 }
 
 .resume-doc-entry-meta > *,
@@ -244,10 +249,11 @@ ul.resume-doc-entries > .resume-doc-entry::before {
   background: var(--ui-panel-soft);
 }
 
+/* The field being written gets a muted hairline: visible (3:1 and up) but not a heavy box. */
 .resume-doc-text[contenteditable]:focus {
-  outline: 1px solid var(--ui-accent);
+  outline: 1px solid var(--ui-muted);
   outline-offset: 3px;
-  background: var(--ui-accent-wash);
+  background: transparent;
 }
 
 .resume-doc-text[contenteditable][aria-invalid="true"] {
@@ -273,7 +279,7 @@ ul.resume-doc-entries > .resume-doc-entry::before {
 
 .resume-doc-excluded {
   color: var(--ui-muted);
-  font-size: var(--ui-text-xs);
+  font-size: 0.8em;
 }
 
 .resume-doc-paper ul.resume-doc-skills {
@@ -306,7 +312,7 @@ ul.resume-doc-entries > .resume-doc-entry::before {
   grid-template-columns: minmax(0, auto) minmax(0, 1fr);
   gap: 2px var(--ui-space-2);
   color: var(--ui-muted);
-  font-size: var(--ui-text-sm);
+  font-size: 0.875em;
 }
 
 .resume-doc-insert {
@@ -486,13 +492,7 @@ ul.resume-doc-entries > .resume-doc-entry::before {
 }
 
 @container resume-document (max-width: 32rem) {
-  .resume-doc-desk {
-    padding: 0;
-  }
-
   .resume-doc-paper {
-    border: 0;
-    border-radius: 0;
     padding-inline: var(--ui-space-3);
   }
 }

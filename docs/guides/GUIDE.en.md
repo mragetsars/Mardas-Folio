@@ -1403,7 +1403,7 @@ An Article is plain Markdown with optional front matter, cover and contents. In 
 
 ## Résumé templates and page fit
 
-Open the native résumé guide to work through a fictional CV. Select a section or entry on the page to edit its contents. Use **Add section** for a professional or custom section. **Export** opens Publishing Studio, where **Document design** chooses the template, publication language, photo or watermark; the Studio previews the saved document and exports PDF, HTML or editable LaTeX. [Native English résumé guide](./GUIDE.en.resume.json)
+Open the native résumé guide to work through a fictional CV. The résumé is written like a Markdown document, in a text column on the editor surface with no paper around it; **View** sets its width, font, spacing and text size. Select a section or entry to edit its contents. Untitled sections take their default titles in the résumé's own language, whatever the interface language. Use **Add section** for a professional or custom section. **Export** opens Publishing Studio, where **Document design** chooses the template, publication language, photo or watermark; the Studio previews the saved document and exports PDF, HTML or editable LaTeX. [Native English résumé guide](./GUIDE.en.resume.json)
 
 The same choices are kept in the native source:
 

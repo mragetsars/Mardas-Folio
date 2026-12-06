@@ -91,6 +91,37 @@ def test_resume_document_editing_round_trips_source(
         expect(paper).to_be_visible()
         expect(editor.locator("iframe,.resume-panel")).to_have_count(0)
 
+        # A writing surface like Markdown's: no paper or frame, set by View settings.
+        frame = paper.evaluate(
+            """node => {
+              const s = getComputedStyle(node);
+              const surface = getComputedStyle(node.closest('.resume-doc-surface'));
+              const editor = getComputedStyle(
+                document.querySelector('.editor-surface[data-editor="codemirror"] .codemirror-mount')
+              );
+              return {
+                border: s.borderTopWidth, paper: s.backgroundColor, shadow: s.boxShadow,
+                surface: [surface.backgroundColor, editor.backgroundColor],
+              };
+            }"""
+        )
+        assert frame["surface"][0] == frame["surface"][1], frame
+        assert (frame["border"], frame["paper"], frame["shadow"]) == (
+            "0px",
+            "rgba(0, 0, 0, 0)",
+            "none",
+        )
+        metrics = "node => [parseFloat(getComputedStyle(node).fontSize), node.clientWidth]"
+        size, column = paper.evaluate(metrics)
+        page.locator("#writing-appearance-button").click()
+        page.locator("#document-zoom-in").click()
+        page.locator("#writing-width").fill("50")
+        grown, narrowed = paper.evaluate(metrics)
+        assert grown > size * 1.05 and narrowed < column * 0.8
+        page.locator("#document-zoom-reset").click()
+        page.locator("#writing-width").fill("75")
+        page.keyboard.press("Escape")
+
         def control(key):
             # The document, and the résumé's tools in the workspace toolbar row.
             return page.locator(f':is(#resume-document, #resume-tools) [data-resume-focus="{key}"]')
