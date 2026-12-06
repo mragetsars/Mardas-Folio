@@ -26,8 +26,7 @@ export function createDocumentTabs({
   let navigatorKey;
   let pickerKey;
   const draftNumbers = new Map();
-  let dragged;
-  let dropTarget;
+  let drag;
   let labelObserver;
   let labelMeasure;
   let labelsFrame;
@@ -95,10 +94,6 @@ export function createDocumentTabs({
     });
   }
 
-  function clearDropTarget() {
-    if (dropTarget) delete dropTarget.dataset.drop;
-    dropTarget = null;
-  }
   let anchor;
   let lastRevealed;
   let scrollFrame;
@@ -169,16 +164,171 @@ export function createDocumentTabs({
     return element;
   }
 
+  /**
+   * A tab is reordered by dragging it along the strip. Pointer events rather than
+   * HTML drag and drop: the desktop shell takes native drops for files, and a
+   * pointer drag lets the tab follow the pointer while its neighbours make room.
+   */
+  function beginTabDrag(tab, id, event) {
+    if (event.button !== 0 || event.target.closest(".tab-close") || drag) return;
+    const strip = $("#document-tabs");
+    drag = {
+      id,
+      tab,
+      strip,
+      pointer: event.pointerId,
+      startX: event.clientX,
+      lastX: event.clientX,
+      startScroll: strip.scrollLeft,
+      moving: false,
+    };
+    tab.addEventListener("pointermove", moveTabDrag);
+    tab.addEventListener("pointerup", endTabDrag);
+    tab.addEventListener("pointercancel", cancelTabDrag);
+  }
+
+  function startMoving() {
+    const { tab, strip } = drag;
+    tab.setPointerCapture(drag.pointer);
+    closePopup();
+    const tabs = [...strip.children];
+    const scroll = strip.scrollLeft;
+    drag.tabs = tabs;
+    drag.index = tabs.indexOf(tab);
+    drag.target = drag.index;
+    drag.dir = getComputedStyle(strip).direction === "rtl" ? -1 : 1;
+    // Boxes in the strip's scrolled content, so they stay valid while it scrolls.
+    drag.boxes = tabs.map((item) => {
+      const rect = item.getBoundingClientRect();
+      return { left: rect.left + scroll, right: rect.right + scroll };
+    });
+    const own = drag.boxes[drag.index];
+    const neighbour = drag.boxes[drag.index + 1] || drag.boxes[drag.index - 1];
+    const gap = neighbour ? Math.max(0, neighbour.left - own.right, own.left - neighbour.right) : 0;
+    drag.shift = own.right - own.left + gap;
+    drag.first = Math.min(...drag.boxes.map((box) => box.left));
+    drag.last = Math.max(...drag.boxes.map((box) => box.right));
+    drag.moving = true;
+    strip.dataset.reordering = "";
+    tab.dataset.dragging = "";
+    document.addEventListener("keydown", escapeTabDrag, true);
+    drag.frame = requestAnimationFrame(autoScrollDrag);
+  }
+
+  function layoutDrag() {
+    const { tabs, boxes, index, tab, dir } = drag;
+    const own = boxes[index];
+    const moved = drag.lastX - drag.startX + (drag.strip.scrollLeft - drag.startScroll);
+    // The tab follows the pointer but stays within the row of tabs.
+    const offset = Math.max(drag.first - own.left, Math.min(drag.last - own.right, moved));
+    const centre = (own.left + own.right) / 2 + offset;
+    let target = 0;
+    boxes.forEach((box, at) => {
+      if (at !== index && dir * ((box.left + box.right) / 2) < dir * centre) target += 1;
+    });
+    drag.target = target;
+    tab.style.transform = `translateX(${offset}px)`;
+    tabs.forEach((item, at) => {
+      if (item === tab) return;
+      let step = 0;
+      if (target > index && at > index && at <= target) step = -dir;
+      else if (target < index && at >= target && at < index) step = dir;
+      item.style.transform = step ? `translateX(${step * drag.shift}px)` : "";
+    });
+  }
+
+  function moveTabDrag(event) {
+    if (!drag || event.pointerId !== drag.pointer) return;
+    drag.lastX = event.clientX;
+    if (!drag.moving) {
+      if (Math.abs(event.clientX - drag.startX) < 5) return;
+      startMoving();
+    }
+    event.preventDefault();
+    layoutDrag();
+  }
+
+  /** Held near either end of the strip, a dragged tab scrolls the strip along. */
+  function autoScrollDrag() {
+    if (!drag?.moving) return;
+    const bounds = drag.strip.getBoundingClientRect();
+    const zone = 36;
+    let speed = 0;
+    if (drag.lastX < bounds.left + zone)
+      speed = -Math.min(14, (bounds.left + zone - drag.lastX) / 3);
+    else if (drag.lastX > bounds.right - zone)
+      speed = Math.min(14, (drag.lastX - bounds.right + zone) / 3);
+    if (speed) {
+      const before = drag.strip.scrollLeft;
+      drag.strip.scrollLeft += speed;
+      if (drag.strip.scrollLeft !== before) layoutDrag();
+    }
+    drag.frame = requestAnimationFrame(autoScrollDrag);
+  }
+
+  function swallowClick(event) {
+    event.stopPropagation();
+    event.preventDefault();
+  }
+
+  function finishTabDrag(commit) {
+    const current = drag;
+    drag = null;
+    const { tab, strip } = current;
+    tab.removeEventListener("pointermove", moveTabDrag);
+    tab.removeEventListener("pointerup", endTabDrag);
+    tab.removeEventListener("pointercancel", cancelTabDrag);
+    document.removeEventListener("keydown", escapeTabDrag, true);
+    if (!current.moving) return;
+    cancelAnimationFrame(current.frame);
+    if (tab.hasPointerCapture(current.pointer)) tab.releasePointerCapture(current.pointer);
+    // The click that ends a drag must not also select the tab under the pointer.
+    tab.addEventListener("click", swallowClick, { capture: true, once: true });
+    setTimeout(() => tab.removeEventListener("click", swallowClick, { capture: true }));
+    const dropped = tab.getBoundingClientRect().left;
+    for (const item of current.tabs) item.style.transform = "";
+    delete strip.dataset.reordering;
+    delete tab.dataset.dragging;
+    if (commit && current.target !== current.index) reorder(current.id, current.target);
+    // The tab settles from where it was let go into its place.
+    const settled = tab.getBoundingClientRect().left;
+    if (
+      Math.abs(dropped - settled) > 0.5 &&
+      !matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      tab.animate(
+        [{ transform: `translateX(${dropped - settled}px)` }, { transform: "translateX(0)" }],
+        { duration: 160, easing: "cubic-bezier(0.2, 0, 0, 1)" },
+      );
+  }
+
+  function endTabDrag(event) {
+    if (drag && event.pointerId === drag.pointer) finishTabDrag(true);
+  }
+
+  function cancelTabDrag(event) {
+    if (drag && event.pointerId === drag.pointer) finishTabDrag(false);
+  }
+
+  function escapeTabDrag(event) {
+    if (event.key !== "Escape" || !drag?.moving) return;
+    event.preventDefault();
+    event.stopPropagation();
+    finishTabDrag(false);
+  }
+
   function makeTab(id) {
     const tab = node("div", "document-tab");
     tab.dataset.documentId = id;
-    tab.draggable = true;
     tab.setAttribute("role", "presentation");
     const button = node("button", "tab-activate");
     button.id = "document-tab-" + id;
     button.setAttribute("role", "tab");
     button.setAttribute("aria-controls", "document-tab-panel");
-    button.setAttribute("aria-keyshortcuts", "Delete Shift+F10");
+    button.setAttribute(
+      "aria-keyshortcuts",
+      "Delete Shift+F10 Control+Shift+ArrowLeft Control+Shift+ArrowRight",
+    );
     const name = node("bdi", "tab-name");
     name.setAttribute("aria-hidden", "true");
     name.append(node("span", "tab-name-text"));
@@ -203,8 +353,19 @@ export function createDocumentTabs({
       event.preventDefault();
       openActions(id, button);
     });
+    tab.addEventListener("pointerdown", (event) => beginTabDrag(tab, id, event));
     button.addEventListener("keydown", (event) => {
-      if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+      if (event.isComposing) return;
+      // Ctrl+Shift+Arrow carries the tab one place along the strip, as a drag does.
+      const carry = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+      if (carry && event.ctrlKey && event.shiftKey && !event.altKey && !event.metaKey) {
+        event.preventDefault();
+        const ids = orderedTabs().map((model) => model.id);
+        const to = ids.indexOf(id) + carry * (document.documentElement.dir === "rtl" ? -1 : 1);
+        if (to >= 0 && to < ids.length) reorder(id, to);
+        return;
+      }
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
       if ((event.shiftKey && event.key === "F10") || event.key === "ContextMenu") {
         event.preventDefault();
         openActions(id, button);
@@ -229,43 +390,6 @@ export function createDocumentTabs({
       const neighbor = elements.get(ids[(next + ids.length) % ids.length]);
       neighbor?.firstElementChild.focus({ preventScroll: true });
       if (neighbor) reveal(neighbor);
-    });
-    tab.addEventListener("dragstart", (event) => {
-      dragged = id;
-      tab.dataset.dragging = "";
-      event.dataTransfer.effectAllowed = "move";
-      event.dataTransfer.setData("application/x-folio-document-tab", id);
-    });
-    tab.addEventListener("dragover", (event) => {
-      if (!dragged || dragged === id) return;
-      event.preventDefault();
-      event.dataTransfer.dropEffect = "move";
-      if (dropTarget === tab) return;
-      clearDropTarget();
-      dropTarget = tab;
-      const source = elements.get(dragged);
-      const follows = source?.compareDocumentPosition(tab) & Node.DOCUMENT_POSITION_FOLLOWING;
-      tab.dataset.drop = follows ? "after" : "before";
-    });
-    tab.addEventListener("dragleave", (event) => {
-      if (dropTarget === tab && !tab.contains(event.relatedTarget)) clearDropTarget();
-    });
-    tab.addEventListener("dragend", () => {
-      clearDropTarget();
-      delete tab.dataset.dragging;
-      dragged = null;
-    });
-    tab.addEventListener("drop", (event) => {
-      clearDropTarget();
-      if (!dragged || dragged === id) return;
-      event.preventDefault();
-      const source = elements.get(dragged);
-      if (source) delete source.dataset.dragging;
-      reorder(
-        dragged,
-        orderedTabs().findIndex((model) => model.id === id),
-      );
-      dragged = null;
     });
     return tab;
   }
@@ -494,8 +618,6 @@ export function createDocumentTabs({
     const index = models.findIndex((model) => model.id === id);
     const ids = models.map((model) => model.id);
     const actions = [
-      ["moveTabEarlier", index > 0 && (() => reorder(id, index - 1))],
-      ["moveTabLater", index < ids.length - 1 && (() => reorder(id, index + 1))],
       ["closeTab", () => closeTabs([id])],
       ["closeOtherTabs", ids.length > 1 && (() => closeTabs(ids.filter((other) => other !== id)))],
       ["closeFollowingTabs", index < ids.length - 1 && (() => closeTabs(ids.slice(index + 1)))],

@@ -220,13 +220,33 @@ def test_document_header(component_browser, frontend_url, tmp_path: Path, monkey
         expect(tab_a).to_have_attribute("aria-selected", "true")
         tabs.nth(1).press("Enter")
         expect(source_mode).to_have_attribute("aria-checked", "true")
+        # Tabs move by dragging them or with Ctrl+Shift+Arrow; the tab menu has no move items.
         page.locator("#tab-actions-button").click()
-        page.get_by_role("menuitem", name=tr("Move tab earlier", "انتقال تب به قبل")).click()
+        expect(page.locator("#tab-actions-popup [role=menuitem]")).to_have_count(4)
+        page.keyboard.press("Escape")
+        tabs.nth(1).focus()
+        tabs.nth(1).press(tr("Control+Shift+ArrowLeft", "Control+Shift+ArrowRight"))
+        expect(tabs.first).to_have_attribute("aria-selected", "true")
         expect(tabs.nth(1)).to_have_attribute("id", first_id)
+        expect(tabs.first).to_be_focused()
         active_before_drag = tabs.first.get_attribute("id")
-        tab_a.locator("..").drag_to(tabs.first.locator(".."))
+
+        def drag_tab(source, target):
+            source_box = source.bounding_box()
+            target_box = target.bounding_box()
+            assert source_box and target_box
+            y = source_box["y"] + source_box["height"] / 2
+            start = source_box["x"] + source_box["width"] / 2
+            end = target_box["x"] + target_box["width"] / 2
+            page.mouse.move(start, y)
+            page.mouse.down()
+            page.mouse.move(end + (end - start) * 0.3, y, steps=8)
+            page.mouse.up()
+
+        drag_tab(tab_a.locator(".."), tabs.first.locator(".."))
         expect(tabs.first).to_have_attribute("id", first_id)
         expect(page.locator("#" + active_before_drag)).to_have_attribute("aria-selected", "true")
+        expect(strip).not_to_have_attribute("data-reordering", "")
         tabs.nth(2).click(button="middle")
         expect(tabs).to_have_count(49)
         expect(page.locator("#" + active_before_drag)).to_have_attribute("aria-selected", "true")

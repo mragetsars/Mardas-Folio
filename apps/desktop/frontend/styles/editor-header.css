@@ -138,18 +138,36 @@ body[data-view="workspace"] .author-toolbar .document-tab.active::after {
   border-radius: 0;
   border-end-start-radius: var(--document-tab-foot);
 }
-body[data-view="workspace"] .author-toolbar .document-tab[data-dragging] {
-  opacity: 0.55;
+/*
+ * A dragged tab follows the pointer above the others, which slide aside to open
+ * the place it will land in. Snapping and dividers would fight the moving row.
+ */
+body[data-view="workspace"] .author-toolbar .document-tabs[data-reordering] {
+  scroll-snap-type: none;
+  cursor: grabbing;
 }
-body[data-view="workspace"] #workspace-view > .editor-header .document-tab[data-drop] {
-  box-shadow: inset var(--drop-edge, 2px) 0 var(--ui-accent);
+body[data-view="workspace"] .author-toolbar .document-tabs[data-reordering] .document-tab {
+  transition: transform 150ms cubic-bezier(0.2, 0, 0, 1);
 }
-body[data-view="workspace"] .author-toolbar .document-tab[data-drop="after"],
-:root[dir="rtl"] body[data-view="workspace"] .author-toolbar .document-tab[data-drop="before"] {
-  --drop-edge: -2px;
+body[data-view="workspace"]
+  .author-toolbar
+  .document-tabs[data-reordering]
+  .document-tab:not(.active, :hover)::before {
+  content: none;
 }
-:root[dir="rtl"] body[data-view="workspace"] .author-toolbar .document-tab[data-drop="after"] {
-  --drop-edge: 2px;
+body[data-view="workspace"] .author-toolbar .document-tabs .document-tab[data-dragging] {
+  z-index: 2;
+  transition: none;
+}
+body[data-view="workspace"] .author-toolbar .document-tab[data-dragging]:not(.active) {
+  color: var(--ui-text);
+  background: var(--ui-panel-active);
+  box-shadow: inset 0 -1px var(--document-tab-edge);
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-view="workspace"] .author-toolbar .document-tabs[data-reordering] .document-tab {
+    transition: none;
+  }
 }
 body[data-view="workspace"] .author-toolbar .document-tab .tab-activate {
   display: flex;

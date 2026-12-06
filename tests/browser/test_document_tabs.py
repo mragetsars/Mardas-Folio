@@ -79,16 +79,33 @@ def test_attached_tabs_preserve_names_and_header_geometry(
         assert close_slot.bounding_box() == close_bounds
         assert geometry() == before
 
+        # Dragging a tab carries it along the strip; its neighbour slides aside
+        # under it, and Escape puts everything back.
         drag_source = tabs.first.locator("xpath=..")
         drag_target = tabs.nth(1).locator("xpath=..")
-        tabs.nth(1).hover()
-        transfer = page.evaluate_handle("new DataTransfer()")
-        drag_source.dispatch_event("dragstart", {"dataTransfer": transfer})
-        drag_target.dispatch_event("dragover", {"dataTransfer": transfer})
-        expect(drag_target).to_have_attribute("data-drop", "after")
-        expect(drag_target).to_have_css("box-shadow", re.compile(r"-2px 0px 0px 0px inset"))
-        drag_source.dispatch_event("dragend", {"dataTransfer": transfer})
-        expect(drag_target).not_to_have_attribute("data-drop", "after")
+        source_box = drag_source.bounding_box()
+        target_box = drag_target.bounding_box()
+        assert source_box and target_box
+        start = (source_box["x"] + source_box["width"] / 2, source_box["y"] + 14)
+        page.mouse.move(*start)
+        page.mouse.down()
+        page.mouse.move(start[0] + 3, start[1])
+        expect(strip).not_to_have_attribute("data-reordering", "")
+        target_x = target_box["x"] + target_box["width"] / 2
+        page.mouse.move(target_x + (target_x - start[0]) * 0.3, start[1], steps=6)
+        expect(strip).to_have_attribute("data-reordering", "")
+        expect(drag_source).to_have_attribute("data-dragging", "")
+        assert (
+            drag_target.evaluate("tab => Math.abs(parseFloat(tab.style.transform.slice(11)))") > 10
+        )
+        page.keyboard.press("Escape")
+        expect(strip).not_to_have_attribute("data-reordering", "")
+        page.mouse.up()
+        expect(drag_source).not_to_have_attribute("data-dragging", "")
+        assert drag_target.evaluate("tab => tab.style.transform") == ""
+        # A cancelled tab glides back to its place.
+        drag_source.evaluate("tab => Promise.all(tab.getAnimations().map(run => run.finished))")
+        assert geometry() == before
 
         page.locator(".cm-content").press("End")
         page.keyboard.insert_text(" edited")
