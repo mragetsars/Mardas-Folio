@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mardas-folio"
-version = "1.0.0b10"
+version = "1.0.0b11"
 description = "Mardas Folio: Persian/English Markdown publishing with RTL/LTR typography, deterministic multi-file books, MathJax, diagrams, a desktop authoring workspace, and PDF navigation."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -22,6 +22,7 @@ dependencies = [
   "playwright>=1.45.0",
   "PyYAML>=6.0.0",
   "pypdf>=7.2.0",
+  "uharfbuzz>=0.57.0",
   "tomli>=2.0.1; python_version < '3.11'"
 ]
 
@@ -73,6 +74,8 @@ mardas_folio = [
   "assets/*.html",
   "assets/mathjax/*",
   "assets/fonts/*.ttf",
+  "assets/fonts/*.otf",
+  "assets/fonts/*.json",
   "assets/fonts/*.txt"
 ]
 
