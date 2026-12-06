@@ -127,14 +127,31 @@ def test_attached_tabs_preserve_names_and_header_geometry(
         search.fill("GUIDE.fa.md")
         search.press("Enter")
         expect(selected.locator(".tab-name-text")).to_have_text("GUIDE.fa.md")
-        expect(selected.locator("xpath=..")).not_to_have_attribute("data-tab-edge", re.compile("."))
+        # The strip, not a tab, fades on a side with hidden tabs; a selected tab is revealed
+        # clear of that fade, and every tab keeps its close button.
         assert strip.evaluate(
-            """strip => Array.from(strip.children).some(tab => {
-                 if (tab.classList.contains('active') || !tab.dataset.tabEdge) return false;
-                 const visible = parseFloat(tab.style.getPropertyValue('--tab-visible'));
-                 return visible > 0 && getComputedStyle(tab).maskImage !== 'none' &&
-                   getComputedStyle(tab.querySelector('.tab-close')).visibility === 'hidden';
-               })"""
+            """strip => {
+                 const fade = parseFloat(getComputedStyle(strip).getPropertyValue('--document-tab-fade'));
+                 const bounds = strip.getBoundingClientRect();
+                 const tab = strip.querySelector('.document-tab.active').getBoundingClientRect();
+                 return (strip.hasAttribute('data-fade-left') || strip.hasAttribute('data-fade-right'))
+                   && getComputedStyle(strip).maskImage !== 'none'
+                   && tab.left >= bounds.left + fade - 1 && tab.right <= bounds.right - fade + 1
+                   && !strip.querySelector('[data-tab-edge]');
+               }"""
+        )
+        assert strip.evaluate(
+            """strip => Array.from(strip.querySelectorAll('.document-tab:not(.dirty) .tab-close svg'))
+                 .every(icon => getComputedStyle(icon).opacity === '1'
+                   && getComputedStyle(icon.parentElement).visibility === 'visible')"""
+        )
+        # The new-tab button sits on the tab labels' line, not the row's middle.
+        assert page.evaluate(
+            """() => {
+                 const center = (node) => { const r = node.getBoundingClientRect(); return r.top + r.height / 2; };
+                 return Math.abs(center(document.querySelector('#tab-new-document'))
+                   - center(document.querySelector('.document-tab.active'))) < 1;
+               }"""
         )
         assert page.locator(".editor-header").evaluate("el => el.scrollWidth <= el.clientWidth")
         assert max(geometry()["seam"]) - min(geometry()["seam"]) < 0.5

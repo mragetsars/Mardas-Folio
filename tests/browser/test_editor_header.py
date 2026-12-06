@@ -176,7 +176,10 @@ def test_document_header(component_browser, frontend_url, tmp_path: Path, monkey
           const sign = getComputedStyle(el).direction === 'rtl' ? -1 : 1;
           el.scrollLeft = sign * (el.scrollWidth - el.clientWidth - 70);
         }""")
-        expect(active).to_have_attribute("data-tab-edge", tr("right", "left"))
+        # The strip fades where tabs are scrolled out; the selected tab passes under the same
+        # fade as the others instead of being cut or masked on its own.
+        expect(strip).to_have_attribute(tr("data-fade-right", "data-fade-left"), "")
+        assert strip.evaluate("el => getComputedStyle(el).maskImage") != "none"
         expect(active).to_have_css("opacity", "1")
         expect(active).to_have_css("mask-image", "none")
         strip.evaluate("el => el.style.removeProperty('scroll-snap-type')")
@@ -206,7 +209,7 @@ def test_document_header(component_browser, frontend_url, tmp_path: Path, monkey
           el.scrollLeft = getComputedStyle(el).direction === 'rtl' ? -40 : 40;
         }""")
         active_tab = tab_a.locator("..")
-        expect(active_tab).to_have_attribute("data-tab-edge", tr("left", "right"))
+        expect(strip).to_have_attribute(tr("data-fade-left", "data-fade-right"), "")
         expect(active_tab.locator(".tab-close")).to_have_css("visibility", "visible")
         strip.evaluate("""el => {
           el.scrollLeft = 0;

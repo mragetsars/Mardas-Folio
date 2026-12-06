@@ -5,6 +5,7 @@ body[data-view="workspace"] #workspace-view > .editor-header {
   --document-tab-radius: var(--ui-radius);
   --document-tab-foot: 7px;
   --document-tab-gutter: 11px;
+  --document-tab-fade: 36px;
   --document-tab-height: 38px;
   --document-tab-width: 164px;
   --document-tab-wide-width: 224px;
@@ -35,7 +36,7 @@ body[data-view="workspace"] .author-toolbar .document-tabs {
   border: 0;
   background: transparent;
   scrollbar-width: none;
-  scroll-padding-inline: var(--document-tab-gutter);
+  scroll-padding-inline: var(--document-tab-fade);
   scroll-snap-type: x proximity;
   overscroll-behavior-inline: contain;
 }
@@ -68,25 +69,33 @@ body[data-view="workspace"] .author-toolbar .document-tab:is(:hover, :focus-with
   color: var(--ui-text);
   box-shadow: inset 0 -1px var(--document-tab-edge);
 }
-/* An edge preview hints at more tabs without exposing a cut-off control. */
-.document-tab[data-tab-edge="left"]:not(.active) {
-  mask-image: linear-gradient(
-    to left,
-    black max(0px, var(--tab-visible) - 24px),
-    transparent var(--tab-visible)
-  );
-}
-.document-tab[data-tab-edge="right"]:not(.active) {
+/*
+ * The strip fades on a side where more tabs are scrolled out of view. The fade
+ * belongs to the strip, not to a tab: every tab, the selected one included, its
+ * dividers and its corners pass under the same edge, and nothing is cut hard.
+ */
+body[data-view="workspace"] .author-toolbar .document-tabs:is([data-fade-left], [data-fade-right]) {
+  --tab-fade-left: 0px;
+  --tab-fade-right: 0px;
   mask-image: linear-gradient(
     to right,
-    black max(0px, var(--tab-visible) - 24px),
-    transparent var(--tab-visible)
+    transparent,
+    black var(--tab-fade-left),
+    black calc(100% - var(--tab-fade-right)),
+    transparent
   );
 }
+body[data-view="workspace"] .author-toolbar .document-tabs[data-fade-left] {
+  --tab-fade-left: var(--document-tab-fade);
+}
+body[data-view="workspace"] .author-toolbar .document-tabs[data-fade-right] {
+  --tab-fade-right: var(--document-tab-fade);
+}
+/* Dividers part resting tabs; the selected and the hovered tab stand on their own. */
 body[data-view="workspace"]
   .author-toolbar
-  .document-tab:not(.active)
-  + .document-tab:not(.active)::before {
+  .document-tab:not(.active, :hover)
+  + .document-tab:not(.active, :hover)::before {
   content: "";
   position: absolute;
   inset-block: 11px;
@@ -207,13 +216,6 @@ body[data-view="workspace"] .author-toolbar .document-tab .tab-close {
   visibility: visible;
   border-radius: var(--ui-radius-sm);
 }
-body[data-view="workspace"] .author-toolbar .document-tab[data-tab-edge]:not(.active) .tab-close,
-body[data-view="workspace"]
-  .author-toolbar
-  .document-tab.active[data-tab-close-clipped]
-  .tab-close {
-  visibility: hidden;
-}
 body[data-view="workspace"] .author-toolbar .document-tab .tab-close:hover {
   background: var(--ui-control-hover);
   color: var(--ui-text);
@@ -222,21 +224,32 @@ body[data-view="workspace"] .author-toolbar .document-tab .tab-close:hover {
   grid-area: 1 / 1;
   pointer-events: none;
 }
-.document-tab .tab-close svg,
+/* Every tab shows its close button; an unsaved one shows a dot there until it is pointed at. */
+.document-tab.dirty:not(:hover, :focus-within) .tab-close svg,
 .document-tab:not(.dirty) .tab-close .dirty-dot,
 .document-tab:is(:hover, :focus-within) .tab-close .dirty-dot {
   opacity: 0;
 }
-.document-tab.active:not(.dirty) .tab-close svg,
-.document-tab:is(:hover, :focus-within) .tab-close svg {
-  opacity: 1;
+.document-tab:not(.active, :hover) .tab-close {
+  color: var(--ui-muted);
 }
 .document-tab .tab-close .dirty-dot {
   background: var(--ui-text-soft);
   margin: 0;
 }
+/*
+ * The strip's buttons line up with the tab labels, which sit low on the row, and the
+ * new-tab button follows the last tab at the distance a divider would.
+ */
+body[data-view="workspace"] .author-toolbar :is(.tab-new-document, .tab-strip-tools) {
+  align-self: end;
+  margin-block-end: calc((var(--document-tab-height) - 28px) / 2);
+}
 body[data-view="workspace"] .author-toolbar .tab-new-document {
   margin-inline: 0;
+}
+body[data-view="workspace"] .author-toolbar .tab-bar:not([data-tabs-overflow]) .tab-new-document {
+  margin-inline-start: calc(var(--document-tab-foot) + 2px - var(--document-tab-gutter) - 6px);
 }
 .tab-strip-tools {
   display: flex;

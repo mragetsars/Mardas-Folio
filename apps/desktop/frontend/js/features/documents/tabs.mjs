@@ -355,13 +355,20 @@ export function createDocumentTabs({
     syncScroll();
   }
 
+  /** How far in from each side of the strip a tab must sit to be clear of its edge fade. */
+  function fadeWidth(strip) {
+    const style = getComputedStyle(strip);
+    const fade = Number.parseFloat(style.getPropertyValue("--document-tab-fade"));
+    return Number.isFinite(fade) ? fade : Number.parseFloat(style.paddingInlineStart) || 0;
+  }
+
   function reveal(tab) {
     const strip = $("#document-tabs");
     if (!tab || !strip?.clientWidth) return;
     strip.removeAttribute("data-free-scroll");
     const bounds = strip.getBoundingClientRect();
     const rect = tab.getBoundingClientRect();
-    const edge = Number.parseFloat(getComputedStyle(strip).paddingInlineStart);
+    const edge = fadeWidth(strip);
     if (rect.left >= bounds.left + edge - 1 && rect.right <= bounds.right - edge + 1) return;
     const offset =
       rect.left < bounds.left + edge
@@ -511,40 +518,25 @@ export function createDocumentTabs({
     popup.querySelector("button:enabled")?.focus({ preventScroll: true });
   }
 
+  /** The strip fades on each side that has tabs scrolled out of view, and only there. */
   function syncScroll() {
     const strip = $("#document-tabs");
     if (!strip?.clientWidth) return;
-    const bounds = strip.getBoundingClientRect();
-    const inset = Number.parseFloat(getComputedStyle(strip).paddingInlineStart);
     const overflow = strip.scrollWidth > strip.clientWidth + 1;
     strip.parentElement.toggleAttribute("data-tabs-overflow", overflow);
-    const tabs = Array.from(strip.children, (tab) => [tab, tab.getBoundingClientRect()]);
-    for (const [tab, rect] of tabs) {
-      const edge = !overflow
-        ? ""
-        : rect.left < bounds.left + inset - 1
-          ? "left"
-          : rect.right > bounds.right - inset + 1
-            ? "right"
-            : "";
-      if (edge) {
-        const visible =
-          edge === "left" ? rect.right - bounds.left - inset : bounds.right - inset - rect.left;
-        tab.style.setProperty("--tab-visible", Math.max(0, visible) + "px");
-        tab.dataset.tabEdge = edge;
-        if (tab.classList.contains("active")) {
-          const close = tab.querySelector(".tab-close")?.getBoundingClientRect();
-          tab.toggleAttribute(
-            "data-tab-close-clipped",
-            !close || close.left < bounds.left + inset || close.right > bounds.right - inset,
-          );
-        }
-      } else if (tab.dataset.tabEdge) {
-        tab.removeAttribute("data-tab-close-clipped");
-        tab.style.removeProperty("--tab-visible");
-        delete tab.dataset.tabEdge;
-      }
+    let left = false;
+    let right = false;
+    if (overflow && strip.firstElementChild) {
+      const bounds = strip.getBoundingClientRect();
+      const inset = Number.parseFloat(getComputedStyle(strip).paddingInlineStart);
+      const ends = [strip.firstElementChild, strip.lastElementChild].map((tab) =>
+        tab.getBoundingClientRect(),
+      );
+      left = Math.min(...ends.map((rect) => rect.left)) < bounds.left + inset - 1;
+      right = Math.max(...ends.map((rect) => rect.right)) > bounds.right - inset + 1;
     }
+    strip.toggleAttribute("data-fade-left", left);
+    strip.toggleAttribute("data-fade-right", right);
   }
 
   function bind() {
