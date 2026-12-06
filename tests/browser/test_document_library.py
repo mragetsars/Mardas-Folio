@@ -474,6 +474,40 @@ def test_library_specimens_pointer_reorder_and_live_appearance(
         expect(page.locator("#shelf-add-top")).to_have_count(0)
         expect(page.locator("#shelf-import")).to_have_class("button primary")
 
+        # Scrolled away from the deck, New document waits in the shelf's corner and
+        # fans the same types out on a quarter circle toward the shelf.
+        page.locator('#shelf-filter button[value=""]').click()
+        page.set_viewport_size({"width": 520, "height": 360})
+        shelf = page.locator("#library-view")
+        corner = page.locator("#shelf-add-floating")
+        deck = page.locator("#shelf-type-list")
+        shelf.evaluate("view => { view.scrollTop = 0; }")
+        expect(corner).to_be_visible()
+        expect(deck).to_have_attribute("data-anchor", "corner")
+        corner.click()
+        expect(corner).to_have_attribute("aria-expanded", "true")
+        page.evaluate("Promise.all(document.getAnimations().map(run => run.finished))")
+        fab = corner.bounding_box()
+        centre_x, centre_y = fab["x"] + fab["width"] / 2, fab["y"] + fab["height"] / 2
+        for index in range(5):
+            card = deck.locator(".library-choice").nth(index).bounding_box()
+            x, y = card["x"] + card["width"] / 2, card["y"] + card["height"] / 2
+            assert y <= centre_y + 1 and (x >= centre_x - 1 if rtl else x <= centre_x + 1)
+            assert card["x"] >= 0 and card["x"] + card["width"] <= 520 and card["y"] >= 0
+        corner.press("Escape")
+        expect(corner).to_be_focused()
+        expect(corner).to_have_attribute("aria-expanded", "false")
+        corner.press("ArrowDown")
+        expect(deck.get_by_role("menuitem").first).to_be_focused()
+        page.keyboard.press("Escape")
+        expect(corner).to_be_focused()
+        shelf.evaluate("view => { view.scrollTop = view.scrollHeight; }")
+        expect(corner).to_be_hidden()
+        expect(deck).to_have_attribute("data-anchor", "deck")
+        expect(page.locator("#shelf-add")).to_be_focused()
+        page.set_viewport_size({"width": 280, "height": 760})
+        page.locator('#shelf-filter button[value="note"]').click()
+
         rail = page.locator(".activity-rail")
         assert rail.bounding_box()["x"] == 0
         assert page.locator("#app-main").bounding_box()["x"] >= rail.bounding_box()["width"]

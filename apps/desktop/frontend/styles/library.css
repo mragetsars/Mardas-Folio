@@ -565,8 +565,79 @@
   opacity: 0;
   transition-delay: 0s;
 }
-body:not([data-view="library"]) .library-type-deck {
+body:not([data-view="library"]) :is(.library-type-deck, .library-fab) {
   display: none;
+}
+/*
+ * Once the deck scrolls out of view, New document waits in a small button in
+ * the shelf's corner. Its cards fold into the button and fan out on a quarter
+ * circle toward the shelf; the plus turns into a close mark while they are out.
+ */
+.library-fab {
+  position: fixed;
+  z-index: 41;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-primary-bg);
+  color: var(--ui-primary-text);
+  box-shadow: var(--ui-shadow-float);
+  cursor: pointer;
+  opacity: 0;
+  scale: 0.6;
+  translate: 0 12px;
+  visibility: hidden;
+  transition:
+    opacity 160ms ease,
+    scale 240ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    translate 240ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color 0.16s,
+    visibility 0s linear 240ms;
+}
+.library-fab[data-shown] {
+  opacity: 1;
+  scale: 1;
+  translate: 0 0;
+  visibility: visible;
+  transition-delay: 0s;
+}
+.library-fab:hover {
+  background: var(--ui-primary-hover);
+}
+.library-fab:focus-visible {
+  outline: var(--ui-focus-ring);
+  outline-offset: 3px;
+}
+.library-fab .library-icon {
+  width: 20px;
+  height: 20px;
+  transition: rotate 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.library-fab[aria-expanded="true"] .library-icon {
+  rotate: 45deg;
+}
+.library-type-deck[data-anchor="corner"] .library-choice {
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.2);
+  transition:
+    transform 285ms cubic-bezier(0.2, 0.72, 0.32, 1) var(--delay),
+    opacity 140ms var(--delay);
+}
+.library-type-deck[data-anchor="corner"][data-pose="fan"] .library-choice {
+  opacity: 1;
+  transform: translate(-50%, -50%) translate(var(--orbit-x), var(--orbit-y))
+    rotate(calc(var(--fan-turn) * var(--fan-sign) * 0.5)) scale(var(--orbit-scale));
+}
+.library-type-deck[data-anchor="corner"] .library-deck-plus {
+  display: none;
+}
+/* Moving between the deck and the corner, the cards change place without travelling. */
+.library-type-deck[data-settling] .library-choice {
+  transition: none;
 }
 .library-form {
   color: var(--ui-text);
@@ -1494,7 +1565,7 @@ body:not([data-view="library"]) .library-type-deck {
   :is(.library-item, .library-proof, .library-drag-image) {
     --motion: 0 !important;
   }
-  :is(.library-choice, .library-tools, .library-type-deck *, .folio-object *) {
+  :is(.library-choice, .library-tools, .library-type-deck *, .folio-object *, .library-fab) {
     transition: none !important;
   }
 }
@@ -1502,7 +1573,7 @@ body:not([data-view="library"]) .library-type-deck {
   --motion: 0 !important;
 }
 [data-reduced-motion="reduce"]
-  :is(.library-choice, .library-tools, .library-type-deck *, .folio-object *) {
+  :is(.library-choice, .library-tools, .library-type-deck *, .folio-object *, .library-fab) {
   transition: none !important;
 }
 

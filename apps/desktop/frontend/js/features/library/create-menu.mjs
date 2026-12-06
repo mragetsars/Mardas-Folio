@@ -3,6 +3,29 @@ import { element, libraryIcon, TYPE_ICONS as icons } from "./objects.mjs";
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
+/** Where the fanned cards sit around their anchor: a ring at the deck, a quarter at the corner. */
+const RING = { radius: 84, clearance: 48 };
+const QUARTER = { radius: 184, clearance: 44, scale: 0.82, inset: 24, size: 44 };
+
+/**
+ * Offsets of the fanned cards from their anchor. Around the deck they form a
+ * ring; at the corner button they form a quarter circle that opens up and
+ * toward the shelf, from straight up to straight toward the inline start.
+ */
+export function fanOffsets(count, { corner = false, rtl = false, scale = 1 } = {}) {
+  const radius = (corner ? QUARTER.radius : RING.radius) * scale;
+  return Array.from({ length: count }, (_, index) => {
+    const degrees = corner
+      ? -90 - (count > 1 ? (index * 90) / (count - 1) : 45)
+      : index * (360 / count) - 90;
+    const angle = (degrees * Math.PI) / 180;
+    return {
+      x: Math.cos(angle) * radius * (rtl ? -1 : 1),
+      y: Math.sin(angle) * radius,
+    };
+  });
+}
+
 export function createTypeMenu({ t, create, boundary }) {
   const host = element("div", "library-deck");
   const trigger = element("button", "library-add");
@@ -19,10 +42,21 @@ export function createTypeMenu({ t, create, boundary }) {
   const menu = element("div", "library-type-deck");
   menu.id = "shelf-type-list";
   menu.setAttribute("role", "menu");
-  trigger.setAttribute("aria-haspopup", "menu");
-  trigger.setAttribute("aria-controls", menu.id);
+  // Once the deck has scrolled out of view, the same menu opens from a small
+  // button in the shelf's corner, so a new document is always one move away.
+  const corner = element("button", "library-fab");
+  corner.id = "shelf-add-floating";
+  corner.type = "button";
+  corner.append(libraryIcon("plus"));
+  corner.inert = true;
+  for (const button of [trigger, corner]) {
+    button.setAttribute("aria-haspopup", "menu");
+    button.setAttribute("aria-controls", menu.id);
+    button.setAttribute("aria-expanded", "false");
+  }
   let open = false;
   let pinned = false;
+  let anchor = "deck";
   let area;
   let closeTimer;
   const buttons = TYPES.map((type) => {
@@ -46,62 +80,113 @@ export function createTypeMenu({ t, create, boundary }) {
   });
   buttons.at(-1).append(plus);
   menu.append(...buttons);
-  document.body.append(menu);
+  document.body.append(menu, corner);
+
+  const owner = () => (anchor === "corner" ? corner : trigger);
+
+  /** The share of the deck's height inside the visible part of the shelf. */
+  function deckInView(box, edge, height) {
+    if (!box.height) return 0;
+    const top = Math.max(box.top, edge.top, 0);
+    const bottom = Math.min(box.bottom, edge.bottom, height);
+    return Math.max(0, bottom - top) / box.height;
+  }
+
+  function setAnchor(next) {
+    if (next === anchor) return;
+    if (open) close(owner() === document.activeElement || menu.contains(document.activeElement));
+    anchor = next;
+    menu.dataset.anchor = next;
+    menu.toggleAttribute("data-settling", true);
+    requestAnimationFrame(() => requestAnimationFrame(() => menu.removeAttribute("data-settling")));
+    const floating = next === "corner";
+    corner.toggleAttribute("data-shown", floating);
+    corner.inert = !floating;
+    if (!floating && document.activeElement === corner) trigger.focus({ preventScroll: true });
+  }
 
   function layout() {
-    const box = stack.getBoundingClientRect();
     const edge = boundary.getBoundingClientRect();
     const width = document.documentElement.clientWidth;
     const height = window.innerHeight;
-    if (
-      !box.width ||
-      box.bottom <= Math.max(0, edge.top) ||
-      box.top >= Math.min(height, edge.bottom)
-    ) {
+    const box = stack.getBoundingClientRect();
+    const rtl = document.documentElement.dir === "rtl";
+    if (!edge.width || !edge.height || !box.width) {
       if (open) close(false);
       menu.hidden = true;
+      setAnchor("deck");
       return false;
     }
+    setAnchor(deckInView(box, edge, height) > 0 ? "deck" : "corner");
     menu.hidden = false;
-    const x = box.left + box.width / 2;
-    const y = box.top + box.height / 2;
+    let x;
+    let y;
+    let offsets;
+    let margin;
+    let scale;
+    if (anchor === "corner") {
+      // The shelf's own content box, inside its scroll bar on either side.
+      const start = rtl ? edge.right - boundary.clientWidth : edge.left;
+      const end = start + boundary.clientWidth;
+      const half = QUARTER.size / 2;
+      x = rtl ? start + QUARTER.inset + half : end - QUARTER.inset - half;
+      y = Math.min(edge.bottom, height) - QUARTER.inset - half;
+      corner.style.left = x - half + "px";
+      corner.style.top = y - half + "px";
+      scale = clamp(
+        (Math.min(end - start, y - Math.max(0, edge.top)) - 16) /
+          (QUARTER.radius + QUARTER.clearance),
+        0.4,
+        1,
+      );
+      offsets = fanOffsets(buttons.length, { corner: true, rtl, scale });
+      scale *= QUARTER.scale;
+      margin = QUARTER.clearance * scale + 8;
+      buttons.forEach((button, index) => {
+        button.style.setProperty("--orbit-x", offsets[index].x + "px");
+        button.style.setProperty("--orbit-y", offsets[index].y + "px");
+      });
+      menu.style.setProperty("--orbit-scale", scale);
+    } else {
+      x = box.left + box.width / 2;
+      y = box.top + box.height / 2;
+      const padding = 8;
+      scale = clamp(
+        (Math.min(Math.min(width, edge.right) - Math.max(0, edge.left), height) - 2 * padding) /
+          (2 * (RING.radius + RING.clearance)),
+        0.01,
+        1,
+      );
+      offsets = fanOffsets(buttons.length, { rtl, scale });
+      margin = RING.clearance * scale + padding;
+      const minX = Math.min(...offsets.map((p) => p.x)) - margin;
+      const maxX = Math.max(...offsets.map((p) => p.x)) + margin;
+      const minY = Math.min(...offsets.map((p) => p.y)) - margin;
+      const maxY = Math.max(...offsets.map((p) => p.y)) + margin;
+      const centerX = clamp(x, Math.max(0, edge.left) - minX, Math.min(width, edge.right) - maxX);
+      const centerY = clamp(y, -minY, height - maxY);
+      menu.style.setProperty("--orbit-scale", scale);
+      buttons.forEach((button, index) => {
+        button.style.setProperty("--orbit-x", centerX - x + offsets[index].x + "px");
+        button.style.setProperty("--orbit-y", centerY - y + offsets[index].y + "px");
+      });
+      offsets = offsets.map((p) => ({ x: p.x + centerX - x, y: p.y + centerY - y }));
+    }
     menu.style.left = x + "px";
     menu.style.top = y + "px";
-    const radius = 84;
-    const clearance = 48;
-    const padding = 8;
-    const scale = clamp(
-      (Math.min(Math.min(width, edge.right) - Math.max(0, edge.left), height) - 2 * padding) /
-        (2 * (radius + clearance)),
-      0.01,
-      1,
-    );
-    const rtl = document.documentElement.dir === "rtl";
-    const offsets = TYPES.map((_, index) => {
-      const angle = ((index * (360 / TYPES.length) - 90) * Math.PI) / 180;
-      return {
-        x: Math.cos(angle) * radius * scale * (rtl ? -1 : 1),
-        y: Math.sin(angle) * radius * scale,
-      };
-    });
-    const margin = clearance * scale + padding;
-    const minX = Math.min(...offsets.map((p) => p.x)) - margin;
-    const maxX = Math.max(...offsets.map((p) => p.x)) + margin;
-    const minY = Math.min(...offsets.map((p) => p.y)) - margin;
-    const maxY = Math.max(...offsets.map((p) => p.y)) + margin;
-    const centerX = clamp(x, Math.max(0, edge.left) - minX, Math.min(width, edge.right) - maxX);
-    const centerY = clamp(y, -minY, height - maxY);
-    menu.style.setProperty("--orbit-scale", scale);
-    buttons.forEach((button, index) => {
-      const point = offsets[index];
-      button.style.setProperty("--orbit-x", centerX - x + point.x + "px");
-      button.style.setProperty("--orbit-y", centerY - y + point.y + "px");
-    });
+    // The region the pointer may cross between the button and the cards without closing them.
+    const reach = anchor === "corner" ? QUARTER.size / 2 + 6 : 45;
     area = {
-      left: Math.min(x - 45, centerX + minX),
-      right: Math.max(x + 45, centerX + maxX),
-      top: Math.min(y - 35, centerY + minY),
-      bottom: Math.max(y + 35, centerY + maxY),
+      left: Math.min(x - reach, x + Math.min(...offsets.map((p) => p.x)) - margin),
+      right: Math.max(x + reach, x + Math.max(...offsets.map((p) => p.x)) + margin),
+      top: Math.min(
+        y - (anchor === "corner" ? reach : 35),
+        y + Math.min(...offsets.map((p) => p.y)) - margin,
+      ),
+      bottom: Math.max(
+        y + (anchor === "corner" ? reach : 35),
+        y + Math.max(...offsets.map((p) => p.y)) + margin,
+      ),
     };
     return true;
   }
@@ -113,19 +198,19 @@ export function createTypeMenu({ t, create, boundary }) {
     menu.dataset.pose = "fan";
     menu.inert = false;
     menu.removeAttribute("aria-hidden");
-    trigger.setAttribute("aria-expanded", "true");
+    owner().setAttribute("aria-expanded", "true");
     if (focus) buttons[0].focus({ preventScroll: true });
   }
   function close(focus = false) {
     clearTimeout(closeTimer);
     closeTimer = undefined;
-    if (focus) trigger.focus({ preventScroll: true });
+    if (focus) owner().focus({ preventScroll: true });
     open = false;
     pinned = false;
     menu.dataset.pose = "stack";
     menu.inert = true;
     menu.setAttribute("aria-hidden", "true");
-    trigger.setAttribute("aria-expanded", "false");
+    for (const button of [trigger, corner]) button.setAttribute("aria-expanded", "false");
   }
   menu.addEventListener("keydown", (event) => {
     if (event.key === "Escape" || event.key === "Tab") {
@@ -145,30 +230,33 @@ export function createTypeMenu({ t, create, boundary }) {
     event.preventDefault();
     buttons[position].focus({ preventScroll: true });
   });
-  trigger.addEventListener("pointerenter", (event) => {
-    if (event.pointerType !== "touch" && !pinned && !open) show();
-  });
-  trigger.addEventListener("click", (event) => {
-    if (pinned) return close();
-    pinned = event.detail === 0 || event.pointerType !== "mouse";
-    show(event.detail === 0);
-  });
-  trigger.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && open) {
-      event.preventDefault();
-      close(true);
-    }
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      pinned = true;
-      show(true);
-    }
-  });
-  for (const node of [trigger, menu]) {
+  for (const button of [trigger, corner]) {
+    button.addEventListener("pointerenter", (event) => {
+      if (event.pointerType !== "touch" && !pinned && !open) show();
+    });
+    button.addEventListener("click", (event) => {
+      if (pinned) return close();
+      pinned = event.detail === 0 || event.pointerType !== "mouse";
+      show(event.detail === 0);
+    });
+    button.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && open) {
+        event.preventDefault();
+        close(true);
+      }
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        pinned = true;
+        show(true);
+      }
+    });
+  }
+  for (const node of [trigger, corner, menu]) {
     node.addEventListener("focusout", (event) => {
       if (
         event.relatedTarget &&
         !trigger.contains(event.relatedTarget) &&
+        !corner.contains(event.relatedTarget) &&
         !menu.contains(event.relatedTarget)
       )
         close();
@@ -188,7 +276,13 @@ export function createTypeMenu({ t, create, boundary }) {
     } else if (closeTimer === undefined) closeTimer = setTimeout(close, 130);
   });
   document.addEventListener("pointerdown", (event) => {
-    if (open && !trigger.contains(event.target) && !menu.contains(event.target)) close();
+    if (
+      open &&
+      !trigger.contains(event.target) &&
+      !corner.contains(event.target) &&
+      !menu.contains(event.target)
+    )
+      close();
   });
   boundary.addEventListener("scroll", layout, { passive: true });
   window.addEventListener("resize", layout);
@@ -196,12 +290,15 @@ export function createTypeMenu({ t, create, boundary }) {
     label.textContent = t("shelfNew");
     hint.textContent = t("shelfPickType");
     trigger.setAttribute("aria-label", label.textContent);
+    corner.setAttribute("aria-label", label.textContent);
+    corner.title = label.textContent;
     menu.setAttribute("aria-label", label.textContent);
     buttons.forEach((button, index) => {
       button.querySelector(".library-choice-label").textContent = t("shelf" + TYPES[index]);
     });
   }
   menu.hidden = true;
+  menu.dataset.anchor = anchor;
   translate();
   close();
   return {
@@ -210,8 +307,14 @@ export function createTypeMenu({ t, create, boundary }) {
     translate,
     close,
     layout,
+    /** Focus whichever New document control is in view: the deck or the corner button. */
+    focus() {
+      layout();
+      owner().focus({ preventScroll: true });
+    },
     open() {
-      trigger.focus();
+      layout();
+      owner().focus({ preventScroll: true });
       pinned = true;
       show(true);
     },

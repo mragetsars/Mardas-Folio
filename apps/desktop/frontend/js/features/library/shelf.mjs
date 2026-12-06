@@ -124,7 +124,7 @@ export function createShelf({
   function clearUndo() {
     clearInterval(undoTimer);
     recentlyRemoved = null;
-    if (undoButton === document.activeElement) menu.trigger.focus({ preventScroll: true });
+    if (undoButton === document.activeElement) menu.focus();
     drawNotice();
   }
   const guard = (task) => Promise.resolve(task).catch(() => say("shelfWriteError"));
@@ -274,7 +274,7 @@ export function createShelf({
       if (performance.now() >= recentlyRemoved.deadline) clearUndo();
       else displayUndoTime();
     }, 250);
-    menu.trigger.focus({ preventScroll: true });
+    menu.focus();
   }
   async function undo() {
     const original = recentlyRemoved;
@@ -616,7 +616,7 @@ export function createShelf({
     typeFor: (path) =>
       catalogue.items.find((row) => pathIdentity(row.path) === pathIdentity(path))?.type,
     openNew: menu.open,
-    focusNew: () => menu.trigger.focus(),
+    focusNew: () => menu.focus(),
     items: () => catalogue.items,
     count: () => listing().length,
   };

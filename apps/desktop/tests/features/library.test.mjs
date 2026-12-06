@@ -14,6 +14,7 @@ import {
   upsert,
 } from "../../frontend/js/features/library/catalog.mjs";
 import { updateBasics } from "../../frontend/js/features/library/resume.mjs";
+import { fanOffsets } from "../../frontend/js/features/library/create-menu.mjs";
 import { readRecoveries, saveRecovery } from "../../frontend/js/features/documents/recovery.mjs";
 import { createDocument } from "../../frontend/js/core/documents.mjs";
 import { createTranslator } from "../../frontend/js/core/i18n.mjs";
@@ -192,4 +193,22 @@ test("a card excerpt is plain prose, not Markdown structure", () => {
   assert.equal(proseExcerpt(skipped.join("\n")), "First item");
   assert.equal(proseExcerpt("متن *فارسی* و English"), "متن فارسی و English");
   assert.equal(proseExcerpt("![only](image.png)\n\n---"), "");
+});
+test("the corner button fans the types on a quarter circle toward the shelf", () => {
+  const round = (points) => points.map(({ x, y }) => [Math.round(x) + 0, Math.round(y) + 0]);
+  const ltr = round(fanOffsets(5, { corner: true }));
+  assert.deepEqual(ltr[0], [0, -184]);
+  assert.deepEqual(ltr.at(-1), [-184, 0]);
+  assert.ok(ltr.every(([x, y]) => x <= 0 && y <= 0));
+  const rtl = round(fanOffsets(5, { corner: true, rtl: true, scale: 0.5 }));
+  assert.deepEqual(rtl.at(-1), [92, 0]);
+  assert.ok(rtl.every(([x, y]) => x >= 0 && y <= 0));
+  // Around the deck the cards still make a full ring, starting straight up.
+  const ring = round(fanOffsets(4));
+  assert.deepEqual(ring, [
+    [0, -84],
+    [84, 0],
+    [0, 84],
+    [-84, 0],
+  ]);
 });
