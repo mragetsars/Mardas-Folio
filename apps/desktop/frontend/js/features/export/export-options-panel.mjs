@@ -21,6 +21,14 @@ const PALETTE_ACCENTS = Object.freeze({
   neutral: "#404040",
 });
 
+/** A colour as the engine stores it, #rrggbb, or empty when it is not one. */
+function hexColor(value) {
+  const match = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(value ?? "").trim());
+  if (!match) return "";
+  const digits = match[1].length === 3 ? [...match[1]].map((c) => c + c).join("") : match[1];
+  return `#${digits.toLowerCase()}`;
+}
+
 /**
  * Own the publishing settings draft and its controls.
  * The shell supplies translation, the selected preset, and native path picking.
@@ -235,6 +243,33 @@ export function createExportOptionsPanel({
     return wrapper;
   }
 
+  /**
+   * A custom accent replaces the palette's own. Until one is chosen the picker shows the
+   * palette's accent, so the first change starts from the colour already on the page.
+   */
+  function buildColorControl(field) {
+    const wrapper = documentRef.createElement("div");
+    wrapper.className = "color-row";
+    const control = documentRef.createElement("input");
+    control.type = "color";
+    control.id = advancedControlId(field.key);
+    const stored = selectedValue(field.key);
+    const palette = selectedValue("palette");
+    control.value = hexColor(stored) || PALETTE_ACCENTS[palette] || PALETTE_ACCENTS.blue;
+    const readout = documentRef.createElement("output");
+    readout.htmlFor = control.id;
+    readout.dir = "ltr";
+    readout.textContent = stored ? control.value : t("inherit");
+    control.addEventListener("input", () => {
+      readout.textContent = control.value;
+    });
+    control.addEventListener("change", () =>
+      setOptionValue(field.key, control.value, { keepControls: true }),
+    );
+    wrapper.append(control, readout);
+    return wrapper;
+  }
+
   function buildSliderControl(field) {
     const wrapper = documentRef.createElement("div");
     wrapper.className = "slider-row";
@@ -344,6 +379,7 @@ export function createExportOptionsPanel({
     if (field.kind === "toggle") return buildToggleControl(field);
     if (field.widget === "swatches") return buildSwatchControl(field);
     if (field.widget === "slider") return buildSliderControl(field);
+    if (field.widget === "color") return buildColorControl(field);
     if (field.kind === "select") return buildSelectControl(field);
     return buildTextControl(field);
   }
@@ -448,7 +484,8 @@ export function createExportOptionsPanel({
   /** Fields of a group the user should currently see. */
   function visibleFields(group) {
     return group.fields.filter(
-      (field) => optionApplies(field.key, group.id) && (showExpertOptions || !field.expert),
+      (field) =>
+        !field.legacy && optionApplies(field.key, group.id) && (showExpertOptions || !field.expert),
     );
   }
 

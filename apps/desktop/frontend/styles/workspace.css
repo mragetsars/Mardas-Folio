@@ -1817,6 +1817,30 @@ body {
   text-align: end;
 }
 
+.color-row {
+  display: flex;
+  justify-self: start;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.color-row input[type="color"] {
+  width: 32px;
+  height: 24px;
+  min-height: 0;
+  padding: 2px;
+  border: 1px solid var(--ui-border);
+  border-radius: 6px;
+  background: var(--ui-panel);
+  cursor: pointer;
+}
+
+.color-row output {
+  color: var(--ui-muted);
+  font: 600 var(--ui-text-xs)/1 var(--app-mono);
+}
+
 .text-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;

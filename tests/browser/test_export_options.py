@@ -358,17 +358,15 @@ def test_render_and_search_never_change_publication_options(export_panel):
 
 def test_profile_switch_keeps_explicit_values_and_explicit_inheritance(export_panel):
     page = export_panel
-    page.locator("#adv-style").select_option("academic")
+    page.locator("#adv-mode").select_option("dark")
     page.locator('[data-option-key="palette"] [role="radio"]').first.click()
-    page.evaluate(
-        "window.presetOptions = {style: 'textbook', palette: 'rose'}; window.panel.render()"
-    )
-    assert page.evaluate("window.panel.overrides()") == {"style": "academic"}
+    page.evaluate("window.presetOptions = {mode: 'light', palette: 'rose'}; window.panel.render()")
+    assert page.evaluate("window.panel.overrides()") == {"mode": "dark"}
     assert page.evaluate("window.panel.modifiedCount()") == 2
-    page.locator('[data-option-key="style"] .option-reset').click()
-    assert page.evaluate("window.panel.overrides()") == {"style": "textbook"}
+    page.locator('[data-option-key="mode"] .option-reset').click()
+    assert page.evaluate("window.panel.overrides()") == {"mode": "light"}
     page.evaluate("window.panel.reset()")
-    assert page.evaluate("window.panel.overrides()") == {"style": "textbook", "palette": "rose"}
+    assert page.evaluate("window.panel.overrides()") == {"mode": "light", "palette": "rose"}
 
 
 def test_preview_serializes_lazy_pages_and_releases_latest_print_when_idle(
@@ -461,15 +459,28 @@ def test_palette_has_one_tab_stop_and_supports_directional_navigation(export_pan
 
 def test_changing_and_resetting_option_restores_the_preset(export_panel):
     page = export_panel
-    control = page.locator("#adv-style")
+    control = page.locator("#adv-mode")
     control.focus()
-    control.select_option("academic")
+    control.select_option("dark")
     expect(control).to_be_focused()
     assert page.evaluate("window.panel.modifiedCount()") == 1
-    page.locator('[data-option-key="style"] .option-reset').click()
-    assert page.evaluate("window.panel.overrides().style") == "modern"
+    page.locator('[data-option-key="mode"] .option-reset').click()
+    assert page.evaluate("window.panel.overrides().mode") == "light"
     assert page.evaluate("window.panel.modifiedCount()") == 0
     expect(control).to_be_focused()
+
+
+def test_accent_colour_inherits_the_palette_until_one_is_picked(export_panel):
+    page = export_panel
+    picker = page.locator("#adv-accent-color")
+    readout = page.locator('[data-option-key="accent_color"] output')
+    assert "accent_color" not in page.evaluate("window.panel.overrides()")
+    picker.fill("#8a2be2")
+    assert page.evaluate("window.panel.overrides().accent_color") == "#8a2be2"
+    expect(readout).to_have_text("#8a2be2")
+    page.locator('[data-option-key="accent_color"] .option-reset').click()
+    assert "accent_color" not in page.evaluate("window.panel.overrides()")
+    expect(page.locator('[data-option-key="accent_color"] output')).not_to_have_text("#8a2be2")
 
 
 def test_invalid_draft_invalidates_previous_export_and_is_not_submitted(export_panel):
@@ -508,7 +519,7 @@ def test_late_native_picker_cannot_overwrite_a_replaced_or_disposed_draft(export
     )
     page.locator('[data-option-key="cover_logo"] .text-row button').click()
     if action == "reset":
-        page.evaluate("window.presetOptions = {style: 'academic'}; window.panel.reset()")
+        page.evaluate("window.presetOptions = {mode: 'dark'}; window.panel.reset()")
     else:
         page.evaluate("window.panel.destroy()")
     expected = page.evaluate("window.panel.overrides()")
@@ -535,5 +546,5 @@ def test_disposal_removes_feature_listeners(export_panel):
     page = export_panel
     page.evaluate("window.panel.destroy()")
     page.locator("#option-category").select_option("page")
-    expect(page.locator("#adv-style")).to_have_count(0)
+    expect(page.locator("#adv-mode")).to_have_count(0)
     expect(page.locator("#adv-margin-top")).to_have_count(0)

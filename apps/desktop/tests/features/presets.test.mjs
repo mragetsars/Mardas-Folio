@@ -51,8 +51,8 @@ test("every profile sets only options the engine accepts, with values it validat
 
 test("existing choices keep their meaning and the default stays the general document", () => {
   // A stored choice must produce what it always produced, so these values are a contract.
+  // The general document is the template's own defaults, so it names no typeface or scale.
   assert.deepEqual(PRESETS.general.options, {
-    style: "modern",
     palette: "blue",
     mode: "light",
     page_size: "A4",
@@ -87,18 +87,22 @@ test("profiles differ where it matters and every one has bilingual text", () => 
   }
 });
 
-test("every preset uses renderer-supported appearance enums", () => {
+test("every preset designs the one template instead of choosing another", () => {
   for (const preset of Object.values(PRESETS)) {
-    assert.ok(SUPPORTED_EXPORT_STYLES.includes(preset.options.style), `${preset.id} style`);
+    assert.equal("style" in preset.options, false, `${preset.id} names a template`);
     assert.ok(SUPPORTED_EXPORT_PALETTES.includes(preset.options.palette), `${preset.id} palette`);
     assert.ok(SUPPORTED_EXPORT_MODES.includes(preset.options.mode), `${preset.id} mode`);
   }
-  assert.equal(PRESETS.academic.options.style, "academic");
-  assert.equal(PRESETS.technical.options.palette, "emerald");
+  // The former academic and textbook styles live on as these semantic choices.
   assert.deepEqual(
-    { style: PRESETS.minimal.options.style, palette: PRESETS.minimal.options.palette },
-    { style: "modern", palette: "neutral" },
+    { font: PRESETS.academic.options.body_font, scale: PRESETS.academic.options.type_scale },
+    { font: "serif", scale: "compact" },
   );
+  assert.equal(PRESETS.editorial.options.type_scale, "expressive");
+  assert.equal(PRESETS.technical.options.palette, "emerald");
+  assert.equal(PRESETS.minimal.options.palette, "neutral");
+  // A legacy style is still accepted from existing files but never offered as a control.
+  assert.equal(OPTION_FIELDS.style.legacy, true);
 });
 
 test("Quick Export style choices mirror the renderer style enum", () => {

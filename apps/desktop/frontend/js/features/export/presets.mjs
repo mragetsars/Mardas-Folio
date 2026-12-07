@@ -22,12 +22,13 @@ function createPreset(id, titleKey, descriptionKey, options) {
 }
 
 /**
- * Publication profiles for an Article. Explicit choices override a selected profile.
- * The automatic setting leaves the engine's project and document defaults in control.
+ * Publication profiles for an Article: each is a set of semantic choices for the one canonical
+ * template (colour, typefaces, heading scale, page and contents), never a template of its own.
+ * Explicit choices override a selected profile. The automatic setting leaves the engine's
+ * project and document defaults in control.
  */
 export const PRESETS = Object.freeze({
   general: createPreset("general", "presetGeneral", "presetGeneralHelp", {
-    style: "modern",
     palette: "blue",
     mode: "light",
     page_size: "A4",
@@ -37,9 +38,7 @@ export const PRESETS = Object.freeze({
   }),
   // The id stays "minimal" so a stored choice keeps working; the person-facing name is "Plain".
   minimal: createPreset("minimal", "presetMinimal", "presetMinimalHelp", {
-    // The quiet preset is a neutral, no-TOC variant of the canonical modern
-    // style; "minimal" is a preset name, not a renderer style enum.
-    style: "modern",
+    // The quiet preset is a neutral, no-TOC variant of the general document.
     palette: "neutral",
     mode: "light",
     page_size: "A4",
@@ -49,7 +48,6 @@ export const PRESETS = Object.freeze({
     document_language: "auto",
   }),
   technical: createPreset("technical", "presetTechnical", "presetTechnicalHelp", {
-    style: "modern",
     palette: "emerald",
     mode: "light",
     page_size: "A4",
@@ -58,7 +56,6 @@ export const PRESETS = Object.freeze({
     document_language: "auto",
   }),
   report: createPreset("report", "presetReport", "presetReportHelp", {
-    style: "modern",
     palette: "blue",
     mode: "light",
     page_size: "A4",
@@ -72,9 +69,10 @@ export const PRESETS = Object.freeze({
     document_language: "auto",
   }),
   academic: createPreset("academic", "presetAcademic", "presetAcademicHelp", {
-    style: "academic",
     palette: "blue",
     mode: "light",
+    body_font: "serif",
+    type_scale: "compact",
     page_size: "A4",
     toc: true,
     quality_profile: "strict-publication",
@@ -83,7 +81,6 @@ export const PRESETS = Object.freeze({
     citations_enabled: true,
   }),
   research: createPreset("research", "presetResearch", "presetResearchHelp", {
-    style: "academic",
     palette: "slate",
     mode: "light",
     page_size: "A4",
@@ -91,6 +88,7 @@ export const PRESETS = Object.freeze({
     toc: true,
     toc_depth: 3,
     body_font: "serif",
+    type_scale: "compact",
     body_size_pt: 11,
     body_leading: 1.5,
     paragraph_align: "justify",
@@ -105,13 +103,13 @@ export const PRESETS = Object.freeze({
     document_language: "auto",
   }),
   editorial: createPreset("editorial", "presetEditorial", "presetEditorialHelp", {
-    style: "textbook",
     palette: "neutral",
     mode: "light",
     page_size: "A4",
     cover: false,
     toc: false,
     body_font: "serif",
+    type_scale: "expressive",
     body_size_pt: 11.5,
     body_leading: 1.7,
     paragraph_align: "justify",
@@ -120,13 +118,13 @@ export const PRESETS = Object.freeze({
     document_language: "auto",
   }),
   magazine: createPreset("magazine", "presetMagazine", "presetMagazineHelp", {
-    style: "modern",
     palette: "rose",
     mode: "light",
     page_size: "A4",
     cover: true,
     toc: false,
     body_font: "sans",
+    type_scale: "dramatic",
     body_size_pt: 10.5,
     body_leading: 1.5,
     paragraph_align: "start",

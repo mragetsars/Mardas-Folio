@@ -138,6 +138,9 @@ test("bad lengths and numbers are caught before the render is started", () => {
   assert.equal(validateOptionValue("toc_depth", "9"), "outOfRange");
   assert.equal(validateOptionValue("toc_depth", "x"), "invalidNumber");
   assert.equal(validateOptionValue("not_an_option", "x"), null);
+  assert.equal(validateOptionValue("accent_color", "#2A7B88"), null);
+  assert.equal(validateOptionValue("accent_color", "#abc"), null);
+  assert.equal(validateOptionValue("accent_color", "teal"), "invalidColor");
 });
 
 test("an option that depends on another is reported as inert, not wrong", () => {
@@ -173,6 +176,9 @@ test("options are findable by engine name and by plain language", () => {
   assert.deepEqual(byWords, ["margin_x"]);
   assert.equal(searchOptions("", translate), null);
   assert.deepEqual(searchOptions("zzzz", translate), []);
+  // A legacy option is accepted from files but never offered, so search does not find it.
+  const styles = searchOptions("style", translate).map(({ field }) => field.key);
+  assert.ok(!styles.includes("style") && styles.includes("citation_style"));
 });
 
 test("the group rail can name every group and every group has a description", () => {

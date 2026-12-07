@@ -1481,7 +1481,14 @@ function exportOptionApplies(key, group) {
     return false;
   if (structured && !sheet && ["citations", "maths"].includes(group)) return false;
   if (sheet && group === "page" && key !== "no_header_footer") return false;
-  if (type === "resume" && group === "typography" && key !== "body_size_pt") return false;
+  // The résumé template sets its own type sizes; it takes the body face and an overall size.
+  if (type === "resume" && group === "typography" && !["body_size_pt", "body_font"].includes(key))
+    return false;
+  // Sheet cells keep their own heading steps for small areas.
+  if (sheet && key === "type_scale") return false;
+  // Headings and the accent are designed by the native typesetter, which only the PDF uses.
+  if (state.outputFormat !== "pdf" && ["accent_color", "heading_font", "type_scale"].includes(key))
+    return false;
   if (state.outputFormat === "latex") {
     if (group === "typography") return key !== "paragraph_align" || sheet;
     if (group === "contents") return key !== "toc_page_break";

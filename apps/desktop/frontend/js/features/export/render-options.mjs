@@ -1,7 +1,7 @@
 /**
  * Every render option the engine accepts, described for the settings panel.
  *
- * The publishing engine takes 53 options. Listing all 53 is necessary but not
+ * The publishing engine takes over fifty options. Listing them all is necessary but not
  * sufficient: a flat list of identically-weighted controls is a specification,
  * not an interface. So each option here also carries what a person needs to
  * decide it — a sentence of help, the unit it is measured in, whether it only
@@ -19,6 +19,8 @@
  *   dependsOn   the option that has to be set for this one to do anything
  *   expert      hidden until the user asks for expert options
  *   preview     changing it visibly changes the previewed page
+ *   legacy      still accepted for existing files, never offered as a control: the
+ *               publication has one template, designed through semantic options
  *
  * `invert` marks options the engine states negatively (`no_mathjax`). Those are
  * shown as the positive thing the user is deciding — "render maths" — and
@@ -46,7 +48,7 @@ export const OPTION_GROUPS = Object.freeze([
         key: "style",
         kind: "select",
         helpKey: "help.style",
-        preview: true,
+        legacy: true,
         choices: ["modern", "github", "textbook", "academic"],
       },
       {
@@ -56,6 +58,13 @@ export const OPTION_GROUPS = Object.freeze([
         helpKey: "help.palette",
         preview: true,
         choices: ["blue", "emerald", "violet", "amber", "rose", "slate", "neutral"],
+      },
+      {
+        key: "accent_color",
+        kind: "text",
+        widget: "color",
+        helpKey: "help.accent_color",
+        preview: true,
       },
       {
         key: "mode",
@@ -75,9 +84,23 @@ export const OPTION_GROUPS = Object.freeze([
       {
         key: "body_font",
         kind: "select",
-        choices: ["theme", "sans", "serif", "vazirmatn"],
+        choices: ["theme", "sans", "serif", "vazirmatn", "caladea"],
         preview: true,
         helpKey: "help.body_font",
+      },
+      {
+        key: "heading_font",
+        kind: "select",
+        choices: ["body", "sans", "serif", "vazirmatn", "caladea"],
+        preview: true,
+        helpKey: "help.heading_font",
+      },
+      {
+        key: "type_scale",
+        kind: "select",
+        choices: ["compact", "balanced", "expressive", "dramatic"],
+        preview: true,
+        helpKey: "help.type_scale",
       },
       {
         key: "body_size_pt",
@@ -550,6 +573,7 @@ export function collectRenderOptions(values = {}) {
 /** CSS lengths the engine's margin and width options accept. */
 const CSS_LENGTH = /^\d+(?:\.\d+)?(?:mm|cm|in|px|pt)$/i;
 const CSS_LENGTH_OR_PERCENT = /^\d+(?:\.\d+)?(?:mm|cm|in|px|pt|%)$/i;
+const HEX_COLOR = /^#?(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 
 /**
  * Why a value would be rejected, or null if it is fine.
@@ -564,6 +588,7 @@ export function validateOptionValue(key, value) {
   const text = String(value ?? "").trim();
   if (!text) return null;
 
+  if (field.widget === "color") return HEX_COLOR.test(text) ? null : "invalidColor";
   if (field.kind === "length") {
     const pattern = key === "watermark_width" ? CSS_LENGTH_OR_PERCENT : CSS_LENGTH;
     return pattern.test(text) ? null : "invalidLength";
@@ -631,6 +656,7 @@ export function searchOptions(query, translate = (key) => key) {
   const matches = [];
   for (const group of OPTION_GROUPS) {
     for (const field of group.fields) {
+      if (field.legacy) continue;
       const haystack = [
         field.key,
         field.key.replaceAll("_", " "),
