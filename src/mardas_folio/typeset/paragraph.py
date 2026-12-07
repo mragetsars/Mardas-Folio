@@ -259,8 +259,13 @@ class Composer:
                 return face, synthetic
         return self.face_for(families[0], style.weight, style.italic)
 
-    def strut(self, style: TextStyle, line_height: float) -> tuple[float, float]:
-        face, _ = self.face_for(style.family, style.weight, style.italic)
+    def strut(
+        self, style: TextStyle, line_height: float, *, rtl: bool = False
+    ) -> tuple[float, float]:
+        """A line's least extent: the paragraph's own font, the right-to-left one when it reads so."""
+        face, _ = self.face_for(
+            style.rtl_family if rtl else style.family, style.weight, style.italic
+        )
         return _half_leading(face, style.size, line_height)
 
     def compose(
@@ -295,7 +300,7 @@ class Composer:
         paragraph = bidi.resolve(text, None if direction in (None, "auto") else direction)
         base_dir = "rtl" if paragraph.base else "ltr"
         if not text:
-            ascent, descent = self.strut(base_style, line_height)
+            ascent, descent = self.strut(base_style, line_height, rtl=bool(paragraph.base))
             return Paragraph([Line(0.0, ascent, descent)], 0.0, 0.0, base_dir)
         pieces = self._pieces(text, styles, objects, paragraph)
         justify = align == "justify"
@@ -498,7 +503,7 @@ class Composer:
     ) -> list[Line]:
         lines: list[Line] = []
         start = 0
-        strut = self.strut(base_style, line_height)
+        strut = self.strut(base_style, line_height, rtl=base_dir == "rtl")
         for line_index, end in enumerate(breaks):
             while start < end and items.kinds[start] != BOX:
                 start += 1
