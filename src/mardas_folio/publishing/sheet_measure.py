@@ -1,8 +1,8 @@
 """Measure Sheet cells in the print layout and continue an overflowing cell on later pages.
 
-Both answers come from the same composition, stylesheet, fonts and MathJax pass as the exported
-PDF, so they are exact for that engine rather than estimates: a cell either fits its grid area in
-Chromium's print layout or it does not.
+Both answers come from the same composition, fonts, layout and fitting search as the exported
+PDF (:class:`mardas_folio.typeset.sheet.SheetPlan`), so they are exact rather than estimates: a
+cell either fits its grid area in the printed page or it does not. No browser is involved.
 
 Continuation never rewrites what a person wrote. It cuts the cell's Markdown only at the start of
 a top-level block or of a top-level list item, so every piece is the author's own text in its own
@@ -19,69 +19,15 @@ from markdown_it import MarkdownIt
 
 from ..render_contracts import PdfOptions, RenderCancelledError
 from ..sheet import MAX_SHEET_CELLS, MAX_SHEET_PAGES, Sheet, SheetSourceError
-from .html_document import _apply_resolved_appearance, build_html
-from .sheet_composition import compose_sheet, fit_sheet_cells
+from .html_document import _apply_resolved_appearance, _footer_context
+from .sheet_composition import compose_sheet
 
 if TYPE_CHECKING:
-    from playwright.sync_api import Page
-
+    from ..typeset.sheet import SheetPlan
     from .browser_session import RenderSession
 
-# Candidates tried in one page load; two rounds settle a cell with up to ~250 blocks.
+# Candidates set in one probe Sheet; two rounds settle a cell with up to ~250 blocks.
 _PROBES_PER_ROUND = 16
-
-_EXCEEDS = """
-const slop = 1;
-const exceeds = cell => cell.scrollHeight > cell.clientHeight + slop ||
-  cell.scrollWidth > cell.clientWidth + slop ||
-  Array.from(cell.querySelectorAll('.table-wrap, .code-block, pre, mjx-container'))
-    .some(node => node.clientWidth > 0 && node.scrollWidth > node.clientWidth + slop);
-"""
-
-_MEASURE = (
-    "() => {"
-    + _EXCEEDS
-    + """
-  const cells = [];
-  for (const [pageIndex, page] of Array.from(document.querySelectorAll('.folio-sheet-page')).entries()) {
-    for (const cell of page.querySelectorAll('.folio-sheet-cell')) {
-      const style = getComputedStyle(cell);
-      const content = cell.querySelector('.folio-sheet-cell-content');
-      const room = cell.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-      const used = content ? content.getBoundingClientRect().height : 0;
-      cells.push({
-        page: pageIndex,
-        cell: cell.dataset.sheetCell,
-        base_pt: Number((parseFloat(style.fontSize) * 0.75).toFixed(2)),
-        fill: room > 0 ? Number((used / room).toFixed(3)) : 0,
-        overflow: exceeds(cell),
-      });
-    }
-  }
-  return cells;
-}"""
-)
-
-_AFTER_FIT = (
-    "() => {"
-    + _EXCEEDS
-    + """
-  return Array.from(document.querySelectorAll('.folio-sheet-cell')).map(cell => ({
-    cell: cell.dataset.sheetCell,
-    fits: !exceeds(cell),
-    pt: Number((parseFloat(getComputedStyle(cell).fontSize) * 0.75).toFixed(2)),
-  }));
-}"""
-)
-
-_PROBE_FITS = (
-    "() => {"
-    + _EXCEEDS
-    + """
-  return Array.from(document.querySelectorAll('.folio-sheet-cell'))
-    .map(cell => !exceeds(cell));
-}"""
-)
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,39 +78,21 @@ def _measure_options(options: PdfOptions) -> PdfOptions:
     return replace(options, cover=False, toc=False, quality_report=None, debug_html=None)
 
 
-def _load(page: Page, sheet: Sheet, options: PdfOptions) -> None:
+def plan_sheet(sheet: Sheet, options: PdfOptions) -> SheetPlan:
+    """The Sheet composed and placed exactly as its PDF export places it."""
+    from ..typeset.sheet import SheetPlan
+
     result = compose_sheet(sheet, options)
     _apply_resolved_appearance(result.metadata, options)
-    html_text = build_html(
-        result, options, include_cover=False, include_content=True, include_watermark=False
-    )
-    page.set_content(html_text, wait_until="load")
-    page.evaluate("() => document.fonts && document.fonts.ready")
-    if not options.no_mathjax:
-        page.evaluate(
-            """async () => {
-              if (window.MathJax && window.MathJax.startup && window.MathJax.startup.promise)
-                await window.MathJax.startup.promise;
-              if (window.MathJax && window.MathJax.typesetPromise)
-                await window.MathJax.typesetPromise();
-            }"""
-        )
-    page.emulate_media(media="print")
+    footer = _footer_context(result, options, str(options.title or result.title))
+    return SheetPlan(result, options, direction=footer.document_direction, lang=footer.lang)
 
 
-def measure_sheet(sheet: Sheet, options: PdfOptions, page: Page) -> dict[str, Any]:
+def measure_sheet(sheet: Sheet, options: PdfOptions) -> dict[str, Any]:
     """Report every cell at its base size, then after the fit policy has shrunk what it may."""
-    options = _measure_options(options)
-    _load(page, sheet, options)
-    cells: list[dict[str, Any]] = page.evaluate(_MEASURE)
-    fit_sheet_cells(page)
-    # Cell IDs are unique within a Sheet, so the order of both lists is the same.
-    after = page.evaluate(_AFTER_FIT)
-    page_ids = [item.id for item in sheet.pages]
-    for item, fitted in zip(cells, after, strict=True):
-        item["page_id"] = page_ids[item["page"]]
-        item["fitted_pt"] = min(item["base_pt"], fitted["pt"])
-        item["fits"] = fitted["fits"]
+    from ..typeset.sheet import measure_plan
+
+    cells = measure_plan(plan_sheet(sheet, _measure_options(options)))
     return {
         "cells": cells,
         "pages": len(sheet.pages),
@@ -196,10 +124,14 @@ def _probe_sheet(
     return replace(sheet, pages=pages)
 
 
+def _probe_fits(sheet: Sheet, options: PdfOptions) -> list[bool]:
+    plan = plan_sheet(sheet, options)
+    return [all(plan.fit(page, cell).fits for cell in page.cells) for page in plan.pages]
+
+
 def continue_cell(
     sheet: Sheet,
     options: PdfOptions,
-    page: Page,
     *,
     page_id: str,
     cell_id: str,
@@ -242,8 +174,7 @@ def continue_cell(
                 span = sorted({span[round(i * step)] for i in range(_PROBES_PER_ROUND)})
             candidates = [text[cuts[start] : cuts[end]] for end in span]
             probe = _probe_sheet(sheet, page_index, cell_index, candidates, title=title)
-            _load(page, probe, options)
-            fits = page.evaluate(_PROBE_FITS)
+            fits = _probe_fits(probe, options)
             for end, ok in zip(span, fits, strict=True):
                 if ok and (best is None or end > best):
                     best = end
@@ -279,9 +210,9 @@ def sheet_layout_request(
     from ..quality import RenderQualityError
     from ..sheet import parse_sheet
     from ..source_documents import document_options
-    from .browser_session import _render_page
     from .quality import _resolve_quality_options
 
+    del session  # kept for the request handler's signature; layout needs no browser
     sheet = parse_sheet(content)
     if method == "sheet.continue_cell" and not (page_id and cell_id):
         raise EngineError(
@@ -290,17 +221,15 @@ def sheet_layout_request(
     options = document_options(options)
     _resolve_quality_options(options)
     try:
-        with _render_page(options, session) as (page, _reused):
-            if method == "sheet.measure":
-                return measure_sheet(sheet, options, page)
-            result = continue_cell(
-                sheet,
-                options,
-                page,
-                page_id=str(page_id),
-                cell_id=str(cell_id),
-                cancelled=cancelled,
-            )
+        if method == "sheet.measure":
+            return measure_sheet(sheet, options)
+        result = continue_cell(
+            sheet,
+            options,
+            page_id=str(page_id),
+            cell_id=str(cell_id),
+            cancelled=cancelled,
+        )
     except (OSError, RenderQualityError) as exc:
         raise EngineError(str(exc), code="MARDAS-SHEET-MEASURE-FAILED") from exc
     return {"pieces": list(result.pieces), "oversized": list(result.oversized)}

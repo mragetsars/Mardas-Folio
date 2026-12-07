@@ -334,6 +334,11 @@ class LayoutBuilder:
     # Link appearance: the template's accent unless a template sets its own.
     link_color: Color | None = None
     link_underline: bool = False
+    # Small areas such as Sheet cells: headings sit closer to their text, follow the area's
+    # alignment, and pictures stay within ``image_limit`` points of height.
+    compact_headings: bool = False
+    heading_align: str | None = None
+    image_limit: float | None = None
     _pending: list[str] = field(default_factory=list)
     _images: dict[str, Image | SvgDrawing | None] = field(default_factory=dict)
     _seen_h1: bool = False
@@ -578,14 +583,18 @@ class LayoutBuilder:
             color=color,
         )
         before = {1: 2.1, 2: 1.75, 3: 1.4, 4: 1.2}.get(level, 1.0) * theme.size
+        if self.compact_headings:
+            before = size * 0.6
         self.gap(before, ctx)
         identifier = node.get("id")
         if identifier:
             self._pending.append(str(identifier))
         inline = Inline()
         self.inline_children(node, style, inline, ctx)
-        heading_ctx = replace(ctx, style=style, align="start", leading=1.3)
-        marker = level == 2
+        align = self.heading_align or "start"
+        heading_ctx = replace(ctx, style=style, align=align, leading=1.3)
+        # The square marker hangs at the start edge, so only start-aligned headings carry it.
+        marker = level == 2 and align in ("start", "justify")
         if marker:
             heading_ctx = self.indented(heading_ctx, size * 0.62)
         boxes = self.lines(inline.finish(), heading_ctx, keep=True) if inline.visible() else []
@@ -607,7 +616,7 @@ class LayoutBuilder:
                     draw(page, x, y)
 
             first.draw = with_marker
-        if level == 1:
+        if level == 1 and not self.compact_headings:
             rule_space = theme.size * 0.55
             line_color = theme.line_strong
             x0, width = ctx.x, ctx.width
@@ -623,7 +632,10 @@ class LayoutBuilder:
                 )
 
             self.push(Box(rule_space, draw=rule, frames=ctx.frames, keep=True))
-        self.gap(theme.size * (0.55 if level <= 2 else 0.4), ctx)
+        if self.compact_headings:
+            self.gap(size * 0.3, ctx)
+        else:
+            self.gap(theme.size * (0.55 if level <= 2 else 0.4), ctx)
 
     def rule(self, ctx: Ctx) -> None:
         height = self.theme.size * 1.6
@@ -1528,7 +1540,7 @@ class LayoutBuilder:
                 }.get(unit, value * 0.75)
         width = min(width, ctx.width)
         height = width * ratio
-        limit = max_height or self.theme.content_height * 0.82
+        limit = max_height or self.image_limit or self.theme.content_height * 0.82
         if height > limit:
             height = limit
             width = height / ratio if ratio else width
@@ -1679,7 +1691,7 @@ class LayoutBuilder:
         if fill and drawing.width > 0 and drawing.height > 0:
             width = ctx.width
             height = width * drawing.height / drawing.width
-            limit = max_height or theme.content_height * 0.82
+            limit = max_height or self.image_limit or theme.content_height * 0.82
             if height > limit:
                 height = limit
                 width = height * drawing.width / drawing.height

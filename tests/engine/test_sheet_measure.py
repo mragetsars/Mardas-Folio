@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 
 import pytest
@@ -10,11 +9,6 @@ from mardas_folio.application import EngineService
 from mardas_folio.engine_errors import EngineError
 from mardas_folio.publishing.sheet_measure import split_points
 from mardas_folio.sheet import SHEET_TYPE
-
-_SMOKE = pytest.mark.skipif(
-    os.environ.get("MARDAS_RENDER_SMOKE") != "1",
-    reason="set MARDAS_RENDER_SMOKE=1 to run Chromium layout tests",
-)
 
 
 def _sheet(markdown: str, *, title: str = "", fit: str = "shrink") -> str:
@@ -79,7 +73,6 @@ def test_continue_cell_requires_page_and_cell(tmp_path):
     assert error.value.code == "MARDAS-INVALID-PARAMS"
 
 
-@_SMOKE
 def test_measure_reports_base_overflow_shrinking_and_what_still_does_not_fit(tmp_path):
     crowded = "\n\n".join(f"Paragraph {n} with a few words of text." for n in range(40))
     report = _request(tmp_path, "sheet.measure", _sheet(crowded))
@@ -93,7 +86,6 @@ def test_measure_reports_base_overflow_shrinking_and_what_still_does_not_fit(tmp
     assert report["overflowing"] == 1
 
 
-@_SMOKE
 @pytest.mark.parametrize("title", ["", "A page title takes room"])
 def test_continue_cell_cuts_at_blocks_into_pieces_that_each_fit(tmp_path, title):
     paragraphs = [f"## Part {n}\n\nParagraph {n} " + "word " * 30 for n in range(14)]
@@ -115,7 +107,6 @@ def test_continue_cell_cuts_at_blocks_into_pieces_that_each_fit(tmp_path, title)
         assert next(item for item in report["cells"] if item["cell"] == "long")["fits"]
 
 
-@_SMOKE
 def test_continue_cell_reports_a_single_block_too_large_for_the_cell(tmp_path):
     giant = "word " * 1500
     text = "Intro paragraph.\n\n" + giant + "\n\nAfter."

@@ -1,6 +1,6 @@
 """PDF export through Folio's own typesetter.
 
-Markdown, Note, Book and Résumé documents are laid out by :mod:`mardas_folio.typeset`
+Markdown, Note, Book, Résumé and Sheet documents are laid out by :mod:`mardas_folio.typeset`
 and then pass through the same pypdf finishing step as every other export: metadata,
 XMP, page labels, the outline and link checking. No browser is involved.
 """
@@ -16,6 +16,7 @@ from ..render_contracts import PdfOptions
 from ..typeset.document import render_document
 from ..typeset.fonts import library
 from ..typeset.resume import render_resume_document
+from ..typeset.sheet import render_sheet_document
 from .html_document import FooterContext
 from .pdf_output import _copy_pdf_with_metadata
 from .quality import _check_cancel, _enforce_quality_issue
@@ -25,7 +26,7 @@ PRODUCER = "Mardas Folio Typesetter + pypdf"
 
 def typesets_natively(result: MarkdownRenderResult) -> bool:
     """Whether the document is set by the native engine rather than the browser path."""
-    return result.sheet is None and (not result.layout or is_resume(result))
+    return result.sheet is not None or not result.layout or is_resume(result)
 
 
 def is_resume(result: MarkdownRenderResult) -> bool:
@@ -44,7 +45,12 @@ def render_native_pdf(
 ) -> int:
     """Typeset ``result`` into ``options.output_path``; returns the page count."""
     _validate_fonts(options)
-    compose = render_resume_document if is_resume(result) else render_document
+    if result.sheet is not None:
+        compose = render_sheet_document
+    elif is_resume(result):
+        compose = render_resume_document
+    else:
+        compose = render_document
     document = compose(result, options, title=title, footer=footer)
     _check_cancel(options)
     _record_warnings(options, document.warnings)

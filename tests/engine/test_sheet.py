@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 
 import pytest
@@ -134,10 +133,6 @@ def test_sheet_html_keeps_independent_markdown_cells_in_reading_order(tmp_path):
         assert cell.find("a", string="Jump")["href"] == f"#{heading_id}"
 
 
-@pytest.mark.skipif(
-    os.environ.get("MARDAS_RENDER_SMOKE") != "1",
-    reason="set MARDAS_RENDER_SMOKE=1 to run Chromium PDF output smoke tests",
-)
 def test_sheet_pdf_has_the_declared_mixed_page_sizes_and_searchable_content(tmp_path):
     sheet = parse_sheet(json.dumps(_source()))
     options = _options(tmp_path)
@@ -176,10 +171,6 @@ def test_sheet_leaves_page_numbers_out_when_a_bottom_margin_is_too_narrow_for_th
     assert not [item for item in result.diagnostics if item.code == "MARDAS-W620"]
 
 
-@pytest.mark.skipif(
-    os.environ.get("MARDAS_RENDER_SMOKE") != "1",
-    reason="set MARDAS_RENDER_SMOKE=1 to run Chromium PDF output smoke tests",
-)
 def test_sheet_pdf_never_prints_the_footer_over_a_narrow_bottom_margin(tmp_path):
     source = _source()
     source["language"] = "en"
@@ -196,10 +187,6 @@ def test_sheet_pdf_never_prints_the_footer_over_a_narrow_bottom_margin(tmp_path)
     assert "Page 1/2" not in PdfReader(options.output_path).pages[0].extract_text()
 
 
-@pytest.mark.skipif(
-    os.environ.get("MARDAS_RENDER_SMOKE") != "1",
-    reason="set MARDAS_RENDER_SMOKE=1 to run Chromium PDF output smoke tests",
-)
 def test_sheet_pdf_rendered_overflow_preserves_the_previous_artifact(tmp_path):
     source = _source()
     source["pages"][0]["cells"][0]["markdown"] += "\n\nAn overflowing paragraph." * 200
@@ -277,10 +264,6 @@ def _crowded(fit: str | None, words: int = 260) -> dict:
     }
 
 
-@pytest.mark.skipif(
-    os.environ.get("MARDAS_RENDER_SMOKE") != "1",
-    reason="set MARDAS_RENDER_SMOKE=1 to run Chromium PDF output smoke tests",
-)
 @pytest.mark.parametrize("fit", [None, "shrink"])
 def test_sheet_pdf_shrinks_a_crowded_cell_to_a_readable_size_and_reports_it(tmp_path, fit):
     sheet = parse_sheet(json.dumps(_crowded(fit)))
@@ -297,10 +280,6 @@ def test_sheet_pdf_shrinks_a_crowded_cell_to_a_readable_size_and_reports_it(tmp_
     assert 7 <= events[0]["details"]["to"] < events[0]["details"]["from"] == 12
 
 
-@pytest.mark.skipif(
-    os.environ.get("MARDAS_RENDER_SMOKE") != "1",
-    reason="set MARDAS_RENDER_SMOKE=1 to run Chromium PDF output smoke tests",
-)
 @pytest.mark.parametrize(
     ("fit", "words"), [("none", 260), ("shrink", 4000)], ids=["opted-out", "beyond-the-minimum"]
 )
