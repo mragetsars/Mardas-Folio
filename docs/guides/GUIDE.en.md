@@ -1461,7 +1461,7 @@ Use the section's layout to show education or work as a timeline and arrange ski
 | `--page-size` | Use `A4`, `Letter`, `Legal`, `A4 landscape`, or dimensions such as `210mm 297mm`. |
 | `--dir` | Force `auto`, `ltr`, or `rtl`. |
 | `--margin-top`, `--margin-bottom`, `--margin-x` | Control page margins. |
-| `--font-dir` | Directory containing local Vazirmatn font files. |
+| `--font-dir` | Folder of extra `.ttf`/`.otf` fonts added to the bundled families. |
 | `--chromium-path` | Custom Chromium or Chrome executable path. |
 | `--chromium-sandbox` | Chromium sandbox mode: `auto`, `on`, or `off`. Default: `auto`. |
 | `--debug-html` | Save the intermediate HTML. |

@@ -23,6 +23,7 @@ from bs4.element import Tag
 from .canvas import Page
 from .document import NativeDocument, _footer, _number, _watermark, theme_for
 from .flow import Box, FlowPage, Gap, Placement, draw_flow_page
+from .fonts import library_for
 from .htmlflow import Ctx, LayoutBuilder, first_strong
 from .images import Image
 from .paragraph import Composer
@@ -195,7 +196,7 @@ class SheetPlan:
         self.options = options
         self.sheet = sheet = result.sheet
         self.base = theme_for(result, options, direction=direction, lang=lang)
-        self.composer = Composer()
+        self.composer = Composer(library_for(options))
         self.images: dict[str, Image | SvgDrawing | None] = {}
         soup = BeautifulSoup(result.body_html or "", "html.parser")
         sections = soup.select("section.folio-sheet-page")

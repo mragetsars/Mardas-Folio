@@ -1384,7 +1384,7 @@ xelatex -no-shell-escape document.tex
 | `--page-size` | اندازه صفحه مثل `A4`، `Letter`، `Legal`، `A4 landscape` یا ابعادی مثل `210mm 297mm`. |
 | `--dir` | اجبار جهت به `auto`، `ltr` یا `rtl`. |
 | `--margin-top`, `--margin-bottom`, `--margin-x` | کنترل margin صفحه. |
-| `--font-dir` | مسیر فونت‌های محلی Vazirmatn. |
+| `--font-dir` | پوشه فونت‌های `.ttf`/`.otf` اضافه که به خانواده‌های داخلی افزوده می‌شوند. |
 | `--chromium-path` | مسیر سفارشی Chromium یا Chrome. |
 | `--chromium-sandbox` | حالت sandbox مرورگر: `auto`، `on` یا `off`. مقدار پیش‌فرض: `auto`. |
 | `--debug-html` | ذخیره HTML میانی. |

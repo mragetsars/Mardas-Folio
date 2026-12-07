@@ -251,7 +251,7 @@ class Composer:
         families = (
             (style.rtl_family, style.family) if prefer_rtl else (style.family, style.rtl_family)
         )
-        for family in (*families, *_FALLBACK_FAMILIES):
+        for family in (*families, *self.fonts.fallbacks, *_FALLBACK_FAMILIES):
             face, synthetic = self.face_for(family, style.weight, style.italic)
             if face.covers(char):
                 if face.family in (style.rtl_family,) and _script_class(char) == "rtl":

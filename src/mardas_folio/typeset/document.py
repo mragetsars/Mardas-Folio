@@ -16,6 +16,7 @@ from typing import Any
 
 from .canvas import Page, mix
 from .flow import draw_flow_page, page_of_names, paginate
+from .fonts import library_for
 from .htmlflow import PERSIAN_DIGITS, LayoutBuilder
 from .images import Image, ImageError, load_image, load_image_file
 from .paragraph import Composer, Line, TextStyle
@@ -70,7 +71,7 @@ def render_document(result: Any, options: Any, *, title: str, footer: Any) -> Na
     started = time.perf_counter()
     timings: dict[str, float] = {}
     theme = theme_for(result, options, direction=footer.document_direction, lang=footer.lang)
-    composer = Composer()
+    composer = Composer(library_for(options))
     builder = LayoutBuilder(theme, composer=composer)
     builder.h1_page_break = bool(getattr(options, "h1_page_break", False))
     if getattr(options, "toc", False) and result.toc_entries:

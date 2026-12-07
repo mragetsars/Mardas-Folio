@@ -23,6 +23,7 @@ from bs4.element import Tag
 from .canvas import Color, Page, hex_color, mix
 from .document import NativeDocument, _footer, _number, _watermark, theme_for
 from .flow import Box, FlowPage, Item, draw_flow_page, paginate
+from .fonts import library_for
 from .htmlflow import Ctx, Inline, LayoutBuilder, _classes
 from .images import Image
 from .paragraph import Composer, Line, TextStyle
@@ -805,7 +806,7 @@ def plan_resume(result: Any, options: Any, *, direction: str, lang: str) -> Resu
         result, options, declared if declared in ("rtl", "ltr") else direction, lang
     )
     palette = resume_palette(theme, options)
-    composer = Composer()
+    composer = Composer(library_for(options))
     images: dict[str, Image | SvgDrawing | None] = {}
     scale = size_scale(options)
     policy = str(getattr(result, "page_numbers", "") or "auto")

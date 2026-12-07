@@ -14,7 +14,7 @@ from ..pdf_navigation import OutlineSourceEntry
 from ..quality import FontValidationError, MathJaxRenderError
 from ..render_contracts import PdfOptions
 from ..typeset.document import render_document
-from ..typeset.fonts import library
+from ..typeset.fonts import library_for
 from ..typeset.resume import render_resume_document
 from ..typeset.sheet import render_sheet_document
 from .html_document import FooterContext
@@ -83,7 +83,7 @@ def render_native_pdf(
 def _validate_fonts(options: PdfOptions) -> None:
     if not options.required_fonts:
         return
-    available = {family.casefold() for family in library().families}
+    available = {family.casefold() for family in library_for(options).families}
     missing = [name for name in options.required_fonts if name.casefold() not in available]
     details = {"required_fonts": list(options.required_fonts), "missing": missing}
     if missing:

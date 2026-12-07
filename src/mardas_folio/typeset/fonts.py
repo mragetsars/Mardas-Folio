@@ -1,4 +1,4 @@
-"""Font faces, the bundled font library and HarfBuzz shaping."""
+"""Font faces, the bundled font library, a user's own fonts and HarfBuzz shaping."""
 
 from __future__ import annotations
 
@@ -18,6 +18,12 @@ hb: Any = uharfbuzz
 FONT_DIR = Path(__file__).resolve().parent.parent / "assets" / "fonts"
 DEFAULT_FEATURES = {"kern": True, "liga": True}
 _SHAPE_CACHE_SIZE = 16384
+# A user's font folder: OpenType files read from its top level, within these bounds.
+_USER_SUFFIXES = frozenset({".ttf", ".otf"})
+_USER_FONT_LIMIT = 64
+_USER_FONT_BYTES = 64 * 1024 * 1024
+# OS/2 fsType: a "restricted licence" font may not be embedded in a document.
+_RESTRICTED_EMBEDDING = 0x0002
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,7 +51,8 @@ class Face:
         self.family = family or (self.hb_face.get_name(1) or path.stem)
         self.weight = weight
         self.italic = italic
-        self.key = path.name
+        # Unique per file: a user's font may share a bundled font's file name.
+        self.key = str(path)
         tags = set(self.hb_face.table_tags)
         self.is_cff = "CFF " in tags
         self.has_math = bool(self.hb_face.has_math_data)
@@ -143,28 +150,72 @@ class Face:
         return sum(glyph.advance for glyph in glyphs) * size / self.upem
 
     def __repr__(self) -> str:
-        return f"Face({self.key})"
+        return f"Face({self.family!r}, {self.weight}, italic={self.italic})"
 
 
 @dataclass(frozen=True, slots=True)
 class FaceEntry:
     family: str
+    # Relative to the library's directory, or absolute for a font from a user's folder.
     file: str
     weight: int
     italic: bool
 
 
-class FontLibrary:
-    """The bundled faces by family, weight and style, loaded on first use."""
+def user_font_entries(directory: Path) -> list[FaceEntry]:
+    """The embeddable OpenType fonts at the top of ``directory``, by their own names."""
+    found: list[FaceEntry] = []
+    try:
+        paths = sorted(directory.iterdir())
+    except OSError:
+        return found
+    for path in paths:
+        if path.suffix.lower() not in _USER_SUFFIXES or not path.is_file():
+            continue
+        try:
+            if path.stat().st_size > _USER_FONT_BYTES:
+                continue
+            face = hb.Face(hb.Blob(path.read_bytes()))
+        except (OSError, ValueError):
+            continue
+        family = face.get_name(16) or face.get_name(1)
+        table = face.reference_table("OS/2")
+        data = bytes(table.data) if table is not None else b""
+        weight, licence, selection = 400, 0, 0
+        if len(data) >= 64:
+            weight = struct.unpack(">H", data[4:6])[0] or 400
+            licence = struct.unpack(">H", data[8:10])[0]
+            selection = struct.unpack(">H", data[62:64])[0]
+        if not family or licence & 0x000F == _RESTRICTED_EMBEDDING:
+            continue
+        found.append(FaceEntry(str(family), str(path.resolve()), weight, bool(selection & 1)))
+        if len(found) >= _USER_FONT_LIMIT:
+            break
+    return found
 
-    def __init__(self, directory: Path = FONT_DIR) -> None:
+
+class FontLibrary:
+    """The bundled faces by family, weight and style, loaded on first use.
+
+    With ``extra``, the fonts of that folder join them: one with the same family, weight and
+    style as a bundled face replaces it, and the folder's families are tried first when the
+    template's own fonts lack a character.
+    """
+
+    def __init__(self, directory: Path = FONT_DIR, *, extra: Path | None = None) -> None:
         self.directory = directory
         manifest = json.loads((directory / "fonts.json").read_text(encoding="utf-8"))
-        self.entries = [
+        bundled = [
             FaceEntry(item["family"], item["file"], int(item["weight"]), bool(item["italic"]))
             for item in manifest["fonts"]
         ]
+        user = user_font_entries(extra) if extra is not None else []
+        mine = {(entry.family, entry.weight, entry.italic) for entry in user}
+        self.entries = user + [
+            entry for entry in bundled if (entry.family, entry.weight, entry.italic) not in mine
+        ]
         self.families = sorted({entry.family for entry in self.entries})
+        self.fallbacks = tuple(dict.fromkeys(entry.family for entry in user))
         self._faces: dict[str, Face] = {}
         self._lock = threading.Lock()
 
@@ -197,3 +248,26 @@ class FontLibrary:
 @lru_cache(maxsize=1)
 def library() -> FontLibrary:
     return FontLibrary()
+
+
+def library_for(options: Any) -> FontLibrary:
+    """The bundled library, joined by the fonts of ``options.font_dir`` when it names one."""
+    folder = getattr(options, "font_dir", None)
+    if not folder:
+        return library()
+    directory = Path(folder).expanduser().resolve()
+    try:
+        signature = tuple(
+            (item.name, item.stat().st_size, item.stat().st_mtime_ns)
+            for item in sorted(directory.iterdir())
+            if item.suffix.lower() in _USER_SUFFIXES
+        )
+    except OSError:
+        return library()
+    return _user_library(str(directory), signature)
+
+
+@lru_cache(maxsize=4)
+def _user_library(directory: str, signature: tuple[tuple[str, int, int], ...]) -> FontLibrary:
+    del signature  # part of the cache key: a changed folder is read again
+    return FontLibrary(extra=Path(directory))

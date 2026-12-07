@@ -29,7 +29,6 @@ from bs4.element import (
 from . import bidi
 from .canvas import Color, Page, mix
 from .flow import Box, Frame, Gap, Item, PageBreak
-from .fonts import library
 from .images import Image, ImageError, load_image
 from .mathlayout import MathFormula, MBox, typeset
 from .mathparse import MathSyntaxError
@@ -345,7 +344,7 @@ class LayoutBuilder:
     _callout_color: Color | None = None
 
     def __post_init__(self) -> None:
-        self.math_face = library().face(self.theme.math_family)[0]
+        self.math_face = self.composer.fonts.face(self.theme.math_family)[0]
         theme = self.theme
         self.body = TextStyle(
             theme.family,

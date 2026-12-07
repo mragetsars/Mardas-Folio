@@ -181,7 +181,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--margin-top", default="18mm", help="Top CSS page margin")
     parser.add_argument("--margin-bottom", default="20mm", help="Bottom CSS page margin")
     parser.add_argument("--margin-x", default="16mm", help="Left/right CSS page margin")
-    parser.add_argument("--font-dir", type=Path, help="Directory containing Vazirmatn font files")
+    parser.add_argument(
+        "--font-dir", type=Path, help="Folder of extra .ttf/.otf fonts the typesetter may use"
+    )
     quality_group = parser.add_argument_group("publication quality")
     quality_group.add_argument(
         "--quality-profile",
