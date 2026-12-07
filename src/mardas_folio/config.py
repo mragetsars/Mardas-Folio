@@ -189,6 +189,17 @@ def _number(minimum: float, maximum: float) -> Callable[[Any], float]:
     return validate
 
 
+def hex_color_value(value: Any) -> str:
+    result = _string(value).lower()
+    match = re.fullmatch(r"#?([0-9a-f]{6}|[0-9a-f]{3})", result)
+    if match is None:
+        raise ConfigValueError("expected a colour such as #2a7b88")
+    digits = match.group(1)
+    if len(digits) == 3:
+        digits = "".join(character * 2 for character in digits)
+    return "#" + digits
+
+
 def _choice(choices: tuple[str, ...] | list[str]) -> Callable[[Any], str]:
     allowed = tuple(choices)
 
@@ -272,8 +283,24 @@ CONFIG_FIELDS: tuple[ConfigField, ...] = (
     ConfigField("output", "header_footer", "no_header_footer", _boolean, invert=True),
     ConfigField("output", "mathjax", "no_mathjax", _boolean, invert=True),
     ConfigField(
-        "appearance", "body_font", "body_font", _choice(["theme", "sans", "serif", "vazirmatn"])
+        "appearance",
+        "body_font",
+        "body_font",
+        _choice(["theme", "sans", "serif", "vazirmatn", "caladea"]),
     ),
+    ConfigField(
+        "appearance",
+        "heading_font",
+        "heading_font",
+        _choice(["body", "sans", "serif", "vazirmatn", "caladea"]),
+    ),
+    ConfigField(
+        "appearance",
+        "type_scale",
+        "type_scale",
+        _choice(["compact", "balanced", "expressive", "dramatic"]),
+    ),
+    ConfigField("appearance", "accent_color", "accent_color", hex_color_value),
     ConfigField("appearance", "body_size_pt", "body_size_pt", _number(7, 30)),
     ConfigField("appearance", "body_leading", "body_leading", _number(1, 2.5)),
     ConfigField(
@@ -334,6 +361,7 @@ _RENDER_DEST_ALIASES = {
 }
 _NULLABLE_RENDER_OPTIONS = frozenset(
     {
+        "accent_color",
         "bibliography_sources",
         "bibliography_title",
         "bibliography_include_uncited",
@@ -350,6 +378,7 @@ _NULLABLE_RENDER_OPTIONS = frozenset(
         "document_language",
         "font_dir",
         "font_error_policy",
+        "heading_font",
         "list_of_equations",
         "list_of_figures",
         "list_of_listings",
@@ -364,6 +393,7 @@ _NULLABLE_RENDER_OPTIONS = frozenset(
         "required_fonts",
         "style",
         "title",
+        "type_scale",
         "author",
         "citations_enabled",
         "watermark_image",
@@ -443,6 +473,10 @@ margin_x = "16mm"
 # body_leading = 1.6
 # body_font = "theme"
 # paragraph_align = "justify"
+# Headings: their typeface and how much larger each level is than the one below.
+# heading_font = "body"
+# type_scale = "balanced"
+# accent_color = "#2563eb"
 style = "modern"
 palette = "blue"
 mode = "light"

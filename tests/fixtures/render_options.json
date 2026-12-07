@@ -1,6 +1,10 @@
 {
   "comment": "Every render option the engine accepts (mardas_folio.config.RENDER_OPTION_SPECS). The desktop settings panel is held to this list by apps/desktop/tests/render-options.test.mjs, so an option added to the engine cannot quietly become CLI-only.",
   "options": {
+    "accent_color": {
+      "choices": [],
+      "nullable": true
+    },
     "allow_remote_assets": {
       "choices": [],
       "nullable": false
@@ -21,6 +25,17 @@
       "choices": [],
       "nullable": true
     },
+    "body_font": {
+      "choices": [
+        "theme",
+        "sans",
+        "serif",
+        "vazirmatn",
+        "caladea"
+      ]
+    },
+    "body_leading": {},
+    "body_size_pt": {},
     "brand_footer": {
       "choices": [],
       "nullable": true
@@ -112,6 +127,16 @@
       "choices": [],
       "nullable": false
     },
+    "heading_font": {
+      "choices": [
+        "body",
+        "caladea",
+        "sans",
+        "serif",
+        "vazirmatn"
+      ],
+      "nullable": true
+    },
     "list_of_equations": {
       "choices": [],
       "nullable": true
@@ -194,6 +219,14 @@
       ],
       "nullable": true
     },
+    "paragraph_align": {
+      "choices": [
+        "justify",
+        "start",
+        "center",
+        "end"
+      ]
+    },
     "quality_profile": {
       "choices": [
         "standard",
@@ -242,6 +275,15 @@
       "choices": [],
       "nullable": false
     },
+    "type_scale": {
+      "choices": [
+        "balanced",
+        "compact",
+        "dramatic",
+        "expressive"
+      ],
+      "nullable": true
+    },
     "unsafe_html": {
       "choices": [],
       "nullable": false
@@ -261,24 +303,6 @@
     "watermark_width": {
       "choices": [],
       "nullable": false
-    },
-    "body_font": {
-      "choices": [
-        "theme",
-        "sans",
-        "serif",
-        "vazirmatn"
-      ]
-    },
-    "body_size_pt": {},
-    "body_leading": {},
-    "paragraph_align": {
-      "choices": [
-        "justify",
-        "start",
-        "center",
-        "end"
-      ]
     }
   }
 }

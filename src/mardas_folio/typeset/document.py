@@ -59,6 +59,7 @@ def theme_for(result: Any, options: Any, *, direction: str, lang: str) -> Theme:
         options,
         palette=appearance.palette,
         mode=appearance.mode,
+        style=appearance.style,
         direction=direction,
         lang=lang,
         page_width_mm=float(geometry["width_mm"]),

@@ -17,8 +17,10 @@ from .appearance import (
 from .application import render_document
 from .config import (
     CONFIG_FILENAME,
+    ConfigValueError,
     LoadedProjectConfig,
     apply_config_values,
+    hex_color_value,
     load_project_config,
 )
 from .diagnostics import format_diagnostic, has_errors
@@ -167,8 +169,21 @@ def build_parser() -> argparse.ArgumentParser:
         help="Document shell direction. Defaults to project config, front matter, then auto-detection.",
     )
     parser.add_argument(
-        "--body-font", choices=("theme", "sans", "serif", "vazirmatn"), default="theme"
+        "--body-font",
+        choices=("theme", "sans", "serif", "vazirmatn", "caladea"),
+        default="theme",
     )
+    parser.add_argument(
+        "--heading-font",
+        choices=("body", "sans", "serif", "vazirmatn", "caladea"),
+        help="Heading typeface; body uses the body font",
+    )
+    parser.add_argument(
+        "--type-scale",
+        choices=("compact", "balanced", "expressive", "dramatic"),
+        help="How much larger each heading level is than the one below",
+    )
+    parser.add_argument("--accent-color", help="Accent colour such as #2a7b88")
     parser.add_argument(
         "--body-size-pt", type=float, default=11, help="Body text size in points, 7–30"
     )
@@ -543,6 +558,11 @@ def _validate_asset_arguments(parser: argparse.ArgumentParser, args: argparse.Na
         parser.error("Body size must be 7–30 pt and line height must be 1–2.5")
     if not 0 <= args.watermark_opacity <= 1:
         parser.error("--watermark-opacity must be between 0 and 1")
+    if args.accent_color is not None:
+        try:
+            args.accent_color = hex_color_value(args.accent_color)
+        except ConfigValueError as exc:
+            parser.error(f"--accent-color: {exc}")
 
 
 def _conversion_main(argv: list[str]) -> int:
@@ -605,6 +625,9 @@ def _conversion_main(argv: list[str]) -> int:
         body_size_pt=args.body_size_pt,
         body_leading=args.body_leading,
         paragraph_align=args.paragraph_align,
+        heading_font=args.heading_font,
+        type_scale=args.type_scale,
+        accent_color=args.accent_color,
         font_dir=args.font_dir,
         chromium_path=args.chromium_path,
         chromium_sandbox=args.chromium_sandbox,

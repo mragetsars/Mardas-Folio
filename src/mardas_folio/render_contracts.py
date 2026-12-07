@@ -99,6 +99,10 @@ class PdfOptions:
     body_size_pt: float = 11.0
     body_leading: float = 1.6
     paragraph_align: str = "justify"
+    # Semantic design of the canonical template; None follows the legacy style's defaults.
+    heading_font: str | None = None
+    type_scale: str | None = None
+    accent_color: str | None = None
     project_typography: frozenset[str] = frozenset()
     font_dir: Path | None = None
     chromium_path: str | None = None

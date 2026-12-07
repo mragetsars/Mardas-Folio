@@ -32,6 +32,15 @@ MATH_FAMILY = "Libertinus Math"
 # Heading ratio presets; a number is accepted as well.
 TYPE_SCALES = {"compact": 1.125, "balanced": 1.2, "expressive": 1.25, "dramatic": 1.333}
 
+# The former publication styles are presets of the one template now: a file that still names
+# one gets its typeface and heading scale unless it chooses those itself.
+STYLE_DEFAULTS: dict[str, tuple[str, str]] = {
+    "modern": ("sans", "balanced"),
+    "github": ("sans", "compact"),
+    "academic": ("serif", "compact"),
+    "textbook": ("serif", "expressive"),
+}
+
 _LIGHT = {
     "page": None,
     "ink": "#1c2433",
@@ -228,6 +237,7 @@ def build_theme(
     *,
     palette: str = "blue",
     mode: str = "light",
+    style: str = "modern",
     direction: str = "ltr",
     lang: str = "en",
     page_width_mm: float = 210.0,
@@ -249,8 +259,9 @@ def build_theme(
         accent_soft = mix(background, accent, 0.18 if dark else 0.08)
         accent_line = mix(background, accent, 0.55)
 
+    default_font, default_scale = STYLE_DEFAULTS.get(str(style or "").lower(), ("sans", "balanced"))
     font_key = str(getattr(options, "body_font", "theme") or "theme").strip().lower()
-    font_key = FONT_ALIASES.get(font_key, font_key)
+    font_key = default_font if font_key == "theme" else FONT_ALIASES.get(font_key, font_key)
     family, rtl_family = FONT_SETS.get(font_key, FONT_SETS["sans"])
     heading_key = str(getattr(options, "heading_font", "") or "").strip().lower()
     heading_key = (
@@ -258,7 +269,7 @@ def build_theme(
     )
     heading_family, heading_rtl_family = FONT_SETS.get(heading_key, (family, rtl_family))
 
-    raw_scale = getattr(options, "type_scale", None)
+    raw_scale = getattr(options, "type_scale", None) or default_scale
     if isinstance(raw_scale, str):
         scale = TYPE_SCALES.get(raw_scale.strip().lower(), 0.0)
         if not scale:
