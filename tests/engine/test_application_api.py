@@ -8,7 +8,7 @@ from typing import Callable
 
 import pytest
 
-from mardas_folio import application, file_io, renderer, runtime
+from mardas_folio import application, file_io
 from mardas_folio.application import EngineError, EngineService
 from mardas_folio.diagnostics import Diagnostic
 from mardas_folio.quality import RenderQualityLog
@@ -224,118 +224,11 @@ def test_pdf_options_request_accepts_null_only_for_nullable_overrides(
     assert caught.value.details == {"option": "toc", "reason": "value cannot be null"}
 
 
-def test_source_authoring_defers_cached_browser_resolution_until_pdf(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    source = tmp_path / "doc.md"
-    source.write_text("# Source\n", encoding="utf-8")
-    browser = tmp_path / "runtime" / "chrome"
-    browser.parent.mkdir()
-    browser.write_bytes(b"browser")
-    probe_calls = 0
-
-    def probe_bundled_browser() -> Path:
-        nonlocal probe_calls
-        probe_calls += 1
-        return browser
-
-    runtime._clear_chromium_resolution_cache()
-    monkeypatch.setattr(runtime, "bundled_chromium_path", probe_bundled_browser)
-    try:
-        service = EngineService()
-        assert (
-            service.dispatch(
-                "validate.document",
-                {"input_path": str(source), "discover_config": False},
-            )["ok"]
-            is True
-        )
-        assert (
-            service.dispatch(
-                "validate.document_text",
-                {
-                    "input_path": str(source),
-                    "content": "# Dirty validate\n",
-                    "discover_config": False,
-                },
-            )["ok"]
-            is True
-        )
-        assert (
-            service.dispatch(
-                "preview.document_text",
-                {
-                    "input_path": str(source),
-                    "content": "# Dirty preview\n",
-                    "discover_config": False,
-                },
-            )["title"]
-            == "Dirty preview"
-        )
-        preview = tmp_path / "preview.html"
-        assert service.dispatch(
-            "preview.document",
-            {
-                "input_path": str(source),
-                "output_path": str(preview),
-                "discover_config": False,
-            },
-        )["output_path"] == str(preview)
-        assert probe_calls == 0
-
-        first = PdfOptions(source, tmp_path / "first.pdf")
-        second = PdfOptions(source, tmp_path / "second.pdf")
-        renderer._resolve_pdf_chromium_path(first)
-        renderer._resolve_pdf_chromium_path(second)
-        assert first.chromium_path == str(browser)
-        assert second.chromium_path == str(browser)
-        assert probe_calls == 1
-    finally:
-        runtime._clear_chromium_resolution_cache()
-
-
-def test_health_resolves_the_browser_instead_of_reporting_a_cold_cache(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Health is the question "can this install render?", so it must probe.
-
-    Reading the lazy cache made a freshly started engine report a browser it
-    ships and can launch as missing, which sent users hunting a packaging bug
-    that was never there.
-    """
-
-    browser = tmp_path / "runtime" / "chrome"
-    browser.parent.mkdir()
-    browser.write_bytes(b"browser")
-    monkeypatch.setattr(runtime, "bundled_chromium_path", lambda: browser)
-
-    runtime._clear_chromium_resolution_cache()
-    try:
-        payload = EngineService().health()
-    finally:
-        runtime._clear_chromium_resolution_cache()
-
-    assert payload["chromium_available"] is True
-    assert payload["runtime"]["chromium_path"] == str(browser)
-    assert payload["runtime"]["resolved_chromium_path"] == str(browser)
-
-
-def test_health_still_reports_a_genuinely_missing_browser(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(runtime, "bundled_chromium_path", lambda: None)
-    monkeypatch.setattr(runtime, "playwright_chromium_path", lambda: None)
-
-    runtime._clear_chromium_resolution_cache()
-    try:
-        payload = EngineService().health()
-    finally:
-        runtime._clear_chromium_resolution_cache()
-
-    assert payload["chromium_available"] is False
-    assert payload["runtime"]["resolved_chromium_path"] is None
+def test_health_reports_the_native_typesetter_and_no_browser() -> None:
+    payload = EngineService().health()
+    assert payload["status"] == "ok"
+    assert payload["runtime"]["typesetter"] == "native"
+    assert not [key for key in (*payload, *payload["runtime"]) if "chromium" in key]
 
 
 def test_render_document_returns_structured_result(

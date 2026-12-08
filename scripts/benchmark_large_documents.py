@@ -9,6 +9,7 @@ import hashlib
 import json
 import platform
 import statistics
+import subprocess
 import sys
 import time
 from dataclasses import dataclass
@@ -29,6 +30,19 @@ from pypdf import PdfReader  # noqa: E402
 
 from mardas_folio import __version__  # noqa: E402
 from mardas_folio.renderer import PdfOptions, RenderSession, convert  # noqa: E402
+
+# One conversion in a fresh interpreter: imports, font loading and typesetting together,
+# which is what a newly started sidecar pays for its first export.
+_COLD_CONVERSION = """
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from mardas_folio.renderer import PdfOptions, convert
+convert(PdfOptions(
+    input_path=Path(sys.argv[2]), output_path=Path(sys.argv[3]),
+    cover=sys.argv[4] == "1", toc=True, no_mathjax=False,
+))
+"""
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,38 +96,51 @@ def _document_text(profile: BenchmarkProfile) -> str:
     return "".join(chunks)
 
 
+def _convert_cold(profile: BenchmarkProfile, source: Path, output: Path) -> None:
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            _COLD_CONVERSION,
+            str(SOURCE_ROOT),
+            str(source),
+            str(output),
+            "1" if profile.cover else "0",
+        ],
+        check=True,
+    )
+
+
 def _run_profile(
     profile: BenchmarkProfile,
     *,
     output_dir: Path,
     repeats: int,
-    reuse_browser: bool,
-    timeout_ms: int,
+    warm: bool,
 ) -> dict[str, object]:
+    """Time ``repeats`` conversions: ``warm`` in this process, otherwise one process each."""
     source = output_dir / f"{profile.name}.md"
     source.write_text(_document_text(profile), encoding="utf-8", newline="\n")
-    session = RenderSession() if reuse_browser else None
-    if session is not None:
-        session.__enter__()
+    mode = "session" if warm else "cold"
     runs: list[dict[str, object]] = []
-    try:
+    seconds: list[float] = []
+    with RenderSession() as session:
         for repeat in range(repeats):
-            output = output_dir / (
-                f"{profile.name}-{'session' if reuse_browser else 'cold'}-{repeat + 1}.pdf"
-            )
+            output = output_dir / f"{profile.name}-{mode}-{repeat + 1}.pdf"
             started = time.perf_counter()
-            convert(
-                PdfOptions(
+            if warm:
+                options = PdfOptions(
                     input_path=source,
                     output_path=output,
                     cover=profile.cover,
                     toc=True,
                     no_mathjax=False,
-                    timeout_ms=timeout_ms,
-                ),
-                session=session,
-            )
+                )
+                convert(options, session=session)
+            else:
+                _convert_cold(profile, source, output)
             elapsed = time.perf_counter() - started
+            seconds.append(elapsed)
             data = output.read_bytes()
             runs.append(
                 {
@@ -125,17 +152,13 @@ def _run_profile(
                 }
             )
             gc.collect()
-    finally:
-        if session is not None:
-            session.close()
-    seconds = [float(run["seconds"]) for run in runs]
-    warm_seconds = seconds[1:] if reuse_browser and len(seconds) > 1 else seconds
+    warm_seconds = seconds[1:] if warm and len(seconds) > 1 else seconds
     return {
         "profile": profile.name,
         "sections": profile.sections,
-        "mode": "session" if reuse_browser else "cold",
+        "mode": mode,
         "repeats": repeats,
-        "browser_launches": session.launch_count if session is not None else repeats,
+        "processes": 1 if warm else repeats,
         "seconds_mean": statistics.mean(seconds),
         "seconds_min": min(seconds),
         "seconds_max": max(seconds),
@@ -160,12 +183,13 @@ def _modes(value: str) -> Iterable[bool]:
     return (False, True)
 
 
-def _peak_rss_kib() -> int | None:
-    """Return process peak RSS in KiB when the platform exposes it."""
+def _peak_rss_kib(*, children: bool = False) -> int | None:
+    """Peak RSS in KiB of this process, or of its largest finished child process."""
 
     if _resource is None:
         return None
-    peak = int(_resource.getrusage(_resource.RUSAGE_SELF).ru_maxrss)
+    scope = _resource.RUSAGE_CHILDREN if children else _resource.RUSAGE_SELF
+    peak = int(_resource.getrusage(scope).ru_maxrss)
     if sys.platform == "darwin":
         # macOS reports bytes; Linux reports KiB.
         return peak // 1024
@@ -180,8 +204,14 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"Comma-separated profiles. Available: {', '.join(PROFILES)}",
     )
     parser.add_argument("--repeats", type=int, default=3)
-    parser.add_argument("--mode", choices=("cold", "session", "both"), default="both")
-    parser.add_argument("--timeout-ms", type=int, default=240_000)
+    parser.add_argument(
+        "--mode",
+        choices=("cold", "session", "both"),
+        default="both",
+        help="cold: a fresh process per conversion; session: repeats in one process.",
+    )
+    # Accepted so that older commands still run; the native typesetter has no timeout.
+    parser.add_argument("--timeout-ms", type=int, default=None, help=argparse.SUPPRESS)
     parser.add_argument("--output-dir", type=Path, default=Path("build/performance"))
     parser.add_argument("--output", type=Path, help="JSON report path")
     return parser
@@ -192,8 +222,6 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.repeats < 1 or args.repeats > 20:
         parser.error("--repeats must be between 1 and 20")
-    if args.timeout_ms < 1_000:
-        parser.error("--timeout-ms must be at least 1000")
     try:
         profiles = _selected_profiles(args.profiles)
     except ValueError as exc:
@@ -202,15 +230,9 @@ def main(argv: list[str] | None = None) -> int:
     output_dir.mkdir(parents=True, exist_ok=True)
     results: list[dict[str, object]] = []
     for profile in profiles:
-        for reuse_browser in _modes(args.mode):
+        for warm in _modes(args.mode):
             results.append(
-                _run_profile(
-                    profile,
-                    output_dir=output_dir,
-                    repeats=args.repeats,
-                    reuse_browser=reuse_browser,
-                    timeout_ms=args.timeout_ms,
-                )
+                _run_profile(profile, output_dir=output_dir, repeats=args.repeats, warm=warm)
             )
     payload = {
         "project": "Mardas Folio",
@@ -218,6 +240,7 @@ def main(argv: list[str] | None = None) -> int:
         "python": sys.version,
         "platform": platform.platform(),
         "peak_rss_kib": _peak_rss_kib(),
+        "peak_cold_process_rss_kib": _peak_rss_kib(children=True),
         "results": results,
     }
     report_path = (args.output or output_dir / "benchmark.json").expanduser().resolve()

@@ -3,7 +3,6 @@ from __future__ import annotations
 import argparse
 import os
 import platform
-import shutil
 import sys
 import tempfile
 from importlib import resources
@@ -46,7 +45,6 @@ from .projects.validation import (
 from .projects.validation import (
     validate_book_project as validate_book_project,
 )
-from .runtime import playwright_chromium_path
 
 PROJECT_COMMANDS = (
     "init",
@@ -209,35 +207,6 @@ def _doctor_main(argv: list[str]) -> int:
             )
         )
 
-    chromium = shutil.which("chromium") or shutil.which("google-chrome") or shutil.which("chrome")
-    if not chromium:
-        managed_browser = playwright_chromium_path()
-        if managed_browser is not None:
-            chromium = str(managed_browser)
-    configured_chromium = config.values.get("chromium_path")
-    if configured_chromium:
-        configured_path = Path(configured_chromium)
-        if configured_path.is_file():
-            chromium = str(configured_path)
-        else:
-            diagnostics.append(
-                Diagnostic(
-                    "MARDAS-E401",
-                    "error",
-                    "Configured Chromium executable does not exist.",
-                    path=configured_path,
-                )
-            )
-    if not chromium:
-        diagnostics.append(
-            Diagnostic(
-                "MARDAS-W401",
-                "warning",
-                "No system Chromium/Chrome executable was found on PATH.",
-                hint="Run `playwright install chromium` or configure browser.chromium_path.",
-            )
-        )
-
     mathjax_path = resources.files("mardas_folio") / "assets" / "mathjax" / "tex-svg-full.js"
     if not mathjax_path.is_file():
         diagnostics.append(
@@ -253,7 +222,7 @@ def _doctor_main(argv: list[str]) -> int:
         diagnostics.extend(document_diagnostics)
 
     dependency_versions: dict[str, str] = {}
-    for distribution in ("playwright", "pypdf", "markdown-it-py", "beautifulsoup4", "PyYAML"):
+    for distribution in ("uharfbuzz", "pypdf", "markdown-it-py", "beautifulsoup4", "PyYAML"):
         try:
             dependency_versions[distribution] = package_version(distribution)
         except PackageNotFoundError:
@@ -272,7 +241,7 @@ def _doctor_main(argv: list[str]) -> int:
         "platform": platform.platform(),
         "input": str(target),
         "config": str(config.path) if config.path else None,
-        "chromium": chromium,
+        "typesetter": "native",
         "mathjax": str(mathjax_path),
         "dependencies": dependency_versions,
     }

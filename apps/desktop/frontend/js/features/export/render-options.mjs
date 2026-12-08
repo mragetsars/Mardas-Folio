@@ -481,13 +481,14 @@ export const OPTION_GROUPS = Object.freeze([
         expert: true,
         preview: true,
       },
-      { key: "chromium_path", kind: "path", helpKey: "help.chromium_path", expert: true },
+      // Older projects may still carry these browser settings; the native engine ignores them.
+      { key: "chromium_path", kind: "path", helpKey: "help.chromium_path", legacy: true },
       {
         key: "chromium_sandbox",
         kind: "select",
         choices: ["auto", "on", "off"],
         helpKey: "help.chromium_sandbox",
-        expert: true,
+        legacy: true,
       },
       {
         key: "timeout_ms",
@@ -497,7 +498,7 @@ export const OPTION_GROUPS = Object.freeze([
         step: 1000,
         unit: "ms",
         helpKey: "help.timeout_ms",
-        expert: true,
+        legacy: true,
       },
       {
         key: "debug_html",

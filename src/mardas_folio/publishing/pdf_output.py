@@ -182,7 +182,7 @@ def _pdf_metadata(result: MarkdownRenderResult, options: PdfOptions, title: str)
     data = {
         "/Title": str(title or result.title or "Document"),
         "/Creator": "Mardas Folio",
-        "/Producer": "Mardas Folio + Playwright/Chromium + pypdf",
+        "/Producer": "Mardas Folio",
         "/CreationDate": _pdf_date(),
         "/ModDate": _pdf_date(),
     }

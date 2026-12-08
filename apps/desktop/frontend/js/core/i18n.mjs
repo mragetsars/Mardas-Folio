@@ -1116,7 +1116,7 @@ Object.assign(fa, {
   optMathsHelp: "تایپ‌ست فرمول‌های ریاضی و رفتار در برابر خطا.",
   optQualityHelp: "سخت‌گیری هنگام ساخت PDF: فونت، ناوبری و گزارش کیفیت.",
   optSecurityHelp: "مرزهایی که موتور از آن‌ها عبور نمی‌کند.",
-  optEngineHelp: "مسیر Chromium، فونت‌ها و ابزار اشکال‌زدایی.",
+  optEngineHelp: "پوشه فونت و ابزار اشکال‌زدایی.",
   "help.style": "برای فایل‌های قدیمی‌تر: قلم و مقیاس پیش‌فرض عنوان‌ها را تعیین می‌کند.",
   "help.accent_color": "هر رنگی برای عنوان‌ها، پیوندها و خط‌ها؛ جای رنگ تأکیدی پالت را می‌گیرد.",
   "help.palette": "رنگ تأکیدی برای عنوان‌ها، پیوندها و جدول‌ها.",
@@ -1187,7 +1187,7 @@ Object.assign(en, {
   optMathsHelp: "Typesetting equations, and what to do when one fails.",
   optQualityHelp: "How strict the build is about fonts, navigation and reporting.",
   optSecurityHelp: "Boundaries the engine will not cross.",
-  optEngineHelp: "Chromium path, font directory and debugging output.",
+  optEngineHelp: "Font directory and debugging output.",
   "help.style": "Kept for older files: sets the default typeface and heading scale.",
   "help.accent_color":
     "Any colour for headings, links and rules; it replaces the palette's accent.",

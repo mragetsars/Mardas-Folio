@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import html
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 from ..diagnostics import Diagnostic
 from ..markdown import MarkdownInputError, MarkdownRenderResult, render_markdown_text
@@ -18,12 +17,9 @@ from ..sheet import (
     SheetSourceError,
 )
 
-if TYPE_CHECKING:
-    from playwright.sync_api import Page
-
 _MAX_COMPOSITION_CHARS = 48 * 1024 * 1024
-# Chromium draws the page footer's rule about 9.9 mm above the paper's bottom edge,
-# whatever the page margin, and the grid ends 0.4 mm inside that margin. Below this
+# The page footer's rule sits about 9.9 mm above the paper's bottom edge, whatever
+# the page margin, and the grid ends 0.4 mm inside that margin. Below this
 # bottom margin the footer would be printed over the bottom row of cells.
 SHEET_FOOTER_MIN_MARGIN_MM = 9.5
 _SHEET_CSS = """
@@ -112,66 +108,6 @@ body .md2pdf-document .md2pdf-article .folio-sheet-cell :is(h1, h2, h3, h4, h5, 
 }
 """
 
-_SHEET_FIT = """
-() => {
-  const slop = 1;
-  const exceeds = cell => cell.scrollHeight > cell.clientHeight + slop ||
-    cell.scrollWidth > cell.clientWidth + slop ||
-    Array.from(cell.querySelectorAll('.table-wrap, .code-block, pre, mjx-container'))
-      .some(node => node.clientWidth > 0 && node.scrollWidth > node.clientWidth + slop);
-  const adjustments = [];
-  for (const [pageIndex, page] of Array.from(document.querySelectorAll('.folio-sheet-page')).entries()) {
-    for (const cell of page.querySelectorAll('.folio-sheet-cell')) {
-      if (cell.dataset.fit !== 'shrink' || !exceeds(cell)) continue;
-      const base = parseFloat(getComputedStyle(cell).fontSize) * 0.75;
-      const floor = Math.min(base, Number(cell.dataset.minFont) || base);
-      const apply = scale => {
-        cell.style.setProperty('--sheet-font-size', Math.max(floor, base * scale).toFixed(2) + 'pt');
-        cell.style.setProperty('--sheet-visual-scale', scale.toFixed(3));
-      };
-      let low = 0.3, high = 1;
-      apply(low);
-      if (exceeds(cell)) continue;
-      for (let step = 0; step < 9; step += 1) {
-        const middle = (low + high) / 2;
-        apply(middle);
-        if (exceeds(cell)) high = middle; else low = middle;
-      }
-      apply(low);
-      adjustments.push({
-        page: pageIndex,
-        cell: cell.dataset.sheetCell,
-        from: Number(base.toFixed(2)),
-        to: Number(Math.max(floor, base * low).toFixed(2)),
-        visuals: Number(low.toFixed(3)),
-      });
-    }
-  }
-  return adjustments;
-}
-"""
-
-_SHEET_OVERFLOW = """
-() => {
-  const slop = 1;
-  const tooLarge = element => element.scrollHeight > element.clientHeight + slop ||
-    element.scrollWidth > element.clientWidth + slop;
-  const overflows = [];
-  for (const [pageIndex, page] of Array.from(document.querySelectorAll('.folio-sheet-page')).entries()) {
-    const cells = page.querySelectorAll('.folio-sheet-cell');
-    for (const [cellIndex, cell] of Array.from(cells).entries()) {
-      const clipped = Array.from(cell.querySelectorAll('.table-wrap, .code-block, pre, mjx-container'))
-        .some(node => node.clientWidth > 0 && node.scrollWidth > node.clientWidth + slop);
-      if (tooLarge(cell) || clipped) overflows.push([pageIndex, cellIndex]);
-    }
-    if (tooLarge(page) && !overflows.some(([index]) => index === pageIndex)) {
-      overflows.push([pageIndex, null]);
-    }
-  }
-  return overflows;
-}
-"""
-
 
 def _tracks(weights: tuple[float, ...]) -> str:
     return " ".join(f"minmax(0, {weight:g}fr)" for weight in weights)
@@ -226,7 +162,7 @@ def compose_sheet(sheet: Sheet, options: PdfOptions) -> MarkdownRenderResult:
         rules.append(
             f"@page {page_name} {{ size: {width:g}mm {height:g}mm; margin: {layout.margin_mm:g}mm; }}"
         )
-        # Chromium floors the printable area to a device pixel before pagination.
+        # A browser printing the HTML floors the printable area to a device pixel.
         # A sub-millimetre guard keeps the outer box within that physical page.
         content_width = width - 2 * layout.margin_mm - 0.4
         content_height = height - 2 * layout.margin_mm - 0.4
@@ -349,26 +285,3 @@ def compose_sheet(sheet: Sheet, options: PdfOptions) -> MarkdownRenderResult:
         sheet=sheet,
         page_numbers=page_numbers,
     )
-
-
-def fit_sheet_cells(page: Page) -> list[dict[str, float | int | str]]:
-    """Shrink overflowing cells that allow it, never below their readable minimum."""
-    return page.evaluate(_SHEET_FIT)
-
-
-def validate_sheet_fit(page: Page) -> None:
-    """Reject visible print overflow using Chromium's final font and math layout."""
-    overflows: list[tuple[int, int | None]] = page.evaluate(_SHEET_OVERFLOW)
-    if overflows:
-        page_index, cell_index = overflows[0]
-        field = f"Sheet.pages[{page_index}]"
-        item = f"Page {page_index + 1}"
-        if cell_index is not None:
-            field += f".cells[{cell_index}]"
-            item += f", cell {cell_index + 1}"
-        raise SheetSourceError(
-            field,
-            f"{item} exceeds its print area. Make more room in the grid, shorten the content, "
-            "or move a cell to another page.",
-            code="MARDAS-SHEET-OVERFLOW",
-        )

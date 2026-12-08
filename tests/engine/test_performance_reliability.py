@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+import subprocess
+import sys
 import threading
-from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -202,27 +203,20 @@ def test_convert_skips_full_debug_html_when_debug_output_is_disabled(
     assert output.read_bytes().startswith(b"%PDF-")
 
 
-def test_cancellation_is_checked_before_browser_start(
+def test_cancellation_is_checked_before_typesetting(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     source = tmp_path / "input.md"
     source.write_text("# Title\n", encoding="utf-8")
     result = renderer.render_markdown_file(source)
-    entered_browser = False
-
-    @contextmanager
-    def fake_page(options, session):
-        nonlocal entered_browser
-        entered_browser = True
-        yield object(), False
-
-    monkeypatch.setattr(renderer, "_render_page", fake_page)
+    typeset: list[object] = []
+    monkeypatch.setattr(renderer, "render_native_pdf", lambda *args, **kwargs: typeset.append(1))
     with pytest.raises(RenderCancelledError):
         renderer.convert_render_result(
             result,
             PdfOptions(source, tmp_path / "output.pdf", cancelled=lambda: True),
         )
-    assert not entered_browser
+    assert typeset == []
 
 
 def test_book_preparation_honors_cancellation_before_parsing(tmp_path: Path) -> None:
@@ -242,15 +236,30 @@ def test_book_preparation_honors_cancellation_before_parsing(tmp_path: Path) -> 
         render_book(manifest, cancelled=lambda: True)
 
 
-def test_markdown_exports_never_start_a_browser(tmp_path: Path) -> None:
+def test_exports_never_load_a_browser_driver(tmp_path: Path) -> None:
+    """A fresh engine renders a PDF, a résumé and LaTeX without importing Playwright."""
     source = tmp_path / "input.md"
-    source.write_text("# Title\n\nMixed فارسی English.\n", encoding="utf-8")
-    with RenderSession() as session:
-        for index in range(2):
-            renderer.convert(
-                PdfOptions(source, tmp_path / f"output-{index}.pdf", cover=False),
-                session=session,
-            )
-        assert session.launch_count == 0
-        assert session.page_count == 0
-    assert all((tmp_path / f"output-{index}.pdf").stat().st_size > 1000 for index in range(2))
+    source.write_text(
+        "# Title\n\nMixed فارسی English.\n\n```mermaid\nflowchart LR\n  A --> B\n```\n",
+        encoding="utf-8",
+    )
+    script = (
+        "import sys\n"
+        "from pathlib import Path\n"
+        "from mardas_folio.application import render_document\n"
+        "from mardas_folio.render_contracts import PdfOptions\n"
+        "source = Path(sys.argv[1])\n"
+        "for name in ('out.pdf', 'out.tex'):\n"
+        "    render_document(PdfOptions(source, source.with_name(name), cover=False))\n"
+        "print(sorted(name for name in sys.modules if name.split('.')[0] in {'playwright', 'greenlet'}))\n"
+    )
+    completed = subprocess.run(
+        [sys.executable, "-c", script, str(source)],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=180,
+    )
+    assert completed.stdout.strip().splitlines()[-1] == "[]"
+    assert (tmp_path / "out.pdf").stat().st_size > 1000
+    assert (tmp_path / "out.tex").is_file()

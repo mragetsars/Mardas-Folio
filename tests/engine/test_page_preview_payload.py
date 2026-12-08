@@ -239,8 +239,6 @@ def test_printed_preview_uses_export_page_count_and_never_writes_user_outputs(
     tmp_path: Path, engine_service: EngineService
 ) -> None:
     pytest.importorskip("pypdfium2")
-    if renderer.resolved_chromium_path() is None:
-        pytest.skip("Chromium is required for PDF previews")
     source = tmp_path / "doc.md"
     source.write_text(DOCUMENT, encoding="utf-8")
     output = source.with_suffix(".pdf")
@@ -322,8 +320,6 @@ def test_printed_preview_is_reused_only_while_its_inputs_are_unchanged(
     tmp_path: Path, engine_service: EngineService
 ) -> None:
     pytest.importorskip("pypdfium2")
-    if renderer.resolved_chromium_path() is None:
-        pytest.skip("Chromium is required for PDF previews")
     source = tmp_path / "doc.md"
     source.write_text("# Title\n\nBody text.\n", encoding="utf-8")
 
@@ -360,8 +356,6 @@ def test_preview_reuse_ignores_prose_that_only_mentions_paths(
     tmp_path: Path, engine_service: EngineService
 ) -> None:
     pytest.importorskip("pypdfium2")
-    if renderer.resolved_chromium_path() is None:
-        pytest.skip("Chromium is required for PDF previews")
     source = tmp_path / "doc.md"
     source.write_text(
         "Paths such as `../secret.png` or file: URLs are rejected.\n", encoding="utf-8"

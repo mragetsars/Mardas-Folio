@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from .resume_fit import MIN_FONT_PT
+from ..typeset.resume import MIN_TEXT_PT as MIN_FONT_PT
 
 # Paragraph classes the writer wraps in a macro of the same meaning.
 RESUME_LINES = {

@@ -527,7 +527,7 @@ def _edge_svg(
 def _estimate_text_width(value: str, *, font_size: float, padding: float) -> float:
     """Estimate an SVG text label background width without a browser.
 
-    The offline Mermaid renderer cannot ask Chromium for text metrics while it is
+    The offline Mermaid renderer does not shape text while it is
     building SVG. A deterministic estimate is sufficient for compact edge-label
     chips and avoids the older stroked-text halo, which looked good visually but
     produced duplicated glyph extraction in some PDF viewers.

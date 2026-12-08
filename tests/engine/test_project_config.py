@@ -228,7 +228,7 @@ def test_explain_config_reports_front_matter_then_project_precedence(
     assert with_config["effective"]["style"]["source"].endswith("mardas.toml")
 
 
-def test_doctor_reports_missing_configured_chromium(tmp_path: Path, capsys) -> None:
+def test_doctor_accepts_a_legacy_browser_section(tmp_path: Path, capsys) -> None:
     input_path = tmp_path / "report.md"
     input_path.write_text("# Report\n", encoding="utf-8")
     (tmp_path / "mardas.toml").write_text(
@@ -236,10 +236,12 @@ def test_doctor_reports_missing_configured_chromium(tmp_path: Path, capsys) -> N
         encoding="utf-8",
     )
 
-    assert main(["doctor", str(input_path), "--format", "json"]) == 1
+    # Older projects name a browser; the native engine needs none and reports nothing about it.
+    assert main(["doctor", str(input_path), "--format", "json"]) == 0
 
     payload = json.loads(capsys.readouterr().out)
-    assert payload["diagnostics"][0]["code"] == "MARDAS-E401"
+    assert payload["ok"] is True
+    assert not payload["diagnostics"]
 
 
 def test_conversion_rejects_invalid_project_config(tmp_path: Path) -> None:
@@ -327,7 +329,8 @@ def test_doctor_reports_dependency_versions(tmp_path: Path, capsys) -> None:
     assert main(["doctor", str(input_path), "--format", "json"]) == 0
 
     payload = json.loads(capsys.readouterr().out)
-    assert "playwright" in payload["dependencies"]
+    assert "uharfbuzz" in payload["dependencies"]
+    assert "playwright" not in payload["dependencies"]
     assert "pypdf" in payload["dependencies"]
     assert payload["ok"] is True
 

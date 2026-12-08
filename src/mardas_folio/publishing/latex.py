@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import re
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Any
 
 from bs4 import BeautifulSoup, Tag
@@ -14,9 +14,12 @@ from ..markdown import MarkdownRenderResult
 from ..page_geometry import page_geometry
 from ..render_contracts import PdfOptions
 from ..sheet import Sheet
+from ..typeset.document import theme_for
+from ..typeset.fonts import library_for
+from ..typeset.htmlflow import LayoutBuilder
+from ..typeset.paragraph import Composer
 from . import latex_resume
 from . import latex_text as text
-from .html_document import build_html
 from .latex_assets import AssetStore, DiagramRenderer
 from .latex_code import style_definitions
 from .latex_preamble import PREAMBLE_MACROS, font_setup
@@ -164,19 +167,11 @@ def build_latex(
     photo = resume and body_soup.select_one(".folio-resume-photo") is not None
     watermark = result.publication_watermark if resume else None
 
-    def fragment_page(fragment: str) -> str:
-        plain = replace(options, cover=False, toc=False, unsafe_html=False)
-        shell = replace(
-            result,
-            body_html=fragment,
-            bibliography_html="",
-            toc_html="",
-            reference_lists_html="",
-            sheet=None,
-        )
-        return build_html(shell, plain, include_mathjax=False, portable=True)
+    def diagram_builder() -> LayoutBuilder:
+        theme = theme_for(result, options, direction=base, lang="fa" if base == "rtl" else "en")
+        return LayoutBuilder(theme, composer=Composer(library_for(options)))
 
-    with DiagramRenderer(options, fragment_page) as diagrams:
+    with DiagramRenderer(options, diagram_builder) as diagrams:
         writer = LatexWriter(
             base=base,
             book=book,

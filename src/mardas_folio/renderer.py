@@ -4,8 +4,6 @@ import os
 import tempfile
 from pathlib import Path
 
-from pypdf import PdfReader
-
 from .appearance import Appearance as Appearance  # noqa: F401 - compatibility facade
 from .appearance import appearance_body_classes as appearance_body_classes
 from .appearance import appearance_from_metadata as appearance_from_metadata
@@ -25,9 +23,6 @@ from .page_geometry import (
 )
 from .page_geometry import (
     _css_page_size as _css_page_size,  # noqa: F401 - compatibility facade
-)
-from .page_geometry import (
-    _playwright_page_size_kwargs as _playwright_page_size_kwargs,  # noqa: F401 - compatibility facade
 )
 from .page_geometry import (
     page_geometry as page_geometry,
@@ -59,39 +54,6 @@ from .pdf_navigation import (
     rewrite_pdf_link_annotation_destinations as _rewrite_pdf_link_annotation_destinations,  # noqa: F401 - compatibility facade
 )
 from .print_layout import layout_css as _build_layout_css  # noqa: F401 - compatibility facade
-from .publishing.browser_session import (
-    _FONT_REPORT_SCRIPT as _FONT_REPORT_SCRIPT,  # noqa: F401 - compatibility facade
-)
-from .publishing.browser_session import (
-    _MATHJAX_REPORT_SCRIPT as _MATHJAX_REPORT_SCRIPT,  # noqa: F401 - compatibility facade
-)
-from .publishing.browser_session import (
-    LOGGER as LOGGER,
-)
-from .publishing.browser_session import (
-    RenderSession as RenderSession,
-)
-from .publishing.browser_session import (
-    _chromium_launch_args as _chromium_launch_args,  # noqa: F401 - compatibility facade
-)
-from .publishing.browser_session import (
-    _render_page as _render_page,  # noqa: F401 - compatibility facade
-)
-from .publishing.browser_session import (
-    _render_pdf as _render_pdf,  # noqa: F401 - compatibility facade
-)
-from .publishing.browser_session import (
-    _resolve_pdf_chromium_path as _resolve_pdf_chromium_path,  # noqa: F401 - compatibility facade
-)
-from .publishing.browser_session import (
-    _should_disable_chromium_sandbox as _should_disable_chromium_sandbox,  # noqa: F401 - compatibility facade
-)
-from .publishing.browser_session import (
-    _typeset_and_validate_mathjax as _typeset_and_validate_mathjax,  # noqa: F401 - compatibility facade
-)
-from .publishing.browser_session import (
-    _validate_browser_fonts as _validate_browser_fonts,  # noqa: F401 - compatibility facade
-)
 from .publishing.html_document import (
     _MATH_SPAN_RE as _MATH_SPAN_RE,  # noqa: F401 - compatibility facade
 )
@@ -251,7 +213,7 @@ from .publishing.html_document import (
 from .publishing.html_document import (
     preview_page_payload as preview_page_payload,
 )
-from .publishing.native_pdf import render_native_pdf, typesets_natively
+from .publishing.native_pdf import render_native_pdf
 from .publishing.pdf_output import (
     _add_pdf_page_labels as _add_pdf_page_labels,  # noqa: F401 - compatibility facade
 )
@@ -324,6 +286,7 @@ from .publishing.quality import (
 from .publishing.quality import (
     _write_quality_report as _write_quality_report,  # noqa: F401 - compatibility facade
 )
+from .publishing.render_session import RenderSession as RenderSession
 from .quality import FontValidationError as FontValidationError  # noqa: F401 - compatibility facade
 from .quality import MathJaxRenderError as MathJaxRenderError
 from .quality import RenderQualityError as RenderQualityError
@@ -359,9 +322,6 @@ from .render_contracts import (
 )
 from .render_contracts import (
     validate_branding_mode as validate_branding_mode,
-)
-from .runtime import (
-    resolved_chromium_path as resolved_chromium_path,  # noqa: F401 - compatibility facade
 )
 from .source_documents import compose_source, document_options
 
@@ -431,27 +391,16 @@ def convert_render_result(
     with tempfile.TemporaryDirectory(prefix="mardas-folio-") as tmpdir:
         tmp = Path(tmpdir)
         _check_cancel(options)
-        if typesets_natively(result):
-            _report_progress(progress, "Typesetting", 0.4)
-            render_native_pdf(
-                result,
-                options,
-                workdir=tmp,
-                title=str(title),
-                footer=footer_context,
-                metadata=pdf_metadata,
-                outline=outline_source_entries,
-            )
-        else:
-            _render_with_browser(
-                result,
-                options,
-                session,
-                tmp,
-                footer_context=footer_context,
-                pdf_metadata=pdf_metadata,
-                outline_source_entries=outline_source_entries,
-            )
+        _report_progress(progress, "Typesetting", 0.4)
+        render_native_pdf(
+            result,
+            options,
+            workdir=tmp,
+            title=str(title),
+            footer=footer_context,
+            metadata=pdf_metadata,
+            outline=outline_source_entries,
+        )
     options.quality_log.record(
         "render",
         "passed",
@@ -469,117 +418,6 @@ def convert_render_result(
         )
     _report_progress(progress, "PDF created", 1.0)
     return options.output_path
-
-
-def _render_with_browser(
-    result: MarkdownRenderResult,
-    options: PdfOptions,
-    session: RenderSession | None,
-    tmp: Path,
-    *,
-    footer_context: FooterContext,
-    pdf_metadata: dict[str, str],
-    outline_source_entries: list[OutlineSourceEntry],
-) -> None:
-    """Résumé and Sheet layouts, until their native templates replace this path."""
-    progress = options.progress
-    with _render_page(options, session) as (page, reused_browser):
-        _report_progress(
-            progress,
-            "Reusing Chromium" if reused_browser else "Starting Chromium",
-            0.36,
-        )
-        if options.cover:
-            cover_pdf = tmp / "cover.pdf"
-            cover_html = build_html(
-                result,
-                options,
-                include_cover=True,
-                include_content=False,
-                include_watermark=False,
-                cover_full_bleed=True,
-            )
-            _check_cancel(options)
-            _report_progress(progress, "Rendering cover", 0.48)
-            _render_pdf(
-                page,
-                cover_html,
-                options,
-                cover_pdf,
-                display_footer=False,
-                footer_context=footer_context,
-            )
-
-            content_pdf = tmp / "content.pdf"
-            content_html = build_html(
-                result,
-                options,
-                include_cover=False,
-                include_content=True,
-                include_watermark=True,
-            )
-            _check_cancel(options)
-            _report_progress(progress, "Rendering content", 0.72)
-            _render_pdf(
-                page,
-                content_html,
-                options,
-                content_pdf,
-                display_footer=True,
-                footer_context=footer_context,
-                fixed_sheet_pages=result.fixed_sheet_pages,
-                single_page=result.fit_single_page,
-                page_numbers=result.page_numbers,
-            )
-        else:
-            content_pdf = tmp / "content.pdf"
-            html_text = build_html(
-                result,
-                options,
-                include_cover=False,
-                include_content=True,
-                include_watermark=True,
-            )
-            _check_cancel(options)
-            _report_progress(progress, "Rendering PDF", 0.72)
-            _render_pdf(
-                page,
-                html_text,
-                options,
-                content_pdf,
-                display_footer=True,
-                footer_context=footer_context,
-                fixed_sheet_pages=result.fixed_sheet_pages,
-                single_page=result.fit_single_page,
-                page_numbers=result.page_numbers,
-            )
-
-    # Close the per-document browser context before PyPDF post-processing.
-    # This releases Chromium page memory before large merge/outline operations
-    # while keeping the worker's browser process available for the next job.
-    _check_cancel(options)
-    if options.cover:
-        _report_progress(progress, "Merging PDF parts", 0.91)
-        cover_page_count = len(PdfReader(str(cover_pdf)).pages)
-        _merge_pdfs(
-            [cover_pdf, content_pdf],
-            options.output_path,
-            pdf_metadata,
-            outline_source_entries,
-            outline_start_page=cover_page_count,
-            page_label_lang=footer_context.lang,
-            quality_options=options,
-        )
-    else:
-        _report_progress(progress, "Writing metadata", 0.91)
-        _copy_pdf_with_metadata(
-            content_pdf,
-            options.output_path,
-            pdf_metadata,
-            outline_source_entries,
-            page_label_lang=footer_context.lang,
-            quality_options=options,
-        )
 
 
 def convert(options: PdfOptions, *, session: RenderSession | None = None) -> Path:

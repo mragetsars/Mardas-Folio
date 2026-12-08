@@ -461,7 +461,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.capabilities:
         print(json.dumps(service.capabilities(), ensure_ascii=False, indent=2, sort_keys=True))
         return 0
-    # Chromium profiles, Playwright artifacts and printed previews live in a
+    # Printed previews and other temporary files live in a
     # locked per-engine directory, so one left by a killed engine is reclaimed
     # here instead of accumulating in the user's temporary folder.
     scratch = EngineScratch()

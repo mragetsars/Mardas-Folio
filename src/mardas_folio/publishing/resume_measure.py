@@ -14,7 +14,7 @@ from ..render_contracts import PdfOptions
 from .html_document import _apply_resolved_appearance, _footer_context
 
 if TYPE_CHECKING:
-    from .browser_session import RenderSession
+    from .render_session import RenderSession
 
 
 def resume_layout_request(
@@ -26,7 +26,7 @@ def resume_layout_request(
     from ..typeset.resume import measure_resume
     from .quality import _check_cancel, _resolve_quality_options
 
-    del session  # kept for the request handler's signature; layout needs no browser
+    del session  # kept for the request handler's signature; layout needs no worker state
     options = replace(
         document_options(options), cover=False, toc=False, quality_report=None, debug_html=None
     )

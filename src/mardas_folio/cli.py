@@ -233,22 +233,17 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",
         default=[],
         metavar="FAMILY",
-        help="Require a font family in Chromium; repeat for multiple families.",
+        help="Require a font family to be available to the typesetter; repeat for several.",
     )
     quality_group.add_argument(
         "--quality-report",
         type=Path,
         help="Write structured MathJax, font, navigation, and render evidence as JSON.",
     )
-    parser.add_argument("--chromium-path", help="Path to Chromium/Chrome executable")
+    # Browser flags of earlier releases: accepted so existing scripts keep working, and ignored.
+    parser.add_argument("--chromium-path", help=argparse.SUPPRESS)
     parser.add_argument(
-        "--chromium-sandbox",
-        choices=["auto", "on", "off"],
-        default="auto",
-        help=(
-            "Chromium sandbox mode. auto keeps sandboxing on for normal users and disables it only "
-            "when running as root; off is intended for trusted containers only."
-        ),
+        "--chromium-sandbox", choices=["auto", "on", "off"], default="auto", help=argparse.SUPPRESS
     )
     parser.add_argument(
         "--style",
@@ -375,7 +370,7 @@ def build_parser() -> argparse.ArgumentParser:
         dest="allow_remote_assets",
         action="store_true",
         default=False,
-        help="Allow remote http(s) images to be loaded by Chromium. Disabled by default for privacy.",
+        help="Allow remote http(s) images in trusted documents. Off by default for privacy.",
     )
     parser.add_argument(
         "--block-remote-assets",
@@ -475,9 +470,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Include only cited entries when project configuration enables uncited entries.",
     )
 
-    parser.add_argument(
-        "--timeout-ms", type=int, default=120_000, help="Browser timeout in milliseconds"
-    )
+    parser.add_argument("--timeout-ms", type=int, default=120_000, help=argparse.SUPPRESS)
     parser.add_argument(
         "--progress",
         choices=["auto", "on", "off"],

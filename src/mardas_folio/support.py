@@ -59,8 +59,7 @@ def _runtime_manifest_summary() -> dict[str, Any] | None:
 
 
 def support_payload(*, engine_api_version: str) -> dict[str, Any]:
-    info = runtime_info(resolve_browser=True)
-    browser = info.chromium_path
+    info = runtime_info()
     return {
         "schema_version": SUPPORT_BUNDLE_SCHEMA,
         "created_at": datetime.now(tz=timezone.utc).isoformat().replace("+00:00", "Z"),
@@ -74,8 +73,7 @@ def support_payload(*, engine_api_version: str) -> dict[str, Any]:
             "platform": info.platform,
             "architecture": info.architecture,
             "python_version": info.python_version,
-            "chromium_available": browser is not None,
-            "chromium_filename": browser.name if browser is not None else None,
+            "typesetter": "native",
             "runtime_manifest": _runtime_manifest_summary(),
         },
         "privacy": {
@@ -118,7 +116,7 @@ def create_support_bundle(
         f"Mardas Folio version: {payload['version']}\n"
         f"Platform: {payload['runtime']['platform']}\n"
         f"Architecture: {payload['runtime']['architecture']}\n"
-        f"Chromium available: {payload['runtime']['chromium_available']}\n"
+        f"Typesetter: {payload['runtime']['typesetter']}\n"
     )
 
     fd, temporary_name = tempfile.mkstemp(

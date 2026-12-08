@@ -13,19 +13,6 @@ CSS_PAGE_SIZE_RE = re.compile(
     re.IGNORECASE,
 )
 
-PLAYWRIGHT_NAMED_PAGE_FORMATS = {
-    "letter",
-    "legal",
-    "tabloid",
-    "ledger",
-    "a0",
-    "a1",
-    "a2",
-    "a3",
-    "a4",
-    "a5",
-    "a6",
-}
 NAMED_PAGE_DIMENSIONS: dict[str, tuple[str, str]] = {
     "letter": ("8.5in", "11in"),
     "legal": ("8.5in", "14in"),
@@ -98,7 +85,7 @@ def _named_page_dimensions(value: str) -> tuple[str, str] | None:
 def validate_page_size(value: str | None) -> str:
     """Return a safe PDF page-size expression or raise ``ValueError``.
 
-    Chromium accepts a broad CSS ``@page size`` grammar, but treating arbitrary
+    Browsers accept a broad CSS ``@page size`` grammar, but treating arbitrary
     words as valid page sizes makes typos such as ``not-a-size`` silently fall
     back to A4. Keep explicit dimensions flexible, while named sizes are limited
     to the documented built-in families.
@@ -126,35 +113,12 @@ def validate_page_size(value: str | None) -> str:
     )
 
 
-def _playwright_page_size_kwargs(value: str | None) -> dict[str, str]:
-    """Return Playwright-compatible page size arguments.
-
-    Playwright's ``format`` parameter accepts named formats such as A4 and
-    Letter, but it rejects CSS size expressions like ``210mm 297mm`` or
-    ``A4 landscape``. Those values are already emitted in a late ``@page`` CSS
-    rule and honored through ``prefer_css_page_size=True``. For explicit
-    width/height pairs we also pass the dimensions directly for renderer
-    compatibility.
-    """
-    text = _css_page_size(value)
-    dimension_match = CUSTOM_PAGE_DIMENSIONS_RE.match(text)
-    if dimension_match:
-        return {
-            "width": dimension_match.group("width"),
-            "height": dimension_match.group("height"),
-        }
-    named_dimensions = _named_page_dimensions(validate_page_size(value))
-    if named_dimensions:
-        return {"width": named_dimensions[0], "height": named_dimensions[1]}
-    return {}
-
-
 def _css_page_size(value: str | None) -> str:
     """Return a safe CSS @page size value.
 
-    Playwright is asked to prefer CSS page size so the style can control print
-    margins. Therefore the selected CLI/GUI page size must also be emitted as a
-    late CSS override; otherwise the style-level ``@page { size: A4; }`` wins.
+    The HTML output lets its stylesheet control print margins, so the selected
+    page size is emitted as a late CSS override; otherwise the style-level
+    ``@page { size: A4; }`` would win when a browser prints the page.
     """
     try:
         validated = validate_page_size(value)

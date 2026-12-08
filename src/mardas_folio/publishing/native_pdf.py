@@ -24,11 +24,6 @@ from .quality import _check_cancel, _enforce_quality_issue
 PRODUCER = "Mardas Folio Typesetter + pypdf"
 
 
-def typesets_natively(result: MarkdownRenderResult) -> bool:
-    """Whether the document is set by the native engine rather than the browser path."""
-    return result.sheet is not None or not result.layout or is_resume(result)
-
-
 def is_resume(result: MarkdownRenderResult) -> bool:
     return result.layout.startswith("resume:")
 

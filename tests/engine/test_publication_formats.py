@@ -14,7 +14,6 @@ import pytest
 from bs4 import BeautifulSoup
 from pypdf import PdfReader
 
-from mardas_folio import renderer
 from mardas_folio.application import EngineService, render_document
 from mardas_folio.engine_errors import EngineError
 from mardas_folio.publishing import latex_text as text
@@ -469,16 +468,33 @@ def test_latex_refuses_a_companion_path_that_is_not_a_directory(tmp_path: Path) 
 
 
 def test_latex_diagrams_are_vector_pdf_companions(tmp_path: Path) -> None:
-    if renderer.resolved_chromium_path() is None:
-        pytest.skip("Chromium is required to convert diagrams")
     source = tmp_path / "flow.md"
     source.write_text("```mermaid\nflowchart LR\n  A[Start] --> B[Finish]\n```\n", encoding="utf-8")
     tex = tmp_path / "flow.tex"
     render_document(PdfOptions(source, tex, cover=False))
     produced = sorted((tmp_path / "flow-assets").iterdir())
     assert len(produced) == 1 and produced[0].name.startswith("dgm-")
-    assert produced[0].read_bytes().startswith(b"%PDF-")
+    page = PdfReader(produced[0]).pages[0]
+    text = page.extract_text()
+    assert "Start" in text and "Finish" in text
+    assert page.get("/Resources", {}).get("/XObject") is None  # drawn as vectors, not a picture
     assert r"\includegraphics{flow-assets/" in tex.read_text(encoding="utf-8")
+
+
+def test_latex_svg_images_become_vector_pdf_companions(tmp_path: Path) -> None:
+    (tmp_path / "mark.svg").write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20" width="80" height="40">'
+        '<rect width="40" height="20" fill="#2a7b88"/><script>alert(1)</script></svg>',
+        encoding="utf-8",
+    )
+    source = tmp_path / "mark.md"
+    source.write_text("![A mark](mark.svg)\n", encoding="utf-8")
+    tex = tmp_path / "mark.tex"
+    render_document(PdfOptions(source, tex, cover=False))
+    (produced,) = (tmp_path / "mark-assets").iterdir()
+    box = PdfReader(produced).pages[0].mediabox
+    assert (float(box.width), float(box.height)) == pytest.approx((60.0, 30.0))
+    assert b"alert" not in produced.read_bytes()
 
 
 @pytest.mark.skipif(

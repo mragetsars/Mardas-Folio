@@ -1,4 +1,4 @@
-from mardas_folio.renderer import _css_page_size, _playwright_page_size_kwargs, validate_page_size
+from mardas_folio.renderer import _css_page_size, validate_page_size
 
 
 def test_css_page_size_accepts_named_orientation_and_dimensions():
@@ -22,13 +22,6 @@ def test_page_size_validation_rejects_unknown_named_sizes():
         validate_page_size("not-a-size")
 
 
-def test_playwright_page_size_uses_explicit_dimensions_for_all_formats():
-    assert _playwright_page_size_kwargs("Letter") == {"width": "8.5in", "height": "11in"}
-    assert _playwright_page_size_kwargs("B2") == {"width": "500mm", "height": "707mm"}
-    assert _playwright_page_size_kwargs("210mm 297mm") == {"width": "210mm", "height": "297mm"}
-    assert _playwright_page_size_kwargs("A4 landscape") == {"width": "297mm", "height": "210mm"}
-
-
 def test_font_faces_warns_for_missing_font_directory(tmp_path):
     import pytest
 
@@ -36,48 +29,6 @@ def test_font_faces_warns_for_missing_font_directory(tmp_path):
 
     with pytest.warns(RuntimeWarning, match="Font directory not found"):
         assert _font_faces(tmp_path / "missing-fonts") == ""
-
-
-def test_render_pdf_warns_when_mathjax_evaluation_fails(tmp_path):
-    import pytest
-
-    from mardas_folio.renderer import PdfOptions, _render_pdf
-
-    class FakePage:
-        def __init__(self):
-            self.evaluate_calls = 0
-            self.pdf_kwargs = None
-
-        def set_content(self, html_text, wait_until):
-            self.html_text = html_text
-            self.wait_until = wait_until
-
-        def evaluate(self, expression):
-            self.evaluate_calls += 1
-            if self.evaluate_calls == 2:
-                raise RuntimeError("boom")
-            return None
-
-        def emulate_media(self, media):
-            self.media = media
-
-        def pdf(self, **kwargs):
-            self.pdf_kwargs = kwargs
-
-    page = FakePage()
-    options = PdfOptions(input_path=tmp_path / "in.md", output_path=tmp_path / "out.pdf")
-    with pytest.warns(RuntimeWarning, match="MathJax rendering failed"):
-        _render_pdf(
-            page,
-            "<html></html>",
-            options,
-            tmp_path / "out.pdf",
-            display_footer=False,
-            footer_context="T",
-        )
-    assert page.pdf_kwargs["width"] == "210mm"
-    assert page.pdf_kwargs["height"] == "297mm"
-    assert "format" not in page.pdf_kwargs
 
 
 def test_manual_pagebreak_css_breaks_after_marker_not_before(tmp_path):
@@ -185,78 +136,17 @@ def test_mermaid_css_caps_diagram_height_for_print_layout(tmp_path):
     assert ".mermaid-diagram--wide .md2pdf-mermaid-svg" in html
 
 
-def test_chromium_sandbox_off_adds_no_sandbox(tmp_path):
-    from mardas_folio.renderer import PdfOptions, _chromium_launch_args
-
-    options = PdfOptions(
-        input_path=tmp_path / "input.md",
-        output_path=tmp_path / "output.pdf",
-        chromium_sandbox="off",
-    )
-
-    assert "--no-sandbox" in _chromium_launch_args(options)
-
-
-def test_chromium_sandbox_on_omits_no_sandbox(tmp_path):
-    from mardas_folio.renderer import PdfOptions, _chromium_launch_args
-
-    options = PdfOptions(
-        input_path=tmp_path / "input.md",
-        output_path=tmp_path / "output.pdf",
-        chromium_sandbox="on",
-    )
-
-    assert "--no-sandbox" not in _chromium_launch_args(options)
-
-
-def test_chromium_launch_skips_the_gpu_process_and_its_debug_log(tmp_path):
-    """A driverless machine must not pay for a GPU process it cannot start.
-
-    Chromium logs the failed ANGLE initialisation into a debug.log beside the
-    executable, which in a frozen build is the installation directory.
-    """
-
-    from mardas_folio.renderer import PdfOptions, _chromium_launch_args
-
-    options = PdfOptions(
-        input_path=tmp_path / "input.md",
-        output_path=tmp_path / "output.pdf",
-    )
-
-    args = _chromium_launch_args(options)
-
-    assert "--disable-gpu" in args
-    assert "--disable-logging" in args
-    assert "--log-level=3" in args
-
-
-def test_windows_chromium_avoids_a_separate_gpu_log_writer(tmp_path, monkeypatch):
-    from types import SimpleNamespace
-
-    from mardas_folio import renderer
-
-    options = renderer.PdfOptions(tmp_path / "input.md", tmp_path / "output.pdf")
-    from mardas_folio.publishing import browser_session
-
-    for platform in ("win32", "linux", "darwin"):
-        monkeypatch.setattr(browser_session, "sys", SimpleNamespace(platform=platform))
-        args = renderer._chromium_launch_args(options)
-        assert ("--in-process-gpu" in args) == (platform == "win32")
-        assert "--disable-gpu" in args
-        # Without it the in-process GPU service retries software GL on every
-        # frame: a reused Windows browser burned a core while idle.
-        assert "--disable-software-rasterizer" in args
-
-
-def test_cli_exposes_chromium_sandbox_modes():
+def test_cli_accepts_legacy_browser_flags_without_advertising_them():
     from mardas_folio.cli import build_parser
 
     parser = build_parser()
-    sandbox_action = next(
-        action for action in parser._actions if "--chromium-sandbox" in action.option_strings
+    args = parser.parse_args(
+        ["in.md", "--chromium-path", "chrome", "--chromium-sandbox", "off", "--timeout-ms", "5000"]
     )
-
-    assert sandbox_action.choices == ["auto", "on", "off"]
+    assert (args.chromium_path, args.chromium_sandbox, args.timeout_ms) == ("chrome", "off", 5000)
+    help_text = parser.format_help()
+    assert "chromium" not in help_text.lower()
+    assert "--timeout-ms" not in help_text
 
 
 def test_outline_source_entries_follow_markdown_headings():
@@ -703,158 +593,62 @@ def test_cover_branding_subtle_is_not_a_large_brand_block(tmp_path):
     assert '<span class="md2pdf-cover__mark"' not in html
 
 
+def _strict_source(tmp_path, body):
+    source = tmp_path / "in.md"
+    source.write_text(f"# Title\n\n{body}\n", encoding="utf-8")
+    return source
+
+
 def test_strict_publication_fails_when_required_font_is_missing(tmp_path):
     import pytest
 
     from mardas_folio.quality import FontValidationError
-    from mardas_folio.renderer import PdfOptions, _render_pdf
-
-    class FakePage:
-        def set_content(self, html_text, wait_until):
-            self.html_text = html_text
-
-        def evaluate(self, expression, argument=None):
-            if argument is not None:
-                return {
-                    "status": "loaded",
-                    "required": {"Vazirmatn": False},
-                    "missing": ["Vazirmatn"],
-                    "computed": {},
-                    "loaded_faces": [],
-                }
-            return None
-
-        def emulate_media(self, media):
-            self.media = media
-
-        def pdf(self, **kwargs):
-            raise AssertionError("PDF export must not run after strict font validation fails")
+    from mardas_folio.renderer import PdfOptions, convert
 
     options = PdfOptions(
-        input_path=tmp_path / "in.md",
+        input_path=_strict_source(tmp_path, "Text."),
         output_path=tmp_path / "out.pdf",
         quality_profile="strict-publication",
+        required_fonts=("Folio Missing Family",),
+        cover=False,
     )
-    with pytest.raises(FontValidationError, match="Vazirmatn"):
-        _render_pdf(
-            FakePage(),
-            "<html><body></body></html>",
-            options,
-            tmp_path / "out.pdf",
-            display_footer=False,
-            footer_context="T",
-        )
-    assert options.quality_log.payload()["summary"]["error"] == 1
+    with pytest.raises(FontValidationError, match="Folio Missing Family"):
+        convert(options)
+    assert not (tmp_path / "out.pdf").exists()
 
 
-def test_strict_publication_fails_when_mathjax_is_unresolved(tmp_path):
+def test_strict_publication_fails_when_a_formula_cannot_be_set(tmp_path):
     import pytest
 
     from mardas_folio.quality import MathJaxRenderError
-    from mardas_folio.renderer import PdfOptions, _render_pdf
-
-    class FakePage:
-        def set_content(self, html_text, wait_until):
-            self.html_text = html_text
-
-        def evaluate(self, expression, argument=None):
-            if argument is not None:
-                return {
-                    "status": "loaded",
-                    "required": {"Vazirmatn": True},
-                    "missing": [],
-                    "computed": {},
-                    "loaded_faces": [{"family": "Vazirmatn", "status": "loaded"}],
-                }
-            if "document.fonts" in expression and "async" not in expression:
-                return None
-            return {
-                "detected": 1,
-                "rendered": 0,
-                "unresolved": 1,
-                "available": True,
-                "errors": [],
-                "unresolved_samples": ["x^2"],
-                "exception": "",
-            }
-
-        def emulate_media(self, media):
-            self.media = media
-
-        def pdf(self, **kwargs):
-            raise AssertionError("PDF export must not run after strict MathJax validation fails")
+    from mardas_folio.renderer import PdfOptions, convert
 
     options = PdfOptions(
-        input_path=tmp_path / "in.md",
+        input_path=_strict_source(tmp_path, r"$$\frac{1}{$$"),
         output_path=tmp_path / "out.pdf",
         quality_profile="strict-publication",
+        cover=False,
     )
-    with pytest.raises(MathJaxRenderError, match="detected=1"):
-        _render_pdf(
-            FakePage(),
-            "<html><body><span class='math'>x^2</span></body></html>",
-            options,
-            tmp_path / "out.pdf",
-            display_footer=False,
-            footer_context="T",
-        )
+    with pytest.raises(MathJaxRenderError):
+        convert(options)
+    assert not (tmp_path / "out.pdf").exists()
 
 
-def test_quality_report_serializes_font_and_math_evidence(tmp_path):
+def test_quality_report_serializes_font_and_typesetting_evidence(tmp_path):
     import json
 
-    from mardas_folio.renderer import PdfOptions, _render_pdf, _write_quality_report
-
-    class FakePage:
-        def __init__(self):
-            self.calls = 0
-
-        def set_content(self, html_text, wait_until):
-            self.html_text = html_text
-
-        def evaluate(self, expression, argument=None):
-            self.calls += 1
-            if argument is not None:
-                return {
-                    "status": "loaded",
-                    "required": {},
-                    "missing": [],
-                    "computed": {"body": "Arial"},
-                    "loaded_faces": [],
-                }
-            if self.calls == 1:
-                return None
-            return {
-                "detected": 1,
-                "rendered": 1,
-                "unresolved": 0,
-                "available": True,
-                "errors": [],
-                "unresolved_samples": [],
-                "exception": "",
-            }
-
-        def emulate_media(self, media):
-            self.media = media
-
-        def pdf(self, **kwargs):
-            self.kwargs = kwargs
+    from mardas_folio.renderer import PdfOptions, convert
 
     report_path = tmp_path / "quality.json"
     options = PdfOptions(
-        input_path=tmp_path / "in.md",
+        input_path=_strict_source(tmp_path, r"Inline $x^2$ math."),
         output_path=tmp_path / "out.pdf",
         quality_report=report_path,
+        required_fonts=("Vazirmatn",),
+        cover=False,
     )
-    _render_pdf(
-        FakePage(),
-        "<html><body><span class='math'>x</span></body></html>",
-        options,
-        tmp_path / "out.pdf",
-        display_footer=False,
-        footer_context="T",
-    )
-    _write_quality_report(options)
+    convert(options)
     payload = json.loads(report_path.read_text(encoding="utf-8"))
     assert payload["ok"] is True
-    assert {event["category"] for event in payload["events"]} == {"fonts", "mathjax"}
+    categories = {event["category"] for event in payload["events"]}
+    assert {"fonts", "typesetting", "render"} <= categories

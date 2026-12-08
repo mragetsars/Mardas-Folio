@@ -311,8 +311,8 @@ with RenderSession() as session:
         convert(PdfOptions(source, output, cover=False, progress=None), session=session)
         if len(PdfReader(str(output)).pages) != 1:
             raise SystemExit("Persistent-renderer smoke produced an unexpected page count")
-    if session.launch_count != 1 or session.page_count != 2:
-        raise SystemExit("Persistent-renderer smoke did not reuse one Chromium process")
+if "playwright" in sys.modules:
+    raise SystemExit("The installed wheel loaded a browser driver to publish")
 
 with RenderPool(workers=1, queue_size=2, idle_timeout=5) as pool:
     first = pool.submit(lambda session, progress, cancelled: id(session))

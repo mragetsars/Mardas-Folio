@@ -1,4 +1,4 @@
-"""Publication options, callbacks, and exceptions independent of the browser runtime."""
+"""Publication options, callbacks, and exceptions shared by every output format."""
 
 from __future__ import annotations
 
@@ -105,11 +105,12 @@ class PdfOptions:
     accent_color: str | None = None
     project_typography: frozenset[str] = frozenset()
     font_dir: Path | None = None
+    # Legacy browser settings: accepted from older projects and requests, and ignored.
     chromium_path: str | None = None
     chromium_sandbox: str = "auto"
     no_header_footer: bool = False
     no_mathjax: bool = False
-    timeout_ms: int = 120_000
+    timeout_ms: int = 120_000  # legacy browser timeout; ignored
     style: str | None = None
     palette: str | None = None
     mode: str | None = None

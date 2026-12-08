@@ -196,7 +196,7 @@ class _QueuedWork(Generic[T]):
 
 
 class RenderPool:
-    """Bounded worker pool whose workers reuse isolated Chromium sessions."""
+    """Bounded worker pool; each worker runs its exports in sequence on one thread."""
 
     def __init__(
         self,

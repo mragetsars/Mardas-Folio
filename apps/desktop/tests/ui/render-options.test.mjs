@@ -187,10 +187,10 @@ test("the group rail can name every group and every group has a description", ()
     assert.ok(group.fields.length, `${group.id} has no fields`);
   }
   // Expert groups must only hold expert fields, or turning expert mode off
-  // would hide an everyday option.
+  // would hide an everyday option. Legacy fields are never shown at all.
   for (const group of OPTION_GROUPS.filter((item) => item.expert)) {
     for (const field of group.fields) {
-      assert.ok(field.expert, `${field.key} is hidden inside an expert group`);
+      assert.ok(field.expert || field.legacy, `${field.key} is hidden inside an expert group`);
     }
   }
 });

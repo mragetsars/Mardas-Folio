@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import io
 import json
 import os
@@ -10,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from mardas_folio import application, file_io, protocol, renderer, runtime, sidecar
+from mardas_folio import application, file_io, protocol, renderer, sidecar
 from mardas_folio.application import EngineError
 from mardas_folio.publishing import native_pdf
 from mardas_folio.render_contracts import PublicationCancellation
@@ -43,69 +42,6 @@ def test_protocol_rejects_invalid_requests(payload: object, code: int) -> None:
     with pytest.raises(protocol.ProtocolError) as caught:
         protocol.parse_request(payload)
     assert caught.value.code == code
-
-
-def test_runtime_chromium_environment_override(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    executable = tmp_path / ("chrome.exe" if os.name == "nt" else "chrome")
-    executable.write_bytes(b"browser")
-    monkeypatch.setenv("MARDAS_CHROMIUM_PATH", str(executable))
-    assert runtime.bundled_chromium_path() == executable.resolve()
-
-
-def test_playwright_probe_never_nests_an_asyncio_event_loop() -> None:
-    async def probe() -> Path | None:
-        return runtime.playwright_chromium_path()
-
-    assert asyncio.run(probe()) is None
-
-
-def test_runtime_chromium_resolution_is_cached_and_thread_safe(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    executable = tmp_path / ("chrome.exe" if os.name == "nt" else "chrome")
-    executable.write_bytes(b"browser")
-    bundled_calls = 0
-    playwright_calls = 0
-    counter_lock = threading.Lock()
-
-    def no_bundled_browser() -> None:
-        nonlocal bundled_calls
-        with counter_lock:
-            bundled_calls += 1
-        return None
-
-    def playwright_browser() -> Path:
-        nonlocal playwright_calls
-        with counter_lock:
-            playwright_calls += 1
-        time.sleep(0.03)
-        return executable
-
-    runtime._clear_chromium_resolution_cache()
-    monkeypatch.setattr(runtime, "bundled_chromium_path", no_bundled_browser)
-    monkeypatch.setattr(runtime, "playwright_chromium_path", playwright_browser)
-    barrier = threading.Barrier(8)
-    results: list[Path | None] = [None] * 8
-
-    def resolve(index: int) -> None:
-        barrier.wait(timeout=2)
-        results[index] = runtime.resolved_chromium_path()
-
-    threads = [threading.Thread(target=resolve, args=(index,)) for index in range(8)]
-    try:
-        for thread in threads:
-            thread.start()
-        for thread in threads:
-            thread.join(timeout=2)
-        assert all(not thread.is_alive() for thread in threads)
-        assert results == [executable] * len(results)
-        assert bundled_calls == 1
-        assert playwright_calls == 1
-    finally:
-        runtime._clear_chromium_resolution_cache()
 
 
 def test_pdf_options_request_rejects_unknown_fields(tmp_path: Path) -> None:

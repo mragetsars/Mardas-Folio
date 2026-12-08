@@ -24,7 +24,7 @@ from .sheet_composition import compose_sheet
 
 if TYPE_CHECKING:
     from ..typeset.sheet import SheetPlan
-    from .browser_session import RenderSession
+    from .render_session import RenderSession
 
 # Candidates set in one probe Sheet; two rounds settle a cell with up to ~250 blocks.
 _PROBES_PER_ROUND = 16
@@ -212,7 +212,7 @@ def sheet_layout_request(
     from ..source_documents import document_options
     from .quality import _resolve_quality_options
 
-    del session  # kept for the request handler's signature; layout needs no browser
+    del session  # kept for the request handler's signature; layout needs no worker state
     sheet = parse_sheet(content)
     if method == "sheet.continue_cell" and not (page_id and cell_id):
         raise EngineError(

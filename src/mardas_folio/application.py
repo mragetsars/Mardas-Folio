@@ -546,11 +546,7 @@ class EngineService:
             self._session = None
 
     def health(self) -> dict[str, Any]:
-        info = runtime_info(resolve_browser=True)
-        runtime_payload = info.to_dict()
-        runtime_payload["resolved_chromium_path"] = (
-            str(info.chromium_path) if info.chromium_path else None
-        )
+        runtime_payload = runtime_info().to_dict()
         return {
             "status": "ok",
             "engine_version": __version__,
@@ -558,7 +554,6 @@ class EngineService:
             "protocol": PROTOCOL_NAME,
             "protocol_version": PROTOCOL_VERSION,
             "runtime": runtime_payload,
-            "chromium_available": bool(info.chromium_path),
         }
 
     def capabilities(self) -> dict[str, Any]:

@@ -1804,7 +1804,7 @@ def build_parser() -> argparse.ArgumentParser:
         choices=range(1, 9),
         default=MAX_STUDIO_CONCURRENT_EXPORTS,
         metavar="N",
-        help="Persistent Chromium export workers; default: 2 (allowed: 1-8).",
+        help="Parallel export workers; default: 2 (allowed: 1-8).",
     )
     parser.add_argument(
         "--export-queue-size",
@@ -1819,7 +1819,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=float,
         default=DEFAULT_STUDIO_RENDER_IDLE_TIMEOUT,
         metavar="SECONDS",
-        help="Close idle Chromium workers after this many seconds; default: 60.",
+        help="Close idle export workers after this many seconds; default: 60.",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     return parser

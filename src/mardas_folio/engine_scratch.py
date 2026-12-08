@@ -1,8 +1,7 @@
 """Per-engine scratch space that the next engine can reclaim after a crash.
 
-Chromium keeps a profile directory, Playwright keeps artifact directories and the
-engine keeps printed previews in the process's temporary directory. A clean shutdown
-deletes them, but an engine that is killed (a desktop exit that outlives its grace
+The engine keeps printed previews and other working files in the process's temporary
+directory. A clean shutdown deletes them, but an engine that is killed (a desktop exit that outlives its grace
 period, a crash, Task Manager) leaves them behind, and they accumulate session after
 session. Each engine therefore works inside its own ``mardas-folio-engine-*``
 directory and holds an OS lock on a file inside it for as long as it runs. The OS
@@ -130,7 +129,7 @@ class EngineScratch:
     def adopt_process_environment(self) -> None:
         """Make this directory the process's (and its children's) temporary root.
 
-        Playwright's driver and Chromium are child processes; they read the
+        Libraries and child processes read the temporary directory from the
         environment when they start, so this must run before the first render.
         """
 

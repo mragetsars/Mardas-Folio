@@ -323,6 +323,7 @@ CONFIG_FIELDS: tuple[ConfigField, ...] = (
     ConfigField("watermark", "width", "watermark_width", _css_length),
     ConfigField("security", "unsafe_html", "unsafe_html", _boolean),
     ConfigField("security", "allow_remote_assets", "allow_remote_assets", _boolean),
+    # [browser] is read so that older projects still load; the native engine ignores it.
     ConfigField("browser", "chromium_path", "chromium_path", _string, path_value=True),
     ConfigField("browser", "chromium_sandbox", "chromium_sandbox", _choice(["auto", "on", "off"])),
     ConfigField("browser", "timeout_ms", "timeout_ms", _integer(1_000, 3_600_000)),
@@ -523,10 +524,6 @@ list_of_listings = false
 # ]
 # output = "dist/book.pdf"
 # chapter_page_break = true
-
-[browser]
-chromium_sandbox = "auto"
-timeout_ms = 120000
 """
 
 
