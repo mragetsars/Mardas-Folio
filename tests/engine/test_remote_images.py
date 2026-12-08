@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import base64
+import subprocess
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -87,6 +89,31 @@ def test_remote_images_stay_out_unless_allowed(tmp_path: Path, server) -> None:
 def test_unsafe_or_oversized_downloads_are_left_out(tmp_path: Path, server, path: str) -> None:
     base, _ = server
     assert remote_images.fetch_image(f"{base}{path}") is None
+
+
+_WITHOUT_TLS = """
+import ssl
+
+def refuse(*args, **kwargs):
+    raise FileNotFoundError("this runtime cannot make a TLS context")
+
+ssl.create_default_context = refuse
+ssl._create_default_https_context = refuse
+import mardas_folio.sidecar
+from mardas_folio.publishing import remote_images
+
+assert remote_images._opener is None
+assert remote_images.fetch_image("https://images.example.invalid/a.png") is None
+"""
+
+
+def test_the_engine_starts_and_degrades_without_tls() -> None:
+    """Only a download needs TLS: a runtime that cannot make a context still starts, and the
+    image is reported missing instead of breaking the export."""
+    completed = subprocess.run(
+        [sys.executable, "-c", _WITHOUT_TLS], capture_output=True, text=True, timeout=120
+    )
+    assert completed.returncode == 0, completed.stderr
 
 
 def test_latex_embeds_an_allowed_remote_image(tmp_path: Path, server) -> None:

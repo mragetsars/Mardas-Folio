@@ -36,7 +36,17 @@ class _WebOnlyRedirects(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-_OPENER = urllib.request.build_opener(_WebOnlyRedirects)
+# Built on the first download, never at import: its HTTPS handler makes a TLS context, and a
+# runtime that cannot make one must still start and publish everything that is local.
+_opener: urllib.request.OpenerDirector | None = None
+
+
+def _web_opener() -> urllib.request.OpenerDirector:
+    global _opener
+    with _lock:
+        if _opener is None:
+            _opener = urllib.request.build_opener(_WebOnlyRedirects)
+        return _opener
 
 
 def is_remote(src: str) -> bool:
@@ -67,7 +77,7 @@ def fetch_image(url: str) -> tuple[str, bytes] | None:
         url, headers={"User-Agent": "Mardas-Folio", "Accept": "image/*"}
     )
     try:
-        with _OPENER.open(request, timeout=TIMEOUT_SECONDS) as response:
+        with _web_opener().open(request, timeout=TIMEOUT_SECONDS) as response:
             declared = str(response.headers.get("Content-Type") or "")
             data = response.read(MAX_IMAGE_BYTES + 1)
     except (OSError, ValueError, http.client.HTTPException):
