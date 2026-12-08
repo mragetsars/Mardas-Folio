@@ -7,6 +7,7 @@ XMP, page labels, the outline and link checking. No browser is involved.
 
 from __future__ import annotations
 
+import warnings
 from pathlib import Path
 
 from ..markdown import MarkdownRenderResult
@@ -41,6 +42,7 @@ def render_native_pdf(
 ) -> int:
     """Typeset ``result`` into ``options.output_path``; returns the page count."""
     _validate_fonts(options)
+    _check_font_folder(options)
     result = embed_remote_images(result, options)
     if result.sheet is not None:
         compose = render_sheet_document
@@ -98,8 +100,24 @@ def _validate_fonts(options: PdfOptions) -> None:
     )
 
 
-def _record_warnings(options: PdfOptions, warnings: list[tuple[str, str]]) -> None:
-    math = [message for category, message in warnings if category == "math"]
+def _check_font_folder(options: PdfOptions) -> None:
+    """Say so when ``font_dir`` adds nothing; the bundled families are used either way."""
+    folder = options.font_dir
+    if not folder:
+        return
+    if not Path(folder).expanduser().is_dir():
+        message = "The font folder was not found; the bundled fonts are used."
+    elif not library_for(options).fallbacks:
+        message = "The font folder holds no font that may be embedded; the bundled fonts are used."
+    else:
+        return
+    # The folder's own name only: a full path would carry the author's directory layout.
+    options.quality_log.record("fonts", "warning", message, details={"folder": Path(folder).name})
+    warnings.warn(f"{message} ({Path(folder).name})", RuntimeWarning, stacklevel=3)
+
+
+def _record_warnings(options: PdfOptions, issues: list[tuple[str, str]]) -> None:
+    math = [message for category, message in issues if category == "math"]
     if math:
         _enforce_quality_issue(
             options,
@@ -109,6 +127,6 @@ def _record_warnings(options: PdfOptions, warnings: list[tuple[str, str]]) -> No
             details={"issues": math},
             error_type=MathJaxRenderError,
         )
-    for category, message in warnings:
+    for category, message in issues:
         if category != "math":
             options.quality_log.record(category, "warning", message)

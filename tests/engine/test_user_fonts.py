@@ -6,6 +6,7 @@ tests need no font of their own and nothing they write is distributed.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -68,6 +69,25 @@ def test_a_font_folder_joins_the_library_and_draws_what_the_template_lacks(tmp_p
 def test_a_font_that_may_not_be_embedded_is_left_out(tmp_path) -> None:
     _user_font(tmp_path / "fonts", licence=0x0002)
     assert FAMILY not in library_for(SimpleNamespace(font_dir=tmp_path / "fonts")).families
+
+
+@pytest.mark.parametrize("folder", ["missing", "empty"])
+def test_a_font_folder_that_adds_nothing_is_reported(tmp_path, folder) -> None:
+    if folder == "empty":
+        (tmp_path / folder).mkdir()
+    source = tmp_path / "sample.md"
+    source.write_text("# Sample\n\nText.\n", encoding="utf-8")
+    report = tmp_path / "quality.json"
+    options = PdfOptions(
+        source, tmp_path / "sample.pdf", font_dir=tmp_path / folder, quality_report=report,
+        cover=False,
+    )  # fmt: skip
+    with pytest.warns(RuntimeWarning, match="bundled fonts are used"):
+        render_document(options)
+    events = json.loads(report.read_text(encoding="utf-8"))["events"]
+    warning = next(event for event in events if event["category"] == "fonts")
+    assert warning["status"] == "warning" and warning["details"] == {"folder": folder}
+    assert str(tmp_path) not in json.dumps(warning)
 
 
 def test_the_pdf_embeds_the_folder_font_and_honours_required_fonts(tmp_path) -> None:
