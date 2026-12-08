@@ -95,8 +95,6 @@ def main() -> int:
     )
     subprocess.run([str(cli), "--version"], check=True)
     print(f"Installed into: {target}")
-    print("Chromium is not bundled. Use an existing Chromium executable or run:")
-    print(f"  {python_exe} -m playwright install chromium")
     return 0
 
 
@@ -111,8 +109,9 @@ Platform label: {platform_label}
 Python used to resolve wheels: {python_version}
 
 This archive installs the Python package and its runtime dependencies without
-contacting a package index. It is not a standalone executable and it does not
-contain a Chromium browser binary.
+contacting a package index. It is not a standalone executable. PDF, HTML and
+LaTeX export run on the typesetter and fonts inside the package, so nothing
+else has to be installed.
 
 ## Install
 
@@ -130,19 +129,6 @@ py install.py --target mardas-folio-venv
 
 The installer verifies CHECKSUMS.sha256, creates a virtual environment, and
 installs exclusively from wheelhouse/ with --no-index.
-
-## Browser requirement
-
-PDF rendering requires a supported Chromium executable. Use a system Chromium
-or install the Playwright-managed browser after the Python package is installed:
-
-```bash
-mardas-folio-venv/bin/python -m playwright install chromium
-```
-
-On Windows, use `mardas-folio-venv\\Scripts\\python.exe`.
-The browser-install command may require network access and is intentionally not
-presented as part of the offline guarantee.
 """
 
 INSTALL_SH = """#!/usr/bin/env bash

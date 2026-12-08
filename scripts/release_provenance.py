@@ -31,7 +31,6 @@ from lib.build.runtime_manifest import (  # noqa: E402
     RUNTIME_FILE_TYPE,
     RUNTIME_MANIFEST_SCHEMA,
     RUNTIME_SYMLINK_TYPE,
-    has_bundled_browser_file,
     safe_runtime_path,
     validate_symlink_graph,
     validate_symlink_target,
@@ -889,10 +888,6 @@ def verify_standalone_runtime(path: Path, *, expected_version: str) -> None:
             raise ReleaseProvenanceError("Standalone runtime version is incorrect")
         if manifest.get("protocol") != "mardas-sidecar" or manifest.get("protocol_version") != 1:
             raise ReleaseProvenanceError("Standalone runtime protocol metadata is incorrect")
-        if manifest.get("browser_bundled") is not True:
-            raise ReleaseProvenanceError(
-                "Standalone runtime must include its pinned Chromium runtime"
-            )
         file_entries = manifest.get("files")
         if (
             not isinstance(file_entries, list)
@@ -903,7 +898,6 @@ def verify_standalone_runtime(path: Path, *, expected_version: str) -> None:
         expected_names = {manifest_name}
         executable_found = False
         inventory_paths: set[str] = set()
-        regular_inventory_paths: set[str] = set()
         symlinks: dict[str, str] = {}
         for entry in file_entries:
             if not isinstance(entry, dict):
@@ -964,7 +958,6 @@ def verify_standalone_runtime(path: Path, *, expected_version: str) -> None:
                     )
                 if relative in {"mardas-sidecar", "mardas-sidecar.exe"}:
                     executable_found = True
-                regular_inventory_paths.add(relative)
             elif entry_type == RUNTIME_SYMLINK_TYPE and schema_version == RUNTIME_MANIFEST_SCHEMA:
                 if zip_entry_kind != stat.S_IFLNK or info.is_dir() or info.create_system != 3:
                     raise ReleaseProvenanceError(
@@ -991,10 +984,6 @@ def verify_standalone_runtime(path: Path, *, expected_version: str) -> None:
                 raise ReleaseProvenanceError(
                     f"Standalone runtime manifest entry type is invalid: {relative}"
                 )
-        if not has_bundled_browser_file(regular_inventory_paths):
-            raise ReleaseProvenanceError(
-                "Standalone runtime claims bundled Chromium without an inventoried browser file"
-            )
         if expected_names != content_names:
             extra = sorted(content_names - expected_names)
             missing = sorted(expected_names - content_names)

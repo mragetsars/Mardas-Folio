@@ -74,9 +74,7 @@ def stage_runtime(source: Path, target: Path = DEFAULT_TARGET, *, expected_versi
         raise ValueError(f"Standalone runtime source is not a directory: {source}")
     if source == target or source in target.parents or target in source.parents:
         raise ValueError("Standalone runtime source and desktop resource target must not overlap")
-    manifest = load_and_verify_manifest(
-        source, expected_version=expected_version, require_browser=True
-    )
+    manifest = load_and_verify_manifest(source, expected_version=expected_version)
 
     target.parent.mkdir(parents=True, exist_ok=True)
     staging: Path | None = Path(

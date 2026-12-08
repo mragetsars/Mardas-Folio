@@ -67,7 +67,7 @@ def test_runtime_smoke_checks_inventory_after_the_engine_exits(
         encoding="utf-8",
     )
     sidecar.chmod(0o755)
-    _write_manifest(runtime, browser_source=None)
+    _write_manifest(runtime)
     if writes_log:
         with pytest.raises(ValueError, match=r"Runtime inventory mismatch.*debug\.log"):
             smoke_verify(runtime, render=False)
@@ -101,12 +101,10 @@ def _synthetic_archive(
     *,
     symlinks: dict[str, str],
     symlink_entries: dict[str, str] | None = None,
-    include_browser: bool = True,
 ) -> None:
     root = path.name.removesuffix(".zip")
     files = {"mardas-sidecar": b"sidecar"}
-    if include_browser:
-        files["runtime/chromium/headless-shell"] = b"chromium"
+    files["runtime/fonts/payload.bin"] = b"payload"
     entries = [_file_entry(name, data) for name, data in sorted(files.items())]
     entries.extend(
         {
@@ -122,7 +120,6 @@ def _synthetic_archive(
         "engine_api_version": "1.0.0",
         "protocol": "mardas-sidecar",
         "protocol_version": 1,
-        "browser_bundled": True,
         "files": entries,
     }
     with zipfile.ZipFile(path, "w") as archive:
@@ -144,7 +141,7 @@ def test_safe_symlinks_are_manifested_staged_and_archived_deterministically(
 ) -> None:
     runtime = tmp_path / f"Mardas-Folio-{__version__}-runtime-linux-x86_64"
     internal = runtime / "_internal"
-    browser = runtime / "runtime" / "chromium"
+    browser = runtime / "runtime" / "fonts"
     internal.mkdir(parents=True)
     browser.mkdir(parents=True)
     (runtime / "mardas-sidecar").write_bytes(b"sidecar")
@@ -153,12 +150,12 @@ def test_safe_symlinks_are_manifested_staged_and_archived_deterministically(
     nested_manifest = internal / "runtime-manifest.json"
     nested_manifest.write_bytes(b"dependency-data")
     (runtime / "libshared.so.1").write_bytes(b"shared-library")
-    (browser / "headless-shell").write_bytes(b"chromium")
+    (browser / "payload.bin").write_bytes(b"payload")
     _symlink(internal / "libengine.so", "libengine.so.1")
     _symlink(internal / "libshared.so", "../libshared.so.1")
-    _symlink(runtime / "browser-current", "runtime/chromium", directory=True)
+    _symlink(runtime / "fonts-current", "runtime/fonts", directory=True)
 
-    manifest_path = _write_manifest(runtime, browser_source=browser)
+    manifest_path = _write_manifest(runtime)
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     assert manifest["schema_version"] == RUNTIME_MANIFEST_SCHEMA
     by_path = {entry["path"]: entry for entry in manifest["files"]}
@@ -172,8 +169,8 @@ def test_safe_symlinks_are_manifested_staged_and_archived_deterministically(
         "_internal/runtime-manifest.json",
         nested_manifest.read_bytes(),
     )
-    assert by_path["browser-current"]["target"] == "runtime/chromium"
-    load_and_verify_manifest(runtime, expected_version=__version__, require_browser=True)
+    assert by_path["fonts-current"]["target"] == "runtime/fonts"
+    load_and_verify_manifest(runtime, expected_version=__version__)
 
     staged = stage_runtime(
         runtime,
@@ -186,8 +183,8 @@ def test_safe_symlinks_are_manifested_staged_and_archived_deterministically(
     # archive both record the portable spelling this normalizes to.
     assert _staged_link_target(staged / "_internal" / "libengine.so") == "libengine.so.1"
     assert _staged_link_target(staged / "_internal" / "libshared.so") == "../libshared.so.1"
-    assert (staged / "browser-current").is_symlink()
-    assert (staged / "browser-current").resolve(strict=True).is_dir()
+    assert (staged / "fonts-current").is_symlink()
+    assert (staged / "fonts-current").resolve(strict=True).is_dir()
 
     monkeypatch.setenv("SOURCE_DATE_EPOCH", "1735689600")
     first = tmp_path / f"{runtime.name}.zip"
@@ -207,44 +204,16 @@ def test_safe_symlinks_are_manifested_staged_and_archived_deterministically(
     verify_standalone_runtime(first, expected_version=__version__)
 
 
-def test_browser_claim_requires_regular_inventory_evidence(tmp_path: Path) -> None:
-    runtime = tmp_path / "runtime"
-    runtime.mkdir()
-    sidecar = runtime / "mardas-sidecar"
-    sidecar.write_bytes(b"sidecar")
-
-    with pytest.raises(RuntimeError, match="no regular browser file"):
-        _write_manifest(runtime, browser_source=tmp_path / "chromium-source")
-
-    manifest = {
-        "schema_version": RUNTIME_MANIFEST_SCHEMA,
-        "version": __version__,
-        "browser_bundled": True,
-        "files": [_file_entry("mardas-sidecar", sidecar.read_bytes())],
-    }
-    (runtime / "runtime-manifest.json").write_text(
-        json.dumps(manifest),
-        encoding="utf-8",
-    )
-    with pytest.raises(ValueError, match="without an inventoried browser file"):
-        load_and_verify_manifest(runtime, expected_version=__version__)
-
-    archive = tmp_path / f"Mardas-Folio-{__version__}-runtime-no-browser.zip"
-    _synthetic_archive(archive, symlinks={}, include_browser=False)
-    with pytest.raises(ReleaseProvenanceError, match="without an inventoried browser file"):
-        verify_standalone_runtime(archive, expected_version=__version__)
-
-
 def test_runtime_file_limit_excludes_the_root_manifest(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     runtime = tmp_path / f"Mardas-Folio-{__version__}-runtime-boundary"
-    browser = runtime / "runtime" / "chromium"
+    browser = runtime / "runtime" / "fonts"
     browser.mkdir(parents=True)
     (runtime / "mardas-sidecar").write_bytes(b"sidecar")
-    (browser / "headless-shell").write_bytes(b"chromium")
-    _write_manifest(runtime, browser_source=browser)
+    (browser / "payload.bin").write_bytes(b"payload")
+    _write_manifest(runtime)
 
     monkeypatch.setattr(runtime_builder, "MAX_RUNTIME_FILES", 2)
     archive = tmp_path / f"{runtime.name}.zip"
@@ -284,7 +253,7 @@ def test_manifest_builder_rejects_unsafe_symlinks(tmp_path: Path, case: str) -> 
         _symlink(second_dir / "to-first", "../first-dir", directory=True)
 
     with pytest.raises(ValueError, match="relative|root|dangling|cyclic|cycle"):
-        _write_manifest(runtime, browser_source=None)
+        _write_manifest(runtime)
 
 
 def test_directory_verifier_checks_lstat_before_following_a_link(tmp_path: Path) -> None:
@@ -293,13 +262,12 @@ def test_directory_verifier_checks_lstat_before_following_a_link(tmp_path: Path)
     sidecar = runtime / "mardas-sidecar"
     sidecar.write_bytes(b"sidecar")
     browser = runtime / "browser.bin"
-    browser.write_bytes(b"chromium")
+    browser.write_bytes(b"payload")
     alias = runtime / "alias.bin"
     _symlink(alias, "browser.bin")
     manifest = {
         "schema_version": RUNTIME_MANIFEST_SCHEMA,
         "version": __version__,
-        "browser_bundled": True,
         "files": [
             _file_entry("mardas-sidecar", sidecar.read_bytes()),
             _file_entry("browser.bin", browser.read_bytes()),
@@ -324,7 +292,7 @@ def test_directory_verifier_checks_lstat_before_following_a_link(tmp_path: Path)
         (
             "mismatch",
             {"links/a": "../mardas-sidecar"},
-            {"links/a": "../runtime/chromium/headless-shell"},
+            {"links/a": "../runtime/fonts/payload.bin"},
             "target mismatch",
         ),
     ],

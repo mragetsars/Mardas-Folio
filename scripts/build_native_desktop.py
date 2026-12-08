@@ -539,7 +539,7 @@ def _portable_members(
     readme = (
         "Mardas Folio portable build\r\n"
         "\r\n"
-        "This package includes the Mardas rendering sidecar and Chromium renderer.\r\n"
+        "This package includes the Mardas publishing engine and its fonts.\r\n"
         "It uses the system Microsoft Edge WebView2 runtime for the native interface.\r\n"
         "For a prerequisite-free normal installation, use the Windows Setup executable.\r\n"
     ).encode("utf-8")

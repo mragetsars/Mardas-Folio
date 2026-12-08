@@ -14,10 +14,6 @@ RUNTIME_FILE_TYPE = "file"
 RUNTIME_SYMLINK_TYPE = "symlink"
 MAX_SYMLINK_TARGET_BYTES = 4096
 MAX_SYMLINK_HOPS = 64
-_BROWSER_INVENTORY_ROOTS = (
-    PurePosixPath("runtime/chromium"),
-    PurePosixPath("_internal/runtime/chromium"),
-)
 
 
 def safe_runtime_path(value: object) -> PurePosixPath:
@@ -37,17 +33,6 @@ def safe_runtime_path(value: object) -> PurePosixPath:
     ):
         raise ValueError(f"Runtime inventory path is unsafe: {value!r}")
     return pure
-
-
-def has_bundled_browser_file(paths: Iterable[str]) -> bool:
-    """Return whether regular-file inventory proves a packaged Chromium tree."""
-
-    for value in paths:
-        pure = safe_runtime_path(value)
-        for root in _BROWSER_INVENTORY_ROOTS:
-            if len(pure.parts) > len(root.parts) and pure.parts[: len(root.parts)] == root.parts:
-                return True
-    return False
 
 
 def normalize_symlink_target(value: str | bytes) -> str:

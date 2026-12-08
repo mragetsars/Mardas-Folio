@@ -32,8 +32,8 @@ def _project_version() -> str:
 
 
 def test_project_version_metadata_matches() -> None:
-    assert _project_version() == "1.0.0b12"
-    version = "1.0.0-beta.12"
+    assert _project_version() == "1.0.0b13"
+    version = "1.0.0-beta.13"
 
     assert f'__version__ = "{version}"' in _read("src/mardas_folio/__init__.py")
     assert re.search(rf"Version-v{re.escape(version.replace('-', '--'))}-[a-zA-Z0-9]+[?)]", _read("README.md"))
@@ -713,24 +713,16 @@ def test_desktop_sidecar_packaging_metadata_is_declared() -> None:
     assert "recursive-include schemas *.json" in manifest
 
 
-def test_standalone_pyinstaller_chromium_uses_analysis_data_pair() -> None:
-    """Chromium reaches the bundle as `datas` pairs, never through `Tree()`.
-
-    PyInstaller 6.22 is the reason: `Tree()` in a spec no longer places the
-    browser where the runtime looks for it. The entries are now produced per
-    file so the payload's unused translations and GPU backends can be left
-    behind, but they are still (source, destination) pairs into the same
-    `runtime/chromium` root.
-    """
-
+def test_the_frozen_sidecar_carries_the_typesetter_fonts_and_no_browser() -> None:
     spec = _read("packaging/pyinstaller/mardas-sidecar.spec")
 
-    assert "datas.extend(chromium_datas(browser_root))" in spec
-    assert "from chromium_payload import" in spec
-    assert "Tree(" not in spec
-
-    payload = _read("scripts/chromium_payload.py")
-    assert '"runtime/chromium"' in payload
+    for suffix in (".otf", ".ttf", ".json"):
+        assert f'"{suffix}"' in spec, f"{suffix} assets must reach the frozen engine"
+    assert "chromium" not in spec.lower().replace('"playwright"', "")
+    assert '"playwright"' in spec  # excluded, so a stray import cannot pull it back in
+    dependencies = _read("pyproject.toml").split("dependencies = [", 1)[1].split("]", 1)[0]
+    assert "playwright" not in dependencies
+    assert "uharfbuzz" in dependencies
 
 
 def test_the_frozen_sidecar_excludes_what_it_never_imports() -> None:
@@ -762,27 +754,3 @@ def test_release_gate_verifies_installed_sidecar_contract() -> None:
     assert '"$venv_bin/folio-sidecar" --health' in script
     assert 'payload.get("protocol") != "mardas-sidecar"' in script
     assert 'payload.get("protocol_version") != 1' in script
-
-
-def test_standalone_builder_discovers_only_shell_playwright_archives(
-    tmp_path: Path, monkeypatch
-) -> None:
-    import importlib.util
-
-    script_path = ROOT / "scripts/build_standalone_runtime.py"
-    spec = importlib.util.spec_from_file_location("mardas_standalone_builder", script_path)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-
-    cache = tmp_path / "ms-playwright"
-    executable_name = "chrome-headless-shell.exe" if os.name == "nt" else "chrome-headless-shell"
-    executable = (
-        cache / "chromium_headless_shell-1200" / "chrome-headless-shell-linux64" / executable_name
-    )
-    executable.parent.mkdir(parents=True)
-    executable.write_bytes(b"browser")
-    monkeypatch.setenv("PLAYWRIGHT_BROWSERS_PATH", str(cache))
-    monkeypatch.setattr(module, "_browser_type_executable", lambda: None)
-
-    assert module._playwright_browser() == executable.resolve()

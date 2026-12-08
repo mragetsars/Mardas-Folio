@@ -21,7 +21,6 @@ from lib.build.runtime_manifest import (  # noqa: E402
     RUNTIME_FILE_TYPE,
     RUNTIME_MANIFEST_SCHEMA,
     RUNTIME_SYMLINK_TYPE,
-    has_bundled_browser_file,
     safe_runtime_path,
     validate_local_symlink,
     validate_symlink_graph,
@@ -85,7 +84,6 @@ def load_and_verify_manifest(
     root: Path,
     *,
     expected_version: str | None = None,
-    require_browser: bool = False,
 ) -> dict[str, Any]:
     root = root.expanduser()
     try:
@@ -111,13 +109,10 @@ def load_and_verify_manifest(
         raise ValueError("Runtime manifest schema is unsupported.")
     if expected_version is not None and manifest.get("version") != expected_version:
         raise ValueError("Runtime manifest version does not match the desktop application.")
-    if require_browser and manifest.get("browser_bundled") is not True:
-        raise ValueError("Desktop runtime must include the pinned Chromium browser.")
     entries = manifest.get("files")
     if not isinstance(entries, list) or not entries or len(entries) > MAX_FILES:
         raise ValueError("Runtime manifest contains an invalid file inventory.")
     seen: set[str] = set()
-    regular_files: set[str] = set()
     symlinks: dict[str, str] = {}
     for entry in entries:
         if not isinstance(entry, dict):
@@ -147,7 +142,6 @@ def load_and_verify_manifest(
                 or _sha256(path) != entry.get("sha256")
             ):
                 raise ValueError(f"Runtime file integrity mismatch: {relative}")
-            regular_files.add(relative)
         elif entry_type == RUNTIME_SYMLINK_TYPE and schema_version == RUNTIME_MANIFEST_SCHEMA:
             if not stat.S_ISLNK(metadata.st_mode):
                 raise ValueError(f"Runtime symlink is missing or unsafe: {relative}")
@@ -157,11 +151,6 @@ def load_and_verify_manifest(
             symlinks[relative] = target
         else:
             raise ValueError(f"Runtime manifest entry type is invalid: {relative}")
-
-    if manifest.get("browser_bundled") is True and not has_bundled_browser_file(regular_files):
-        raise ValueError(
-            "Runtime manifest claims bundled Chromium without an inventoried browser file."
-        )
 
     actual: set[str] = set()
     directories: list[str] = []

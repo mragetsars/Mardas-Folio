@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the bounded Chromium guide-render smoke check used by ``scripts/check.sh``."""
+"""Run the bounded guide-render smoke check used by ``scripts/check.sh``."""
 
 from __future__ import annotations
 
@@ -25,11 +25,6 @@ def main(argv: list[str] | None = None) -> int:
         default=float(os.environ.get("MARDAS_RENDER_SMOKE_TIMEOUT", "240")),
         help="Outer command timeout in seconds. Defaults to MARDAS_RENDER_SMOKE_TIMEOUT or 240.",
     )
-    parser.add_argument(
-        "--timeout-ms",
-        default=os.environ.get("MARDAS_TIMEOUT_MS", "180000"),
-        help="Chromium page timeout in milliseconds. Defaults to MARDAS_TIMEOUT_MS or 180000.",
-    )
     args = parser.parse_args(argv)
     output_path = args.output if args.output.is_absolute() else (Path.cwd() / args.output).resolve()
     os.chdir(Path(__file__).resolve().parents[1])
@@ -48,8 +43,6 @@ def main(argv: list[str] | None = None) -> int:
         "blue",
         "--mode",
         "light",
-        "--timeout-ms",
-        str(args.timeout_ms),
         "--progress",
         "off",
     ]

@@ -211,9 +211,6 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[desktop]"
 
-      - name: Install pinned Chromium headless shell
-        run: python -m playwright install chromium --only-shell
-
       - name: Build portable standalone runtime
         run: python scripts/build_standalone_runtime.py --clean
 
@@ -500,14 +497,6 @@ jobs:
           openssl pkey -in "$key_path" -noout -check >/dev/null
           echo "APPLE_API_KEY_PATH=$key_path" >> "$GITHUB_ENV"
           keep_key=1
-
-      - name: Install Chromium headless shell on Linux
-        if: matrix.linux
-        run: python -m playwright install --with-deps chromium --only-shell
-
-      - name: Install Chromium headless shell on macOS
-        if: ${{ !matrix.linux }}
-        run: python -m playwright install chromium --only-shell
 
       - name: Build and verify standalone runtime
         shell: bash

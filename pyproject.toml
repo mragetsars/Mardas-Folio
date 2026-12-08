@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mardas-folio"
-version = "1.0.0b12"
+version = "1.0.0b13"
 description = "Mardas Folio: Persian/English Markdown publishing with RTL/LTR typography, deterministic multi-file books, MathJax, diagrams, a desktop authoring workspace, and PDF navigation."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -12,14 +12,13 @@ license = "MIT"
 authors = [
   { name = "mragetsars" }
 ]
-keywords = ["markdown", "pdf", "gfm", "github", "rtl", "persian", "mathjax", "mermaid", "pygments", "playwright", "gui"]
+keywords = ["markdown", "pdf", "gfm", "github", "rtl", "persian", "mathjax", "mermaid", "pygments", "harfbuzz", "typesetting", "gui"]
 dependencies = [
   "markdown-it-py>=3.0.0",
   "pygments>=2.17.0",
   "beautifulsoup4>=4.12.0",
   "soupsieve>=4.0; python_full_version >= '3.11.5'",
   "soupsieve>=2.10; python_full_version < '3.11.5'",
-  "playwright>=1.45.0",
   "PyYAML>=6.0.0",
   "pypdf>=7.2.0",
   "uharfbuzz>=0.57.0",
@@ -29,6 +28,8 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
   "pytest>=8.0.0",
+  # Drives the desktop frontend in UI tests and audits; the engine never imports it.
+  "playwright>=1.45.0",
   "pytest-cov>=5.0.0",
   "coverage[toml]>=7.6.0",
   "ruff==0.17.6",

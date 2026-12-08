@@ -277,7 +277,7 @@ def test_standalone_runtime_manifest_and_checksums_are_verified(tmp_path: Path) 
     root = f"Mardas-Folio-{version}-runtime-windows-x86_64"
     files = {
         "mardas-sidecar.exe": b"sidecar",
-        "_internal/runtime/chromium/chrome-headless-shell.exe": b"chromium",
+        "_internal/mardas_folio/assets/fonts/fonts.json": b"{}",
     }
     inventory = [
         {
@@ -293,7 +293,6 @@ def test_standalone_runtime_manifest_and_checksums_are_verified(tmp_path: Path) 
         "engine_api_version": "1.0.0",
         "protocol": "mardas-sidecar",
         "protocol_version": 1,
-        "browser_bundled": True,
         "files": inventory,
     }
     archive_path = tmp_path / f"{root}.zip"
@@ -441,7 +440,8 @@ def test_cross_platform_and_provenance_workflows_use_current_contracts() -> None
     assert "minimum-standalone-runtime-count 1" in release
     assert "build_standalone_runtime.py" in ci
     assert "verify_standalone_runtime.py" in ci
-    assert "playwright install chromium --only-shell" in ci
+    # The engine typesets natively: building its runtime needs no browser download.
+    assert "--only-shell" not in ci
     assert "standalone-runtime" in release
     assert "desktop-native-windows" in release
     assert "desktop-native-" in release
