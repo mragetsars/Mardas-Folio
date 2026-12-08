@@ -20,7 +20,7 @@ def _outline_titles(outline: list[object]) -> list[str]:
 
 @pytest.mark.skipif(
     os.environ.get("MARDAS_RENDER_SMOKE") != "1",
-    reason="set MARDAS_RENDER_SMOKE=1 to run Chromium PDF output smoke tests",
+    reason="set MARDAS_RENDER_SMOKE=1 to run the PDF output smoke tests",
 )
 def test_rendered_pdf_contains_metadata_and_outline(tmp_path):
     input_path = tmp_path / "outline.md"
@@ -71,7 +71,7 @@ def test_rendered_pdf_contains_metadata_and_outline(tmp_path):
 
 @pytest.mark.skipif(
     os.environ.get("MARDAS_RENDER_SMOKE") != "1",
-    reason="set MARDAS_RENDER_SMOKE=1 to run Chromium PDF output smoke tests",
+    reason="set MARDAS_RENDER_SMOKE=1 to run the PDF output smoke tests",
 )
 def test_pdf_typesets_only_math_and_leaves_prose_dollars_as_text(tmp_path):
     input_path = tmp_path / "dollars.md"

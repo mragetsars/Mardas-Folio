@@ -29,7 +29,7 @@ SHRINK_DEMO = "fitting-shrink"
 _PUBLIC_HOSTS = {"vercel.com"}
 _FICTIONAL_PHONE = re.compile(r"\b555[ -]?01\d\d\b|\b0000[ -]?\d{4}\b")
 _smoke = pytest.mark.skipif(
-    os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires Chromium"
+    os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Render smoke test (MARDAS_RENDER_SMOKE=1)"
 )
 
 

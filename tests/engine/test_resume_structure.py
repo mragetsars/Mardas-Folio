@@ -142,9 +142,7 @@ def test_persian_publication_keeps_latin_skills_in_rtl_list_and_iso_month_as_a_u
     assert "\\begin{english}\n\\begin{itemize}" not in tex
 
 
-@pytest.mark.skipif(
-    os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires Chromium and XeLaTeX"
-)
+@pytest.mark.skipif(os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires XeLaTeX")
 @pytest.mark.parametrize(
     ("lang", "groups", "lines", "fits"), [("en", 6, 5, True), ("fa", 85, 130, False)]
 )

@@ -1,8 +1,9 @@
 """The five document types in every publication format.
 
-HTML is always checked: it must be self-contained, script-pinned and semantic. PDF and LaTeX need
-Chromium and XeLaTeX, so their rows run with ``MARDAS_RENDER_SMOKE=1`` like the other output smoke
-tests. Every row proves the document's own words reach the file, not just that a file appears.
+HTML and PDF are always checked: HTML must be self-contained, script-pinned and semantic, and the
+PDF comes from the bundled typesetter. Compiling the LaTeX needs XeLaTeX, so those rows run with
+``MARDAS_RENDER_SMOKE=1`` like the other output smoke tests. Every row proves the document's own
+words reach the file, not just that a file appears.
 """
 
 from __future__ import annotations
@@ -27,7 +28,7 @@ from mardas_folio.render_contracts import PdfOptions
 from .test_publication_formats import _mixed_sheet, _png
 
 SMOKE = os.environ.get("MARDAS_RENDER_SMOKE") == "1"
-needs_smoke = pytest.mark.skipif(not SMOKE, reason="Requires Chromium and XeLaTeX")
+needs_smoke = pytest.mark.skipif(not SMOKE, reason="Requires XeLaTeX")
 _RESOURCE_TAGS = ("img", "script", "link", "source", "iframe", "object", "embed", "video", "audio")
 
 
@@ -149,7 +150,6 @@ def test_html_is_self_contained_pinned_and_semantic(kind: str, tmp_path: Path) -
         assert token in body
 
 
-@needs_smoke
 @pytest.mark.parametrize("kind", CASES)
 def test_pdf_carries_the_document_words(kind: str, tmp_path: Path) -> None:
     target = _publish(kind, tmp_path, "pdf")

@@ -108,7 +108,7 @@ def test_resume_artwork_visibility_does_not_change_source(tmp_path):
 
 
 @pytest.mark.skipif(
-    os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires Chromium and XeLaTeX"
+    os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Render smoke test (MARDAS_RENDER_SMOKE=1)"
 )
 @pytest.mark.parametrize(("watermark_image", "lang"), [(False, "en"), (True, "fa")])
 def test_resume_artwork_publishes_to_all_formats(tmp_path, watermark_image, lang):
