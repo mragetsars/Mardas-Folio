@@ -370,7 +370,7 @@ def build_parser() -> argparse.ArgumentParser:
         dest="allow_remote_assets",
         action="store_true",
         default=False,
-        help="Allow remote http(s) images in trusted documents. Off by default for privacy.",
+        help="Download remote http(s) images into the publication. Off by default for privacy.",
     )
     parser.add_argument(
         "--block-remote-assets",

@@ -25,6 +25,7 @@ from .latex_code import style_definitions
 from .latex_preamble import PREAMBLE_MACROS, font_setup
 from .latex_sheet import SHEET_PREAMBLE, build_sheet_pages
 from .latex_writer import LatexWriter
+from .remote_images import embed_remote_images
 
 _PDF_UNSAFE = re.compile(r"[\\{}$%#&_^~]")
 _CLASS_SIZES = (10, 11, 12)
@@ -137,6 +138,7 @@ def build_latex(
     book: bool = False,
     directory: str = "assets",
 ) -> LatexOutput:
+    result = embed_remote_images(result, options)
     sheet = result.sheet
     body_soup = BeautifulSoup(
         result.reference_lists_html + result.body_html + result.bibliography_html, "html.parser"

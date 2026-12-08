@@ -20,6 +20,7 @@ from ..typeset.sheet import render_sheet_document
 from .html_document import FooterContext
 from .pdf_output import _copy_pdf_with_metadata
 from .quality import _check_cancel, _enforce_quality_issue
+from .remote_images import embed_remote_images
 
 PRODUCER = "Mardas Folio Typesetter + pypdf"
 
@@ -40,6 +41,7 @@ def render_native_pdf(
 ) -> int:
     """Typeset ``result`` into ``options.output_path``; returns the page count."""
     _validate_fonts(options)
+    result = embed_remote_images(result, options)
     if result.sheet is not None:
         compose = render_sheet_document
     elif is_resume(result):
