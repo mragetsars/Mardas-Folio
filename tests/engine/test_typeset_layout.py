@@ -9,7 +9,8 @@ import pytest
 
 from mardas_folio.typeset import svg
 from mardas_folio.typeset.flow import Box, Frame, Gap, PageBreak, page_of_names, paginate
-from mardas_folio.typeset.htmlflow import LayoutBuilder
+from mardas_folio.typeset.htmlflow import LayoutBuilder, LineObject
+from mardas_folio.typeset.mathlayout import MathFormula
 from mardas_folio.typeset.theme import TYPE_SCALES, build_theme
 
 
@@ -183,3 +184,15 @@ def test_display_math_is_typeset_natively() -> None:
     boxes = [item for item in builder.items if isinstance(item, Box)]
     assert boxes and not builder.warnings
     assert math.isfinite(boxes[0].height) and boxes[0].height > 10
+
+
+def test_math_off_prints_each_formula_as_the_tex_its_author_wrote() -> None:
+    source = "\\(\\frac{a}{b}\\)"
+    on = LayoutBuilder(build_theme(SimpleNamespace()))
+    off = LayoutBuilder(build_theme(SimpleNamespace(no_mathjax=True)))
+    assert isinstance(on.formula(source, on.body, display=False), MathFormula)
+    shown = off.formula(source, off.body, display=False)
+    assert isinstance(shown, LineObject) and not off.warnings
+    runs = [placed.run for placed in shown.line.items if placed.run is not None]
+    assert "".join(run.text for run in runs) == source
+    assert {run.face.family for run in runs} == {off.theme.mono_family}

@@ -1730,7 +1730,19 @@ class LayoutBuilder:
         )
         return box
 
+    def tex_source(self, source: str, style: TextStyle) -> LineObject:
+        """A formula's TeX as written, in the code face: math off, or a formula that failed."""
+        fallback = style.derive(
+            family=self.theme.mono_family, size=style.size * 0.9, color=self.theme.accent
+        )
+        line = self.composer.compose(
+            [(source.strip(), fallback)], 1e6, base_style=fallback, line_height=1.0, align="left"
+        ).lines[0]
+        return LineObject(line)
+
     def formula(self, source: str, style: TextStyle, *, display: bool) -> InlineObject:
+        if not self.theme.typeset_math:
+            return self.tex_source(source, style)
         try:
             formula, unknown = typeset(
                 source,
@@ -1744,17 +1756,7 @@ class LayoutBuilder:
             self.warn(
                 "math", f"A formula could not be typeset ({exc}); its TeX source is shown instead."
             )
-            fallback = style.derive(
-                family=self.theme.mono_family, size=style.size * 0.9, color=self.theme.accent
-            )
-            line = self.composer.compose(
-                [(source.strip(), fallback)],
-                1e6,
-                base_style=fallback,
-                line_height=1.0,
-                align="left",
-            ).lines[0]
-            return LineObject(line)
+            return self.tex_source(source, style)
         if unknown:
             self.warn(
                 "math", "Unsupported TeX commands were shown as text: " + ", ".join(sorted(unknown))

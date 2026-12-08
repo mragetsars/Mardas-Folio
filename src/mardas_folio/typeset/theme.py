@@ -182,6 +182,8 @@ class Theme:
     accent_soft: Color
     accent_line: Color
     syntax: dict[str, tuple[Color | None, bool, bool]]
+    # Off (``--no-mathjax``): formulas print as the TeX their author wrote.
+    typeset_math: bool = True
 
     @property
     def content_width(self) -> float:
@@ -338,4 +340,5 @@ def build_theme(
         accent_soft=accent_soft,
         accent_line=accent_line,
         syntax=syntax,
+        typeset_math=not getattr(options, "no_mathjax", False),
     )
