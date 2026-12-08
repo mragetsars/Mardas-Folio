@@ -22,7 +22,7 @@ The shell provides:
 - fixed operating-system open/reveal actions;
 - no external browser launch and no localhost application server.
 
-The Windows artifact is an NSIS setup executable. The installer stages only a standalone runtime whose manifest version, file inventory, sizes, hashes, and bundled-browser flag verify.
+The Windows artifact is an NSIS setup executable. The installer stages only a standalone runtime whose manifest version, file inventory, sizes, and hashes verify.
 
 ## Consequences
 

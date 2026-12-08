@@ -57,10 +57,10 @@ Assign each cell to a page in the editor. If a cell cannot fit the PDF grid afte
 For a complete Sheet to explore, open `docs/guides/GUIDE.en.sheet.json` from the repository. Its six pages show the Sheet model, Markdown in cells, diagrams and images on a landscape page, layout and alignment, a quick reference on an A5 page, and fitting and continuation. `docs/guides/GUIDE.en.resume.json` does the same for résumés.
 
 ```text
-Markdown -> Structured HTML -> Chromium PDF
+Markdown -> Structured HTML -> Folio typesetter -> PDF
 ```
 
-The renderer does not draw paragraphs manually on a PDF canvas. Instead, it converts Markdown into a structured HTML document, applies print-oriented CSS, renders formulas with MathJax, and asks Chromium to produce the final PDF. This gives the project better support for CSS print layout, mixed text direction, SVG formulas, syntax-highlighted code, local images, and complex tables.
+Folio sets every page itself. It converts Markdown into structured HTML, then shapes each line with HarfBuzz, orders mixed Persian and English text with the Unicode bidirectional algorithm, breaks paragraphs with the Knuth–Plass algorithm, sets formulas from the OpenType MATH table of Libertinus Math, draws Mermaid diagrams and SVG images as vectors, and writes a PDF with embedded, subset fonts. No browser takes part in publishing.
 
 > [!NOTE]
 > This guide is both documentation and a rendering sample. The PDF version of this file is available in the `examples/` directory, so users can inspect the actual output of every major feature.
@@ -95,7 +95,7 @@ Mardas Folio focuses on the features that matter most for polished technical PDF
 | Persian and English documents | `lang: fa`, `lang: en`, RTL/LTR shell direction, and mixed inline text. |
 | Cover pages | Title, subtitle, authors, summary, logo, date, version, status, keywords, and academic metadata. |
 | Table of contents and outline | Hierarchical TOC plus PDF viewer bookmarks generated from Markdown headings. |
-| MathJax | Inline and display formulas with browser-rendered output. |
+| Math | Inline and display formulas typeset natively; HTML export carries MathJax. |
 | Code blocks | Pygments syntax highlighting for fenced and indented code blocks. |
 | Mermaid flowcharts | Offline SVG rendering for practical `flowchart` / `graph` diagrams. |
 | Local images | Markdown and safe HTML images can be embedded as data URIs. |
@@ -113,9 +113,9 @@ Before using the project, make sure you have:
 
 - Python 3.10 or newer;
 - a working virtual environment;
-- Playwright Chromium installed;
-- a Persian-capable font on the system, preferably Vazirmatn;
 - Git, if you plan to clone the repository.
+
+The typesetter and its fonts, Vazirmatn among them, ship with the package; no browser or system font is needed.
 
 ## Install from source
 
@@ -125,7 +125,6 @@ cd Mardas-Folio
 python -m venv .venv
 source .venv/bin/activate
 pip install -e .
-python -m playwright install chromium
 ```
 
 On Windows PowerShell:
@@ -134,7 +133,6 @@ On Windows PowerShell:
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -e .
-python -m playwright install chromium
 ```
 
 ## Development installation
@@ -156,15 +154,14 @@ The package exposes three process interfaces:
 
 ## Standalone runtime for desktop packaging
 
-Release engineering can build a portable sidecar runtime that includes Python, the Mardas engine, Playwright resources, and pinned Chromium. The target computer does not need Python, pip, Node.js, Git, or Chrome. Version 1.0.0-beta.13 can embed this verified runtime in the native Mardas Folio packages produced by target-platform release jobs.
+Release engineering can build a portable sidecar runtime that includes Python, the Mardas engine, and its fonts. The target computer does not need Python, pip, Node.js, Git, or a browser. Version 1.0.0-beta.13 can embed this verified runtime in the native Mardas Folio packages produced by target-platform release jobs.
 
 ```bash
 python -m pip install -e '.[desktop]'
-python -m playwright install chromium --only-shell
 python scripts/build_standalone_runtime.py --clean
 ```
 
-Verify the runtime manifest, protocol lifecycle, bundled browser, and a real Unicode-path PDF render:
+Verify the runtime manifest, protocol lifecycle, and a real Unicode-path PDF render:
 
 ```bash
 python scripts/verify_standalone_runtime.py \
@@ -178,7 +175,7 @@ The sidecar opens no localhost port. It reads one JSON-RPC request per line from
 
 ## Installable desktop packages and support diagnostics
 
-Release engineering treats Mardas Folio as an installable desktop application rather than requiring end users to prepare a development environment. Credentialed target-platform jobs are configured to produce Windows Setup and portable packages, architecture-specific macOS DMGs, and Linux AppImage/Debian packages. The supported native targets are Windows 11 x86-64 (or Windows Server 2019+), macOS 14+ on Apple Silicon or Intel, and x86-64 Linux packages tested on Ubuntu 22.04. Other compatible glibc-based Linux distributions may run the AppImage but are outside the published acceptance matrix. A source checkout or portable test run does not prove that those native builds or installer smoke tests completed. The normal application bundles the Mardas sidecar and its pinned Chromium renderer; users do not need Python, Node.js, Rust, Git, or a separate Playwright installation.
+Release engineering treats Mardas Folio as an installable desktop application rather than requiring end users to prepare a development environment. Credentialed target-platform jobs are configured to produce Windows Setup and portable packages, architecture-specific macOS DMGs, and Linux AppImage/Debian packages. The supported native targets are Windows 11 x86-64 (or Windows Server 2019+), macOS 14+ on Apple Silicon or Intel, and x86-64 Linux packages tested on Ubuntu 22.04. Other compatible glibc-based Linux distributions may run the AppImage but are outside the published acceptance matrix. A source checkout or portable test run does not prove that those native builds or installer smoke tests completed. The normal application bundles the Mardas sidecar with its typesetter and fonts; users do not need Python, Node.js, Rust, Git, or a browser.
 
 From **Help → Save Support Bundle**, users can create a troubleshooting ZIP that records the Mardas/runtime versions and renderer availability. The bundle deliberately excludes document contents, document paths, environment variables, and the home-directory path.
 
@@ -192,7 +189,7 @@ The bibliography panel indexes the project's configured local BibTeX and CSL JSO
 
 Document saving remains conflict-aware. Engine API 1.5.0 uses `document.read`/`document.save` for Markdown and `document.read_text`/`document.save_text` for supported `.bib`, `.json`, `.toml`, `.txt`, `.yaml`, and `.yml` UTF-8 files. Reads and saves report `kind`, `revision`, and `read_only`; project reads/saves carry the same metadata plus their SHA-256 conflict token. Changes are written atomically and stop instead of silently overwriting a file changed by another program. Browser storage keeps bounded per-document recovery snapshots for dirty buffers, but recovery never saves to the source file without an explicit user action. Imported assets remain restricted to supported local file types below the document's `assets/` directory.
 
-The former textarea editor has been replaced by CodeMirror 6 behind the tested editor adapter. Its deterministic bundle and notices ship inside the application, so the complete editing surface works offline without a CDN or runtime dependency download; recovery, save-conflict, project, and preview state remain outside the widget. PDF export remains authoritative for MathJax, Mermaid, pagination, fonts, and print layout. Native packages include the frozen engine and pinned Chromium, so a normal user does not install Python, Playwright, Rust, or a local server.
+The former textarea editor has been replaced by CodeMirror 6 behind the tested editor adapter. Its deterministic bundle and notices ship inside the application, so the complete editing surface works offline without a CDN or runtime dependency download; recovery, save-conflict, project, and preview state remain outside the widget. PDF export remains authoritative for math, Mermaid, pagination, fonts, and print layout. Native packages include the frozen engine and its fonts, so a normal user does not install Python, Rust, a browser, or a local server.
 
 ### Editor header and tabs
 
@@ -457,7 +454,7 @@ Markdown paragraphs, **bold text**, *italic text*, `inline code`, links, ordered
 - Review the final PDF.
 
 1. Install the package.
-2. Install Chromium.
+2. Write the Markdown source.
 3. Run the CLI.
 4. Inspect the output.
 
@@ -493,7 +490,7 @@ Callouts use GitHub-style markers and are translated according to the document l
 > Use callouts for explanatory notes that should stand out visually.
 
 > [!TIP]
-> Use `--debug-html output.html` when you need to inspect the exact HTML sent to Chromium.
+> Use `--debug-html output.html` when you need to inspect the structured HTML the typesetter lays out.
 
 > [!WARNING]
 > Use `--unsafe-html` only for trusted local Markdown because it disables the built-in sanitizer.
@@ -594,8 +591,7 @@ $$
 If math appears as raw TeX:
 
 - make sure `--no-mathjax` was not used;
-- check the terminal for MathJax warnings;
-- increase the browser timeout for very large math-heavy documents;
+- check the terminal for math warnings: a formula the typesetter cannot set is named there and printed as its TeX source;
 - render a smaller test file to isolate the problematic formula.
 
 # Code Blocks
@@ -747,10 +743,11 @@ Safe raw HTML images can also be used when explicit sizing is needed. The guide 
 
 - Prefer local images for stable PDF output.
 - Keep images reasonably sized before embedding them.
+- PDF export embeds PNG, JPEG, and SVG images. A GIF, WebP, BMP, or AVIF image is named in a warning and left out; convert it to PNG first.
 - Use paths relative to the Markdown file.
 - Keep image paths inside the Markdown document directory. Absolute paths, `file:` URLs, parent-directory escapes such as `../secret.png`, and current-working-directory fallbacks are blocked by default.
-- If an image cannot be embedded safely, it is replaced with a visible blocked placeholder so Chromium does not load it through the document `<base>` URL.
-- Remote `http(s)` images are blocked by default for privacy and reproducibility. Use `--allow-remote-assets` only for trusted documents that intentionally fetch network images.
+- If an image cannot be embedded safely, it is replaced with a visible blocked placeholder instead of being read at typesetting time.
+- Remote `http(s)` images are blocked by default for privacy and reproducibility. Use `--allow-remote-assets` only for trusted documents that intentionally fetch network images. Folio then downloads each image itself (`http(s)` only, at most 16 MiB, with redirects to other schemes refused) and embeds it; an image that cannot be fetched is named in the quality log.
 - In the GUI, attach local image files or image folders before exporting.
 - Very large images are blocked and a warning is printed to avoid excessive memory usage.
 
@@ -775,13 +772,7 @@ Mardas Folio is a local publishing tool. Treat Markdown, GUI attachments, cover 
 
 Default rendering keeps a conservative file boundary: local images are resolved relative to the Markdown file, embedded as `data:` URLs when safe, and blocked with a visible placeholder when they point outside the document directory or cannot be embedded. Remote `http(s)` images are also blocked by default and require `--allow-remote-assets`. Raw HTML is sanitized unless `--unsafe-html` is used.
 
-Chromium sandboxing is controlled by `--chromium-sandbox`:
-
-| Mode | Behavior |
-| :--- | :--- |
-| `auto` | Keep sandboxing on for normal users; disable only when running as root. |
-| `on` | Always request Chromium sandboxing. |
-| `off` | Pass `--no-sandbox`; use only in trusted containers or isolated CI jobs. |
+No browser or other external program takes part in publishing: the typesetter reads the document, never runs its scripts, and writes the PDF itself. The former `--chromium-path`, `--chromium-sandbox`, and `--timeout-ms` options, and the `[browser]` table of `mardas.toml`, are still accepted so that older scripts and projects keep working; they have no effect.
 
 For untrusted documents, render in a container or disposable environment and keep `--unsafe-html` off. See `../SECURITY.md` for the full policy.
 
@@ -827,7 +818,7 @@ Use explicit dimensions:
 folio input.md -o output.pdf --page-size "210mm 297mm"
 ```
 
-Named A0-A6, B0-B6, Letter, Legal, Tabloid, and Ledger sizes are converted to explicit Chromium dimensions so unsupported named formats do not silently fall back to A4. Custom dimensions must remain between 10 mm and 5000 mm per side. Unknown or out-of-range values fail early, and Studio uses the same validation with a structured `invalid_page_size` error.
+Named A0-A6, B0-B6, Letter, Legal, Tabloid, and Ledger sizes are converted to explicit dimensions so no named format silently falls back to A4. Custom dimensions must remain between 10 mm and 5000 mm per side. Unknown or out-of-range values fail early, and Studio uses the same validation with a structured `invalid_page_size` error.
 
 ## Margins
 
@@ -951,7 +942,7 @@ folio report.md -o report.pdf \
   --quality-report build/report-quality.json
 ```
 
-The report is bounded JSON suitable for CI. It records the selected profile, pass/warning/error counts, MathJax expressions detected and rendered, unresolved formula nodes, required-font availability, loaded browser font faces, hashes of trusted font files supplied through `--font-dir`, named destinations copied or reconstructed, internal link rewrites, and the final artifact status. It does not embed font files or document contents.
+The report is bounded JSON suitable for CI. It records the selected profile, pass/warning/error counts, formulas that could not be typeset, required-font availability, typesetting timings, hashes of trusted font files supplied through `--font-dir`, named destinations copied or reconstructed, internal link rewrites, and the final artifact status. It does not embed font files or document contents.
 
 Each category can be overridden independently:
 
@@ -1022,10 +1013,6 @@ mode = "off"
 unsafe_html = false
 allow_remote_assets = false
 
-[browser]
-chromium_sandbox = "auto"
-timeout_ms = 120000
-
 [quality]
 profile = "standard"
 # math_errors = "warn"
@@ -1043,7 +1030,7 @@ explicit CLI option > mardas.toml > equivalent front matter > built-in default
 
 Negative overrides such as `--no-toc`, `--cover`, `--header-footer`, `--mathjax`, `--safe-html`, and `--block-remote-assets` make it possible to override enabled or disabled project settings from automation scripts.
 
-Validate configuration and Markdown without launching Chromium:
+Validate configuration and Markdown without typesetting:
 
 ```bash
 folio validate report.md
@@ -1059,7 +1046,7 @@ folio explain-config report.md
 folio explain-config report.md --format json
 ```
 
-Check the local runtime, packaged MathJax, required dependencies, Chromium discovery, configuration, and optionally the document itself:
+Check the local runtime, packaged MathJax, required dependencies such as HarfBuzz, configuration, and optionally the document itself:
 
 ```bash
 folio doctor
@@ -1117,7 +1104,7 @@ chapter_page_break = true
 
 The optional chapter `title` replaces the visible level-one heading and global TOC title for that chapter without modifying the Markdown source. If a chapter has no level-one heading, Book Mode generates one from the chapter title and reports `MARDAS-W501`.
 
-Validate and inspect the complete project without launching Chromium:
+Validate and inspect the complete project without typesetting:
 
 ```bash
 folio validate-book my-book
@@ -1136,7 +1123,7 @@ folio build-book my-book --debug-html build/handbook.html --progress on
 Book Mode applies these rules:
 
 1. Every chapter path must be relative to `mardas.toml`, remain inside the project root after symlink resolution, use a supported Markdown extension, and appear only once.
-2. Project settings provide the shared cover, output, appearance, security, browser, font, watermark, and PDF configuration. Chapter front matter still controls chapter-local language and content metadata where applicable.
+2. Project settings provide the shared cover, output, appearance, security, font, watermark, and PDF configuration. Chapter front matter still controls chapter-local language and content metadata where applicable.
 3. Images may be stored beside a chapter or in a shared directory inside the project root, such as `assets/`. Files outside the project root remain blocked.
 4. Heading, anchor, and footnote IDs are namespaced per chapter before assembly, so repeated headings such as `# Introduction` remain unambiguous.
 5. Relative Markdown links to another listed chapter are converted to internal PDF links. A fragment such as `02-methods.md#model` resolves to the namespaced heading in that chapter. Other local file links remain inert for portable PDF output.
@@ -1218,7 +1205,7 @@ labels = {"fig:flow", "tbl:metrics"}
 assert len(labels) == 2
 ```
 
-Labels must be unique across the complete output. Book Mode resolves references only after all chapters are assembled, so a reference in one chapter can target a labeled object in another. Duplicate labels, unresolved references, kind mismatches, malformed labels, and unattached label markers produce stable `MARDAS-E60x` / `MARDAS-W603` diagnostics before Chromium starts. References inside code, existing links, scripts, styles, and other literal contexts remain untouched.
+Labels must be unique across the complete output. Book Mode resolves references only after all chapters are assembled, so a reference in one chapter can target a labeled object in another. Duplicate labels, unresolved references, kind mismatches, malformed labels, and unattached label markers produce stable `MARDAS-E60x` / `MARDAS-W603` diagnostics before typesetting starts. References inside code, existing links, scripts, styles, and other literal contexts remain untouched.
 
 Generated reference lists are placed after the table of contents and before the document body. Only explicitly labeled objects are included. This guide enables all four lists as a live release sample.
 
@@ -1259,11 +1246,11 @@ Use `style = "numeric"` for first-use numbering such as `[1]`; `author-date` gen
 
 The next sentence is a live renderer check. It must produce two disambiguated grouped citations [@mardas2026a, p. 14; @mardas2026b] and one narrative citation to @ahmadi1404, followed by one generated bibliography at the end of this guide.
 
-Validation rejects missing sources, invalid BibTeX/CSL JSON, duplicate keys, undefined citation keys, malformed citation groups, repeated source files, oversized sources, and excessive entry counts with stable `MARDAS-E70x` diagnostics before Chromium starts. Citation-like text inside code, existing links, scripts, styles, and other literal contexts remains unchanged.
+Validation rejects missing sources, invalid BibTeX/CSL JSON, duplicate keys, undefined citation keys, malformed citation groups, repeated source files, oversized sources, and excessive entry counts with stable `MARDAS-E70x` diagnostics before typesetting starts. Citation-like text inside code, existing links, scripts, styles, and other literal contexts remains unchanged.
 
 # Performance and Large Documents
 
-Repeated Studio exports use a bounded queue and a persistent renderer session. Each worker may reuse one Chromium process, but every export receives a fresh browser context so page state, cookies, object URLs, and storage are isolated. The Studio footer displays the real render stage and percentage instead of an estimated timer. Use **Cancel** to cancel a queued job immediately or request cooperative cancellation of a running job.
+Repeated Studio exports use a bounded queue of render workers. Every export is typeset from scratch, so nothing from one document reaches the next; only read-only resources such as parsed fonts are shared. The Studio footer displays the real render stage and percentage instead of an estimated timer. Use **Cancel** to cancel a queued job immediately or request cooperative cancellation of a running job.
 
 Tune the local queue from the GUI command line:
 
@@ -1274,7 +1261,7 @@ folio-gui \
   --render-idle-timeout 60
 ```
 
-`--render-workers` controls simultaneous Chromium workers, `--export-queue-size` bounds waiting jobs, and `--render-idle-timeout` closes an unused persistent browser. More workers can increase throughput but also increase peak memory; keep the default unless measurements justify a change.
+`--render-workers` controls simultaneous typesetting workers, `--export-queue-size` bounds waiting jobs, and `--render-idle-timeout` retires an idle worker. More workers can increase throughput but also increase peak memory; keep the default unless measurements justify a change.
 
 For reproducible before/after measurements, run:
 
@@ -1286,9 +1273,9 @@ python scripts/benchmark_large_documents.py \
   --output-dir build/performance
 ```
 
-The `cold` mode launches Chromium for each conversion. The `session` mode keeps Chromium alive and creates a new browser context per repeat. Compare the JSON report's wall-clock distribution, page count, PDF size, browser-launch count, and peak RSS in the same environment. A single fast run is not sufficient evidence of a performance improvement.
+The `cold` mode starts a fresh process for each conversion, so it includes start-up and font loading. The `session` mode repeats the conversion in one process. Compare the JSON report's wall-clock distribution, page count, PDF size, process count, and peak RSS in the same environment. A single fast run is not sufficient evidence of a performance improvement.
 
-Completed Studio PDFs remain in private bounded temporary storage only until download or expiry and are streamed to the browser. Cancellation is cooperative: a currently executing Chromium `page.pdf()` call completes before the next safe cancellation checkpoint.
+Completed Studio PDFs remain in private bounded temporary storage only until download or expiry and are streamed to the browser. Cancellation is cooperative: it takes effect at the next checkpoint, such as before typesetting or between layout and writing the PDF.
 
 # Accessibility and Archival Readiness
 
@@ -1302,7 +1289,7 @@ direction = "ltr"
 
 The same setting can be supplied in front matter with `lang: en-US` or for one conversion with `--lang en-US`.
 
-Run the source audit before opening Chromium:
+Run the source audit before typesetting:
 
 ```bash
 folio audit-accessibility report.md
@@ -1339,7 +1326,7 @@ folio audit-pdf output.pdf --profile archival
 folio audit-pdf output.pdf --profile all --format json --fail-on never
 ```
 
-Generated PDFs include catalog `/Lang`, viewer title preferences, document information metadata, and XMP metadata. The PDF audit reports font embedding, ToUnicode maps, tagging signals, output intents, JavaScript, attachments, and PDF/A identifiers. Current Chromium output is not claimed to be PDF/UA compliant, and the project does not add a false structure tree or PDF/A identifier. Formal conformance requires an independent validator and manual accessibility review.
+Generated PDFs include catalog `/Lang`, viewer title preferences, document information metadata, and XMP metadata. The PDF audit reports font embedding, ToUnicode maps, tagging signals, output intents, JavaScript, attachments, and PDF/A identifiers. Current output is not claimed to be PDF/UA compliant, and the project does not add a false structure tree or PDF/A identifier. Formal conformance requires an independent validator and manual accessibility review.
 
 # GUI Workflow
 
@@ -1375,7 +1362,7 @@ Studio stores the current draft, layout, interface mode, direction toggle, edito
 If an export fails, Studio shows the HTTP status and stable backend error code, such as `invalid_json`, `invalid_page_size`, `invalid_toc_depth`, `invalid_watermark_opacity`, `markdown_too_large`, or `render_failed`. If you bind Studio to a non-local host, the backend prints a warning because other users on the reachable network can submit Markdown and attached assets.
 
 > [!IMPORTANT]
-> Studio defaults to an auto-scaling PDF-like renderer preview with page size and margins. Fast Preview remains useful for instant editing, but it is an approximate browser-local parser with a deliberately restricted URL policy; final fidelity, page breaks, attached assets, MathJax, Mermaid, and security validation are determined by the backend renderer and Chromium print layout during PDF export.
+> Studio defaults to an auto-scaling PDF-like renderer preview with page size and margins. Fast Preview remains useful for instant editing, but it is an approximate browser-local parser with a deliberately restricted URL policy; final fidelity, page breaks, attached assets, MathJax, Mermaid, and security validation are determined by the typesetter during PDF export.
 
 # Document Types and Output Formats
 
@@ -1462,16 +1449,13 @@ Use the section's layout to show education or work as a timeline and arrange ski
 | `--dir` | Force `auto`, `ltr`, or `rtl`. |
 | `--margin-top`, `--margin-bottom`, `--margin-x` | Control page margins. |
 | `--font-dir` | Folder of extra `.ttf`/`.otf` fonts added to the bundled families. |
-| `--chromium-path` | Custom Chromium or Chrome executable path. |
-| `--chromium-sandbox` | Chromium sandbox mode: `auto`, `on`, or `off`. Default: `auto`. |
 | `--debug-html` | Save the intermediate HTML. |
 | `--no-cover`, `--branding`, `--brand-name`, `--brand-logo`, `--brand-footer`, `--no-cover-logo` | Configure the cover and explicit branding. |
 | `--watermark`, `--watermark-image` | Add mode-aware text or image watermarks over content pages. |
-| `--allow-remote-assets` | Allow trusted Markdown to fetch remote `http(s)` images. Disabled by default. |
+| `--allow-remote-assets` | Download remote `http(s)` images into the publication, for trusted Markdown. Disabled by default. |
 | `--no-header-footer` | Disable printed footer. |
-| `--no-mathjax` | Do not load MathJax. |
+| `--no-mathjax` | Print formulas as their TeX source instead of typesetting them; HTML export leaves MathJax out. |
 | `--unsafe-html` | Disable raw HTML sanitization for trusted files. |
-| `--timeout-ms` | Browser timeout in milliseconds. |
 | `--progress` | Terminal progress bar mode: `auto`, `on`, or `off`. Default: `auto`. |
 
 Run the full help command when needed:
@@ -1488,7 +1472,7 @@ A typical automation command can be as simple as:
 folio docs/report.md -o build/report.pdf --toc --style modern --palette emerald --mode light
 ```
 
-The repository includes a GitHub Actions CI workflow that runs Ruff, pytest, and a Chromium render smoke test on supported Python versions. For CI workflows, prefer explicit options:
+The repository includes a GitHub Actions CI workflow that runs Ruff, pytest, and a render smoke test on supported Python versions. For CI workflows, prefer explicit options:
 
 ```bash
 folio docs/report.md -o build/report.pdf \
@@ -1542,44 +1526,30 @@ After extracting an offline Python bundle, run:
 python install.py --target mardas-folio-venv
 ```
 
-The bundle installs Python wheels without contacting a package index. It does not include Chromium or a standalone Python runtime; browser installation remains a separate, explicit step.
+The bundle installs Python wheels without contacting a package index. It does not include a standalone Python runtime. Nothing else needs installing: the typesetter and its fonts are part of the package.
 
 # Troubleshooting
 
-## Chromium is missing
-
-Run:
-
-```bash
-python -m playwright install chromium
-```
-
-or pass a custom browser path:
-
-```bash
-folio input.md -o output.pdf --chromium-path /path/to/chrome
-```
-
 ## Persian text looks wrong
 
-Install a Persian-capable font such as Vazirmatn, or pass a font directory:
+Folio bundles Vazirmatn and Noto Naskh Arabic for Persian text. To use another family, pass a font directory:
 
 ```bash
 folio input.md -o output.pdf --font-dir ./fonts
 ```
 
-If the directory is missing or does not contain recognized font files, the renderer prints a fallback warning and uses system fonts.
+If the directory is missing or holds no font that may be embedded, the typesetter warns and keeps to the bundled families.
 
 ## Images do not appear
 
-Check that image paths are relative to the Markdown file and stay inside the Markdown document directory. Absolute paths, `file:` URLs, parent-directory escapes, missing files, remote images, and very large files are replaced with a visible blocked placeholder instead of being loaded by Chromium. If you use the GUI, attach the local images or folders before export and check renderer warnings.
+Check that image paths are relative to the Markdown file and stay inside the Markdown document directory. Absolute paths, `file:` URLs, parent-directory escapes, missing files, remote images, and very large files are replaced with a visible blocked placeholder instead of being read at typesetting time. If you use the GUI, attach the local images or folders before export and check renderer warnings.
 
 ## Math appears as raw TeX
 
-Make sure MathJax is enabled and check for renderer warnings. For large documents, increase the timeout:
+Make sure math was not turned off with `--no-mathjax` or `mathjax = false` in `mardas.toml`. A formula that uses a construct the typesetter does not support is printed as its TeX source and named in the warnings and the quality report:
 
 ```bash
-folio input.md -o output.pdf --timeout-ms 90000
+folio input.md -o output.pdf --quality-report build/quality.json
 ```
 
 ## Layout needs inspection
@@ -1612,8 +1582,8 @@ Footnotes are useful for references, technical notes, and extra explanations.[^f
 
 [^rtl-smoke]: This live sample intentionally exercises Persian punctuation, mixed Latin identifiers, Persian digits, semantic table captions, and page-local footnote rendering in the official English guide.
 
-[^footnote-demo]: Mardas Folio intentionally uses Chromium for layout instead of drawing every paragraph directly on a PDF canvas.
-    This gives the project strong support for CSS print rules, mixed direction text, MathJax SVG output, tables, local images, and syntax-highlighted code.
+[^footnote-demo]: Mardas Folio sets every paragraph itself instead of handing layout to a browser.
+    Its typesetter shapes text with HarfBuzz, breaks lines with the Knuth–Plass algorithm, and draws formulas, tables, images, and highlighted code straight into the PDF.
 
     - Page-local footnote blocks are inserted near the reference instead of being collected as document-end endnotes.
     - Multiline footnotes are supported.

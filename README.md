@@ -4,16 +4,16 @@
 
 > Desktop Markdown authoring and publishing for Persian, English, and mixed RTL/LTR technical documents
 
-![Language](https://img.shields.io/badge/Python-3.10%2B-9b4d00?style=flat-square&labelColor=292929) ![Renderer](https://img.shields.io/badge/Renderer-Playwright%20%2B%20Chromium-9b4d00?style=flat-square&labelColor=292929) ![Desktop](https://img.shields.io/badge/Desktop-Tauri-9b4d00?style=flat-square&labelColor=292929) ![Version](https://img.shields.io/badge/Version-v1.0.0--beta.13-9b4d00?style=flat-square&labelColor=292929) ![License](https://img.shields.io/badge/License-MIT-9b4d00?style=flat-square&labelColor=292929)
+![Language](https://img.shields.io/badge/Python-3.10%2B-9b4d00?style=flat-square&labelColor=292929) ![Typesetter](https://img.shields.io/badge/Typesetter-Native%20%2B%20HarfBuzz-9b4d00?style=flat-square&labelColor=292929) ![Desktop](https://img.shields.io/badge/Desktop-Tauri-9b4d00?style=flat-square&labelColor=292929) ![Version](https://img.shields.io/badge/Version-v1.0.0--beta.13-9b4d00?style=flat-square&labelColor=292929) ![License](https://img.shields.io/badge/License-MIT-9b4d00?style=flat-square&labelColor=292929)
 
 ## Overview
 
 This repository contains **Mardas Folio**, a Markdown authoring and PDF publishing application for Persian, English, and mixed-language technical documents. It combines a native desktop editor with a local rendering engine that turns single documents or ordered multi-file books into print-ready PDF files.
 
-The system is built around a browser-based rendering pipeline. Markdown is parsed and normalized, converted into a complete HTML document carrying appearance CSS, cover metadata, contents, and print rules, and finally rendered by Chromium under Playwright control. Everything runs on the local machine: no document is uploaded, and normal workflows require no network access.
+The system is built around its own typesetter. Markdown is parsed and normalized into structured HTML carrying cover metadata, contents, and print rules; the engine then shapes every line with HarfBuzz, breaks paragraphs with the Knuth–Plass algorithm, sets mathematics from OpenType MATH fonts, paginates, and writes the PDF itself. No browser takes part in publishing. Everything runs on the local machine: no document is uploaded, and normal workflows require no network access.
 
 ```text
-Markdown -> Structured HTML -> Chromium PDF
+Markdown -> Structured HTML -> Folio typesetter -> PDF
 ```
 
 The project ships three process interfaces around one engine — a native desktop application, a command-line interface for automation, and a JSON-RPC sidecar that the desktop shell speaks to over standard streams.
@@ -29,11 +29,11 @@ Write and Source edit the same Markdown file; Read presents its content without 
 - **Bidirectional typography.** Per-line direction detection, Persian-aware fonts and punctuation grouping, and separate control of document language and document direction.
 - **Desktop authoring.** A CodeMirror 6 editor that renders formatting in place, with callouts, tables, task checkboxes, images, collapsed front matter, and code-language chips shown as the engine will publish them.
 - **True-to-output preview.** The export screen composes the real published page — cover, contents, watermark, running footer — on sheets of the configured size with the configured margins, paginated by the document's own page-break rules.
-- **Complete option surface.** All 53 publishing options are exposed in a searchable, categorised settings browser; every option carries a one-sentence explanation and inherits from the project file when left untouched.
+- **Complete option surface.** All 56 publishing options are exposed in a searchable, categorised settings browser; every option carries a one-sentence explanation and inherits from the project file when left untouched.
 - **Book projects.** Ordered multi-file books with namespaced identifiers, cross-chapter links, one contents, one bibliography, and a single PDF artifact.
 - **Semantic numbering.** Deterministic figure, table, equation, and listing numbers with `@fig:`, `@tbl:`, `@eq:`, and `@lst:` cross-references and generated lists.
 - **Offline citations.** Local BibTeX and CSL JSON sources resolved to author-date or numeric citations with a generated bibliography and no network lookup.
-- **Rich Markdown.** GitHub-flavoured syntax, MathJax formulas, offline Mermaid flowchart diagrams, enhanced code blocks with titles and line highlighting, footnotes, callouts, and bounded local images.
+- **Rich Markdown.** GitHub-flavoured syntax, natively typeset formulas, offline Mermaid flowchart diagrams, enhanced code blocks with titles and line highlighting, footnotes, callouts, and bounded local images.
 - **PDF navigation.** Outline bookmarks, internal link destinations, page labels, and running footers that stay consistent after cover and content merging.
 - **Publication quality gates.** A strict profile that fails instead of silently degrading when maths, fonts, or navigation cannot be produced, with a structured JSON evidence report.
 
@@ -47,7 +47,7 @@ The reference engine assigns stable numbers and destinations to labelled objects
 
 ### PDF rendering
 
-The renderer builds the printable HTML, validates page size and margins, applies the selected style, palette, and mode, typesets MathJax, separates the cover from numbered content pages, applies watermarks, writes PDF metadata and bookmarks, adds page labels and running footers, and exports through Chromium.
+The typesetter validates page size and margins, applies the template's design (palette or accent colour, body and heading fonts, type scale, and mode), sets formulas natively, separates the cover from numbered content pages, applies watermarks, writes PDF metadata and bookmarks, and adds page labels and running footers. Markdown, Note and Book share one canonical template; Résumé and Sheet each have their own.
 
 Print-flow rules keep headings with their first block, protect paragraphs from orphan and widow lines, and let long code blocks or large tables split only when avoiding the split would waste a page. Both navigation layers — the visible contents and the viewer outline — resolve to the same heading destinations after metadata writing and cover merging.
 
@@ -70,7 +70,7 @@ Saving is conflict-aware. Every write carries the revision the document was open
 
 ### Desktop application
 
-Download the package for your operating system from the [Releases](https://github.com/mragetsars/Mardas-Folio/releases) page. Each package embeds the rendering runtime, including Python and a pinned Chromium, so no separate installation is required.
+Download the package for your operating system from the [Releases](https://github.com/mragetsars/Mardas-Folio/releases) page. Each package embeds the publishing engine with Python and its fonts, so no separate installation is required.
 
 | Platform | Package |
 | :--- | :--- |
@@ -104,7 +104,6 @@ cd Mardas-Folio
 python -m venv .venv
 source .venv/bin/activate
 pip install -e .
-python -m playwright install chromium
 ```
 
 Render a PDF:
@@ -113,7 +112,7 @@ Render a PDF:
 folio input.md -o output.pdf --toc --style modern --palette emerald --mode light
 ```
 
-Validate a document, inspect resolved configuration, and diagnose the environment without opening Chromium:
+Validate a document, inspect resolved configuration, and diagnose the environment without typesetting a PDF:
 
 ```bash
 folio init
@@ -183,11 +182,10 @@ Project Workspace mode adds a project file tree, chapter badges, a Problems pane
 
 ### Building the runtime from source
 
-Release engineering builds the portable rendering runtime on its target operating system, then verifies the frozen executable, its SHA-256 manifest, the bundled browser, and a Unicode-path render:
+Release engineering builds the portable rendering runtime on its target operating system, then verifies the frozen executable, its SHA-256 manifest, its fonts, and a Unicode-path render:
 
 ```bash
 python -m pip install -e '.[desktop]'
-python -m playwright install chromium --only-shell
 python scripts/build_standalone_runtime.py --clean
 python scripts/verify_standalone_runtime.py \
   build/standalone-runtime/Mardas-Folio-1.0.0-beta.13-runtime-linux-x86_64 \
@@ -204,7 +202,8 @@ The project is organized as follows:
 Mardas-Folio/
 ├── src/mardas_folio/          # Python publishing engine
 │   ├── markdown.py             # Parsing, front matter, contents, math, Mermaid, footnotes, safe HTML
-│   ├── renderer.py             # HTML assembly, appearance CSS, MathJax, Chromium PDF rendering
+│   ├── renderer.py             # Conversion orchestration, quality checks, and publication
+│   ├── typeset/                # Native typesetter: shaping, line breaking, math, pagination, PDF
 │   ├── references.py           # Numbered objects, labels, cross-references, generated lists
 │   ├── citations.py            # Offline BibTeX/CSL JSON parsing and bibliography output
 │   ├── book.py                 # Chapter manifest, namespacing, cross-links, book assembly
@@ -221,7 +220,7 @@ Mardas-Folio/
 │   ├── config.py               # mardas.toml discovery, validation, and resolution
 │   ├── workspace.py            # Bounded project tree, file I/O, preview, and book export
 │   ├── gui.py                  # Local browser-based GUI backend
-│   └── assets/                 # Style sheets, GUI shell, logos, and vendored MathJax
+│   └── assets/                 # Bundled fonts, style sheets, GUI shell, logos, and vendored MathJax
 ├── apps/desktop/               # Native desktop application
 │   ├── src-tauri/              # Rust shell, window, native dialogs, sidecar lifecycle
 │   ├── frontend/               # Application interface, export preview, workspace
@@ -276,7 +275,7 @@ gh attestation verify mardas_folio-X.Y.Z-py3-none-any.whl \
   --repo mragetsars/Mardas-Folio
 ```
 
-An offline Python bundle is installed from its extracted directory with `python install.py --target mardas-folio-venv`. The installer verifies the embedded checksums and invokes pip with `--no-index`; PDF rendering still requires a compatible Chromium executable.
+An offline Python bundle is installed from its extracted directory with `python install.py --target mardas-folio-venv`. The installer verifies the embedded checksums and invokes pip with `--no-index`; nothing else is needed, because PDF, HTML, and LaTeX export run on the bundled typesetter.
 
 ## Testing
 
@@ -299,17 +298,17 @@ Continuous integration runs the full suite on Linux, Windows, and macOS across P
 
 ## Security Model
 
-Mardas Folio is a local publishing tool. Local Markdown images and front-matter branding logos are resolved relative to the document, restricted to supported regular image files inside that document root, and embedded before Chromium renders. Out-of-bound paths, symlink escapes, unsupported files, and oversized images are rejected or drawn as visible blocked placeholders.
+Mardas Folio is a local publishing tool. Local Markdown images and front-matter branding logos are resolved relative to the document, restricted to supported regular image files inside that document root, and embedded before typesetting. Out-of-bound paths, symlink escapes, unsupported files, and oversized images are rejected or drawn as visible blocked placeholders.
 
-Remote `http(s)` images are blocked by default; `--allow-remote-assets` opts in for trusted documents. Raw HTML is sanitized unless `--unsafe-html` is used. Bibliography sources are bounded local files and citation rendering performs no network lookup. Chromium sandboxing is configurable with `--chromium-sandbox auto|on|off`. Output files are written atomically, and the CLI rejects input, output, and debug paths that resolve to the same file.
+Remote `http(s)` images are blocked by default; `--allow-remote-assets` opts in for trusted documents, and the engine then downloads each image itself (http(s) only, at most 16 MiB, with redirects to other schemes refused) and embeds it. Raw HTML is sanitized unless `--unsafe-html` is used, and no script in a document is ever run. Bibliography sources are bounded local files and citation rendering performs no network lookup. No browser or other external program takes part in publishing. Output files are written atomically, and the CLI rejects input, output, and debug paths that resolve to the same file.
 
 See [docs/SECURITY.md](./docs/SECURITY.md) for the full trust boundary.
 
 ## Limitations
 
-- Accessibility and PDF audits are readiness checks. The project does **not** claim PDF/UA or PDF/A conformance without an independent standards validator, and Chromium output is not tagged.
+- Accessibility and PDF audits are readiness checks. The project does **not** claim PDF/UA or PDF/A conformance without an independent standards validator, and the PDF output is not tagged.
 - Desktop packages are code-signed and notarized only when a release is built with the corresponding credentials. An unsigned package will show an operating-system warning on first launch.
-- Font binaries are not redistributed. Persian output expects Vazirmatn or a comparable family to be installed locally.
+- The typesetter bundles its fonts, all under the SIL Open Font License: IBM Plex Sans and Mono, Libertinus Serif and Math, Caladea, Vazirmatn, and Noto Naskh Arabic. Other families come from a document's font folder (`--font-dir`); a font whose licence forbids embedding is left out.
 - The Linux AppImage is built and tested on Ubuntu 22.04. Newer glibc distributions may work, but that is the published acceptance baseline.
 - Equations are typeset by MathJax during export; the editor's export preview shows their source and reports how many are pending.
 

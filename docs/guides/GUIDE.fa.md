@@ -57,10 +57,10 @@ citations:
 برای دیدن یک برگهٔ کامل، فایل `docs/guides/GUIDE.fa.sheet.json` را از مخزن باز کنید. شش صفحهٔ آن به ترتیب این‌ها را نشان می‌دهند: ساختار برگه، Markdown در خانه‌ها، نمودار و تصویر در صفحهٔ افقی، چیدمان و تراز، خلاصهٔ Markdown در صفحهٔ A5، و جای‌گیری و ادامهٔ متن. فایل `docs/guides/GUIDE.fa.resume.json` همین کار را برای رزومه انجام می‌دهد.
 
 ```text
-Markdown -> Structured HTML -> Chromium PDF
+Markdown -> Structured HTML -> Folio typesetter -> PDF
 ```
 
-در این پروژه متن‌ها مستقیماً روی canvas فایل PDF رسم نمی‌شوند. ابتدا Markdown به HTML ساختاریافته تبدیل می‌شود، سپس CSS چاپی و تنظیمات appearance اعمال می‌شود، فرمول‌ها با MathJax رندر می‌شوند و در مرحله آخر Chromium خروجی PDF را تولید می‌کند. این روش باعث پشتیبانی بهتر از layout چاپی، متن‌های ترکیبی RTL/LTR، فرمول‌های SVG، کدهای هایلایت‌شده، تصویرهای محلی و جدول‌های پیچیده می‌شود.
+Folio همه صفحه‌ها را خودش حروف‌چینی می‌کند. ابتدا Markdown به HTML ساختاریافته تبدیل می‌شود؛ سپس هر سطر با HarfBuzz شکل‌دهی می‌شود، ترتیب متن ترکیبی فارسی و انگلیسی با الگوریتم دوجهتی Unicode تعیین می‌شود، پاراگراف‌ها با الگوریتم Knuth–Plass شکسته می‌شوند، فرمول‌ها از جدول OpenType MATH فونت Libertinus Math چیده می‌شوند، نمودارهای Mermaid و تصویرهای SVG به‌صورت برداری رسم می‌شوند و PDF با فونت‌های embedشده و subset نوشته می‌شود. هیچ مرورگری در انتشار نقش ندارد.
 
 > [!NOTE]
 > این راهنما هم مستند استفاده است و هم نمونه رندر. نسخه PDF همین فایل در پوشه `examples/` قرار دارد تا کاربر بتواند خروجی واقعی هر قابلیت مهم را بررسی کند.
@@ -111,9 +111,9 @@ Markdown -> Structured HTML -> Chromium PDF
 
 - نصب بودن Python نسخه 3.10 یا جدیدتر؛
 - محیط مجازی Python؛
-- نصب بودن Chromium مربوط به Playwright؛
-- فونت مناسب فارسی، ترجیحاً Vazirmatn؛
 - نصب بودن Git برای clone کردن پروژه.
+
+موتور حروف‌چینی و فونت‌های آن، از جمله Vazirmatn، همراه پکیج نصب می‌شوند؛ به مرورگر یا فونت سیستمی نیازی نیست.
 
 ## نصب از سورس
 
@@ -123,7 +123,6 @@ cd Mardas-Folio
 python -m venv .venv
 source .venv/bin/activate
 pip install -e .
-python -m playwright install chromium
 ```
 
 در Windows PowerShell:
@@ -132,7 +131,6 @@ python -m playwright install chromium
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -e .
-python -m playwright install chromium
 ```
 
 ## نصب برای توسعه
@@ -154,15 +152,14 @@ pytest
 
 ## Runtime مستقل برای بسته‌بندی دسکتاپ
 
-فرایند انتشار می‌تواند یک runtime قابل‌حمل بسازد که Python، موتور Mardas، منابع Playwright و Chromium pin‌شده را داخل خود دارد. روی سیستم مقصد نیازی به نصب Python، pip، Node.js، Git یا Chrome نیست. نسخه 1.0.0-beta.13 می‌تواند همین runtime اعتبارسنجی‌شده را در بسته‌های بومی Mardas Folio که روی runner همان سیستم‌عامل ساخته می‌شوند قرار دهد.
+فرایند انتشار می‌تواند یک runtime قابل‌حمل بسازد که Python، موتور Mardas و فونت‌های آن را داخل خود دارد. روی سیستم مقصد نیازی به نصب Python، pip، Node.js، Git یا مرورگر نیست. نسخه 1.0.0-beta.13 می‌تواند همین runtime اعتبارسنجی‌شده را در بسته‌های بومی Mardas Folio که روی runner همان سیستم‌عامل ساخته می‌شوند قرار دهد.
 
 ```bash
 python -m pip install -e '.[desktop]'
-python -m playwright install chromium --only-shell
 python scripts/build_standalone_runtime.py --clean
 ```
 
-برای بررسی manifest داخلی، چرخه protocol، مرورگر همراه برنامه و یک رندر واقعی در مسیر Unicode/فارسی:
+برای بررسی manifest داخلی، چرخه protocol و یک رندر واقعی در مسیر Unicode/فارسی:
 
 ```bash
 python scripts/verify_standalone_runtime.py \
@@ -182,7 +179,7 @@ Mardas Folio به‌جای tab مرورگر در یک پنجره بومی Tauri 
 
 ذخیره سند همچنان conflict-aware است. Engine API نسخه 1.0.0-beta.13 برای Markdown از `document.read`/`document.save` و برای فایل‌های UTF-8 پشتیبانی‌شده با پسوند `.bib`، `.json`، `.toml`، `.txt`، `.yaml` و `.yml` از `document.read_text`/`document.save_text` استفاده می‌کند. پاسخ خواندن و ذخیره `kind`، `revision` و `read_only` را برمی‌گرداند؛ عملیات پروژه همین metadata را همراه token تعارض SHA-256 نگه می‌دارد. تغییرات اتمیک نوشته می‌شوند و اگر برنامه دیگری فایل را تغییر داده باشد، به‌جای overwrite خاموش متوقف می‌شوند. local storage برای هر سند snapshot محدود recovery نگه می‌دارد و بدون اقدام صریح کاربر چیزی در فایل اصلی ذخیره نمی‌کند. assetهای واردشده نیز به نوع‌های محلی مجاز زیر پوشه `assets/` سند محدودند.
 
-textarea قبلی با CodeMirror 6 و همان editor adapter تست‌شده جایگزین شده است. bundle قطعی editor و noticeهای آن داخل برنامه قرار دارند؛ بنابراین کل محیط ویرایش بدون CDN یا دانلود dependency در زمان اجرا کاملاً آفلاین کار می‌کند و state مربوط به recovery، conflict، پروژه و preview همچنان خارج از widget می‌ماند. خروجی PDF مرجع نهایی MathJax، Mermaid، صفحه‌بندی، فونت و layout چاپی باقی می‌ماند. بسته‌های بومی موتور frozen و Chromium pin‌شده را داخل خود دارند، بنابراین کاربر عادی لازم نیست Python، Playwright، Rust یا local server را آماده کند.
+textarea قبلی با CodeMirror 6 و همان editor adapter تست‌شده جایگزین شده است. bundle قطعی editor و noticeهای آن داخل برنامه قرار دارند؛ بنابراین کل محیط ویرایش بدون CDN یا دانلود dependency در زمان اجرا کاملاً آفلاین کار می‌کند و state مربوط به recovery، conflict، پروژه و preview همچنان خارج از widget می‌ماند. خروجی PDF مرجع نهایی فرمول، Mermaid، صفحه‌بندی، فونت و layout چاپی باقی می‌ماند. بسته‌های بومی موتور frozen و فونت‌های آن را داخل خود دارند، بنابراین کاربر عادی لازم نیست Python، Rust، مرورگر یا local server را آماده کند.
 
 ### هدر و تب‌های ویرایشگر
 
@@ -210,7 +207,7 @@ textarea قبلی با CodeMirror 6 و همان editor adapter تست‌شده �
 
 build انتشار credentialدار نسخه 1.0.0-beta.13 فقط در صورت قراردادن کلید عمومی نگهدارنده می‌تواند بخش **Settings → Software Updates** را فعال کند. بررسی update فقط با اقدام کاربر انجام می‌شود، درخواست از مرز بومی Rust عبور می‌کند، endpoint باید HTTPS باشد و نصب فقط برای payload دارای امضای معتبر Tauri انجام می‌شود. build توسعه‌ای بدون آن کلید updater فعال ندارد. tag نسخه فقط پس از موفقیت jobهای Windows، macOS، Linux، checksum، SBOM، metadata بروزرسانی و attestation می‌تواند یک GitHub Draft Release بسازد و هرگز خودکار منتشر نمی‌کند. تست‌های repository تضمین code signing ویندوز یا Developer ID/notarization مک نیستند؛ مدرک آن‌ها باید از اجرای واقعی انتشار credentialدار بازبینی شود.
 
-فرایند انتشار اکنون Mardas Folio را به‌عنوان یک برنامه دسکتاپ قابل نصب در نظر می‌گیرد، نه ابزاری که کاربر نهایی مجبور باشد محیط توسعه آن را آماده کند. ماتریس انتشار برای ساخت Setup و بسته قابل‌حمل Windows، فایل‌های DMG مخصوص معماری‌های macOS و بسته‌های AppImage و Debian برای Linux پیکربندی شده است. مقصدهای پشتیبانی‌شده شامل Windows 11 روی x86-64 (یا Windows Server 2019 و جدیدتر)، macOS 14 و جدیدتر روی Apple Silicon یا Intel، و بسته‌های Linux روی x86-64 با مبنای آزمون Ubuntu 22.04 هستند. AppImage ممکن است روی توزیع‌های جدیدتر و سازگار با glibc نیز اجرا شود، اما آن‌ها بیرون از ماتریس پذیرش رسمی‌اند. موفقیت هر خروجی باید از job همان release تأیید شود. برنامه عادی Sidecar و Chromium pin‌شده‌ی رندر را همراه خود دارد؛ کاربر نهایی به Python، Node.js، Rust، Git یا نصب جداگانه Playwright نیاز ندارد.
+فرایند انتشار اکنون Mardas Folio را به‌عنوان یک برنامه دسکتاپ قابل نصب در نظر می‌گیرد، نه ابزاری که کاربر نهایی مجبور باشد محیط توسعه آن را آماده کند. ماتریس انتشار برای ساخت Setup و بسته قابل‌حمل Windows، فایل‌های DMG مخصوص معماری‌های macOS و بسته‌های AppImage و Debian برای Linux پیکربندی شده است. مقصدهای پشتیبانی‌شده شامل Windows 11 روی x86-64 (یا Windows Server 2019 و جدیدتر)، macOS 14 و جدیدتر روی Apple Silicon یا Intel، و بسته‌های Linux روی x86-64 با مبنای آزمون Ubuntu 22.04 هستند. AppImage ممکن است روی توزیع‌های جدیدتر و سازگار با glibc نیز اجرا شود، اما آن‌ها بیرون از ماتریس پذیرش رسمی‌اند. موفقیت هر خروجی باید از job همان release تأیید شود. برنامه عادی Sidecar را با موتور حروف‌چینی و فونت‌هایش همراه خود دارد؛ کاربر نهایی به Python، Node.js، Rust، Git یا مرورگر نیاز ندارد.
 
 از مسیر **Help → ذخیره بسته پشتیبانی** می‌توان یک ZIP تشخیصی ساخت که نسخه Mardas، وضعیت runtime و در دسترس بودن renderer را ثبت می‌کند. این بسته عمداً محتوای سندها، مسیر سندها، متغیرهای محیطی و مسیر پوشه home کاربر را در خود قرار نمی‌دهد.
 
@@ -457,7 +454,7 @@ folio input.md -o output.pdf --h1-page-break
 - بررسی خروجی نهایی PDF.
 
 1. نصب پکیج.
-2. نصب Chromium.
+2. نوشتن متن Markdown.
 3. اجرای CLI.
 4. بررسی خروجی.
 
@@ -493,7 +490,7 @@ folio input.md -o output.pdf --h1-page-break
 > برای نکته‌های توضیحی که باید از متن اصلی جدا دیده شوند، از callout استفاده کنید.
 
 > [!TIP]
-> وقتی لازم است HTML دقیق ارسال‌شده به Chromium را ببینید، از `--debug-html output.html` استفاده کنید.
+> وقتی لازم است HTML ساختاریافته‌ای را که موتور حروف‌چینی صفحه‌بندی می‌کند ببینید، از `--debug-html output.html` استفاده کنید.
 
 > [!WARNING]
 > گزینه `--unsafe-html` فقط برای فایل‌های محلی قابل اعتماد مناسب است، چون sanitizer داخلی را غیرفعال می‌کند.
@@ -533,8 +530,7 @@ $$
 اگر فرمول‌ها به شکل TeX خام دیده شدند:
 
 - مطمئن شوید `--no-mathjax` استفاده نشده باشد؛
-- هشدارهای ترمینال را بررسی کنید؛
-- برای سندهای خیلی بزرگ مقدار timeout مرورگر را افزایش دهید؛
+- هشدارهای ترمینال را بررسی کنید: فرمولی که موتور حروف‌چینی نتواند بچیند در آن‌جا نام برده می‌شود و به شکل منبع TeX چاپ می‌شود؛
 - یک فایل کوچک‌تر بسازید تا فرمول مشکل‌دار را جدا کنید.
 
 # بلوک‌های کد
@@ -672,8 +668,9 @@ flowchart LR
 - برای خروجی پایدار PDF، تصویرهای محلی بهتر از تصویرهای remote هستند.
 - قبل از embed کردن، حجم تصویرها را منطقی نگه دارید.
 - مسیر تصویر را نسبت به محل فایل Markdown بنویسید.
+- خروجی PDF تصویرهای PNG، JPEG و SVG را جاسازی می‌کند. تصویر GIF، WebP، BMP یا AVIF در یک هشدار نام برده می‌شود و کنار گذاشته می‌شود؛ پیش از استفاده آن را به PNG تبدیل کنید.
 - مسیر تصویر را داخل پوشه همان سند نگه دارید. مسیرهای absolute، URLهای `file:`، خروج از پوشه با الگوهایی مثل `../secret.png` و fallback به current working directory به صورت پیش‌فرض block می‌شوند.
-- اگر یک تصویر محلی به شکل امن embed نشود، با یک placeholder شفاف جایگزین می‌شود تا Chromium آن را از طریق `<base>` سند load نکند.
+- اگر یک تصویر محلی به شکل امن embed نشود، با یک placeholder شفاف جایگزین می‌شود و هنگام حروف‌چینی از دیسک خوانده نمی‌شود.
 - در GUI، فایل‌ها یا پوشه تصویر را قبل از export attach کنید.
 - تصویرهای خیلی بزرگ block می‌شوند و renderer برای جلوگیری از مصرف زیاد حافظه هشدار می‌دهد.
 
@@ -698,13 +695,7 @@ Mardas Folio یک ابزار انتشار محلی است. فایل Markdown، a
 
 رندر پیش‌فرض یک مرز محافظه‌کارانه برای فایل‌ها نگه می‌دارد: تصویرهای محلی و لوگوهای branding در front matter نسبت به محل فایل Markdown resolve می‌شوند، باید فایل تصویر معمولی پشتیبانی‌شده داخل ریشه سند باشند و پس از کنترل symlink و اندازه به `data:` URL تبدیل می‌شوند. مسیر خارج از پوشه سند، فایل نامعتبر یا asset غیرقابل embed رد یا block می‌شود. لینک نسبی فایل‌سیستم نیز به `file:` وابسته به سیستم تولیدکننده تبدیل نمی‌شود. HTML خام هم به صورت پیش‌فرض sanitize می‌شود، مگر اینکه `--unsafe-html` را فعال کنید.
 
-حالت sandbox کرومیوم با `--chromium-sandbox` کنترل می‌شود:
-
-| حالت | رفتار |
-| :--- | :--- |
-| `auto` | برای کاربر عادی sandbox را روشن نگه می‌دارد و فقط هنگام اجرای root آن را خاموش می‌کند. |
-| `on` | همیشه sandbox کرومیوم را درخواست می‌کند. |
-| `off` | گزینه `--no-sandbox` را به Chromium می‌دهد؛ فقط در containerهای قابل اعتماد یا CI جداشده استفاده شود. |
+هیچ مرورگر یا برنامه بیرونی دیگری در انتشار نقش ندارد: موتور حروف‌چینی سند را می‌خواند، هیچ script آن را اجرا نمی‌کند و PDF را خودش می‌نویسد. گزینه‌های قدیمی `--chromium-path`، `--chromium-sandbox` و `--timeout-ms` و جدول `[browser]` در `mardas.toml` هنوز پذیرفته می‌شوند تا scriptها و پروژه‌های قدیمی از کار نیفتند، اما اثری ندارند. تصویرهای remote فقط با `--allow-remote-assets` دانلود می‌شوند: تنها از `http(s)`، هر کدام حداکثر 16 MiB، و redirect به scheme دیگر رد می‌شود.
 
 برای سندهای نامطمئن، خروجی را داخل container یا محیط disposable بسازید و `--unsafe-html` را خاموش نگه دارید. جزئیات کامل در `../SECURITY.md` آمده است.
 
@@ -750,7 +741,7 @@ folio input.md -o output.pdf --page-size "A4 landscape"
 folio input.md -o output.pdf --page-size "210mm 297mm"
 ```
 
-اندازه‌های نام‌گذاری‌شده A0-A6، B0-B6، Letter، Legal، Tabloid و Ledger به ابعاد صریح Chromium تبدیل می‌شوند تا formatهای نام‌گذاری‌شده پشتیبانی‌نشده بی‌صدا به A4 برنگردند. هر ضلع اندازه سفارشی باید بین ۱۰ تا ۵۰۰۰ میلی‌متر باشد. مقدار ناشناخته یا خارج از محدوده زودتر خطا می‌دهد و Studio نیز همان validation را با خطای ساختاریافته `invalid_page_size` به‌کار می‌گیرد.
+اندازه‌های نام‌گذاری‌شده A0-A6، B0-B6، Letter، Legal، Tabloid و Ledger به ابعاد صریح تبدیل می‌شوند تا هیچ format نام‌گذاری‌شده‌ای بی‌صدا به A4 برنگردد. هر ضلع اندازه سفارشی باید بین ۱۰ تا ۵۰۰۰ میلی‌متر باشد. مقدار ناشناخته یا خارج از محدوده زودتر خطا می‌دهد و Studio نیز همان validation را با خطای ساختاریافته `invalid_page_size` به‌کار می‌گیرد.
 
 ## انواع Margin
 
@@ -874,7 +865,7 @@ folio report.md -o report.pdf \
   --quality-report build/report-quality.json
 ```
 
-گزارش تولیدشده JSON محدود و مناسب CI است. این فایل پروفایل انتخاب‌شده، تعداد pass/warning/error، تعداد فرمول‌های شناسایی و رندرشده MathJax، nodeهای حل‌نشده، در دسترس بودن فونت الزامی، font faceهای بارگذاری‌شده در مرورگر، hash فایل‌های فونت مورد اعتماد در `--font-dir`، مقصدهای PDF کپی یا بازسازی‌شده، بازنویسی لینک‌های داخلی و وضعیت نهایی artifact را ثبت می‌کند. خود فایل فونت یا متن کامل سند داخل گزارش قرار نمی‌گیرد.
+گزارش تولیدشده JSON محدود و مناسب CI است. این فایل پروفایل انتخاب‌شده، تعداد pass/warning/error، فرمول‌هایی که حروف‌چینی نشدند، در دسترس بودن فونت الزامی، زمان‌بندی مراحل حروف‌چینی، hash فایل‌های فونت مورد اعتماد در `--font-dir`، مقصدهای PDF کپی یا بازسازی‌شده، بازنویسی لینک‌های داخلی و وضعیت نهایی artifact را ثبت می‌کند. خود فایل فونت یا متن کامل سند داخل گزارش قرار نمی‌گیرد.
 
 رفتار هر گروه مستقل قابل override است:
 
@@ -945,10 +936,6 @@ mode = "off"
 unsafe_html = false
 allow_remote_assets = false
 
-[browser]
-chromium_sandbox = "auto"
-timeout_ms = 120000
-
 [quality]
 profile = "standard"
 # math_errors = "warn"
@@ -966,7 +953,7 @@ CLI از کنار فایل Markdown شروع می‌کند و نزدیک‌تر�
 
 گزینه‌های معکوس مثل `--no-toc`، `--cover`، `--header-footer`، `--mathjax`، `--safe-html` و `--block-remote-assets` اجازه می‌دهند مقدار فعال یا غیرفعال موجود در پروژه از داخل scriptهای automation override شود.
 
-برای اعتبارسنجی config و Markdown بدون اجرای Chromium بنویسید:
+برای اعتبارسنجی config و Markdown بدون حروف‌چینی بنویسید:
 
 ```bash
 folio validate report.md
@@ -982,7 +969,7 @@ folio explain-config report.md
 folio explain-config report.md --format json
 ```
 
-برای بررسی runtime محلی، MathJax بسته‌بندی‌شده، dependencyهای لازم، پیدا شدن Chromium، config و در صورت ارائه فایل، خود سند بنویسید:
+برای بررسی runtime محلی، MathJax بسته‌بندی‌شده، dependencyهای لازم مثل HarfBuzz، config و در صورت ارائه فایل، خود سند بنویسید:
 
 ```bash
 folio doctor
@@ -1040,7 +1027,7 @@ chapter_page_break = true
 
 فیلد اختیاری `title` عنوان سطح اول قابل مشاهده و عنوان همان فصل در فهرست کلی را عوض می‌کند، بدون اینکه فایل Markdown اصلی تغییر کند. اگر فصل heading سطح اول نداشته باشد، برنامه از عنوان فصل یک heading می‌سازد و diagnostic با کد `MARDAS-W501` گزارش می‌دهد.
 
-برای اعتبارسنجی و مشاهده ساختار کامل کتاب بدون اجرای Chromium بنویسید:
+برای اعتبارسنجی و مشاهده ساختار کامل کتاب بدون حروف‌چینی بنویسید:
 
 ```bash
 folio validate-book my-book
@@ -1059,7 +1046,7 @@ folio build-book my-book --debug-html build/handbook.html --progress on
 قواعد اصلی Book Mode عبارت‌اند از:
 
 1. مسیر هر فصل باید نسبت به `mardas.toml` نوشته شود، پس از resolve شدن symlink داخل project root باقی بماند، پسوند Markdown پشتیبانی‌شده داشته باشد و فقط یک بار در manifest آمده باشد.
-2. تنظیمات پروژه، جلد، output، appearance، security، مرورگر، فونت، watermark و PDF مشترک را تعیین می‌کنند. Front matter هر فصل همچنان برای زبان و metadata محلی همان فصل استفاده می‌شود.
+2. تنظیمات پروژه، جلد، output، appearance، security، فونت، watermark و PDF مشترک را تعیین می‌کنند. Front matter هر فصل همچنان برای زبان و metadata محلی همان فصل استفاده می‌شود.
 3. تصویرها می‌توانند کنار هر فصل یا در پوشه مشترکی مانند `assets/` داخل project root قرار بگیرند. فایل بیرون از project root همچنان مسدود است.
 4. شناسه heading، anchor و footnote پیش از ترکیب برای هر فصل namespace می‌شود؛ بنابراین heading تکراری مانند `# مقدمه` بین فصل‌ها ابهام ایجاد نمی‌کند.
 5. لینک نسبی Markdown به فصل دیگری که در manifest وجود دارد، به لینک داخلی PDF تبدیل می‌شود. Fragment مانند `02-methods.md#model` به heading namespaceشده همان فصل می‌رود. لینک فایل محلی دیگری برای قابل‌حمل ماندن PDF غیرفعال باقی می‌ماند.
@@ -1141,7 +1128,7 @@ labels = {"fig:flow", "tbl:metrics"}
 assert len(labels) == 2
 ```
 
-Labelها باید در کل خروجی یکتا باشند. Book Mode پس از ترکیب همه فصل‌ها ارجاع‌ها را resolve می‌کند؛ بنابراین فصل اول می‌تواند به شیء labelدار در فصل بعدی اشاره کند. label تکراری، reference حل‌نشده، عدم تطابق نوع، label نامعتبر و marker جداافتاده پیش از شروع Chromium diagnosticهای پایدار `MARDAS-E60x` یا `MARDAS-W603` ایجاد می‌کنند. tokenهای داخل code، لینک موجود، script، style و contextهای literal تغییر نمی‌کنند.
+Labelها باید در کل خروجی یکتا باشند. Book Mode پس از ترکیب همه فصل‌ها ارجاع‌ها را resolve می‌کند؛ بنابراین فصل اول می‌تواند به شیء labelدار در فصل بعدی اشاره کند. label تکراری، reference حل‌نشده، عدم تطابق نوع، label نامعتبر و marker جداافتاده پیش از شروع حروف‌چینی diagnosticهای پایدار `MARDAS-E60x` یا `MARDAS-W603` ایجاد می‌کنند. tokenهای داخل code، لینک موجود، script، style و contextهای literal تغییر نمی‌کنند.
 
 فهرست‌های تولیدشده بعد از فهرست مطالب و پیش از بدنه سند قرار می‌گیرند و فقط شیءهایی را شامل می‌شوند که label صریح دارند. این راهنما هر چهار فهرست را به‌عنوان نمونه زنده release فعال می‌کند.
 
@@ -1182,11 +1169,11 @@ citations:
 
 جمله بعدی test case زنده renderer است. باید دو استناد گروهی تفکیک‌شده [@mardas2026a, p. 14; @mardas2026b] و یک استناد روایی به @ahmadi1404 تولید کند و در انتهای همین راهنما فقط یک بخش منابع ساخته شود.
 
-Validation، منبع مفقود، BibTeX یا CSL JSON نامعتبر، کلید تکراری، citation حل‌نشده، گروه citation خراب، source تکراری، فایل بیش‌ازحد بزرگ و تعداد مدخل بیش‌ازحد را با diagnosticهای پایدار `MARDAS-E70x` پیش از اجرای Chromium رد می‌کند. متن شبیه citation داخل code، لینک موجود، script، style و contextهای literal بدون تغییر باقی می‌ماند.
+Validation، منبع مفقود، BibTeX یا CSL JSON نامعتبر، کلید تکراری، citation حل‌نشده، گروه citation خراب، source تکراری، فایل بیش‌ازحد بزرگ و تعداد مدخل بیش‌ازحد را با diagnosticهای پایدار `MARDAS-E70x` پیش از شروع حروف‌چینی رد می‌کند. متن شبیه citation داخل code، لینک موجود، script، style و contextهای literal بدون تغییر باقی می‌ماند.
 
 # کارایی و اسناد بزرگ
 
-خروجی‌های تکراری Studio از یک صف محدود و نشست پایدار renderer استفاده می‌کنند. هر worker می‌تواند یک فرایند Chromium را دوباره به‌کار گیرد، اما برای هر خروجی یک browser context تازه ساخته می‌شود تا وضعیت صفحه، cookie، object URL و storage میان سندها منتقل نشود. نوار پایین Studio مرحله واقعی رندر و درصد پیشرفت را نمایش می‌دهد. دکمه **Cancel** کار در صف را فوراً لغو می‌کند و برای کار در حال اجرا درخواست لغو تعاملی می‌فرستد.
+خروجی‌های تکراری Studio از یک صف محدود از workerهای رندر استفاده می‌کنند. هر خروجی از نو حروف‌چینی می‌شود، بنابراین چیزی از یک سند به سند بعدی نمی‌رسد؛ فقط منابع فقط‌خواندنی مثل فونت‌های parseشده مشترک‌اند. نوار پایین Studio مرحله واقعی رندر و درصد پیشرفت را نمایش می‌دهد. دکمه **Cancel** کار در صف را فوراً لغو می‌کند و برای کار در حال اجرا درخواست لغو تعاملی می‌فرستد.
 
 برای تنظیم صف محلی، Studio را به شکل زیر اجرا کنید:
 
@@ -1197,7 +1184,7 @@ folio-gui \
   --render-idle-timeout 60
 ```
 
-گزینه `--render-workers` تعداد workerهای هم‌زمان Chromium، گزینه `--export-queue-size` حداکثر کارهای منتظر و گزینه `--render-idle-timeout` زمان بسته‌شدن browser بدون استفاده را تعیین می‌کند. افزایش worker ممکن است throughput را بیشتر کند، اما peak memory را نیز بالا می‌برد؛ بدون benchmark مقدار پیش‌فرض را تغییر ندهید.
+گزینه `--render-workers` تعداد workerهای هم‌زمان حروف‌چینی، گزینه `--export-queue-size` حداکثر کارهای منتظر و گزینه `--render-idle-timeout` زمان کنار گذاشتن worker بیکار را تعیین می‌کند. افزایش worker ممکن است throughput را بیشتر کند، اما peak memory را نیز بالا می‌برد؛ بدون benchmark مقدار پیش‌فرض را تغییر ندهید.
 
 برای اندازه‌گیری بازتولیدپذیر قبل و بعد از تغییرات اجرا کنید:
 
@@ -1209,9 +1196,9 @@ python scripts/benchmark_large_documents.py \
   --output-dir build/performance
 ```
 
-حالت `cold` برای هر تبدیل Chromium را از نو اجرا می‌کند. حالت `session` Chromium را نگه می‌دارد و برای هر تکرار browser context جدید می‌سازد. در یک محیط یکسان، توزیع زمان اجرا، تعداد صفحه، اندازه PDF، تعداد اجرای browser و peak RSS گزارش JSON را مقایسه کنید. یک اجرای سریع به‌تنهایی مدرک کافی برای بهبود کارایی نیست.
+حالت `cold` هر تبدیل را در یک فرایند تازه اجرا می‌کند و بنابراین زمان راه‌اندازی و بارگذاری فونت‌ها را هم در بر می‌گیرد. حالت `session` تبدیل را در یک فرایند تکرار می‌کند. در یک محیط یکسان، توزیع زمان اجرا، تعداد صفحه، اندازه PDF، تعداد فرایندها و peak RSS گزارش JSON را مقایسه کنید. یک اجرای سریع به‌تنهایی مدرک کافی برای بهبود کارایی نیست.
 
-PDFهای تکمیل‌شده Studio فقط تا زمان دانلود یا انقضا در فضای موقت خصوصی و محدود نگه‌داری و به‌صورت streaming ارسال می‌شوند. لغو کار تعاملی است؛ اگر `page.pdf()` در Chromium در حال اجرا باشد، آن فراخوانی تا checkpoint امن بعدی کامل می‌شود.
+PDFهای تکمیل‌شده Studio فقط تا زمان دانلود یا انقضا در فضای موقت خصوصی و محدود نگه‌داری و به‌صورت streaming ارسال می‌شوند. لغو کار تعاملی است و در checkpoint بعدی، مثلاً پیش از حروف‌چینی یا میان صفحه‌بندی و نوشتن PDF، اثر می‌کند.
 
 # دسترس‌پذیری و آمادگی آرشیوی
 
@@ -1225,7 +1212,7 @@ direction = "rtl"
 
 همین مقدار را می‌توان در front matter با `lang: fa-IR` یا برای یک تبدیل با `--lang fa-IR` تعیین کرد.
 
-پیش از اجرای Chromium، audit منبع را اجرا کنید:
+پیش از حروف‌چینی، audit منبع را اجرا کنید:
 
 ```bash
 folio audit-accessibility report.md
@@ -1262,7 +1249,7 @@ folio audit-pdf output.pdf --profile archival
 folio audit-pdf output.pdf --profile all --format json --fail-on never
 ```
 
-PDFهای تولیدشده `/Lang` در catalog، تنظیم نمایش عنوان، metadata اطلاعات سند و XMP metadata دارند. audit فایل PDF وضعیت embedding فونت‌ها، ToUnicode، tagging، output intent، JavaScript، attachment و شناسه‌های PDF/A را گزارش می‌کند. خروجی فعلی Chromium به‌عنوان PDF/UA compliant معرفی نمی‌شود و پروژه structure tree یا شناسه PDF/A جعلی اضافه نمی‌کند. انطباق رسمی به validator مستقل و بازبینی دستی دسترس‌پذیری نیاز دارد.
+PDFهای تولیدشده `/Lang` در catalog، تنظیم نمایش عنوان، metadata اطلاعات سند و XMP metadata دارند. audit فایل PDF وضعیت embedding فونت‌ها، ToUnicode، tagging، output intent، JavaScript، attachment و شناسه‌های PDF/A را گزارش می‌کند. خروجی فعلی به‌عنوان PDF/UA compliant معرفی نمی‌شود و پروژه structure tree یا شناسه PDF/A جعلی اضافه نمی‌کند. انطباق رسمی به validator مستقل و بازبینی دستی دسترس‌پذیری نیاز دارد.
 
 # روند کار با GUI
 
@@ -1298,7 +1285,7 @@ Studio پیش‌نویس فعلی، layout، حالت روشن/تاریک، جه
 اگر export با خطا روبه‌رو شود، Studio وضعیت HTTP و کد پایدار backend مثل `invalid_json`، `invalid_page_size`، `invalid_toc_depth`، `invalid_watermark_opacity`، `markdown_too_large` یا `render_failed` را نشان می‌دهد. اگر GUI را روی host غیرلوکال bind کنید، backend هشدار می‌دهد؛ چون کاربران قابل دسترس در شبکه می‌توانند Markdown و asset بفرستند.
 
 > [!IMPORTANT]
-> Studio به‌صورت پیش‌فرض preview نوع PDF-like با scale خودکار صفحه، اندازه صفحه و margin را نشان می‌دهد. Fast Preview برای ویرایش فوری مفید است، اما parser محلی مرورگر آن تقریبی و URL policy آن عمداً محدود است؛ fidelity نهایی، محل شکست صفحه، assetهای متصل، MathJax، Mermaid و validation امنیتی هنگام export توسط backend renderer و layout چاپی Chromium تعیین می‌شوند.
+> Studio به‌صورت پیش‌فرض preview نوع PDF-like با scale خودکار صفحه، اندازه صفحه و margin را نشان می‌دهد. Fast Preview برای ویرایش فوری مفید است، اما parser محلی مرورگر آن تقریبی و URL policy آن عمداً محدود است؛ fidelity نهایی، محل شکست صفحه، assetهای متصل، MathJax، Mermaid و validation امنیتی هنگام export توسط موتور حروف‌چینی تعیین می‌شوند.
 
 # انواع سند و قالب‌های خروجی
 
@@ -1385,16 +1372,13 @@ xelatex -no-shell-escape document.tex
 | `--dir` | اجبار جهت به `auto`، `ltr` یا `rtl`. |
 | `--margin-top`, `--margin-bottom`, `--margin-x` | کنترل margin صفحه. |
 | `--font-dir` | پوشه فونت‌های `.ttf`/`.otf` اضافه که به خانواده‌های داخلی افزوده می‌شوند. |
-| `--chromium-path` | مسیر سفارشی Chromium یا Chrome. |
-| `--chromium-sandbox` | حالت sandbox مرورگر: `auto`، `on` یا `off`. مقدار پیش‌فرض: `auto`. |
 | `--debug-html` | ذخیره HTML میانی. |
 | `--no-cover`, `--branding`, `--brand-name`, `--brand-logo`, `--brand-footer`, `--no-cover-logo` | تنظیم جلد و برندینگ صریح. |
 | `--watermark`, `--watermark-image` | افزودن watermark متنی یا تصویری با لایه‌بندی هماهنگ با mode. |
-| `--allow-remote-assets` | اجازه به سندهای قابل اعتماد برای بارگذاری تصویرهای remote `http(s)`. پیش‌فرض غیرفعال است. |
+| `--allow-remote-assets` | دانلود تصویرهای remote `http(s)` و قرار دادن آن‌ها در خروجی، برای سندهای قابل اعتماد. پیش‌فرض غیرفعال است. |
 | `--no-header-footer` | حذف footer چاپی. |
-| `--no-mathjax` | غیرفعال کردن MathJax. |
+| `--no-mathjax` | چاپ فرمول‌ها به شکل منبع TeX به‌جای حروف‌چینی؛ خروجی HTML بدون MathJax ساخته می‌شود. |
 | `--unsafe-html` | غیرفعال کردن sanitization برای فایل‌های قابل اعتماد. |
-| `--timeout-ms` | timeout مرورگر بر حسب میلی‌ثانیه. |
 | `--progress` | حالت progress bar ترمینال: `auto`، `on` یا `off`. مقدار پیش‌فرض: `auto`. |
 
 برای دیدن همه گزینه‌ها:
@@ -1411,7 +1395,7 @@ folio --help
 folio docs/report.md -o build/report.pdf --toc --style modern --palette emerald --mode light
 ```
 
-مخزن شامل workflow گیت‌هاب Actions است که Ruff، pytest و یک smoke test واقعی رندر با Chromium را روی نسخه‌های پشتیبانی‌شده Python اجرا می‌کند. برای CI بهتر است گزینه‌ها صریح باشند:
+مخزن شامل workflow گیت‌هاب Actions است که Ruff، pytest و یک smoke test واقعی رندر را روی نسخه‌های پشتیبانی‌شده Python اجرا می‌کند. برای CI بهتر است گزینه‌ها صریح باشند:
 
 ```bash
 folio docs/report.md -o build/report.pdf \
@@ -1465,44 +1449,30 @@ gh attestation verify artifact-name \
 python install.py --target mardas-folio-venv
 ```
 
-این بسته wheelهای Python را بدون تماس با package index نصب می‌کند. Chromium و Python مستقل داخل آن قرار ندارند؛ نصب browser یک مرحله جداگانه و صریح است.
+این بسته wheelهای Python را بدون تماس با package index نصب می‌کند. Python مستقل داخل آن قرار ندارد. نصب چیز دیگری لازم نیست: موتور حروف‌چینی و فونت‌های آن بخشی از پکیج هستند.
 
 # رفع اشکال
 
-## پیدا نشدن Chromium
-
-این دستور را اجرا کنید:
-
-```bash
-python -m playwright install chromium
-```
-
-یا مسیر مرورگر را صریح بدهید:
-
-```bash
-folio input.md -o output.pdf --chromium-path /path/to/chrome
-```
-
 ## متن فارسی ظاهر مناسبی ندارد
 
-یک فونت فارسی مناسب مثل Vazirmatn نصب کنید یا مسیر فونت را بدهید:
+Folio فونت‌های Vazirmatn و Noto Naskh Arabic را برای متن فارسی همراه خود دارد. برای استفاده از خانواده دیگر، مسیر فونت را بدهید:
 
 ```bash
 folio input.md -o output.pdf --font-dir ./fonts
 ```
 
-اگر مسیر فونت وجود نداشته باشد یا فایل شناخته‌شده‌ای داخل آن پیدا نشود، renderer هشدار می‌دهد و از فونت‌های سیستم استفاده می‌کند.
+اگر مسیر فونت وجود نداشته باشد یا فونتی که اجازه embed داشته باشد در آن نباشد، موتور حروف‌چینی هشدار می‌دهد و از خانواده‌های همراه برنامه استفاده می‌کند.
 
 ## تصویرها دیده نمی‌شوند
 
-مطمئن شوید مسیر تصویرها نسبت به فایل Markdown درست است و داخل پوشه همان سند باقی می‌ماند. مسیرهای absolute، URLهای `file:`، خروج از پوشه با `..`، فایل‌های گم‌شده و تصویرهای خیلی بزرگ با placeholder امن جایگزین می‌شوند تا Chromium آن‌ها را از فایل‌سیستم load نکند. اگر از GUI استفاده می‌کنید، فایل‌ها یا پوشه‌های تصویر را قبل از خروجی گرفتن attach کنید و هشدارهای renderer را بررسی کنید.
+مطمئن شوید مسیر تصویرها نسبت به فایل Markdown درست است و داخل پوشه همان سند باقی می‌ماند. مسیرهای absolute، URLهای `file:`، خروج از پوشه با `..`، فایل‌های گم‌شده و تصویرهای خیلی بزرگ با placeholder امن جایگزین می‌شوند و هنگام حروف‌چینی از فایل‌سیستم خوانده نمی‌شوند. اگر از GUI استفاده می‌کنید، فایل‌ها یا پوشه‌های تصویر را قبل از خروجی گرفتن attach کنید و هشدارهای renderer را بررسی کنید.
 
 ## فرمول‌ها به شکل TeX خام دیده می‌شوند
 
-مطمئن شوید MathJax فعال است و هشدارهای renderer را بررسی کنید. برای سندهای بزرگ مقدار timeout را افزایش دهید:
+مطمئن شوید فرمول‌ها با `--no-mathjax` یا `mathjax = false` در `mardas.toml` خاموش نشده‌اند. فرمولی که ساختاری پشتیبانی‌نشده داشته باشد به شکل منبع TeX چاپ می‌شود و در هشدارها و گزارش کیفیت نام برده می‌شود:
 
 ```bash
-folio input.md -o output.pdf --timeout-ms 90000
+folio input.md -o output.pdf --quality-report build/quality.json
 ```
 
 ## نیاز به بررسی Layout
@@ -1535,8 +1505,8 @@ python scripts/check_pdf_preflight.py \
 
 [^rtl-smoke]: این نمونه زنده عمداً نشانه‌گذاری فارسی، شناسه‌های لاتین، عددهای فارسی، caption جدول و پانویس‌های محلی همان صفحه را داخل راهنمای رسمی فارسی نگه می‌دارد.
 
-[^footnote-demo]: برنامه Mardas Folio به‌جای رسم مستقیم هر پاراگراف روی canvas فایل PDF، از Chromium برای layout استفاده می‌کند.
-    این انتخاب باعث پشتیبانی بهتر از CSS print، متن ترکیبی، خروجی SVG MathJax، جدول‌ها، تصویرهای محلی و کدهای هایلایت‌شده می‌شود.
+[^footnote-demo]: برنامه Mardas Folio هر پاراگراف را خودش می‌چیند و layout را به مرورگر نمی‌سپارد.
+    موتور حروف‌چینی آن متن را با HarfBuzz شکل‌دهی می‌کند، سطرها را با الگوریتم Knuth–Plass می‌شکند و فرمول، جدول، تصویر و کد هایلایت‌شده را مستقیماً در PDF رسم می‌کند.
 
     - بلوک پانویس نزدیک همان ارجاع درج می‌شود و دیگر به انتهای سند منتقل نمی‌شود.
     - پانویس چندخطی پشتیبانی می‌شود.

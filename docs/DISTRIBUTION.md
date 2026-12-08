@@ -1,6 +1,6 @@
 # Native Desktop Distribution
 
-Mardas Folio release engineering builds the Python publishing engine and the native desktop shell as one verified product. End users should install a native package; they should not need Python, Node.js, Rust, Git, Playwright, or a separately installed Chromium renderer.
+Mardas Folio release engineering builds the Python publishing engine and the native desktop shell as one verified product. End users should install a native package; they should not need Python, Node.js, Rust, Git, or a browser.
 
 ## Release artifact contract
 
@@ -27,15 +27,15 @@ The release manifest records the normalized file name, artifact kind, size, SHA-
 | macOS | ARM64 and x86-64 | macOS 14 (Sonoma) |
 | Linux | x86-64 | Ubuntu 22.04 |
 
-These minimums follow the pinned Playwright/Chromium renderer and the actual
-native release runners. AppImage may run on other compatible glibc-based Linux
+These minimums follow the WebView2, WebKit and WebKitGTK versions the Tauri shell
+needs and the actual native release runners. AppImage may run on other compatible glibc-based Linux
 distributions, but those systems are outside the published acceptance matrix.
 
 ## Windows
 
-The primary Windows distribution is the NSIS Setup executable. Its Tauri configuration uses the WebView2 offline installer so a normal installation does not require a network fetch for the UI runtime. The Mardas rendering sidecar and pinned Chromium headless shell are bundled separately as application resources.
+The primary Windows distribution is the NSIS Setup executable. Its Tauri configuration uses the WebView2 offline installer so a normal installation does not require a network fetch for the UI runtime. The Mardas publishing sidecar, with its typesetter and fonts, is bundled as an application resource.
 
-The portable ZIP contains the same Mardas sidecar runtime and rendering browser but does not bundle WebView2. It is a secondary convenience artifact for systems that already provide WebView2; Setup remains the recommended Windows download.
+The portable ZIP contains the same Mardas sidecar runtime but does not bundle WebView2. It is a secondary convenience artifact for systems that already provide WebView2; Setup remains the recommended Windows download.
 
 In a public release run, Tauri signs with the externally provisioned certificate
 thumbprint. The release verifier requires valid timestamped Authenticode on the
@@ -68,7 +68,6 @@ Build a verified standalone runtime first:
 
 ```bash
 python -m pip install -e '.[desktop]'
-python -m playwright install chromium --only-shell
 python scripts/build_standalone_runtime.py --clean
 python scripts/verify_standalone_runtime.py   build/standalone-runtime/Mardas-Folio-X.Y.Z-runtime-<platform>-<arch>   --render
 ```

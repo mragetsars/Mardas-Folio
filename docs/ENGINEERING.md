@@ -10,7 +10,7 @@ boundary over introducing a new framework or duplicating behavior.
 | Boundary | Responsibility |
 | --- | --- |
 | `markup/` | Front matter, BiDi/text isolation, math protection and code-block transformations; `markdown.py` orders the semantic pipeline and preserves imports |
-| `publishing/` | HTML/cover composition, thread-affine Chromium sessions, quality checks, PDF metadata/navigation and atomic publication; `renderer.py` preserves the API and orchestrates conversion |
+| `publishing/` | HTML/cover composition, the native PDF step, thread-affine render sessions, quality checks, PDF metadata/navigation and atomic publication; `renderer.py` preserves the API and orchestrates conversion |
 | `projects/` | Workspace models, bounded discovery/search, revision-aware file I/O, loading/validation and transactional book mutations; `workspace.py` preserves imports and composes previews/exports |
 | `document_store.py`, `document_assets.py` | Document encoding/revisions/conflicts and bounded, anchored asset operations |
 | `file_io.py` | Shared exact-byte writes, permissions, atomic replacement and cleanup |
@@ -51,7 +51,7 @@ flowchart TD
   Config --> Contracts[Render contracts and page geometry]
   Renderer --> Contracts
   Renderer --> Layout[Print layout CSS]
-  Renderer --> Browser[Isolated Chromium sessions]
+  Renderer --> Typesetter[Native typesetter]
 ```
 
 ## Naming and source organization
@@ -166,8 +166,8 @@ An example with two weighted columns and a cell spanning both is:
   not fit, or `fit` is `none`, PDF stops with `MARDAS-SHEET-OVERFLOW` without
   replacing an existing successful artifact, and LaTeX falls back to the
   document's reading order with a `mardas-folio` warning for that page.
-- The grid is printed where the author placed it. Chromium draws the PDF page
-  footer about 10 mm above the paper's bottom edge whatever the margin, so when
+- The grid is printed where the author placed it. The PDF page footer sits
+  inside the bottom margin, so when
   any page's margin is below 9.5 mm the PDF leaves page numbers out instead of
   printing them over the cells, and reports `MARDAS-W620`.
 - Readers reject duplicate JSON fields and unknown versions without rewriting
@@ -374,9 +374,8 @@ Build the Trial shell with an override passed as
 }
 ```
 
-Its sidecar is `scripts/build_standalone_runtime.py` run on Windows; pass
-`--chromium-path` to a headless shell inside the permitted folders rather than
-relying on the per-user Playwright cache.
+Its sidecar is `scripts/build_standalone_runtime.py` run on Windows; the frozen
+runtime needs no browser, so nothing outside the permitted folders is read.
 
 Activate the project virtual environment first. Pyright receives that interpreter
 explicitly so the type check uses the same dependencies as the tests.

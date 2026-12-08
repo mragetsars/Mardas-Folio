@@ -20,7 +20,7 @@ dependency. [Soup Sieve advisory](https://github.com/facelessuser/soupsieve/secu
 ## Threat model
 
 The project protects against accidental local-file disclosure, unexpected network
-fetches, active HTML content, and unsafe Chromium defaults during ordinary local
+fetches, active HTML content, and running document code during ordinary local
 PDF generation. It does not claim to safely execute arbitrary hostile Markdown on
 a shared public service. For untrusted documents, run the converter in a
 container, VM, disposable user account, or CI job with a restricted filesystem and
@@ -34,9 +34,9 @@ network policy.
   resolved relative to the Markdown document.
 - Branding assets must be regular supported image files inside the document root;
   absolute paths, parent-directory escapes, and symlink escapes are rejected.
-- Safe local images are embedded as `data:` URLs before Chromium renders the PDF.
+- Safe local images are embedded as `data:` URLs before the PDF is typeset.
 - Absolute paths, `file:` URLs, parent-directory escapes, missing files, and
-  over-limit images are not passed to Chromium as live file reads.
+  over-limit images are never read by the typesetter.
 - Relative filesystem links remain visible text but are not exported as local
   `file:` annotations that reveal the producer's filesystem layout.
 - Blocked or missing images render as visible placeholders, so authors can see
@@ -49,7 +49,7 @@ from the Markdown directory upward unless `--config` selects a specific file or
 `--no-config` disables discovery. Relative paths are resolved from the configuration
 directory. Project files are bounded to 1 MiB. Oversized files, unknown sections,
 unknown keys, unsupported schema versions, invalid values, and missing configured
-assets are rejected before Chromium starts.
+assets are rejected before typesetting starts.
 
 Project configuration can explicitly enable `security.unsafe_html` or
 `security.allow_remote_assets`. Both settings expand the trust boundary and are
@@ -62,7 +62,10 @@ builds. Command-line safety overrides such as `--safe-html` and
 
 Remote `http(s)` image assets are blocked by default for privacy,
 reproducibility, and offline builds. Use `--allow-remote-assets` only for trusted
-documents that intentionally fetch network images. Studio Fast Preview does not
+documents that intentionally fetch network images. The engine then downloads
+each image itself over `http(s)` only, refuses redirects to other schemes, stops
+after 15 seconds or 16 MiB, embeds the result as a `data:` URL, and names failed
+hosts in the quality log. Studio Fast Preview does not
 fetch remote or local image paths and disables unsafe or filesystem link schemes;
 PDF-like Preview and export remain the authoritative renderer-backed paths.
 
@@ -94,13 +97,13 @@ the local browser session receives a per-run API token, and `/api/render` plus
 Metadata, missing tokens, malformed or unbounded request bodies, and non-JSON
 media types before rendering begins. Preview freshness is isolated per browser
 tab, and PDF exports are concurrency-bounded so repeated clients cannot launch an
-unlimited number of Chromium jobs.
+unlimited number of typesetting jobs.
 
-Studio exports use a bounded worker pool and queue. Workers may keep Chromium alive for a configured idle period, but every export runs in a new browser context so cookies, DOM state, object URLs, and page storage do not cross document boundaries. A renderer failure or disconnected browser causes that worker to discard the browser before accepting the next job.
+Studio exports use a bounded worker pool and queue. Every export is typeset from scratch, so no document state crosses document boundaries; workers share only read-only resources such as parsed fonts, and an idle worker is retired after a configured period.
 
 Completed export artifacts are regular files inside a per-job private temporary directory, have a bounded maximum size and retention period, and are streamed to the browser instead of being copied into one large server-memory buffer. Paths returned by a worker are validated before download. Queue-full, cancelled, expired, and failed jobs use stable client-facing codes without exposing temporary paths or exception details.
 
-Cancellation is cooperative. It is checked before parsing, before browser startup, between cover/content rendering, and before PDF post-processing. Chromium's active `page.pdf()` operation is not force-killed mid-call because the process may be shared by the worker; cancellation completes at the next safe checkpoint.
+Cancellation is cooperative. It is checked before parsing, before typesetting, after layout, and before PDF post-processing; a running layout pass finishes and cancellation completes at the next checkpoint.
 
 ### Studio Project Workspace
 
@@ -114,9 +117,9 @@ The portable `.mardas.json` Studio bundle workflow is separate from Project Work
 
 `folio-sidecar` is the process boundary for native desktop clients. It opens no network listener and accepts bounded newline-delimited JSON-RPC requests from `stdin`. Protocol output is written exclusively to `stdout`; logs and tracebacks remain on `stderr`. A complete JSON-RPC request envelope is limited to 64 MiB so an escaped 8 MiB UTF-8 document can be represented safely; the decoded text accepted by each standalone document read/save operation remains limited to 8 MiB. Oversized envelopes or documents, unknown methods, unknown parameters, invalid option names, concurrent heavy application jobs, and malformed JSON are rejected with stable error codes.
 
-Only one heavy document, project, bibliography, book, support, preview, validation, or rendering job is active at a time; health, capabilities, cancellation, and shutdown remain responsive control methods. Cancellation is cooperative and uses the renderer's existing safe checkpoints; it does not kill a shared Chromium process mid-write. The desktop parent process is responsible for spawning the sidecar with private pipes, validating the ready/health protocol version, and terminating the child process during application shutdown.
+Only one heavy document, project, bibliography, book, support, preview, validation, or rendering job is active at a time; health, capabilities, cancellation, and shutdown remain responsive control methods. Cancellation is cooperative and uses the renderer's existing safe checkpoints; a running layout pass finishes rather than being interrupted mid-write. The desktop parent process is responsible for spawning the sidecar with private pipes, validating the ready/health protocol version, and terminating the child process during application shutdown.
 
-Standalone runtime archives contain a flat top-level application directory and an internal SHA-256 inventory. Manifest schema v2 labels every entry as a regular file or symbolic link. Only declared, relative links that resolve inside the runtime are preserved; `lstat`-based verification rejects undeclared links, traversal through a link, absolute or escaping targets, dangling links, cycles, excessive chains, missing or extra entries, digest/target mismatches, missing sidecar executables, protocol/version mismatches, and runtimes without pinned Chromium. Legacy schema-v1 manifests may describe regular files only. The runtime manifest is integrity evidence, not a digital signature; users should also verify release checksums and GitHub attestations.
+Standalone runtime archives contain a flat top-level application directory and an internal SHA-256 inventory. Manifest schema v2 labels every entry as a regular file or symbolic link. Only declared, relative links that resolve inside the runtime are preserved; `lstat`-based verification rejects undeclared links, traversal through a link, absolute or escaping targets, dangling links, cycles, excessive chains, missing or extra entries, digest/target mismatches, missing sidecar executables, and protocol/version mismatches. Legacy schema-v1 manifests may describe regular files only. The runtime manifest is integrity evidence, not a digital signature; users should also verify release checksums and GitHub attestations.
 
 ## Output integrity
 
@@ -132,20 +135,17 @@ than being silently ignored or expanded without limits.
 
 ## Multi-file Book Mode boundaries
 
-Book chapter paths are trusted project declarations but remain constrained to the directory containing `mardas.toml`. Absolute chapter paths, parent-directory escapes, symlink escapes, duplicate source files, source/output collisions, and unsupported Markdown extensions are rejected before Chromium starts.
+Book chapter paths are trusted project declarations but remain constrained to the directory containing `mardas.toml`. Absolute chapter paths, parent-directory escapes, symlink escapes, duplicate source files, source/output collisions, and unsupported Markdown extensions are rejected before typesetting starts.
 
 Each chapter resolves relative assets from its own directory while the allowed containment boundary is the project root. This supports shared directories such as `assets/` without permitting arbitrary host-file reads. Chapter IDs are namespaced before assembly, and only relative links to another listed chapter are restored as internal PDF links; unrelated local filesystem links remain inert.
 
-## Chromium sandboxing
+## No browser in publishing
 
-The CLI option `--chromium-sandbox` controls Chromium sandbox behavior:
-
-- `auto` keeps Chromium sandboxing enabled for normal users and disables it only
-  when the process is running as root, where Chromium commonly requires
-  `--no-sandbox` in containers.
-- `on` always requests sandboxed Chromium.
-- `off` passes `--no-sandbox` and should be used only inside trusted containers,
-  disposable environments, or isolated CI jobs.
+Publishing runs no browser and no external program. The typesetter parses the
+generated HTML, never executes scripts or event handlers, and writes the PDF
+itself. The legacy `--chromium-path`, `--chromium-sandbox`, and `--timeout-ms`
+options and the `[browser]` table of `mardas.toml` are still accepted so that
+older automation keeps working, and have no effect.
 
 ## PDF metadata and reproducibility
 
@@ -158,13 +158,13 @@ in front matter when producing public PDFs.
 
 Semantic labels such as `{#fig:model}` and reference tokens such as `@fig:model` are document-internal identifiers. They do not resolve filesystem paths, fetch URLs, execute code, or weaken the existing Markdown image, safe-HTML, Book Mode project-root, and remote-asset policies. The renderer accepts only the supported `fig`, `tbl`, `eq`, and `lst` kinds with bounded ASCII label names.
 
-Duplicate labels, unresolved references, kind mismatches, malformed labels, and ambiguous multiple-label markers are rejected before Chromium starts. References inside code, existing links, scripts, styles, and other literal contexts are not expanded. Generated reference lists contain only sanitized text and internal `#xref-*` destinations derived from validated labels.
+Duplicate labels, unresolved references, kind mismatches, malformed labels, and ambiguous multiple-label markers are rejected before typesetting starts. References inside code, existing links, scripts, styles, and other literal contexts are not expanded. Generated reference lists contain only sanitized text and internal `#xref-*` destinations derived from validated labels.
 
 ## Bibliography and citation boundary
 
 Bibliography sources are local project inputs. Project/front-matter paths must remain inside the document or project root after symlink resolution, use `.bib` or `.json`, and stay within bounded source-count, file-size, and entry-count limits. Output PDF and debug HTML paths cannot alias a bibliography source.
 
-Citation rendering never performs DOI lookup, URL retrieval, or remote metadata discovery. DOI and URL fields may become ordinary `https` links in the final bibliography, but they are not fetched during conversion. Citation keys are validated internal identifiers; duplicate keys, malformed sources/groups, repeated source files, and undefined citations fail before Chromium starts. Citation-like text in code, existing links, scripts, styles, and literal contexts remains unchanged.
+Citation rendering never performs DOI lookup, URL retrieval, or remote metadata discovery. DOI and URL fields may become ordinary `https` links in the final bibliography, but they are not fetched during conversion. Citation keys are validated internal identifiers; duplicate keys, malformed sources/groups, repeated source files, and undefined citations fail before typesetting starts. Citation-like text in code, existing links, scripts, styles, and literal contexts remains unchanged.
 
 ## Release supply-chain boundary
 
@@ -172,7 +172,7 @@ Release metadata is generated from files already produced by the release gate an
 
 `RELEASE-MANIFEST.json` and `CHECKSUMS.sha256` use flat relative filenames only. Verification rejects absolute paths, parent traversal, duplicate names, symlinks, unlisted files, missing files, oversized artifacts, and digest mismatches. Offline bundle verification applies the same restrictions to ZIP members and rejects symlink entries or checksum inventories that reference files outside the archive root.
 
-The offline bundle installer verifies all embedded files before creating a virtual environment and installs only from its local wheelhouse with `--no-index`. It does not claim to include Chromium or a Python runtime. A tampered extracted bundle must be treated as untrusted even when the original GitHub artifact had a valid attestation.
+The offline bundle installer verifies all embedded files before creating a virtual environment and installs only from its local wheelhouse with `--no-index`. It does not include a Python runtime and needs no browser. A tampered extracted bundle must be treated as untrusted even when the original GitHub artifact had a valid attestation.
 
 GitHub release provenance uses short-lived OIDC/Sigstore signing through `actions/attest`; no long-lived signing key is stored in the repository. The manifest-governed release payload and the post-finalization Sigstore bundles are uploaded separately, and each has its own checksum inventory. Attestations prove which workflow and source revision produced an artifact, but they do not replace checksum verification, source review, dependency review, or an explicit maintainer release decision.
 
@@ -224,7 +224,7 @@ outside the version range used by the GTK 3 dependency chain.
 
 ## Support bundle privacy boundary
 
-The native Help workflow can export a troubleshooting ZIP. This archive is intentionally narrower than a crash dump or project backup: it may contain Mardas/runtime version information, platform/architecture, browser availability, and a bounded summary of the frozen-runtime manifest. It must not include document content, document paths, environment variables, credentials, tokens, or the user's home-directory path.
+The native Help workflow can export a troubleshooting ZIP. This archive is intentionally narrower than a crash dump or project backup: it may contain Mardas/runtime version information, platform/architecture, the typesetter in use, and a bounded summary of the frozen-runtime manifest. It must not include document content, document paths, environment variables, credentials, tokens, or the user's home-directory path.
 
 Tests must treat any future expansion of the support payload as a privacy-sensitive change.
 

@@ -51,7 +51,7 @@ Their published outputs are not committed. Build them as described in the [maint
 - [Maintenance workflow](./MAINTENANCE.md) — routine local checks, guide builds, distribution builds, and patch hygiene.
 - [Engineering guide](./ENGINEERING.md) — module ownership, fixtures, behavioral testing, design-system rules and verification commands.
 - [گزارش بازبینی مهندسی](./reviews/ENGINEERING_REVIEW.fa.md) — implemented refactoring, validation evidence and review limits (November 2026).
-- [Security policy](./SECURITY.md) — trust boundaries for Markdown, HTML, assets, Studio, Chromium, and PDF metadata.
+- [Security policy](./SECURITY.md) — trust boundaries for Markdown, HTML, assets, Studio, the typesetter, and PDF metadata.
 - [Native distribution](./DISTRIBUTION.md) — Windows/macOS/Linux package contracts and clean-machine release boundary.
 - [Desktop update readiness](./UPDATES.md) — signed updater metadata, key handling, and activation gates.
 - [Documentation system](./DOCUMENTATION.md) — ownership rules for guides, operations docs, changelog entries, and generated examples.

@@ -52,7 +52,7 @@ For a full release verification, use the consolidated release gate:
 ./scripts/release_gate.sh
 ```
 
-The gate runs the complete release contract: Ruff, scoped Pyright, critical branch coverage, installed-dependency audit, and pytest, real Chromium render smoke, guide regeneration, PDF preflight, representative or full Visual QA, deterministic wheel/sdist construction, clean-wheel installation, console-entry-point checks, packaged-asset checks, a clean-wheel multi-file Book Mode build with all four numbered reference-object kinds, offline citations, verified reference/bibliography PDF destinations, an installed-wheel Studio Project Workspace hash-save check, a Chromium Problems Panel/Project Explorer audit, and distribution checksums. The tag workflow invokes this same gate instead of maintaining a weaker parallel command list.
+The gate runs the complete release contract: Ruff, scoped Pyright, critical branch coverage, installed-dependency audit, and pytest, real render smoke, guide regeneration, PDF preflight, representative or full Visual QA, deterministic wheel/sdist construction, clean-wheel installation, console-entry-point checks, packaged-asset checks, a clean-wheel multi-file Book Mode build with all four numbered reference-object kinds, offline citations, verified reference/bibliography PDF destinations, an installed-wheel Studio Project Workspace hash-save check, a Chromium Problems Panel/Project Explorer audit, and distribution checksums. The tag workflow invokes this same gate instead of maintaining a weaker parallel command list.
 
 For targeted diagnosis, the underlying helpers remain available individually:
 
@@ -74,7 +74,7 @@ For exhaustive local visual review, opt in to the full chunked Visual QA matrix:
 MARDAS_RELEASE_VISUAL_QA=1 ./scripts/release_gate.sh
 ```
 
-When a release runner is slow, use `MARDAS_TIMEOUT_MS` for Chromium's page timeout and `MARDAS_RENDER_SMOKE_TIMEOUT` for the outer `./scripts/check.sh` smoke-render command timeout.
+When a release runner is slow, use `MARDAS_RENDER_SMOKE_TIMEOUT` for the outer `./scripts/check.sh` smoke-render command timeout.
 
 For a performance-affecting release, preserve a benchmark report under `build/performance/` and compare it with the recorded baseline using identical profiles and environment details:
 
@@ -86,7 +86,7 @@ python scripts/benchmark_large_documents.py \
   --output-dir build/performance
 ```
 
-The release gate verifies persistent Chromium reuse from the installed wheel, thread-affine queue sessions, and packaged `render_pool.py`/`studio_jobs.py`. A performance claim additionally requires reported before/after wall time, page-count equivalence, output-size checks, and peak-memory context. Treat regressions greater than 10% on a representative profile as release-blocking until explained.
+The release gate verifies that the installed wheel publishes without loading a browser driver, thread-affine queue sessions, and packaged `render_pool.py`/`studio_jobs.py`. A performance claim additionally requires reported before/after wall time, page-count equivalence, output-size checks, and peak-memory context. Treat regressions greater than 10% on a representative profile as release-blocking until explained.
 
 For a targeted Studio Project Workspace review, run:
 
@@ -110,7 +110,7 @@ Open the generated PDFs and visually check the cover, table of contents, generat
 The supported release pipeline has three distinct contracts:
 
 1. `CI` runs the complete pytest suite across Linux, Windows, and macOS, with Python compatibility coverage from 3.10 through 3.13.
-2. A wheel-render smoke installs Chromium and renders a Unicode-path mixed RTL/LTR PDF from the built wheel on all three operating systems.
+2. A wheel-render smoke renders a Unicode-path mixed RTL/LTR PDF from the built wheel on all three operating systems, with no browser installed.
 3. `Release Artifacts` builds the deterministic core distributions, platform-specific offline Python bundles, the self-contained Windows sidecar runtime, an SPDX 2.3 SBOM, a release manifest, and signed GitHub attestations.
 
 The local release gate writes the following core files under `dist/`:
@@ -143,20 +143,19 @@ Every release manifest records exact file sizes and SHA-256 digests. Verificatio
 
 ### Standalone sidecar runtime
 
-Build the portable runtime only on the target operating system. The Windows release job installs the Playwright Chromium headless shell, freezes the sidecar with PyInstaller `onedir`, copies the complete browser archive, writes a per-file SHA-256 manifest, and performs a Unicode-path PDF render from the frozen executable:
+Build the portable runtime only on the target operating system. The Windows release job freezes the sidecar with PyInstaller `onedir` together with the typesetter's fonts, writes a per-file SHA-256 manifest, and performs a Unicode-path PDF render from the frozen executable:
 
 ```bash
 python -m pip install -e '.[desktop]'
-python -m playwright install chromium --only-shell
 python scripts/build_standalone_runtime.py --clean
 python scripts/verify_standalone_runtime.py \
   build/standalone-runtime/Mardas-Folio-X.Y.Z-runtime-windows-x86_64 \
   --render
 ```
 
-A release standalone runtime must include Chromium and pass `verify_standalone_runtime`. Runtime manifest schema v2 records regular files and safe relative symbolic links; the verifier rejects escaping, dangling, cyclic, undeclared, or mismatched links and continues to accept schema-v1 regular-file manifests. `--allow-missing-chromium` is restricted to protocol/build diagnostics and does not satisfy the release contract. `finalize_release_artifacts.py` classifies this ZIP separately from legacy offline wheel bundles and verifies its internal manifest before checksums and attestations are finalized.
+A release standalone runtime carries no browser and must pass `verify_standalone_runtime`, whose `--render` check typesets a Unicode-path PDF with the bundled fonts. Runtime manifest schema v2 records regular files and safe relative symbolic links; the verifier rejects escaping, dangling, cyclic, undeclared, or mismatched links and continues to accept schema-v1 regular-file manifests. `finalize_release_artifacts.py` classifies this ZIP separately from legacy offline wheel bundles and verifies its internal manifest before checksums and attestations are finalized.
 
-The tag workflow creates one offline Python wheel bundle per runner platform with `scripts/build_offline_bundle.py`. Each archive contains an offline wheelhouse, deterministic bundle metadata, an installer, and its own checksum list. It does **not** contain Chromium or an embedded Python runtime. Test the bundle after extraction with:
+The tag workflow creates one offline Python wheel bundle per runner platform with `scripts/build_offline_bundle.py`. Each archive contains an offline wheelhouse, deterministic bundle metadata, an installer, and its own checksum list. It does **not** contain an embedded Python runtime, and needs no browser. Test the bundle after extraction with:
 
 ```bash
 python install.py --target mardas-folio-venv
@@ -232,7 +231,7 @@ folio audit-pdf examples/GUIDE.en.pdf --profile all --format json --fail-on neve
 folio audit-pdf examples/GUIDE.fa.pdf --profile all --format json --fail-on never
 ```
 
-The clean-wheel release gate must execute `audit-accessibility`, `audit-book-accessibility`, and `audit-pdf`. Confirm that generated PDFs declare language and contain XMP metadata, all ordinary fonts are embedded with usable ToUnicode mappings where applicable, and no unexpected JavaScript or attachments appear. An untagged Chromium PDF or missing PDF/A output intent must remain an explicit readiness limitation; the release notes must not claim PDF/UA or PDF/A conformance without independent validator evidence.
+The clean-wheel release gate must execute `audit-accessibility`, `audit-book-accessibility`, and `audit-pdf`. Confirm that generated PDFs declare language and contain XMP metadata, all ordinary fonts are embedded with usable ToUnicode mappings where applicable, and no unexpected JavaScript or attachments appear. An untagged PDF or missing PDF/A output intent must remain an explicit readiness limitation; the release notes must not claim PDF/UA or PDF/A conformance without independent validator evidence.
 
 ## Native Windows desktop installer
 
@@ -251,7 +250,7 @@ The tag workflow downloads the target-runner-tested standalone runtime, stages i
 
 ## Cross-platform native desktop release
 
-Version 1.0.0-alpha.5 treats native desktop packages as first-class release artifacts. CI builds the frozen Python/Chromium runtime on the same target platform as the Tauri package, then normalizes and verifies the resulting files with `scripts/build_native_desktop.py` and `scripts/verify_native_desktop.py`.
+Version 1.0.0-alpha.5 treats native desktop packages as first-class release artifacts. CI builds the frozen Python runtime on the same target platform as the Tauri package, then normalizes and verifies the resulting files with `scripts/build_native_desktop.py` and `scripts/verify_native_desktop.py`.
 
 A complete native release must include Windows, macOS, and Linux coverage. Windows produces the recommended NSIS Setup plus a portable ZIP; macOS produces architecture-specific DMGs; Linux produces AppImage and Debian packages. See `docs/DISTRIBUTION.md` for the exact artifact contract.
 

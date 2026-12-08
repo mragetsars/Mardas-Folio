@@ -78,7 +78,7 @@ python -m pytest -q tests/desktop/test_desktop_app.py
 
 ## Windows installer build
 
-First build the frozen sidecar runtime with bundled Chromium. Then install Rust and Tauri CLI and run:
+First build the frozen sidecar runtime, which carries the typesetter and its fonts. Then install Rust and Tauri CLI and run:
 
 ```powershell
 cargo install tauri-cli --version 2.11.4 --locked

@@ -3,7 +3,7 @@
 This document keeps routine project work predictable and patch-friendly.
 
 See [Engineering](./ENGINEERING.md) for module ownership, test and fixture rules,
-and the independently runnable Chromium component suite.
+and the independently runnable browser component suite for the desktop interface.
 
 ## Desktop document lifecycle checks
 
@@ -41,13 +41,13 @@ Run the default quality gate before creating a patch or tag:
 python -m pytest -q tests/engine/test_project_config.py tests/engine/test_book_mode.py tests/engine/test_cross_references.py
 ```
 
-The script runs Ruff, the scoped Pyright contract, and pytest from the repository root. `check_critical_coverage.sh` separately measures line and branch coverage across publication quality, PDF navigation, protocol, application and workspace operations, and the extracted file, request and layout services. It disables third-party pytest plugin autoload by default so local virtualenv plugins cannot change release-gate behavior; set `MARDAS_ALLOW_PYTEST_PLUGINS=1` only when intentionally debugging pytest plugins. To include real Chromium render smoke tests, including PDF metadata and outline inspection, enable the optional environment flag:
+The script runs Ruff, the scoped Pyright contract, and pytest from the repository root. `check_critical_coverage.sh` separately measures line and branch coverage across publication quality, PDF navigation, protocol, application and workspace operations, and the extracted file, request and layout services. It disables third-party pytest plugin autoload by default so local virtualenv plugins cannot change release-gate behavior; set `MARDAS_ALLOW_PYTEST_PLUGINS=1` only when intentionally debugging pytest plugins. To include real render smoke tests, including PDF metadata and outline inspection, enable the optional environment flag:
 
 ```bash
 MARDAS_RENDER_SMOKE=1 ./scripts/check.sh
 ```
 
-For slow CI runners, `MARDAS_TIMEOUT_MS` controls the Chromium page timeout and `MARDAS_RENDER_SMOKE_TIMEOUT` controls the outer smoke-command timeout:
+For slow CI runners, `MARDAS_RENDER_SMOKE_TIMEOUT` controls the outer smoke-command timeout:
 
 ```bash
 MARDAS_RENDER_SMOKE=1 MARDAS_TIMEOUT_MS=600000 MARDAS_RENDER_SMOKE_TIMEOUT=420 ./scripts/check.sh
@@ -114,19 +114,18 @@ Verify project-relative diagnostics, safe navigation to a chapter line, external
 
 ## Performance and large-document checks
 
-Performance changes require a before/after benchmark using the same source tree, Chromium executable, Python version, machine load, profile set, repeat count, and timeout. Run the deterministic helper from the repository root:
+Performance changes require a before/after benchmark using the same source tree, Python version, machine load, profile set, and repeat count. Run the deterministic helper from the repository root:
 
 ```bash
 python scripts/benchmark_large_documents.py \
   --profiles small,pages50,pages250,pages500,editor-loop \
   --mode both \
   --repeats 3 \
-  --timeout-ms 300000 \
   --output-dir build/performance \
   --output build/performance/report.json
 ```
 
-The `cold` mode starts Chromium for every conversion. The `session` mode reuses one Chromium process while creating a fresh browser context for every repeat. Compare wall-clock distributions, page counts, PDF sizes, browser-launch counts, and peak RSS; do not claim an optimization from one run or from different input profiles.
+The `cold` mode runs every conversion in a fresh process, so it includes start-up and font loading; `peak_cold_process_rss_kib` reports the largest of those processes. The `session` mode repeats the conversion in one process. Compare wall-clock distributions, page counts, PDF sizes, process counts, and peak RSS; do not claim an optimization from one run or from different input profiles.
 
 For targeted reliability checks:
 
@@ -150,10 +149,10 @@ The guide PDFs in `examples/` are generated artifacts that should match the curr
 ./scripts/build_examples.sh
 ```
 
-Override `SOURCE_DATE_EPOCH` only when a release intentionally needs a different deterministic metadata date. Use `MARDAS_TIMEOUT_MS` when CI or a slow local machine needs a longer browser timeout:
+Override `SOURCE_DATE_EPOCH` only when a release intentionally needs a different deterministic metadata date. Use `MARDAS_BUILD_EXAMPLES_COMMAND_TIMEOUT` when CI or a slow local machine needs a longer outer timeout for each guide render:
 
 ```bash
-MARDAS_TIMEOUT_MS=240000 ./scripts/build_examples.sh
+MARDAS_BUILD_EXAMPLES_COMMAND_TIMEOUT=300 ./scripts/build_examples.sh
 ```
 
 ### Native document guides
@@ -197,7 +196,7 @@ python scripts/audit_appearance_matrix.py --output-dir build/appearance-audit --
 
 After artifact generation, run `scripts/check_visual_contracts.py` against the appearance, feature, and Studio manifests. Review the cover and content PNGs for contrast, palette accents, code blocks,
 callouts, tables, formulas, and dark-mode background consistency. This audit is
-intentionally not part of the default CI path because it launches Chromium for
+intentionally not part of the default CI path because it renders and rasterizes
 every combination.
 
 For the complete style/palette/mode and feature-heavy matrix, use the chunked
@@ -220,7 +219,7 @@ The script removes the previous `dist/` directory before building so stale packa
 
 ## Release artifacts workflow
 
-The `Release Artifacts` GitHub Actions workflow runs on `v*` tags and manual dispatch. It invokes `scripts/release_gate.sh` as the single release contract, including Chromium smoke, guide rebuild and PDF preflight, Visual QA, deterministic distribution builds, clean-wheel installation, packaged-asset and entry-point verification, SPDX SBOM generation, release-manifest validation, and checksum generation.
+The `Release Artifacts` GitHub Actions workflow runs on `v*` tags and manual dispatch. It invokes `scripts/release_gate.sh` as the single release contract, including render smoke, guide rebuild and PDF preflight, Visual QA, deterministic distribution builds, clean-wheel installation, packaged-asset and entry-point verification, SPDX SBOM generation, release-manifest validation, and checksum generation.
 
 After the core artifacts pass, Linux, Windows, and macOS runners each resolve a platform-specific offline wheelhouse and build a deterministic offline Python bundle with `scripts/build_offline_bundle.py`. A final Linux job combines the core files, guide PDFs, and offline bundles, revalidates the complete manifest, then creates SLSA provenance and SBOM attestations through GitHub's OIDC/Sigstore service.
 
@@ -232,39 +231,27 @@ python scripts/build_offline_bundle.py --help
 python scripts/finalize_release_artifacts.py --help
 ```
 
-`CHECKSUMS.sha256` covers every file in the manifest-governed `release-X.Y.Z` artifact plus `RELEASE-MANIFEST.json`, but never includes itself. Signed Sigstore bundles are uploaded separately as `release-attestations-X.Y.Z` with their own checksum inventory, because attestations are created only after the release payload has been finalized. Offline bundles contain another checksum inventory for their internal files. Chromium is intentionally excluded from the offline bundle and must be provided separately.
+`CHECKSUMS.sha256` covers every file in the manifest-governed `release-X.Y.Z` artifact plus `RELEASE-MANIFEST.json`, but never includes itself. Signed Sigstore bundles are uploaded separately as `release-attestations-X.Y.Z` with their own checksum inventory, because attestations are created only after the release payload has been finalized. Offline bundles contain another checksum inventory for their internal files. The offline bundle needs no browser: the typesetter and its fonts are part of the wheel.
 
 ## Standalone sidecar runtime
 
-The standalone runtime is a target-platform artifact. Install the optional desktop build dependency, install the pinned Playwright Chromium headless shell, then build and verify the `onedir` runtime:
+The standalone runtime is a target-platform artifact. Install the optional desktop build dependency, then build and verify the `onedir` runtime:
 
 ```bash
 python -m pip install -e '.[desktop]'
-python -m playwright install chromium --only-shell
 python scripts/build_standalone_runtime.py --clean
 python scripts/verify_standalone_runtime.py \
   build/standalone-runtime/Mardas-Folio-X.Y.Z-runtime-<platform>-<arch> \
   --render
 ```
 
-The schema-v2 verifier checks every regular-file digest and declared relative symlink target before launching the frozen sidecar. It rejects escapes, dangling links, cycles, traversal through links, and inventory mismatches; legacy schema-v1 manifests may contain regular files only. Release artifacts must include Chromium; `--allow-missing-chromium` is only for protocol/build diagnostics. Build each platform runtime on that platform because PyInstaller is not a cross-compiler.
+The schema-v2 verifier checks every regular-file digest and declared relative symlink target before launching the frozen sidecar. It rejects escapes, dangling links, cycles, traversal through links, and inventory mismatches; legacy schema-v1 manifests may contain regular files only. The runtime carries no browser: the native typesetter publishes every format with the fonts in `mardas_folio/assets/fonts/`, which the PyInstaller specification collects together with their `fonts.json` catalogue and licences. Build each platform runtime on that platform because PyInstaller is not a cross-compiler.
 
-### What the bundled browser leaves out
+### What the frozen sidecar leaves out
 
-Chromium arrives from Playwright as a complete browser distribution and the engine uses a narrow slice of it, so `scripts/chromium_payload.py` decides what the bundler copies. It excludes two things, together about 62 MB of a 268 MB headless-shell payload:
+Playwright, its driver and its `greenlet` and `pyee` dependencies are development tools for the desktop interface tests and are excluded from the frozen sidecar.
 
-- **Translated interface strings** (`locales/*.pak`, all but `en-US.pak`). The engine hands Chromium HTML it generated and takes back a PDF; no browser interface is ever shown. A missing locale makes Chromium fall back rather than fail, verified by rendering a Persian document under a `fa_IR.UTF-8` system locale.
-- **The GL and Vulkan backends**, including the SwiftShader software emulator. The renderer launches with `--disable-gpu` and prints through Skia's vector backend, so none of them is loaded.
-
-The rule is an exclusion list, so a Chromium release that adds a file still ships it. A payload containing symlinks — a macOS `.app`, where the framework is held together by them — is copied whole and keeps everything, because enumerating it file by file would resolve each link into a duplicate and produce a bundle macOS will not launch.
-
-The frozen sidecar also excludes Pillow, roughly 18 MB. It is not a dependency of this engine; it arrives because pypdf offers optional image extraction, and the engine only reads a finished PDF back for its outline and links. Check the exclusion against a document whose PDF really carries image XObjects if pypdf's usage here ever widens.
-
-To see what a given payload would lose:
-
-```bash
-python scripts/chromium_payload.py ~/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-*
-```
+The frozen sidecar also excludes Pillow, roughly 18 MB. It is not a dependency of this engine; it arrives because pypdf offers optional image extraction, and the engine only reads a finished PDF back for its outline and links. The typesetter decodes PNG and JPEG itself, and the LaTeX export converts GIF, WebP, BMP, AVIF, and TIFF to PNG only where Pillow happens to be installed; the frozen runtime reports those images instead. Check the exclusion against a document whose PDF really carries image XObjects if pypdf's usage here ever widens.
 
 ## Patch set hygiene
 
@@ -330,7 +317,7 @@ python -m pytest -q tests/desktop/test_desktop_app.py
 cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --locked
 ```
 
-Rust is pinned by `apps/desktop/src-tauri/rust-toolchain.toml`; the committed `Cargo.lock` is part of the release input and native builders fail unless Cargo accepts it with `--locked`. Regenerate and review that lockfile only as an explicit dependency update. On Windows, stage only a runtime that passes its complete SHA-256 manifest and includes pinned Chromium. `scripts/build_desktop_app.py` performs frontend verification and runtime staging before invoking Tauri. Do not commit `apps/desktop/dist/`, Rust `target/`, or staged sidecar files. Regenerate checked-in application icons from the canonical SVG with `python scripts/generate_desktop_icons.py`.
+Rust is pinned by `apps/desktop/src-tauri/rust-toolchain.toml`; the committed `Cargo.lock` is part of the release input and native builders fail unless Cargo accepts it with `--locked`. Regenerate and review that lockfile only as an explicit dependency update. On Windows, stage only a runtime that passes its complete SHA-256 manifest and carries the typesetter's fonts. `scripts/build_desktop_app.py` performs frontend verification and runtime staging before invoking Tauri. Do not commit `apps/desktop/dist/`, Rust `target/`, or staged sidecar files. Regenerate checked-in application icons from the canonical SVG with `python scripts/generate_desktop_icons.py`.
 
 Authoring changes must keep the document lifecycle tests green. In particular, verify atomic save, revision conflicts, unsaved-buffer preview/validation, symlink rejection for imported assets, bounded recovery/session storage, literal find/replace, and the static no-localhost/no-external-browser contracts. The top-level front-matter form intentionally edits only scalar fields; preserve unknown and nested YAML rather than trying to flatten it in the frontend.
 

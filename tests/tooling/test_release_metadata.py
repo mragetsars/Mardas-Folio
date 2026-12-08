@@ -699,7 +699,7 @@ def test_release_docs_describe_sbom_attestations_and_offline_bundles() -> None:
     assert "Release supply-chain boundary" in security_doc
     assert "Release Verification and Offline Bundles" in readme
     assert "offline Python bundle" in maintenance_doc
-    assert "Chromium is intentionally excluded" in maintenance_doc
+    assert "The offline bundle needs no browser" in maintenance_doc
 
 
 def test_desktop_sidecar_packaging_metadata_is_declared() -> None:

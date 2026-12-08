@@ -1,6 +1,6 @@
 # ADR-003: Frozen standalone rendering runtime
 
-- **Status:** Accepted
+- **Status:** Accepted; browser rule superseded in December 2026
 - **Date:** 2026-07-30
 
 ## Decision
@@ -8,8 +8,7 @@
 The first end-user runtime is a PyInstaller `onedir` bundle containing:
 
 - the Python interpreter and Mardas package;
-- Playwright driver resources;
-- the exact Chromium/headless-shell archive used by the installed Playwright version;
+- the native typesetter's fonts with their licences (until December 2026: Playwright driver resources and the pinned Chromium headless shell);
 - package CSS, GUI assets, and vendored MathJax;
 - a schema-v2 SHA-256 `runtime-manifest.json` that distinguishes regular files from explicitly declared relative symbolic links.
 
@@ -21,6 +20,6 @@ The build is platform-native: Windows, macOS, and Linux artifacts must be built 
 
 `onedir` avoids extracting a large browser/runtime archive on every launch, improves startup predictability, and makes antivirus, diagnostics, and update deltas easier to reason about. The eventual installer can still present one normal application to the user.
 
-## Browser rule
+## Browser rule (superseded)
 
-Production standalone artifacts must include their pinned browser. Falling back to an arbitrary user-installed Chrome is not allowed for release verification. `--allow-missing-chromium` exists only for protocol/build tests and cannot pass standalone release verification.
+Until December 2026 production runtimes had to include their pinned browser, and `--allow-missing-chromium` existed only for protocol/build tests. Folio's own typesetter now publishes every format, so the runtime carries no browser at all. Release verification instead requires a real Unicode-path render from the frozen executable, which only succeeds with the bundled fonts.

@@ -6,9 +6,19 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 ## 1.0.0-beta.13 - 2026-12-09
 
+### Added
+
+- Folio typesets every PDF itself. Its engine shapes text with HarfBuzz (uharfbuzz), orders mixed Persian and English with the Unicode bidirectional algorithm, breaks paragraphs with Knuth–Plass, sets formulas from the OpenType MATH table of Libertinus Math, draws Mermaid diagrams and SVG images as vectors, paginates with keep rules and page-local footnotes, and writes subset CID fonts; pypdf then adds metadata, the outline and page labels as before. Markdown, Note, Book, Résumé and Sheet all go through it, and the LaTeX export draws its diagram companions with the same SVG renderer. The fonts ship with the package under the SIL Open Font License: IBM Plex Sans and Mono, Libertinus Serif and Math, Caladea, Vazirmatn and Noto Naskh Arabic.
+- One canonical template each for Markdown (shared by Note and Book), Résumé and Sheet, designed through semantic settings that all reach the page: accent colour (inheriting the palette until one is picked), body and heading font, type scale and mode. The former styles are kept as starting points for these settings, and the Studio offers presets.
+- A document's font folder (`--font-dir`, or `directory` under `[fonts]` in `mardas.toml`) joins the typesetter's library: its families can be chosen and also draw characters the template's fonts lack. A font whose licence forbids embedding is left out, and a folder that adds nothing is reported by name in the warnings and the quality report.
+- `--allow-remote-assets` downloads remote images in the engine itself, over `http(s)` only, with redirects to other schemes refused, a 15 s timeout and a 16 MiB limit per image; hosts that fail are named in the quality log.
+- `sheet.measure` lays a Sheet out with the typesetter as the PDF does and reports each cell's fill, shrink and fit; the Studio's **Document design** panel runs it on request and lists the cells that do not fit. `sheet.continue_cell` splits an overflowing cell's Markdown at block boundaries onto following pages in one undoable step, never losing or cropping text. Engine API 1.9.0.
+
 ### Changed
 
 - Packaged the typesetter and its licensed fonts without a browser runtime.
+- PDF export no longer uses Chromium or Playwright, and the sidecar runtime ships no browser; Playwright is now a development dependency for the interface tests only. `--chromium-path`, `--chromium-sandbox`, `--timeout-ms` and the `[browser]` table are still accepted, have no effect, and are no longer offered by `folio --help`, new project files or the Studio.
+- `--no-mathjax` prints each formula as the TeX its author wrote, in the code face, instead of typesetting it; the HTML export leaves MathJax out as before.
 
 ## 1.0.0-beta.12 - 2026-12-07
 
@@ -27,7 +37,6 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Added
 
 - The Sheet editor is an authoring canvas in the application's theme: the logical grid with its spans and pages, each track kept at a comfortable minimum however small it prints, and each tile drawn from the engine's rendering once its writer closes, math included. A cell is written in place, in a writer at least as large as the cell and expandable; tiles are framed in the selection blue with corner handles and take Ctrl+C/X/V/D and Delete.
-- `sheet.measure` lays a Sheet out in Chromium as the PDF does and reports each cell's fill, shrink and fit; the Studio's **Document design** panel runs it on request and lists the cells that do not fit. `sheet.continue_cell` splits an overflowing cell's Markdown at block boundaries onto following pages in one undoable step, never losing or cropping text. Engine API 1.9.0.
 - The Résumé is edited directly on its page. An outline lists personal details, sections and their entries as a hierarchy; entries can be duplicated or hidden from every output with `"hidden": true`, and sections duplicated. Template, page fit, photo and the rest of the presentation are chosen in the Studio, whose template picker sketches each template.
 
 ### Changed
@@ -66,13 +75,11 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 - Added a shared motion layer (`design/motion.css`): duration and easing tokens, state-change transitions for controls, and enter animations for menus, dialogs and toasts. Component-specific transitions keep precedence and everything collapses under `prefers-reduced-motion`.
 - Reused the engine's printed preview when the source, resolved settings, neighbouring files and external assets are unchanged, so returning to the Publishing Studio no longer re-renders. The Studio keeps that one preview for five idle minutes, then releases it. Sources that reference paths outside their own tree never reuse.
 - The Publishing rail button opens the saved document being edited instead of an empty source picker.
-- Resolved Playwright's headless shell in preference to the full Chromium build when no packaged browser is present, and excluded unused NumPy/lxml from the sidecar bundle. The sidecar also leaves out Playwright's developer tools (trace viewer, recorder, HTML report and dashboard apps, type declarations, `api.json`: 34 files, 8.1 MB), which launching the browser and printing never load. A Windows rebuild of the runtime is 344.9 MiB in 679 files, against 399.9 MiB in 789 files for the previous Trial runtime; Chromium (209.7 MiB) and the driver's Node (87.2 MiB) are most of what remains.
 - The rebuilt Windows Trial (shell cross-compiled with the Trial identifier, sidecar frozen on Windows) was driven over WebView2's DevTools endpoint. On a second launch the engine was ready in 1.9 s and the guide's first printed page appeared in 4.7 s; the first launch after installing new binaries took 13.4 s. Pages were 480 px wide for 410 px shown, and 1000 px at 992 px when zoomed. Chromium used 0.00–0.05 CPU seconds per idle 20 s, and the app's own processes held about 295 MiB with the Studio open (WebView2 not counted). Closing the window left no engine scratch. With the frozen sidecar, two live engines kept each other's scratch, and a force-killed engine's scratch was reclaimed by the next start.
 - The four native guides and both Markdown guides were published to PDF, HTML and LaTeX (12 combinations); every LaTeX file compiled with XeLaTeX without missing characters, and every résumé template compiled at full size and with one-page fitting without an overfull line. The Trial, rebuilt with these changes, opened, published, saved and reopened the four native guides with no console error; the Studio's first page took 1.0–2.2 s.
 
 ### Fixed
 
-- On Windows the engine's reused Chromium no longer busy-loops while idle. Without a GPU it retried a software GL fallback on every frame: one core spent 20 CPU seconds per 20 idle seconds and its debug log grew by about 700 KB/s (463 MB in one Trial profile). Both are now zero; PDF output is drawn on the CPU and is unaffected.
 - Temporary files of an engine that was killed or crashed are reclaimed when the next engine starts. Each engine works in its own locked scratch directory inside the app's temp root and removes it on exit; a directory whose lock is free belongs to no running engine. Previously browser profiles and intermediate PDFs from interrupted runs stayed behind (634 MB in one Trial profile).
 - Article cards in the Library show the first line of real prose instead of raw Markdown such as callout markers, images, table rows or fences.
 - Sheet tiles caption a cell by its content: the first line of code, the formula, or the first table row ("Name · Value") instead of "```python", "$$" or pipes.
