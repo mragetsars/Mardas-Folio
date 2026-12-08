@@ -28,7 +28,7 @@ def test_mixed_persian_latin_text_gets_bidi_and_numeric_classes():
     assert "mixed-numeral" in result.body_html
 
 
-def test_english_mixed_prose_keeps_its_base_direction_after_latin_isolation():
+def test_english_mixed_prose_keeps_its_base_direction_and_its_latin_words():
     result = render_markdown(
         "---\nlang: en\ndir: ltr\n---\n\n"
         "This sample mixes Persian متن فارسی, English identifiers such as `renderer.pipeline`, "
@@ -37,10 +37,16 @@ def test_english_mixed_prose_keeps_its_base_direction_after_latin_isolation():
     paragraph = BeautifulSoup(result.body_html, "html.parser").find("p")
     assert paragraph["dir"] == "ltr"
     assert "md2pdf-mixed-prose" in paragraph["class"]
-    assert (
-        paragraph.find("span", class_="md2pdf-ltr-isolate").get_text()
-        == "This sample mixes Persian"
-    )
+    # Its Latin words are the paragraph's own direction. Isolated, they would stop counting
+    # as left to right, and the Persian phrase would pull what follows it into its run.
+    assert not paragraph.select(".md2pdf-ltr-isolate")
+
+
+def test_persian_prose_that_opens_with_a_latin_word_still_isolates_its_latin_runs():
+    result = render_markdown("Python یک زبان برنامه‌نویسی است و Rust هم همین‌طور.\n")
+    paragraph = BeautifulSoup(result.body_html, "html.parser").find("p")
+    isolated = {span.get_text().strip() for span in paragraph.select(".md2pdf-ltr-isolate")}
+    assert {"Python", "Rust"} <= isolated
 
 
 def test_mixed_prose_preserves_an_explicit_author_direction():

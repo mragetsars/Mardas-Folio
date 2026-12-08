@@ -1906,7 +1906,7 @@ def postprocess_soup(
     # Before any direction work: the Latin `x` of `[x]` is a marker, not text, and
     # must neither be isolated nor turn a Persian item left to right.
     normalize_task_lists(soup)
-    isolate_ltr_runs_in_mixed_persian_text(soup)
+    isolate_ltr_runs_in_mixed_persian_text(soup, lang=lang)
 
     # Direction-aware blocks and inline content.
     for tag in soup.find_all(

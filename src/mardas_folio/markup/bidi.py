@@ -331,20 +331,35 @@ def _inside_class(tag: Tag | None, classes: set[str]) -> bool:
     return False
 
 
-def _mixed_script_context(tag: Tag | None) -> bool:
+def _mixed_script_context(tag: Tag | None, *, lang: str | None = None) -> bool:
+    """Whether ``tag`` sits in right-to-left prose that carries Latin runs.
+
+    Only there is a Latin run isolated. In left-to-right prose the Latin words are the
+    paragraph's own direction: isolated, they would stop counting as left to right for the
+    paragraph, and one Persian phrase would pull the words, formulas and footnote marks after
+    it into its right-to-left run.
+    """
     for ancestor in _parent_chain(tag):
         name = (ancestor.name or "").lower()
-        if name in LTR_ISOLATE_CONTEXT_TAGS:
-            text = ancestor.get_text(" ", strip=True)
-            if has_persian(text) and has_latin(text):
-                return True
-            classes = set(ancestor.get("class", []))
-            if "md2pdf-rtl-text" in classes or "mixed-script" in classes:
-                return True
-            direction = str(ancestor.get("dir") or "").lower()
-            if direction == "rtl" and has_latin(text):
-                return True
+        if name not in LTR_ISOLATE_CONTEXT_TAGS:
+            continue
+        text = ancestor.get_text(" ", strip=True)
+        if not has_latin(text):
             return False
+        direction = str(ancestor.get("dir") or "").lower()
+        if direction in {"ltr", "rtl"}:
+            return direction == "rtl"
+        if "md2pdf-rtl-text" in ancestor.get("class", []):
+            return True
+        if not has_persian(text):
+            return False
+        if name in {"td", "th"}:
+            # The direction the table pass will give this cell.
+            return mixed_text_direction(text, lang=lang) == "rtl"
+        # Persian prose, even when its first word is Latin: the Latin runs read as words of
+        # the Persian sentence. English prose that quotes a Persian phrase is left alone.
+        rtl, ltr = strong_direction_counts(text)
+        return dominant_direction(text) == "rtl" or rtl > ltr
     return False
 
 
@@ -386,7 +401,7 @@ def _group_ltr_isolate_footnote_refs(soup: BeautifulSoup) -> None:
         wrapper.append(sibling.extract())
 
 
-def isolate_ltr_runs_in_mixed_persian_text(soup: BeautifulSoup) -> None:
+def isolate_ltr_runs_in_mixed_persian_text(soup: BeautifulSoup, *, lang: str | None = None) -> None:
     """Wrap Latin technical runs inside Persian prose with bidi isolation spans.
 
     Chromium's bidi handling is generally reliable for full blocks, but short
@@ -407,7 +422,7 @@ def isolate_ltr_runs_in_mixed_persian_text(soup: BeautifulSoup) -> None:
         text = str(node)
         if not text.strip() or not has_latin(text):
             continue
-        if not _mixed_script_context(parent):
+        if not _mixed_script_context(parent, lang=lang):
             continue
 
         parts: list[str | Tag] = []

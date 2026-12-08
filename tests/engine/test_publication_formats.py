@@ -887,6 +887,33 @@ def _x_of(pdf_path: Path, word: str) -> float:
         return page.get_charbox(index)[0]
 
 
+def test_english_prose_prints_what_follows_a_persian_phrase_after_it(tmp_path: Path) -> None:
+    # Isolating the Latin words of English prose hid their direction from the paragraph, so
+    # the phrase pulled "with", the formula and the footnote mark into its right-to-left run,
+    # and they printed to its left.
+    import pypdfium2
+
+    source = tmp_path / "mixed.md"
+    source.write_text(
+        "Body in English و متن فارسی with $x^2 + y$.[^n]\n\n[^n]: A note.\n", encoding="utf-8"
+    )
+    target = tmp_path / "mixed.pdf"
+    render_document(PdfOptions(source, target, cover=False))
+    with pypdfium2.PdfDocument(target) as pdf:
+        page = pdf[0].get_textpage()
+        chars = [
+            (page.get_text_range(index, 1), page.get_charbox(index))
+            for index in range(page.count_chars())
+        ]
+    text = "".join(char for char, _box in chars)
+    english = chars[text.index("English")][1]
+    after = chars[text.index("with")][1]
+    persian = [box[0] for char, box in chars if "؀" <= char <= "ۿ"]
+    marks = [box[0] for char, box in chars if char == "1" and abs(box[1] - after[1]) < 12]
+    assert english[0] < min(persian) and max(persian) < after[0]
+    assert marks and min(marks) > after[0]
+
+
 @pytest.mark.skipif(
     os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires the XeLaTeX environment"
 )
