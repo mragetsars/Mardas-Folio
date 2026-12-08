@@ -17,8 +17,12 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Changed
 
 - Packaged the typesetter and its licensed fonts without a browser runtime.
-- PDF export no longer uses Chromium or Playwright, and the sidecar runtime ships no browser; Playwright is now a development dependency for the interface tests only. `--chromium-path`, `--chromium-sandbox`, `--timeout-ms` and the `[browser]` table are still accepted, have no effect, and are no longer offered by `folio --help`, new project files or the Studio.
+- PDF export no longer uses Chromium or Playwright, and the sidecar runtime ships no browser: the Windows engine runtime is 46.2 MiB in 129 files instead of 347 MiB in 722. Playwright is now a development dependency for the interface tests only. `--chromium-path`, `--chromium-sandbox`, `--timeout-ms` and the `[browser]` table are still accepted, have no effect, and are no longer offered by `folio --help`, new project files or the Studio.
 - `--no-mathjax` prints each formula as the TeX its author wrote, in the code face, instead of typesetting it; the HTML export leaves MathJax out as before.
+
+### Fixed
+
+- English prose that quotes a Persian phrase keeps its order: the words, inline formula and footnote mark after the phrase print after it. Latin runs were isolated in every block holding both scripts, which hid their direction from an English paragraph; they are now isolated only in right-to-left prose, in the PDF and the HTML alike.
 
 ## 1.0.0-beta.12 - 2026-12-07
 
