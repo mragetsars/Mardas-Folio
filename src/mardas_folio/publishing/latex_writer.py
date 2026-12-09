@@ -207,9 +207,6 @@ class LatexWriter:
         if not isinstance(caption, Tag) or not caption.get_text(strip=True):
             return ""
         label = caption.find("span", class_="md2pdf-caption-label")
-        classes = caption.get_attribute_list("class")
-        if label is None and "md2pdf-caption--diagram" in classes:
-            return ""
         anchor = self.anchor(owner, inline=True) if owner is not None else ""
         with self.explicit():
             number = self.inline(label.get_text(" ", strip=True)) if isinstance(label, Tag) else ""

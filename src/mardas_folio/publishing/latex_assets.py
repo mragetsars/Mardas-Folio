@@ -123,14 +123,17 @@ class DiagramRenderer:
         self._builder = None
 
     def inline_svg(self, svg_markup: str) -> bytes | None:
-        """Draw an SVG that relies on the document's theme, such as a Mermaid diagram."""
-        return self._print(svg_markup)
+        """Draw an SVG that relies on the document's theme, such as a Mermaid diagram.
+
+        A diagram unit is a CSS pixel, as in the PDF, so its labels print at the PDF's size.
+        """
+        return self._print(svg_markup, unit=0.75)
 
     def svg_image(self, svg: bytes) -> bytes | None:
         """Draw a stand-alone SVG file as an image."""
         return self._print(svg.decode("utf-8", "replace"))
 
-    def _print(self, markup: str) -> bytes | None:
+    def _print(self, markup: str, *, unit: float = 1.0) -> bytes | None:
         if self._options.cancelled and self._options.cancelled():
             return None
         try:
@@ -142,7 +145,7 @@ class DiagramRenderer:
             drawing = self._builder.svg_drawing(svg)
             if drawing.width <= 0 or drawing.height <= 0:
                 return None
-            scale = min(1.0, _MAX_DIAGRAM_PT / max(drawing.width, drawing.height))
+            scale = min(unit, _MAX_DIAGRAM_PT / max(drawing.width, drawing.height))
             width, height = drawing.width * scale, drawing.height * scale
             page = Page(width, height)
             drawing.draw(page, 0.0, 0.0, width)

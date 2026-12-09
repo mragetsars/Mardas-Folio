@@ -595,13 +595,18 @@ def mermaid_placeholder(
 ) -> str:
     """Keep Mermaid source safe until post-processing renders it as SVG."""
     escaped = html.escape(code.rstrip("\n"))
-    caption_text = html.escape((caption or "MERMAID").strip() or "MERMAID")
+    # Only the author's title becomes a caption: a diagram carries no generic "Mermaid" label.
+    caption_text = html.escape((caption or "").strip())
     label_attr = f' data-md2pdf-label="{html.escape(reference_label)}"' if reference_label else ""
+    figcaption = (
+        '<figcaption class="md2pdf-caption md2pdf-caption--diagram" dir="auto">'
+        f"{caption_text}</figcaption>"
+        if caption_text
+        else ""
+    )
     return (
         f'<figure class="mermaid-diagram mermaid-diagram--pending" dir="ltr"{label_attr}>'
-        '<figcaption class="md2pdf-caption md2pdf-caption--diagram" dir="auto">'
-        f"{caption_text}"
-        "</figcaption>"
+        f"{figcaption}"
         '<pre><code class="language-mermaid">'
         f"{escaped}"
         "</code></pre>"

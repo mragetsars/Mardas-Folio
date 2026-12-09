@@ -2,22 +2,31 @@ from __future__ import annotations
 
 import hashlib
 import html
+import math
 import re
 from dataclasses import dataclass, field
+from itertools import pairwise
 
 FLOWCHART_HEADER_RE = re.compile(r"^\s*(?:flowchart|graph)\s+([A-Za-z]{2})\b", re.IGNORECASE)
-NODE_ID_RE = re.compile(r"^\s*([A-Za-z_][\w.-]*)")
+# A node id starts with a letter or underscore of any script, so Persian ids work too.
+NODE_ID_RE = re.compile(r"^\s*([^\W\d][\w.-]*)")
 ARABIC_RE = re.compile(r"[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]")
-NODE_GAP_X = 42
-NODE_GAP_Y = 34
-LAYER_GAP_X = 82
-LAYER_GAP_Y = 72
-PADDING = 28
-MIN_NODE_W = 112
+# Space between neighbours across the flow, and between layers along it.
+NODE_GAP_X = 40
+NODE_GAP_Y = 26
+LAYER_GAP_X = 64
+LAYER_GAP_Y = 52
+# Room for one more parallel edge in a gap, the bend radius of an edge and an edge's offset
+# from the drawing's side for a returning edge.
+TRACK = 8
+CORNER = 7
+LANE = 18
+PADDING = 12
+MIN_NODE_W = 96
 MAX_NODE_W = 198
 TEXT_LINE_H = 15
-TEXT_PAD_X = 18
-TEXT_PAD_Y = 13
+TEXT_PAD_X = 16
+TEXT_PAD_Y = 12
 
 
 @dataclass(slots=True)
@@ -245,92 +254,572 @@ def _upsert_node(diagram: MermaidDiagram, node: MermaidNode) -> None:
 
 
 def _diagram_to_svg(diagram: MermaidDiagram, *, marker_id: str) -> str:
-    ranks = _assign_ranks(diagram)
-    layers: dict[int, list[MermaidNode]] = {}
-    for node in sorted(diagram.nodes.values(), key=lambda item: item.order):
+    for node in diagram.nodes.values():
         _measure_node(node)
-        layers.setdefault(ranks.get(node.node_id, 0), []).append(node)
-
-    direction = diagram.direction
-    horizontal = direction in {"LR", "RL"}
-    reverse = direction in {"BT", "RL"}
-    ordered_ranks = sorted(layers)
-    if reverse:
-        ordered_ranks = list(reversed(ordered_ranks))
-
-    width, height = _place_nodes(layers, ordered_ranks, horizontal=horizontal)
+    routes = _Layout(diagram, _assign_ranks(diagram)).run()
+    # Fit the view box to what is drawn: nodes, edges and their labels.
+    xs: list[float] = []
+    ys: list[float] = []
+    for node in diagram.nodes.values():
+        xs += [node.x, node.x + node.width]
+        ys += [node.y, node.y + node.height]
+    for route in routes:
+        xs += [x for x, _ in route.points]
+        ys += [y for _, y in route.points]
+        if route.label_box is not None:
+            x, y, w, h = route.label_box
+            xs += [x, x + w]
+            ys += [y, y + h]
+    dx, dy = PADDING - min(xs), PADDING - min(ys)
+    for node in diagram.nodes.values():
+        node.x += dx
+        node.y += dy
+    for route in routes:
+        route.shift(dx, dy)
+    width = max(xs) + dx + PADDING
+    height = max(ys) + dy + PADDING
     node_svg = "\n".join(
         _node_svg(node) for node in sorted(diagram.nodes.values(), key=lambda item: item.order)
     )
-    edge_svg = "\n".join(
-        _edge_svg(edge, diagram.nodes, horizontal=horizontal, marker_id=marker_id)
-        for edge in diagram.edges
-    )
+    edge_svg = "\n".join(route.svg(marker_id) for route in routes)
     safe_title = html.escape("Mermaid flowchart")
     return f'''<svg class="md2pdf-mermaid-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width:.0f} {height:.0f}" role="img" aria-label="{safe_title}">
   <defs>
-    <marker id="{html.escape(marker_id)}" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="strokeWidth">
-      <path d="M0,0 L9,4.5 L0,9 z" class="md2pdf-mermaid-arrow-head" />
+    <marker id="{html.escape(marker_id)}" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0.5,1 L9.5,5 L0.5,9 L2.6,5 z" class="md2pdf-mermaid-arrow-head" />
     </marker>
   </defs>
-  <rect class="md2pdf-mermaid-bg" x="1" y="1" width="{width - 2:.0f}" height="{height - 2:.0f}" rx="14" />
   <g class="md2pdf-mermaid-edges">{edge_svg}</g>
   <g class="md2pdf-mermaid-nodes">{node_svg}</g>
 </svg>'''
 
 
-def _assign_ranks(diagram: MermaidDiagram) -> dict[str, int]:
-    ranks = {node_id: 0 for node_id in diagram.nodes}
-    incoming = {node_id: 0 for node_id in diagram.nodes}
-    outgoing: dict[str, list[str]] = {node_id: [] for node_id in diagram.nodes}
-    for edge in diagram.edges:
-        if edge.source not in diagram.nodes or edge.target not in diagram.nodes:
-            continue
-        incoming[edge.target] += 1
-        outgoing[edge.source].append(edge.target)
+@dataclass(slots=True)
+class _Slot:
+    """A node, or the point where a long edge crosses a layer, in one layer of the drawing."""
 
-    queue = [
-        node_id
-        for node_id, node in sorted(diagram.nodes.items(), key=lambda item: item[1].order)
-        if incoming[node_id] == 0
-    ]
-    if not queue:
-        queue = [
-            node_id
-            for node_id, _node in sorted(diagram.nodes.items(), key=lambda item: item[1].order)
-        ]
+    key: str
+    rank: int
+    across: float
+    node: MermaidNode | None = None
+    center: float = 0.0
 
-    processed: set[str] = set()
-    all_nodes = [
-        node_id for node_id, _node in sorted(diagram.nodes.items(), key=lambda item: item[1].order)
-    ]
-    while len(processed) < len(diagram.nodes):
-        if not queue:
-            remaining = [node_id for node_id in all_nodes if node_id not in processed]
-            if not remaining:
-                break
-            # Break cycles deterministically. The selected node keeps the best
-            # rank discovered so far; its outgoing edges can still push later
-            # nodes into deeper layers.
-            remaining.sort(
-                key=lambda node_id: (
-                    incoming.get(node_id, 0),
-                    ranks.get(node_id, 0),
-                    diagram.nodes[node_id].order,
-                )
+
+@dataclass(slots=True)
+class _Route:
+    edge: MermaidEdge
+    points: list[tuple[float, float]]
+    label_at: tuple[float, float] | None = None
+    label_box: tuple[float, float, float, float] | None = None
+
+    def shift(self, dx: float, dy: float) -> None:
+        self.points = [(x + dx, y + dy) for x, y in self.points]
+        if self.label_at is not None:
+            self.label_at = (self.label_at[0] + dx, self.label_at[1] + dy)
+        if self.label_box is not None:
+            x, y, w, h = self.label_box
+            self.label_box = (x + dx, y + dy, w, h)
+
+    def svg(self, marker_id: str) -> str:
+        edge = self.edge
+        classes = f"md2pdf-mermaid-edge md2pdf-mermaid-edge-{edge.kind}"
+        marker = f' marker-end="url(#{html.escape(marker_id)})"' if edge.kind != "line" else ""
+        label = ""
+        if edge.label and self.label_at is not None and self.label_box is not None:
+            x, y, w, h = self.label_box
+            cx, cy = self.label_at
+            direction = _text_direction(edge.label)
+            label = (
+                '<g class="md2pdf-mermaid-edge-label-group">'
+                f'<rect class="md2pdf-mermaid-edge-label-bg" x="{x:.1f}" y="{y:.1f}" '
+                f'width="{w:.1f}" height="{h:.1f}" rx="{h / 2:.1f}" />'
+                f'<text class="md2pdf-mermaid-edge-label" x="{cx:.1f}" y="{cy:.1f}" '
+                f'text-anchor="middle" direction="{direction}" unicode-bidi="plaintext">'
+                f'<tspan x="{cx:.1f}" dy="0.35em">{html.escape(edge.label)}</tspan></text>'
+                "</g>"
             )
-            queue.append(remaining[0])
+        return f'<g class="{classes}"><path d="{_rounded_path(self.points)}"{marker} />{label}</g>'
 
-        source = queue.pop(0)
-        if source in processed:
+
+def _rounded_path(points: list[tuple[float, float]]) -> str:
+    """An orthogonal polyline with its bends rounded."""
+    path = [f"M {points[0][0]:.1f} {points[0][1]:.1f}"]
+    for before, corner, after in zip(points, points[1:], points[2:], strict=False):
+        into = math.dist(before, corner)
+        out = math.dist(corner, after)
+        radius = min(CORNER, into / 2, out / 2)
+        if radius < 0.5:
+            path.append(f"L {corner[0]:.1f} {corner[1]:.1f}")
             continue
-        processed.add(source)
-        for target in outgoing.get(source, []):
-            if target in processed:
+        ax = corner[0] + (before[0] - corner[0]) * radius / into
+        ay = corner[1] + (before[1] - corner[1]) * radius / into
+        bx = corner[0] + (after[0] - corner[0]) * radius / out
+        by = corner[1] + (after[1] - corner[1]) * radius / out
+        path.append(f"L {ax:.1f} {ay:.1f} Q {corner[0]:.1f} {corner[1]:.1f} {bx:.1f} {by:.1f}")
+    path.append(f"L {points[-1][0]:.1f} {points[-1][1]:.1f}")
+    return " ".join(path)
+
+
+def _simplify(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """Drop repeated points and the middle of three points on one line."""
+    kept: list[tuple[float, float]] = []
+    for point in points:
+        if kept and math.dist(kept[-1], point) < 0.5:
+            continue
+        if len(kept) >= 2:
+            (ax, ay), (bx, by) = kept[-2], kept[-1]
+            if (abs(ax - bx) < 0.5 and abs(bx - point[0]) < 0.5) or (
+                abs(ay - by) < 0.5 and abs(by - point[1]) < 0.5
+            ):
+                kept[-1] = point
                 continue
-            ranks[target] = max(ranks[target], ranks[source] + 1)
-            incoming[target] -= 1
-            if incoming[target] <= 0:
+        kept.append(point)
+    return kept
+
+
+class _Layout:
+    """A layered drawing of a flowchart with orthogonal, rounded edges.
+
+    Nodes take the layers ``_assign_ranks`` gives them. A forward edge that spans several
+    layers gets a bend point in each layer it crosses, so it can run between the nodes there;
+    nodes are ordered within their layers to reduce crossings and centred over their
+    neighbours, which straightens chains. Edges bend only in the gaps between layers, on
+    tracks of their own where they would otherwise overlap. An edge that returns to an
+    earlier layer runs in a lane along the drawing's side, so it never retraces another.
+    Coordinates are worked out along the flow ("main") and across it ("cross") and turned
+    into x and y for the diagram's direction at the end.
+    """
+
+    def __init__(self, diagram: MermaidDiagram, ranks: dict[str, int]) -> None:
+        self.diagram = diagram
+        self.ranks = ranks
+        self.horizontal = diagram.direction in {"LR", "RL"}
+        self.reverse = diagram.direction in {"BT", "RL"}
+        self.node_gap = NODE_GAP_Y if self.horizontal else NODE_GAP_X
+        self.layer_gap = LAYER_GAP_X if self.horizontal else LAYER_GAP_Y
+        self.slots: dict[str, _Slot] = {}
+        self.layers: dict[int, list[_Slot]] = {}
+        self.up: dict[str, list[str]] = {}
+        self.down: dict[str, list[str]] = {}
+        self.chains: list[tuple[MermaidEdge, list[str]]] = []
+        self.returning: list[MermaidEdge] = []
+        self.level: list[MermaidEdge] = []
+        self.loops: list[MermaidEdge] = []
+
+    # Sizes ----------------------------------------------------------------------------
+    def across(self, node: MermaidNode) -> float:
+        return node.height if self.horizontal else node.width
+
+    def along(self, node: MermaidNode) -> float:
+        return node.width if self.horizontal else node.height
+
+    def label_size(self, edge: MermaidEdge) -> tuple[float, float]:
+        return _estimate_text_width(edge.label, font_size=11, padding=14), 18.0
+
+    # Structure ------------------------------------------------------------------------
+    def build(self) -> None:
+        for node in sorted(self.diagram.nodes.values(), key=lambda item: item.order):
+            slot = _Slot(node.node_id, self.ranks.get(node.node_id, 0), self.across(node), node)
+            self.add(slot)
+        for index, edge in enumerate(self.diagram.edges):
+            if edge.source not in self.diagram.nodes or edge.target not in self.diagram.nodes:
+                continue
+            source, target = self.ranks[edge.source], self.ranks[edge.target]
+            if edge.source == edge.target:
+                self.loops.append(edge)
+            elif target > source:
+                chain = [edge.source]
+                for rank in range(source + 1, target):
+                    slot = _Slot(f"\0{index}:{rank}", rank, 0.0)
+                    self.add(slot)
+                    chain.append(slot.key)
+                chain.append(edge.target)
+                for a, b in pairwise(chain):
+                    self.down[a].append(b)
+                    self.up[b].append(a)
+                self.chains.append((edge, chain))
+            elif target == source:
+                self.level.append(edge)
+            else:
+                self.returning.append(edge)
+
+    def add(self, slot: _Slot) -> None:
+        self.slots[slot.key] = slot
+        self.layers.setdefault(slot.rank, []).append(slot)
+        self.up[slot.key] = []
+        self.down[slot.key] = []
+
+    # Order within layers --------------------------------------------------------------
+    def crossings(self) -> int:
+        index = {slot.key: i for layer in self.layers.values() for i, slot in enumerate(layer)}
+        total = 0
+        for rank in sorted(self.layers)[:-1]:
+            pairs = [
+                (index[slot.key], index[below])
+                for slot in self.layers[rank]
+                for below in self.down[slot.key]
+            ]
+            total += sum(
+                1
+                for i, (a1, b1) in enumerate(pairs)
+                for a2, b2 in pairs[i + 1 :]
+                if (a1 - a2) * (b1 - b2) < 0
+            )
+        return total
+
+    def order(self) -> None:
+        ranks = sorted(self.layers)
+        best = (self.crossings(), {rank: list(layer) for rank, layer in self.layers.items()})
+
+        def sweep(sequence: list[int], neighbours: dict[str, list[str]]) -> None:
+            index = {slot.key: i for layer in self.layers.values() for i, slot in enumerate(layer)}
+            for rank in sequence:
+                layer = self.layers[rank]
+
+                def weight(slot: _Slot) -> float:
+                    near = neighbours[slot.key]
+                    if not near:
+                        return float(index[slot.key])
+                    return sum(index[key] for key in near) / len(near)
+
+                layer.sort(key=weight)
+                for i, slot in enumerate(layer):
+                    index[slot.key] = i
+
+        for _ in range(4):
+            sweep(ranks[1:], self.up)
+            sweep(ranks[-2::-1], self.down)
+            count = self.crossings()
+            if count < best[0]:
+                best = (count, {rank: list(layer) for rank, layer in self.layers.items()})
+        self.layers = best[1]
+
+    # Positions across the flow ----------------------------------------------------------
+    def separation(self, a: _Slot, b: _Slot) -> float:
+        if a.node is not None and b.node is not None:
+            gap = self.node_gap
+        elif a.node is not None or b.node is not None:
+            gap = self.node_gap * 0.5
+        else:
+            gap = TRACK * 1.5
+        return (a.across + b.across) / 2 + gap
+
+    def place(self, layer: list[_Slot], wanted: list[float]) -> None:
+        count = len(layer)
+        left = list(wanted)
+        for i in range(1, count):
+            left[i] = max(wanted[i], left[i - 1] + self.separation(layer[i - 1], layer[i]))
+        right = list(wanted)
+        for i in range(count - 2, -1, -1):
+            right[i] = min(wanted[i], right[i + 1] - self.separation(layer[i], layer[i + 1]))
+        centers = [(a + b) / 2 for a, b in zip(left, right, strict=True)]
+        for i in range(1, count):
+            centers[i] = max(centers[i], centers[i - 1] + self.separation(layer[i - 1], layer[i]))
+        for slot, center in zip(layer, centers, strict=True):
+            slot.center = center
+
+    def position(self) -> None:
+        ranks = sorted(self.layers)
+        for rank in ranks:
+            layer = self.layers[rank]
+            cursor = 0.0
+            for i, slot in enumerate(layer):
+                if i:
+                    cursor += self.separation(layer[i - 1], slot)
+                slot.center = cursor
+            middle = (layer[0].center + layer[-1].center) / 2
+            for slot in layer:
+                slot.center -= middle
+
+        def mean(keys: list[str], fallback: float) -> float:
+            return sum(self.slots[key].center for key in keys) / len(keys) if keys else fallback
+
+        for _ in range(6):
+            for rank in ranks[1:]:
+                layer = self.layers[rank]
+                self.place(layer, [mean(self.up[slot.key], slot.center) for slot in layer])
+            for rank in ranks[-2::-1]:
+                layer = self.layers[rank]
+                self.place(layer, [mean(self.down[slot.key], slot.center) for slot in layer])
+
+    # Gaps and tracks --------------------------------------------------------------------
+    def tracks(self) -> dict[tuple[int, int], int]:
+        """Track numbers of the bends between layers, and the gaps' track counts."""
+        assigned: dict[tuple[int, int], int] = {}
+        self.track_count: dict[int, int] = {}
+        for rank in sorted(self.layers)[:-1]:
+            bends = []
+            for number, (_, chain) in enumerate(self.chains):
+                for a, b in pairwise(chain):
+                    if self.slots[a].rank != rank:
+                        continue
+                    x1, x2 = self.slots[a].center, self.slots[b].center
+                    if abs(x1 - x2) > 0.5:
+                        bends.append((min(x1, x2), max(x1, x2), a, number))
+            bends.sort()
+            lanes: list[list[tuple[float, float, str]]] = []
+            for low, high, group, number in bends:
+                for track, taken in enumerate(lanes):
+                    if all(
+                        group == owner or high + TRACK < start or low > end + TRACK
+                        for start, end, owner in taken
+                    ):
+                        taken.append((low, high, group))
+                        assigned[(rank, number)] = track
+                        break
+                else:
+                    lanes.append([(low, high, group)])
+                    assigned[(rank, number)] = len(lanes) - 1
+            self.track_count[rank] = len(lanes)
+        return assigned
+
+    def run(self) -> list[_Route]:
+        self.build()
+        self.order()
+        self.position()
+        assigned = self.tracks()
+        ranks = sorted(self.layers)
+        labelled: dict[int, float] = {}
+        for edge, chain in self.chains:
+            if edge.label:
+                rank = self.slots[chain[-2]].rank
+                width, height = self.label_size(edge)
+                labelled[rank] = max(labelled.get(rank, 0.0), width if self.horizontal else height)
+        depth = {
+            rank: max((self.along(s.node) for s in self.layers[rank] if s.node), default=0.0)
+            for rank in ranks
+        }
+        start: dict[int, float] = {}
+        end: dict[int, float] = {}
+        bend_zone: dict[int, float] = {}
+        cursor = 0.0
+        for rank in ranks:
+            start[rank] = cursor
+            cursor += depth[rank]
+            end[rank] = cursor
+            tracks = self.track_count.get(rank, 0)
+            zone = self.layer_gap + max(0, tracks - 1) * TRACK
+            room = labelled.get(rank, 0.0)
+            # The bends sit in the first part of the gap; a label gets the stretch after them.
+            bend_zone[rank] = zone / 2 if not room else min(zone / 2, 18 + tracks * TRACK / 2)
+            cursor += zone + (room + 12 if room else 0.0)
+
+        def node_box(key: str) -> tuple[float, float, float, float]:
+            """Cross start, cross end, main start and main end of a node."""
+            slot = self.slots[key]
+            node = slot.node
+            assert node is not None
+            size = self.along(node)
+            main = start[slot.rank] + (depth[slot.rank] - size) / 2
+            return slot.center - slot.across / 2, slot.center + slot.across / 2, main, main + size
+
+        routes: list[_Route] = []
+        for number, (edge, chain) in enumerate(self.chains):
+            _, _, _, source_end = node_box(chain[0])
+            _, _, target_start, _ = node_box(chain[-1])
+            points = [(self.slots[chain[0]].center, source_end)]
+            for a, b in pairwise(chain):
+                rank = self.slots[a].rank
+                x1, x2 = self.slots[a].center, self.slots[b].center
+                if abs(x1 - x2) > 0.5:
+                    tracks = self.track_count.get(rank, 1)
+                    track = assigned[(rank, number)]
+                    main = end[rank] + bend_zone[rank] + (track - (tracks - 1) / 2) * TRACK
+                    points += [(x1, main), (x2, main)]
+            points.append((self.slots[chain[-1]].center, target_start))
+            route = _Route(edge, _simplify(points))
+            if edge.label:
+                (x1, m1), (x2, m2) = route.points[-2], route.points[-1]
+                self.label(route, ((x1 + x2) / 2, (m1 + m2) / 2))
+            routes.append(route)
+
+        # Edges back to an earlier layer, in lanes beyond the drawing's far side.
+        far = max(slot.center + slot.across / 2 for slot in self.slots.values())
+        for lane, edge in enumerate(
+            sorted(
+                self.returning,
+                key=lambda item: self.ranks[item.source] - self.ranks[item.target],
+            )
+        ):
+            _, source_far, source_start, source_end = node_box(edge.source)
+            _, target_far, target_start, target_end = node_box(edge.target)
+            line = far + LANE + lane * (TRACK * 1.5)
+            if self.outermost(edge.source) and self.outermost(edge.target):
+                # Nothing lies beyond either node: leave and enter by the far sides.
+                source_mid = (source_start + source_end) / 2
+                target_mid = (target_start + target_end) / 2
+                points = [
+                    (source_far, source_mid),
+                    (line, source_mid),
+                    (line, target_mid),
+                    (target_far, target_mid),
+                ]
+            else:
+                # Otherwise run out through the gaps, where no node stands in the way.
+                source_x = self.slots[edge.source].center
+                target_x = self.slots[edge.target].center
+                below = source_end + 10 + lane * 4
+                above = target_start - 10 - lane * 4
+                points = [
+                    (source_x, source_end),
+                    (source_x, below),
+                    (line, below),
+                    (line, above),
+                    (target_x, above),
+                    (target_x, target_start),
+                ]
+            route = _Route(edge, points)
+            if edge.label:
+                self.label(route, (line, (points[1][1] + points[-2][1]) / 2))
+            routes.append(route)
+
+        # Edges within one layer: straight between neighbours, otherwise under the layer.
+        index = {slot.key: i for layer in self.layers.values() for i, slot in enumerate(layer)}
+        for below, edge in enumerate(self.level):
+            low_source, high_source, source_start, source_end = node_box(edge.source)
+            low_target, high_target, target_start, target_end = node_box(edge.target)
+            if abs(index[edge.source] - index[edge.target]) == 1:
+                forward = index[edge.target] > index[edge.source]
+                main = (max(source_start, target_start) + min(source_end, target_end)) / 2
+                points = [
+                    (high_source if forward else low_source, main),
+                    (low_target if forward else high_target, main),
+                ]
+            else:
+                rank = self.ranks[edge.source]
+                main = end[rank] + TRACK * (1.5 + below)
+                source_x = self.slots[edge.source].center
+                target_x = self.slots[edge.target].center
+                points = [
+                    (source_x, source_end),
+                    (source_x, main),
+                    (target_x, main),
+                    (target_x, target_end),
+                ]
+            route = _Route(edge, points)
+            if edge.label:
+                (x1, m1), (x2, m2) = points[len(points) // 2 - 1], points[len(points) // 2]
+                self.label(route, ((x1 + x2) / 2, (m1 + m2) / 2))
+            routes.append(route)
+
+        for edge in self.loops:
+            _, high, main_start, main_end = node_box(edge.source)
+            middle = (main_start + main_end) / 2
+            reach = high + LANE
+            route = _Route(
+                edge,
+                [(high, middle - 7), (reach, middle - 7), (reach, middle + 7), (high, middle + 7)],
+            )
+            if edge.label:
+                self.label(route, (reach, middle))
+            routes.append(route)
+
+        self.finish(start, end, depth, routes)
+        return routes
+
+    def outermost(self, key: str) -> bool:
+        """No node of its layer lies further out (another edge's line may: it only crosses)."""
+        nodes = [slot for slot in self.layers[self.slots[key].rank] if slot.node is not None]
+        return nodes[-1].key == key
+
+    def label(self, route: _Route, at: tuple[float, float]) -> None:
+        width, height = self.label_size(route.edge)
+        across, along = (height, width) if self.horizontal else (width, height)
+        route.label_at = at
+        route.label_box = (at[0] - across / 2, at[1] - along / 2, across, along)
+
+    def finish(
+        self,
+        start: dict[int, float],
+        end: dict[int, float],
+        depth: dict[int, float],
+        routes: list[_Route],
+    ) -> None:
+        """Turn (cross, main) into (x, y) for the diagram's direction."""
+        total = max(end.values(), default=0.0)
+
+        def point(cross: float, main: float) -> tuple[float, float]:
+            if self.reverse:
+                main = total - main
+            return (main, cross) if self.horizontal else (cross, main)
+
+        for slot in self.slots.values():
+            node = slot.node
+            if node is None:
+                continue
+            size = self.along(node)
+            main = start[slot.rank] + (depth[slot.rank] - size) / 2
+            if self.reverse:
+                main = total - main - size
+            if self.horizontal:
+                node.x, node.y = main, slot.center - node.height / 2
+            else:
+                node.x, node.y = slot.center - node.width / 2, main
+        for route in routes:
+            route.points = [point(cross, main) for cross, main in route.points]
+            if route.label_at is not None and route.label_box is not None:
+                route.label_at = point(*route.label_at)
+                x, y, w, h = route.label_box
+                if self.horizontal:
+                    route.label_box = (
+                        route.label_at[0] - h / 2,
+                        route.label_at[1] - w / 2,
+                        h,
+                        w,
+                    )
+                else:
+                    route.label_box = (route.label_at[0] - w / 2, route.label_at[1] - h / 2, w, h)
+
+
+def _assign_ranks(diagram: MermaidDiagram) -> dict[str, int]:
+    """Layers along the flow: each node one below the deepest node that leads to it.
+
+    A cycle is broken where it closes: a depth-first walk from the diagram's starting nodes,
+    in the order they were written, marks each edge back to a node still being walked. Such
+    an edge returns to an earlier layer (a "retry" or "revise" loop) and is drawn as one.
+    """
+    names = [node.node_id for node in sorted(diagram.nodes.values(), key=lambda n: n.order)]
+    outgoing: dict[str, list[str]] = {name: [] for name in names}
+    incoming = dict.fromkeys(names, 0)
+    for edge in diagram.edges:
+        if edge.source in outgoing and edge.target in outgoing and edge.source != edge.target:
+            outgoing[edge.source].append(edge.target)
+            incoming[edge.target] += 1
+    walking, done = set(), set()
+    returning: set[tuple[str, str]] = set()
+    starts = [name for name in names if not incoming[name]] + names
+    for start in starts:
+        if start in done:
+            continue
+        stack = [(start, iter(outgoing[start]))]
+        walking.add(start)
+        while stack:
+            name, targets = stack[-1]
+            target = next(targets, None)
+            if target is None:
+                stack.pop()
+                walking.discard(name)
+                done.add(name)
+            elif target in walking:
+                returning.add((name, target))
+            elif target not in done:
+                walking.add(target)
+                stack.append((target, iter(outgoing[target])))
+    ranks = dict.fromkeys(names, 0)
+    forward = {
+        name: [target for target in outgoing[name] if (name, target) not in returning]
+        for name in names
+    }
+    waiting = dict.fromkeys(names, 0)
+    for targets in forward.values():
+        for target in targets:
+            waiting[target] += 1
+    queue = [name for name in names if not waiting[name]]
+    for name in queue:
+        for target in forward[name]:
+            ranks[target] = max(ranks[target], ranks[name] + 1)
+            waiting[target] -= 1
+            if not waiting[target]:
                 queue.append(target)
     return ranks
 
@@ -338,17 +827,18 @@ def _assign_ranks(diagram: MermaidDiagram) -> dict[str, int]:
 def _measure_node(node: MermaidNode) -> None:
     node.lines = _wrap_label(node.label)
     max_chars = max((len(line) for line in node.lines), default=4)
-    node.width = min(MAX_NODE_W, max(MIN_NODE_W, max_chars * 7.2 + TEXT_PAD_X * 2))
-    node.height = max(44, len(node.lines) * TEXT_LINE_H + TEXT_PAD_Y * 2)
+    node.width = min(MAX_NODE_W, max(MIN_NODE_W, max_chars * 7.0 + TEXT_PAD_X * 2))
+    node.height = max(40, len(node.lines) * TEXT_LINE_H + TEXT_PAD_Y * 2)
     if node.shape == "circle":
-        diameter = max(node.width, node.height, 66)
-        node.width = node.height = min(max(diameter, 66), 128)
+        diameter = max(node.width, node.height, 64)
+        node.width = node.height = min(max(diameter, 64), 124)
     if node.shape == "diamond":
-        node.width = max(node.width + 18, 120)
-        node.height = max(node.height + 16, 72)
+        # A diamond's text sits in its middle half: it needs about half as much again.
+        node.width = max(node.width * 1.45, 112)
+        node.height = max(node.height * 1.5, 66)
     if node.shape in {"database", "hexagon", "subroutine", "stadium"}:
-        node.width = max(node.width + 14, 124)
-        node.height = max(node.height + 8, 58)
+        node.width = max(node.width + 14, 112)
+        node.height = max(node.height + (12 if node.shape == "database" else 6), 48)
 
 
 def _wrap_label(label: str, max_chars: int = 22) -> list[str]:
@@ -378,52 +868,12 @@ def _wrap_label(label: str, max_chars: int = 22) -> list[str]:
     return lines[:4]
 
 
-def _place_nodes(
-    layers: dict[int, list[MermaidNode]], ordered_ranks: list[int], *, horizontal: bool
-) -> tuple[float, float]:
-    cursor = PADDING
-    max_cross = 0.0
-    layer_sizes: dict[int, float] = {}
-    for rank in ordered_ranks:
-        nodes = layers[rank]
-        if horizontal:
-            layer_sizes[rank] = max((node.width for node in nodes), default=MIN_NODE_W)
-            cross = sum(node.height for node in nodes) + NODE_GAP_Y * max(0, len(nodes) - 1)
-        else:
-            layer_sizes[rank] = max((node.height for node in nodes), default=44)
-            cross = sum(node.width for node in nodes) + NODE_GAP_X * max(0, len(nodes) - 1)
-        max_cross = max(max_cross, cross)
-
-    for rank in ordered_ranks:
-        nodes = layers[rank]
-        if horizontal:
-            layer_w = layer_sizes[rank]
-            total_h = sum(node.height for node in nodes) + NODE_GAP_Y * max(0, len(nodes) - 1)
-            y = PADDING + (max_cross - total_h) / 2
-            for node in nodes:
-                node.x = cursor + (layer_w - node.width) / 2
-                node.y = y
-                y += node.height + NODE_GAP_Y
-            cursor += layer_w + LAYER_GAP_X
-        else:
-            layer_h = layer_sizes[rank]
-            total_w = sum(node.width for node in nodes) + NODE_GAP_X * max(0, len(nodes) - 1)
-            x = PADDING + (max_cross - total_w) / 2
-            for node in nodes:
-                node.x = x
-                node.y = cursor + (layer_h - node.height) / 2
-                x += node.width + NODE_GAP_X
-            cursor += layer_h + LAYER_GAP_Y
-
-    main = max(cursor - (LAYER_GAP_X if horizontal else LAYER_GAP_Y) + PADDING, 160)
-    cross = max_cross + PADDING * 2
-    return (main, cross) if horizontal else (cross, main)
-
-
 def _node_svg(node: MermaidNode) -> str:
     x, y, w, h = node.x, node.y, node.width, node.height
     safe_id = html.escape(node.node_id)
-    text = _node_text_svg(node, x + w / 2, y + h / 2)
+    # A cylinder's label sits in its body, under the rim.
+    rim = min(10, h * 0.2) if node.shape == "database" else 0.0
+    text = _node_text_svg(node, x + w / 2, y + h / 2 + rim / 2)
     if node.shape == "circle":
         shape = f'<ellipse class="md2pdf-mermaid-node-shape" cx="{x + w / 2:.1f}" cy="{y + h / 2:.1f}" rx="{w / 2:.1f}" ry="{h / 2:.1f}" />'
     elif node.shape == "diamond":
@@ -438,7 +888,7 @@ def _node_svg(node: MermaidNode) -> str:
         points = f"{x + skew:.1f},{y:.1f} {x + w:.1f},{y:.1f} {x + w - skew:.1f},{y + h:.1f} {x:.1f},{y + h:.1f}"
         shape = f'<polygon class="md2pdf-mermaid-node-shape" points="{points}" />'
     elif node.shape == "database":
-        curve = min(16, h * 0.28)
+        curve = rim
         body = f"M{x:.1f},{y + curve:.1f} C{x:.1f},{y:.1f} {x + w:.1f},{y:.1f} {x + w:.1f},{y + curve:.1f} L{x + w:.1f},{y + h - curve:.1f} C{x + w:.1f},{y + h:.1f} {x:.1f},{y + h:.1f} {x:.1f},{y + h - curve:.1f} Z"
         top = f"M{x:.1f},{y + curve:.1f} C{x:.1f},{y + curve * 2:.1f} {x + w:.1f},{y + curve * 2:.1f} {x + w:.1f},{y + curve:.1f}"
         shape = f'<path class="md2pdf-mermaid-node-shape" d="{body}" /><path class="md2pdf-mermaid-node-shape md2pdf-mermaid-node-detail" d="{top}" />'
@@ -446,7 +896,7 @@ def _node_svg(node: MermaidNode) -> str:
         rx = (
             h / 2
             if node.shape == "stadium"
-            else (16 if node.shape in {"round", "subroutine"} else 9)
+            else (14 if node.shape in {"round", "subroutine"} else 6)
         )
         shape = f'<rect class="md2pdf-mermaid-node-shape" x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="{rx:.1f}" />'
         if node.shape == "subroutine":
@@ -457,7 +907,8 @@ def _node_svg(node: MermaidNode) -> str:
 
 def _node_text_svg(node: MermaidNode, center_x: float, center_y: float) -> str:
     count = len(node.lines)
-    start_y = center_y - ((count - 1) * TEXT_LINE_H) / 2 + 4
+    # The label's lines are centred on the shape: each line sits on its middle baseline.
+    start_y = center_y - ((count - 1) * TEXT_LINE_H) / 2
     direction = _text_direction(node.label)
     tspans = []
     for index, line in enumerate(node.lines):
@@ -471,57 +922,6 @@ def _node_text_svg(node: MermaidNode, center_x: float, center_y: float) -> str:
 
 def _text_direction(text: str) -> str:
     return "rtl" if ARABIC_RE.search(text or "") else "ltr"
-
-
-def _edge_svg(
-    edge: MermaidEdge, nodes: dict[str, MermaidNode], *, horizontal: bool, marker_id: str
-) -> str:
-    source = nodes.get(edge.source)
-    target = nodes.get(edge.target)
-    if not source or not target:
-        return ""
-    if horizontal:
-        forward = target.x >= source.x
-        x1 = source.x + source.width if forward else source.x
-        y1 = source.y + source.height / 2
-        x2 = target.x if forward else target.x + target.width
-        y2 = target.y + target.height / 2
-        delta = abs(x2 - x1)
-        mid = x1 + (1 if forward else -1) * max(28, delta / 2)
-        path = f"M {x1:.1f} {y1:.1f} C {mid:.1f} {y1:.1f}, {mid:.1f} {y2:.1f}, {x2:.1f} {y2:.1f}"
-        label_x, label_y = (x1 + x2) / 2, (y1 + y2) / 2 - 7
-    else:
-        forward = target.y >= source.y
-        x1 = source.x + source.width / 2
-        y1 = source.y + source.height if forward else source.y
-        x2 = target.x + target.width / 2
-        y2 = target.y if forward else target.y + target.height
-        delta = abs(y2 - y1)
-        mid = y1 + (1 if forward else -1) * max(26, delta / 2)
-        path = f"M {x1:.1f} {y1:.1f} C {x1:.1f} {mid:.1f}, {x2:.1f} {mid:.1f}, {x2:.1f} {y2:.1f}"
-        label_x, label_y = (x1 + x2) / 2, (y1 + y2) / 2 - 7
-
-    classes = ["md2pdf-mermaid-edge", f"md2pdf-mermaid-edge-{edge.kind}"]
-    marker = f' marker-end="url(#{html.escape(marker_id)})"' if edge.kind != "line" else ""
-    label = ""
-    if edge.label:
-        safe_label = html.escape(edge.label)
-        direction = _text_direction(edge.label)
-        label_w = _estimate_text_width(edge.label, font_size=11, padding=14)
-        label_h = 18
-        label_x0 = label_x - label_w / 2
-        label_y0 = label_y - 13
-        label_center_y = label_y0 + label_h / 2
-        label = (
-            f'<g class="md2pdf-mermaid-edge-label-group">'
-            f'<rect class="md2pdf-mermaid-edge-label-bg" x="{label_x0:.1f}" y="{label_y0:.1f}" '
-            f'width="{label_w:.1f}" height="{label_h:.1f}" rx="9" />'
-            f'<text class="md2pdf-mermaid-edge-label" x="{label_x:.1f}" y="{label_center_y:.1f}" '
-            f'text-anchor="middle" direction="{direction}" unicode-bidi="plaintext">'
-            f'<tspan x="{label_x:.1f}" dy="0.35em">{safe_label}</tspan></text>'
-            f"</g>"
-        )
-    return f'<g class="{" ".join(classes)}"><path d="{path}"{marker} />{label}</g>'
 
 
 def _estimate_text_width(value: str, *, font_size: float, padding: float) -> float:

@@ -34,7 +34,7 @@ from .mathlayout import MathFormula, MBox, typeset
 from .mathparse import MathSyntaxError
 from .paragraph import Anchor, Composer, InlineObject, Line, TextStyle
 from .svg import SvgDrawing, parse_color
-from .theme import Theme
+from .theme import Theme, diagram_colors
 
 LRI, RLI, FSI, PDI = "⁦", "⁧", "⁨", "⁩"
 PERSIAN_DIGITS = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
@@ -1450,38 +1450,14 @@ class LayoutBuilder:
                 if "mermaid-diagram--tall" in classes
                 else 185
             )
-            pad = theme.size * 0.75
-            frame = Frame(
-                ctx.x,
-                ctx.width,
-                fill=theme.panel,
-                stroke=theme.line,
-                line_width=0.6,
-                radius=theme.size * 0.5,
-                pad=pad,
-            )
-
-            def build(inner: Ctx) -> None:
-                if leading_caption is not None:
-                    style = inner.style.derive(
-                        size=theme.size * 0.68, weight=700, color=theme.muted
-                    )
-                    text = leading_caption.get_text(" ", strip=True)
-                    if any(char.isdigit() for char in text) or len(text) > 24:
-                        self.caption(leading_caption, inner, before=True)
-                    else:
-                        self.lines(
-                            [(text.upper(), style)],
-                            replace(inner, align="start"),
-                            leading=1.2,
-                            keep=True,
-                        )
-                        self.gap(theme.size * 0.5, inner)
-                self.svg_block(svg, inner, max_height=limit * 72 / 25.4, gap=False, fill=True)
-
-            self.framed(ctx, frame, build, inset=pad)
-            for caption in trailing:
+            # A diagram stands on the page like a figure: no panel around it, drawn at one
+            # scale (a diagram unit is a CSS pixel) so every diagram's labels share a size, and
+            # its caption, when the author gave one, under it.
+            self.gap(theme.paragraph_space * 1.2, ctx)
+            self.svg_block(svg, ctx, max_height=limit * 72 / 25.4, gap=False, unit=0.75)
+            for caption in [*([leading_caption] if leading_caption is not None else []), *trailing]:
                 self.caption(caption, ctx, before=False)
+            self.gap(theme.paragraph_space * 1.2, ctx)
             return
         self.gap(theme.paragraph_space * 1.2, ctx)
         if leading_caption is not None:
@@ -1608,43 +1584,40 @@ class LayoutBuilder:
 
     def svg_drawing(self, svg: Tag) -> SvgDrawing:
         theme = self.theme
-        ink = _hex(theme.ink)
-        muted = _hex(theme.muted)
-        accent = _hex(theme.accent)
-        line = _hex(theme.line)
-        background = _hex(theme.background)
-        node_fill = _hex(mix(theme.background, theme.accent, 0.1 if theme.dark else 0.06))
+        colors = diagram_colors(theme)
         classes = {
-            "md2pdf-mermaid-bg": {"fill": _hex(theme.panel), "stroke": "none"},
+            "md2pdf-mermaid-bg": {"fill": "none", "stroke": "none"},
             "md2pdf-mermaid-node-shape": {
-                "fill": node_fill,
-                "stroke": accent,
-                "stroke-width": "1.5",
+                "fill": colors["node"],
+                "stroke": colors["node_line"],
+                "stroke-width": "1.2",
             },
             "md2pdf-mermaid-node-detail": {"fill": "none", "opacity": "0.66"},
             "md2pdf-mermaid-node-label": {
-                "fill": ink,
+                "fill": colors["ink"],
                 "font-size": "12",
-                "font-weight": "700",
+                "font-weight": "400",
                 "dominant-baseline": "middle",
                 "stroke": "none",
             },
-            "md2pdf-mermaid-edge": {"stroke": accent, "stroke-width": "1.8", "fill": "none"},
-            "md2pdf-mermaid-edge-dotted": {"stroke-dasharray": "5 4"},
-            "md2pdf-mermaid-edge-thick": {"stroke-width": "2.8"},
-            "md2pdf-mermaid-arrow-head": {"fill": accent, "stroke": "none"},
-            "md2pdf-mermaid-edge-label-bg": {
-                "fill": background,
-                "stroke": line,
-                "stroke-width": "0.8",
+            "md2pdf-mermaid-edge": {
+                "stroke": colors["edge"],
+                "stroke-width": "1.3",
+                "fill": "none",
+                "stroke-linejoin": "round",
             },
+            "md2pdf-mermaid-edge-dotted": {"stroke-dasharray": "4 3"},
+            "md2pdf-mermaid-edge-thick": {"stroke-width": "2.4"},
+            "md2pdf-mermaid-arrow-head": {"fill": colors["edge"], "stroke": "none"},
+            "md2pdf-mermaid-edge-label-bg": {"fill": colors["label_fill"], "stroke": "none"},
             "md2pdf-mermaid-edge-label": {
-                "fill": muted,
+                "fill": colors["muted"],
                 "font-size": "11",
-                "font-weight": "700",
+                "font-weight": "400",
                 "stroke": "none",
             },
         }
+        ink = colors["ink"]
         return SvgDrawing.from_element(
             svg,
             class_styles=classes,
@@ -1709,11 +1682,20 @@ class LayoutBuilder:
         max_height: float | None = None,
         gap: bool = True,
         fill: bool = False,
+        unit: float | None = None,
     ) -> None:
         theme = self.theme
         drawing = self.svg_drawing(node)
         width, height = self.image_size(node, drawing, ctx, max_height)
-        if fill and drawing.width > 0 and drawing.height > 0:
+        if unit is not None and drawing.width > 0 and drawing.height > 0:
+            # ``unit`` points per drawing unit, within the column and the height limit.
+            width = min(drawing.width * unit, ctx.width)
+            height = width * drawing.height / drawing.width
+            limit = max_height or self.image_limit or theme.content_height * 0.82
+            if height > limit:
+                height = limit
+                width = height * drawing.width / drawing.height
+        elif fill and drawing.width > 0 and drawing.height > 0:
             width = ctx.width
             height = width * drawing.height / drawing.width
             limit = max_height or self.image_limit or theme.content_height * 0.82

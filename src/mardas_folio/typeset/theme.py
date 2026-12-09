@@ -227,6 +227,26 @@ class Theme:
         return (None, False, False)
 
 
+def css_hex(color: Color) -> str:
+    return "#" + "".join(f"{round(max(0.0, min(1.0, part)) * 255):02x}" for part in color)
+
+
+def diagram_colors(theme: Theme) -> dict[str, str]:
+    """Diagram colours, one set for the PDF, the LaTeX source's drawings and the web page.
+
+    Nodes carry the accent; edges are a quiet ink so arrows read as connections rather than
+    compete with the boxes they join.
+    """
+    return {
+        "ink": css_hex(theme.ink),
+        "muted": css_hex(theme.muted),
+        "node": css_hex(mix(theme.background, theme.accent, 0.12 if theme.dark else 0.07)),
+        "node_line": css_hex(mix(theme.background, theme.accent, 0.75)),
+        "edge": css_hex(mix(theme.background, theme.ink, 0.62)),
+        "label_fill": css_hex(theme.background),
+    }
+
+
 def palette_colors(palette: str, dark: bool) -> dict[str, str]:
     from ..appearance import DARK_PALETTES, PALETTES
 
