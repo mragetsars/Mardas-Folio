@@ -801,7 +801,10 @@ def render_resume(text: str, *, source_path: str | Path) -> MarkdownRenderResult
                 direction,
             )
         )
-    parts = masthead
+    # The masthead is one block in every format: the name row, the headline, the accent rule
+    # and the contacts, with the photo beside the name row when there is one.
+    image = ""
+    header_class = "folio-resume-masthead"
     if photo is not None:
         options = resume.photo
         label = "عکس نمایه" if persian else "Profile photo"
@@ -811,10 +814,11 @@ def render_resume(text: str, *, source_path: str | Path) -> MarkdownRenderResult
             f'data-resume-photo-size="{options.size}" data-resume-photo-position="{options.position}" '
             f'width="{photo.width}" height="{photo.height}" src="{photo.data_uri()}" alt="{label}">'
         )
-        parts = [
-            f'<header class="folio-resume-masthead folio-resume-photo-{options.position}">'
-            f'<div class="folio-resume-masthead-text">{"".join(masthead)}</div>{image}</header>'
-        ]
+        header_class += f" folio-resume-photo-{options.position}"
+    parts = [
+        f'<header class="{header_class}">'
+        f'<div class="folio-resume-masthead-text">{"".join(masthead)}</div>{image}</header>'
+    ]
     toc_entries = []
     unknown_chronology = False
     if summary := _paragraph(person["summary"]):

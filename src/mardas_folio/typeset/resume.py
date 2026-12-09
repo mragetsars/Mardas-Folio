@@ -348,14 +348,14 @@ class _Resume:
         position = "start" if node.get("data-resume-photo-position") == "start" else "end"
         return _Photo(image, size * self.k, shape, position)
 
-    def name_row(self, name: Tag | None, role: Tag | None, photo: _Photo | None) -> None:
-        """The name at the start edge and the role at the end, on one line when they fit."""
-        room = photo.size + 12 * self.k if photo is not None else 0.0
+    def name_lines(
+        self, name: Tag | None, role: Tag | None, photo_size: float | None
+    ) -> tuple[list[Line], list[Line], bool]:
+        """The name's and the role's lines, and whether they share one line."""
+        room = photo_size + 12 * self.k if photo_size is not None else 0.0
         available = self.width - room
         names = self.compose(name, self.name, self.name_lead, available) if name else []
         roles = self.compose(role, self.name, self.name_lead, available) if role else []
-        if not names and not roles and photo is None:
-            return
         together = (
             len(names) <= 1
             and len(roles) <= 1
@@ -365,6 +365,17 @@ class _Resume:
         )
         if not together and role is not None:
             roles = self.compose(role, self.role, self.role_lead, available)
+        return names, roles, together
+
+    def name_row(self, name: Tag | None, role: Tag | None, photo: _Photo | None) -> None:
+        """The name at the start edge and the role at the end, on one line when they fit."""
+        room = photo.size + 12 * self.k if photo is not None else 0.0
+        available = self.width - room
+        names, roles, together = self.name_lines(
+            name, role, photo.size if photo is not None else None
+        )
+        if not names and not roles and photo is None:
+            return
         stack = names + roles
         if together:
             ascent = max((line.ascent for line in stack), default=0.0)
@@ -599,22 +610,24 @@ class _Resume:
                 widest = max(widest, self.measure(child, self.body, self.body_lead))
         return widest
 
-    def column_row(self, cells: list[Tag]) -> None:
+    def column_widths(self, cells: list[Tag]) -> tuple[list[float], list[float]]:
         """Columns as wide as their content, sharing the spare width; equal columns that
-        wrap when the content is wider than the line."""
-        start = self.indent2
-        available = self.width - start
+        wrap when the content is wider than the line. Returns the widths and the steps
+        from one column's start to the next."""
+        available = self.width - self.indent2
         naturals = [self.natural(cell) for cell in cells]
         count = len(cells)
         gutter = 12 * self.k
         if sum(naturals) + gutter * (count - 1) <= available:
             spare = (available - sum(naturals)) / count
             widths = [width + spare for width in naturals]
-            steps = widths
-        else:
-            equal = (available - gutter * (count - 1)) / count
-            widths = [equal] * count
-            steps = [equal + gutter] * count
+            return widths, widths
+        equal = (available - gutter * (count - 1)) / count
+        return [equal] * count, [equal + gutter] * count
+
+    def column_row(self, cells: list[Tag]) -> None:
+        start = self.indent2
+        widths, steps = self.column_widths(cells)
         columns: list[list[Box]] = []
         offset = start
         for cell, width, step in zip(cells, widths, steps, strict=True):
@@ -647,6 +660,8 @@ class _Resume:
                         self.entry_lead,
                         after=1.2 * self.k,
                     )
+                elif "folio-resume-keywords" in _classes(child):
+                    self.text(child, self.ctx(start, width), self.muted, self.body_lead)
                 else:
                     self.text(child, self.ctx(start, width), self.body, self.body_lead)
 
@@ -697,6 +712,8 @@ class _Resume:
                     )
                 elif "folio-resume-detail" in classes:
                     self.text(child, self.ctx(start), self.body, self.body_lead, after=0.6 * k)
+                elif "folio-resume-keywords" in classes:
+                    self.text(child, self.ctx(start), self.muted, self.body_lead, after=1.5 * k)
                 elif child.name in ("ul", "ol"):
                     self.bullets(child, start)
                 elif child.name == "p":
@@ -795,6 +812,54 @@ def _root(markup: str) -> Tag:
     soup = BeautifulSoup(markup or "", "html.parser")
     root = soup.find("div", class_="folio-resume")
     return root if isinstance(root, Tag) else soup
+
+
+def resume_theme(result: Any, options: Any, *, direction: str, lang: str) -> Theme:
+    """The page a résumé is set on, in the direction its own markup declares."""
+    declared = str(_root(result.body_html).get("dir") or "").lower()
+    return _template_theme(
+        result, options, declared if declared in ("rtl", "ltr") else direction, lang
+    )
+
+
+def web_layout(result: Any, options: Any, *, direction: str, lang: str) -> dict[str, Any]:
+    """The decisions the typesetter makes from measured text, for the web edition.
+
+    A stylesheet cannot measure: whether the role fits on the name's line, and how wide
+    each skill column is, are decided here with the PDF's own fonts and widths, so the web
+    page arranges them as the PDF does.
+    """
+    root = _root(result.body_html)
+    theme = resume_theme(result, options, direction=direction, lang=lang)
+    layout = _Resume(
+        theme,
+        resume_palette(theme, options),
+        size_scale(options),
+        Composer(library_for(options)),
+        {},
+    )
+    header = _child(root, "header")
+    holder = (_child(header, "div") or header) if header is not None else root
+    photo = header.find("img") if header is not None else None
+    photo_size = (
+        PHOTO_PT.get(str(photo.get("data-resume-photo-size") or ""), PHOTO_PT["medium"]) * layout.k
+        if isinstance(photo, Tag)
+        else None
+    )
+    _, roles, together = layout.name_lines(
+        _child(holder, "h1"), _child(holder, "p", "folio-resume-role"), photo_size
+    )
+    columns: list[tuple[list[float], bool]] = []
+    for node in root.find_all("div", class_="folio-resume-columns"):
+        cells = _children(node)
+        try:
+            count = int(str(node.get("data-resume-columns") or len(cells)))
+        except ValueError:
+            count = len(cells)
+        count = max(1, min(count, len(cells), 4))
+        widths, steps = layout.column_widths(cells[:count]) if cells else ([], [])
+        columns.append((widths, steps != widths))
+    return {"role_inline": together or not roles, "columns": columns, "k": layout.k}
 
 
 def plan_resume(result: Any, options: Any, *, direction: str, lang: str) -> ResumePlan:

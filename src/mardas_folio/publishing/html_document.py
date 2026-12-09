@@ -20,7 +20,6 @@ from ..appearance import (
     appearance_body_classes,
     appearance_from_metadata,
     footer_kind,
-    palette_css,
     resolve_appearance,
     style_css_file,
 )
@@ -36,6 +35,7 @@ from ..render_contracts import (
     validate_branding_mode,
 )
 from ..resume_assets import PublishedWatermark
+from . import web_design
 from .quality import _enforce_quality_issue
 
 RTL_LANG_PREFIXES = ("ar", "fa", "he", "iw", "ku", "ps", "sd", "ug", "ur", "yi")
@@ -174,22 +174,28 @@ def _style_css(appearance: Appearance) -> str:
     return _asset_text(style_css_file(appearance.style, appearance.mode))
 
 
-def preview_appearance_payload(metadata: dict[str, Any], options: PdfOptions) -> dict[str, Any]:
-    """The stylesheets and body classes the PDF would be built with.
+def preview_appearance_payload(result: MarkdownRenderResult, options: PdfOptions) -> dict[str, Any]:
+    """The stylesheet, design tokens and body classes the document is published with.
 
     The authoring preview otherwise shows generic Markdown, which cannot answer
     the question the export screen exists to answer: what will the published
-    document look like. Returning the same style sheet, palette and body classes
-    the renderer uses lets the preview be the real appearance rather than an
-    approximation of it.
+    document look like. These are the web edition's own stylesheet and the tokens
+    of the theme the PDF is set with, so the preview is the real appearance.
     """
-    appearance = _resolved_appearance(metadata, options)
+    appearance = _resolved_appearance(result.metadata, options)
+    options = replace(
+        options, style=appearance.style, palette=appearance.palette, mode=appearance.mode
+    )
+    raw_lang = _stringify_metadata_value(options.document_language or result.metadata.get("lang"))
+    direction = _resolved_document_direction(result, options, raw_lang)
+    lang = raw_lang or ("fa" if direction == "rtl" else "en")
+    theme = web_design.design_theme(result, options, direction=direction, lang=lang)
     return {
         "style": appearance.style,
         "palette": appearance.palette,
         "mode": appearance.mode,
-        "style_css": _style_css(appearance),
-        "palette_css": palette_css(appearance.palette, appearance.mode, appearance.style),
+        "style_css": web_design.stylesheet(),
+        "palette_css": web_design.tokens_css(theme, options),
         "body_classes": appearance_body_classes(appearance),
     }
 
@@ -271,24 +277,13 @@ def preview_page_payload(
     }
 
 
-# The exported page's stylesheets are written for paper: its margins are the
-# @page margins, so on a screen the text ran to the window's edges, a right-to-
-# left glyph could be clipped by it, and one wide table or sheet page widened
-# the whole page on a phone. These rules apply on screens only, so printing the
-# HTML file still prints the publication's own pages.
+# The publication stylesheet sets the page at the PDF's measure and margins on a
+# wide screen and gives way on a narrow one; a web page only adds that a wide
+# table or sheet page scrolls inside itself instead of widening the window.
 WEB_READING_CSS = """
 @media screen {
-  body { margin: 0; }
-  main.md2pdf-document {
-    box-sizing: border-box;
-    max-width: 56rem;
-    margin-inline: auto;
-    padding: clamp(20px, 5vw, 56px) clamp(16px, 5vw, 48px);
-    overflow-x: auto;
-    overflow-wrap: break-word;
-  }
   main.md2pdf-document img, main.md2pdf-document video { max-width: 100%; height: auto; }
-  .md2pdf-cover { overflow: hidden; }
+  .md2pdf-sheet-page, .md2pdf-article > .table-wrap { max-inline-size: 100%; overflow-x: auto; }
 }
 """.strip()
 
@@ -805,9 +800,12 @@ def _paragraph_block_html(value: Any, class_name: str) -> str:
         return ""
     rendered = []
     for paragraph in paragraphs:
-        escaped = html.escape(paragraph).replace("\n", "<br>")
+        # A blank line separates paragraphs; a single line break is a space, as in Markdown.
+        escaped = html.escape(re.sub(r"\s*\n\s*", " ", paragraph))
         rendered.append(f'<p dir="auto">{escaped}</p>')
-    return f'<div class="{html.escape(class_name)}" dir="auto">{"".join(rendered)}</div>'
+    # The block keeps the document's direction, so its rule stands at the document's start edge;
+    # each paragraph takes its own.
+    return f'<div class="{html.escape(class_name)}">{"".join(rendered)}</div>'
 
 
 def _cover_detail(label: str, value: Any, *, multiline: bool = False) -> str:
@@ -887,6 +885,10 @@ def _cover_html(
     if date:
         detail_cards.append(_cover_detail(labels["date"], date))
     for label, value in extra_details or []:
+        if label == labels["keywords"]:
+            # Keywords run on as one list, as the printed cover sets them.
+            separator = "، " if document_direction == "rtl" else ", "
+            value = _stringify_metadata_value(value, item_separator=separator)
         card = _cover_detail(label, value, multiline=isinstance(value, (list, tuple, set)))
         if card:
             detail_cards.append(card)
@@ -903,6 +905,8 @@ def _cover_html(
     )
     brand_html = _cover_brand_html(branding)
     cover_classes = f"md2pdf-cover md2pdf-cover--branding-{branding.mode}"
+    if len(str(title)) >= 48:
+        cover_classes += " md2pdf-cover--long-title"
     if branding.mode == "off":
         cover_classes += " md2pdf-cover--unbranded"
 
@@ -1000,15 +1004,11 @@ def compose_document(
 
     if include_mathjax is not None:
         options = replace(options, no_mathjax=not include_mathjax)
+    del embed_fonts  # the page's fonts are always embedded, subset to what it shows
     appearance = _resolved_appearance(result.metadata, options)
     options = replace(
         options, style=appearance.style, palette=appearance.palette, mode=appearance.mode
     )
-    style_css = _style_css(appearance)
-    appearance_css = palette_css(appearance.palette, appearance.mode, appearance.style)
-    font_faces = _font_faces(options.font_dir, embed=embed_fonts)
-    if not font_faces and options.body_font == "vazirmatn":
-        font_faces = _font_faces(_asset_path("fonts"), embed=True)
     metadata = result.metadata
     title = options.title or _stringify_metadata_value(metadata.get("title")) or result.title
     author = (
@@ -1039,7 +1039,7 @@ def compose_document(
         )
         or labels["generated_document"]
     )
-    css_variables, body_classes = _layout_css(
+    _, body_classes = _layout_css(
         options,
         cover_full_bleed=cover_full_bleed,
         document_direction=document_direction,
@@ -1096,6 +1096,26 @@ def compose_document(
         else ""
     )
 
+    # One design: the web page is drawn from the theme, typefaces and colours the PDF is set
+    # with, not from a stylesheet of its own.
+    theme = web_design.design_theme(result, options, direction=document_direction, lang=lang)
+    resume = web_design.is_resume(result)
+    if resume and content:
+        content = web_design.resume_markup(
+            content, result, options, direction=document_direction, lang=lang
+        )
+    shown = cover + content + watermark + str(title)
+    font_faces = web_design.font_faces_css(
+        theme,
+        options,
+        web_design.page_text(shown),
+        code=bool(re.search(r"<(?:code|pre|kbd|samp)\b", shown)),
+        italic=bool(re.search(r"<(?:em|i|cite|var|dfn)\b|md2pdf-bib-title", shown)),
+    )
+    page = web_design.page_css(theme, cover_full_bleed=cover_full_bleed)
+    if cover:
+        page += "@page :first { margin: 0; }\n"
+
     return DocumentComposition(
         lang=str(lang),
         document_direction=document_direction,
@@ -1103,10 +1123,10 @@ def compose_document(
         body_classes=body_classes,
         appearance_classes=appearance_body_classes(appearance),
         font_faces_css=font_faces,
-        pygments_css=result.pygments_css,
-        style_css=style_css,
-        palette_css=appearance_css,
-        layout_css=css_variables + (result.publication_css if include_content else ""),
+        pygments_css=web_design.syntax_css(theme),
+        style_css=web_design.stylesheet(),
+        palette_css=web_design.tokens_css(theme, options, resume=resume),
+        layout_css=page + (result.publication_css if include_content else ""),
         cover_html=cover,
         content_html=content,
         watermark_html=watermark,

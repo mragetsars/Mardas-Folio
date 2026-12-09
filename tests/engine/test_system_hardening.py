@@ -237,7 +237,7 @@ def test_relative_file_links_are_inert_and_html_has_no_local_base_path(tmp_path:
 
     assert "<base " not in html
     assert "file://" not in html
-    assert html.count("md2pdf-local-link-blocked") == 2
+    assert html.split("<body", 1)[1].count("md2pdf-local-link-blocked") == 2
     assert 'href="https://example.com"' in html
     assert 'href="#part"' in html
 

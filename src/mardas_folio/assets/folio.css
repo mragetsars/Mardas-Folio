@@ -1,0 +1,1398 @@
+/*
+ * Mardas Folio: the publication design, for the web edition.
+ *
+ * The PDF typesetter and this stylesheet draw one design. Every value here is either a token
+ * from the same theme the PDF is set with (the custom properties ``publishing/web_design.py``
+ * writes on :root) or a proportion of the body size taken from the native renderer
+ * (``typeset/htmlflow.py``), so a heading, a callout or a code block keeps its size, colour
+ * and spacing whichever format the document is published in. Units are points, as in print.
+ */
+
+:root {
+  --folio-u: var(--folio-size);
+  --line: var(--folio-line);
+  --accent: var(--folio-accent);
+  --ink: var(--folio-ink);
+  --muted: var(--folio-muted);
+}
+
+html {
+  background: var(--folio-page);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--folio-page);
+  color: var(--folio-ink);
+  font-family: var(--folio-font);
+  font-size: var(--folio-size);
+  line-height: var(--folio-leading);
+  font-kerning: normal;
+  font-variant-ligatures: common-ligatures contextual;
+  font-synthesis: weight style;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  overflow-wrap: break-word;
+}
+
+main.md2pdf-document {
+  position: relative;
+  box-sizing: border-box;
+  max-width: calc(var(--folio-measure) + 2 * var(--folio-margin-x));
+  margin-inline: auto;
+  padding: var(--folio-margin-top) var(--folio-margin-x) var(--folio-margin-bottom);
+}
+
+.md2pdf-article {
+  position: relative;
+  z-index: 1;
+}
+
+.md2pdf-article > :first-child:not(.md2pdf-cover),
+.md2pdf-article > .md2pdf-cover + * {
+  margin-block-start: 0;
+}
+
+/* ---- direction ----------------------------------------------------------------------- */
+/* The Markdown pipeline marks every run whose direction differs from its line; the browser
+   gets the same isolation the typesetter applies with the bidirectional algorithm. */
+[dir="rtl"] {
+  direction: rtl;
+}
+
+[dir="ltr"] {
+  direction: ltr;
+}
+
+.md2pdf-rtl-text,
+.md2pdf-ltr-text,
+.mixed-script,
+.md2pdf-caption--mixed,
+.table-cell--mixed {
+  unicode-bidi: plaintext;
+}
+
+.md2pdf-article .md2pdf-mixed-prose,
+.md2pdf-ltr-isolate,
+.md2pdf-rtl-isolate,
+.md2pdf-ltr-isolate-group,
+.md2pdf-citation,
+.md2pdf-bib-link,
+.footnote-ref--rtl,
+.footnote-item--persian .footnote-backrefs,
+.persian-generated-number,
+.latin-generated-number,
+.math,
+.md2pdf-article mjx-container {
+  unicode-bidi: isolate;
+}
+
+.md2pdf-ltr-isolate,
+.md2pdf-ltr-isolate-group,
+.latin-generated-number,
+.md2pdf-bib-link,
+.footnote-item--persian .footnote-backrefs,
+.math,
+.md2pdf-article mjx-container {
+  direction: ltr;
+}
+
+.md2pdf-rtl-isolate,
+.persian-generated-number,
+.footnote-ref--rtl,
+.md2pdf-ltr-isolate-group .footnote-ref {
+  direction: rtl;
+}
+
+.md2pdf-ltr-isolate--punct,
+.md2pdf-ltr-isolate-group {
+  white-space: nowrap;
+}
+
+html[dir="rtl"] .md2pdf-article :is(a[href^="http"], a[href^="mailto"], a[href^="www."]) {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.mixed-numeral,
+.persian-numeral,
+.latin-numeral,
+.md2pdf-caption--numbered,
+.toc-number,
+.footnote-ref,
+.footnote-marker,
+:is(.table-wrap--numeric, .table-wrap--persian-number, .table-wrap--latin-number, .table-wrap--mixed-number) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- text ---------------------------------------------------------------------------- */
+.md2pdf-article p {
+  margin: 0 0 var(--folio-para);
+  text-align: var(--folio-align);
+  hyphens: auto;
+}
+
+.md2pdf-article :is(li, td, th, caption, figcaption, summary, dt) p {
+  text-align: start;
+}
+
+.md2pdf-article a {
+  color: var(--folio-accent);
+  text-decoration: none;
+  text-underline-offset: 0.18em;
+}
+
+.md2pdf-article a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 0.06em;
+}
+
+.md2pdf-article a:focus-visible {
+  outline: 2px solid var(--folio-accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.md2pdf-article :is(strong, b) {
+  font-weight: 700;
+}
+
+.md2pdf-article mark {
+  padding: 0 0.12em;
+  border-radius: 0.15em;
+  background: var(--folio-mark);
+  color: inherit;
+}
+
+.md2pdf-article small {
+  font-size: 0.86em;
+}
+
+.md2pdf-article :is(sub, sup) {
+  line-height: 0;
+}
+
+.md2pdf-article :is(del, s) {
+  text-decoration-thickness: 0.06em;
+}
+
+.md2pdf-article :not(pre) > code,
+.md2pdf-article :is(samp, tt) {
+  padding: 0.06em 0.32em;
+  border: 0.5pt solid var(--folio-line);
+  border-radius: 0.28em;
+  background: var(--folio-soft);
+  color: var(--folio-inline-code);
+  font-family: var(--folio-mono);
+  font-size: 0.88em;
+  direction: ltr;
+  unicode-bidi: isolate;
+  overflow-wrap: anywhere;
+}
+
+.md2pdf-article a > code {
+  color: inherit;
+}
+
+.md2pdf-article kbd {
+  padding: 0.04em 0.36em;
+  border: 0.6pt solid var(--folio-line-strong);
+  border-block-end-width: 1.4pt;
+  border-radius: 0.28em;
+  background: var(--folio-panel);
+  color: var(--folio-ink);
+  font-family: var(--folio-mono);
+  font-size: 0.86em;
+  white-space: nowrap;
+}
+
+.md2pdf-article hr {
+  margin: calc(var(--folio-u) * 0.8) 0;
+  border: 0;
+  border-block-start: 0.75pt solid var(--folio-line-strong);
+}
+
+/* ---- headings ------------------------------------------------------------------------ */
+.md2pdf-article :is(h1, h2, h3, h4, h5, h6) {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  color: var(--folio-heading);
+  font-family: var(--folio-heading-font);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0;
+  text-align: start;
+  break-after: avoid;
+  break-inside: avoid;
+  scroll-margin-block-start: 1.2em;
+}
+
+.md2pdf-article h1 {
+  margin-block: calc(var(--folio-u) * 2.1) calc(var(--folio-u) * 0.77);
+  padding-block-end: calc(var(--folio-u) * 0.33);
+  border-block-end: 0.9pt solid var(--folio-line-strong);
+  font-size: var(--folio-h1);
+}
+
+.md2pdf-article h2 {
+  margin-block: calc(var(--folio-u) * 1.75) calc(var(--folio-u) * 0.55);
+  padding-inline-start: 0.62em;
+  font-size: var(--folio-h2);
+}
+
+/* The accent square the PDF hangs at the start of a section title. */
+.md2pdf-article h2::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: var(--folio-h2-mark, 0.5em);
+  inline-size: 0.3em;
+  block-size: 0.3em;
+  border-radius: 0.084em;
+  background: var(--folio-accent);
+}
+
+.md2pdf-article h3 {
+  margin-block: calc(var(--folio-u) * 1.4) calc(var(--folio-u) * 0.4);
+  font-size: var(--folio-h3);
+}
+
+.md2pdf-article h4 {
+  margin-block: calc(var(--folio-u) * 1.2) calc(var(--folio-u) * 0.4);
+  font-size: var(--folio-h4);
+}
+
+.md2pdf-article :is(h5, h6) {
+  margin-block: var(--folio-u) calc(var(--folio-u) * 0.4);
+  font-size: var(--folio-h5);
+}
+
+.md2pdf-article h6 {
+  color: var(--folio-muted);
+}
+
+.md2pdf-article .heading-anchor {
+  margin-inline-start: 0.3em;
+  color: var(--folio-line-strong);
+  font-weight: 400;
+  text-decoration: none;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.md2pdf-article :is(h1, h2, h3, h4, h5, h6):hover > .heading-anchor,
+.md2pdf-article .heading-anchor:focus-visible {
+  opacity: 1;
+}
+
+/* ---- lists --------------------------------------------------------------------------- */
+.md2pdf-article :is(ul, ol) {
+  margin: calc(var(--folio-u) * 0.35) 0 var(--folio-para);
+  padding-inline-start: 1.45em;
+}
+
+.md2pdf-article li {
+  margin-block: 0 calc(var(--folio-u) * 0.22);
+  text-align: start;
+}
+
+.md2pdf-article li::marker {
+  color: var(--folio-accent);
+}
+
+.md2pdf-article ol > li::marker {
+  font-weight: 700;
+}
+
+.md2pdf-article ul ul {
+  list-style-type: circle;
+}
+
+.md2pdf-article ul ul ul {
+  list-style-type: square;
+}
+
+.md2pdf-article li > :is(ul, ol) {
+  margin-block: calc(var(--folio-u) * 0.22) 0;
+}
+
+.md2pdf-article li > p:last-child {
+  margin-block-end: 0;
+}
+
+html:lang(fa) .md2pdf-article ol {
+  list-style-type: persian;
+}
+
+.md2pdf-article :is(ul.task-list, ul:has(> .task-list-item)) {
+  padding-inline-start: 1.55em;
+  list-style: none;
+}
+
+.md2pdf-article .task-list-item {
+  position: relative;
+}
+
+.md2pdf-article .task-list-item > input[type="checkbox"] {
+  appearance: none;
+  position: absolute;
+  inset-inline-start: -1.55em;
+  inset-block-start: 0.32em;
+  inline-size: 0.95em;
+  block-size: 0.95em;
+  margin: 0;
+  border: 1pt solid var(--folio-line-strong);
+  border-radius: 0.22em;
+  background: var(--folio-page);
+}
+
+.md2pdf-article .task-list-item > input[type="checkbox"]:checked {
+  border-color: var(--folio-accent);
+  background: var(--folio-accent)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.4l3 3 6-6.8' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 82% no-repeat;
+}
+
+.md2pdf-article dl {
+  margin: 0 0 var(--folio-para);
+}
+
+.md2pdf-article dt {
+  margin-block-end: calc(var(--folio-u) * 0.2);
+  font-weight: 700;
+}
+
+.md2pdf-article dd {
+  margin: 0 0 var(--folio-para);
+  padding-inline-start: calc(var(--folio-u) * 1.6);
+}
+
+/* ---- quotes and callouts ------------------------------------------------------------- */
+.md2pdf-article blockquote {
+  margin: calc(var(--folio-para) * 1.2) 0;
+  padding: calc(var(--folio-u) * 0.15) 0 calc(var(--folio-u) * 0.15) calc(var(--folio-u) * 1.1);
+  border-inline-start: 2.2pt solid var(--folio-line-strong);
+  color: var(--folio-quote);
+}
+
+.md2pdf-article blockquote > :last-child {
+  margin-block-end: 0;
+}
+
+.md2pdf-article blockquote.callout {
+  --callout: var(--folio-note);
+  --callout-fill: var(--folio-note-fill);
+  --callout-line: var(--folio-note-line);
+  padding: calc(var(--folio-u) * 0.75);
+  border: 0.6pt solid var(--callout-line);
+  border-inline-start: 2.4pt solid var(--callout);
+  border-radius: calc(var(--folio-u) * 0.5);
+  background: var(--callout-fill);
+  color: var(--folio-ink);
+  break-inside: avoid;
+}
+
+.md2pdf-article blockquote.callout-tip {
+  --callout: var(--folio-tip);
+  --callout-fill: var(--folio-tip-fill);
+  --callout-line: var(--folio-tip-line);
+}
+
+.md2pdf-article blockquote.callout-important {
+  --callout: var(--folio-important);
+  --callout-fill: var(--folio-important-fill);
+  --callout-line: var(--folio-important-line);
+}
+
+.md2pdf-article blockquote.callout-warning {
+  --callout: var(--folio-warning);
+  --callout-fill: var(--folio-warning-fill);
+  --callout-line: var(--folio-warning-line);
+}
+
+.md2pdf-article blockquote.callout-caution {
+  --callout: var(--folio-caution);
+  --callout-fill: var(--folio-caution-fill);
+  --callout-line: var(--folio-caution-line);
+}
+
+.md2pdf-article .callout-title {
+  display: block;
+  color: var(--callout, var(--folio-accent));
+  font-weight: 700;
+}
+
+.md2pdf-article blockquote.callout p {
+  text-align: start;
+}
+
+.md2pdf-article details.md2pdf-details {
+  margin: calc(var(--folio-para) * 1.2) 0;
+  padding: calc(var(--folio-u) * 0.6) calc(var(--folio-u) * 0.9);
+  border: 0.6pt solid var(--folio-line);
+  border-radius: calc(var(--folio-u) * 0.5);
+  background: var(--folio-panel);
+}
+
+.md2pdf-article details.md2pdf-details > summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.md2pdf-article details.md2pdf-details > summary::marker {
+  color: var(--folio-accent);
+}
+
+.md2pdf-article details.md2pdf-details[open] > summary {
+  margin-block-end: calc(var(--folio-u) * 0.4);
+}
+
+.md2pdf-article details.md2pdf-details > :last-child {
+  margin-block-end: 0;
+}
+
+/* ---- code ---------------------------------------------------------------------------- */
+.md2pdf-article figure.code-block {
+  margin: calc(var(--folio-para) * 1.1) 0 calc(var(--folio-para) * 1.2);
+  overflow: hidden;
+  border: 0.6pt solid var(--folio-line);
+  border-radius: calc(var(--folio-u) * 0.5);
+  background: var(--folio-code);
+  direction: ltr;
+  break-inside: avoid;
+}
+
+.md2pdf-article figure.code-block--long {
+  break-inside: auto;
+}
+
+/* The block's title: a header band with a hairline under it, as in the PDF. */
+.md2pdf-article figure.code-block > figcaption:first-child {
+  margin: 0;
+  padding: calc(var(--folio-u) * 0.5) calc(var(--folio-u) * 0.8);
+  border-block-end: 0.5pt solid var(--folio-line);
+  color: var(--folio-muted);
+  font-family: var(--folio-font);
+  font-size: calc(var(--folio-u) * 0.68);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  text-align: start;
+  text-transform: uppercase;
+}
+
+.md2pdf-article figure.code-block > figcaption:not(:first-child) {
+  padding: calc(var(--folio-u) * 0.45) calc(var(--folio-u) * 0.8);
+  border-block-start: 0.5pt solid var(--folio-line);
+  background: var(--folio-page);
+  color: var(--folio-muted);
+  font-size: var(--folio-small);
+  text-align: center;
+}
+
+.md2pdf-article .codehilite {
+  margin: 0;
+  background: none;
+}
+
+.md2pdf-article .codehilite pre,
+.md2pdf-article figure.code-block > pre {
+  margin: 0;
+  padding: calc(var(--folio-u) * 0.7) calc(var(--folio-u) * 0.8) calc(var(--folio-u) * 0.8);
+  overflow-x: auto;
+  background: none;
+  color: var(--folio-ink);
+  font-family: var(--folio-mono);
+  font-size: var(--folio-code-size);
+  line-height: 1.5;
+  white-space: pre;
+  tab-size: 4;
+  direction: ltr;
+  text-align: left;
+}
+
+.md2pdf-article figure.code-block > .codehilite:first-child pre {
+  padding-block-start: calc(var(--folio-u) * 0.8);
+}
+
+.md2pdf-article .codehilite :is(.hll, .code-change) {
+  display: block;
+  margin-inline: calc(var(--folio-u) * -0.8);
+  padding-inline: calc(var(--folio-u) * 0.8);
+}
+
+.md2pdf-article .codehilite .hll {
+  background: var(--folio-code-hll);
+}
+
+.md2pdf-article .codehilite .code-change--added {
+  background: var(--folio-code-added);
+}
+
+.md2pdf-article .codehilite .code-change--removed {
+  background: var(--folio-code-removed);
+}
+
+.md2pdf-article .codehilite .table-wrap {
+  margin: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+}
+
+.md2pdf-article table.codehilitetable {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-collapse: collapse;
+  font-size: inherit;
+}
+
+.md2pdf-article table.codehilitetable td {
+  padding: 0;
+  border: 0;
+  background: none;
+  vertical-align: top;
+}
+
+.md2pdf-article table.codehilitetable td.linenos {
+  inline-size: 1%;
+  user-select: none;
+}
+
+.md2pdf-article table.codehilitetable td.linenos pre {
+  padding-inline-end: calc(var(--folio-code-size) * 0.9);
+  color: var(--folio-muted);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.md2pdf-article table.codehilitetable td.linenos :is(.normal, .special) {
+  padding: 0;
+  background: none;
+  color: inherit;
+}
+
+.md2pdf-article table.codehilitetable td.code pre {
+  padding-inline-start: 0;
+}
+
+/* ---- tables -------------------------------------------------------------------------- */
+.md2pdf-article .table-wrap {
+  margin: calc(var(--folio-para) * 1.1) 0;
+  overflow-x: auto;
+  border: 0.7pt solid var(--folio-line);
+  border-radius: calc(var(--folio-u) * 0.45);
+}
+
+.md2pdf-article .table-wrap > table {
+  margin: 0;
+}
+
+.md2pdf-article table:not(.codehilitetable) {
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: calc(var(--folio-u) * 0.9);
+  line-height: 1.45;
+}
+
+.md2pdf-article :not(.table-wrap) > table:not(.codehilitetable) {
+  margin: calc(var(--folio-para) * 1.1) 0;
+  border: 0.7pt solid var(--folio-line);
+  border-radius: calc(var(--folio-u) * 0.45);
+}
+
+.md2pdf-article :is(th, td):not(.linenos, .code) {
+  padding: calc(var(--folio-u) * 0.42) calc(var(--folio-u) * 0.65);
+  border-block-end: 0.7pt solid var(--folio-line);
+  text-align: start;
+  vertical-align: top;
+}
+
+.md2pdf-article thead th:not(.linenos) {
+  border-block-end-color: var(--folio-line-strong);
+  background: var(--folio-soft);
+  color: var(--folio-heading);
+  font-weight: 700;
+}
+
+.md2pdf-article table:not(.codehilitetable) > :is(tbody, thead:only-child) > tr:last-child > * {
+  border-block-end: 0;
+}
+
+.md2pdf-article :is(th, td)[align="center"] {
+  text-align: center;
+}
+
+.md2pdf-article :is(th, td)[align="right"] {
+  text-align: right;
+}
+
+.md2pdf-article :is(th, td)[align="left"] {
+  text-align: left;
+}
+
+.md2pdf-article :is(th, td).table-cell--rtl,
+.md2pdf-article .table-wrap--rtl :is(th, td):not(.table-cell--ltr, .table-cell--mixed-ltr) {
+  direction: rtl;
+}
+
+.md2pdf-article :is(th, td):is(.table-cell--ltr, .table-cell--mixed-ltr) {
+  direction: ltr;
+}
+
+.md2pdf-article .table-wrap :is(th, td).table-cell--auto-centered {
+  text-align: center;
+}
+
+.md2pdf-article .table-wrap :is(th, td).table-cell--auto-left {
+  text-align: left;
+}
+
+.md2pdf-article .table-wrap :is(th, td).table-cell--auto-right {
+  text-align: right;
+}
+
+.md2pdf-article tr {
+  break-inside: avoid;
+}
+
+.md2pdf-article thead {
+  display: table-header-group;
+}
+
+/* ---- figures, captions, images, diagrams --------------------------------------------- */
+.md2pdf-article figure {
+  margin: calc(var(--folio-para) * 1.2) 0;
+}
+
+.md2pdf-article img {
+  max-inline-size: 100%;
+  block-size: auto;
+}
+
+.md2pdf-article :is(figure, p) > img:only-child,
+.md2pdf-article img.md2pdf-image {
+  display: block;
+  margin-inline: auto;
+}
+
+.md2pdf-article .md2pdf-caption {
+  margin: calc(var(--folio-u) * 0.45) 0 0;
+  color: var(--folio-muted);
+  font-size: var(--folio-small);
+  line-height: 1.4;
+  text-align: center;
+}
+
+.md2pdf-article caption.md2pdf-caption {
+  margin: 0;
+  padding-block-end: calc(var(--folio-u) * 0.4);
+  caption-side: top;
+}
+
+.md2pdf-article .md2pdf-caption-label {
+  color: var(--folio-ink);
+  font-weight: 700;
+}
+
+.md2pdf-article figure.mermaid-diagram {
+  text-align: center;
+  break-inside: avoid;
+}
+
+/* A diagram unit is a CSS pixel, as in the PDF, so every diagram's labels share a size; a
+   diagram wider than the measure shrinks to it, and none grows taller than its print limit. */
+.md2pdf-article .md2pdf-mermaid-svg {
+  display: block;
+  max-inline-size: 100%;
+  max-block-size: 185mm;
+  inline-size: auto;
+  block-size: auto;
+  margin-inline: auto;
+  overflow: visible;
+}
+
+.md2pdf-article .mermaid-diagram--wide .md2pdf-mermaid-svg {
+  max-block-size: 108mm;
+}
+
+.md2pdf-article .mermaid-diagram--tall .md2pdf-mermaid-svg {
+  max-block-size: 165mm;
+}
+
+.md2pdf-article .md2pdf-image-placeholder {
+  display: block;
+  padding: calc(var(--folio-u) * 0.6);
+  border: 0.6pt solid var(--folio-line);
+  border-radius: 4pt;
+  background: var(--folio-soft);
+  color: var(--folio-muted);
+  font-size: var(--folio-small);
+  font-style: italic;
+  text-align: center;
+  overflow-wrap: anywhere;
+  break-inside: avoid;
+}
+
+.md2pdf-article .md2pdf-image-placeholder > :is(strong, span) {
+  display: block;
+}
+
+.md2pdf-mermaid-bg {
+  fill: none;
+  stroke: none;
+}
+
+.md2pdf-mermaid-node-shape {
+  fill: var(--folio-diagram-node);
+  stroke: var(--folio-diagram-node-line);
+  stroke-width: 1.2;
+}
+
+.md2pdf-mermaid-node-detail {
+  fill: none;
+  opacity: 0.66;
+}
+
+.md2pdf-mermaid-node-label {
+  fill: var(--folio-diagram-ink);
+  font-family: var(--folio-font);
+  font-size: 12px;
+  dominant-baseline: middle;
+}
+
+.md2pdf-mermaid-edge {
+  fill: none;
+  stroke: var(--folio-diagram-edge);
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+}
+
+.md2pdf-mermaid-edge-dotted {
+  stroke-dasharray: 4 3;
+}
+
+.md2pdf-mermaid-edge-thick {
+  stroke-width: 2.4;
+}
+
+.md2pdf-mermaid-arrow-head {
+  fill: var(--folio-diagram-edge);
+  stroke: none;
+}
+
+.md2pdf-mermaid-edge-label-bg {
+  fill: var(--folio-diagram-label-fill);
+  stroke: none;
+}
+
+.md2pdf-mermaid-edge-label {
+  fill: var(--folio-diagram-muted);
+  stroke: none;
+  font-family: var(--folio-font);
+  font-size: 11px;
+}
+
+.md2pdf-mermaid-edge-label-group,
+.md2pdf-mermaid-edge-label {
+  stroke: none;
+}
+
+/* ---- maths --------------------------------------------------------------------------- */
+/* The browser's typeset formulas keep the text's size and sit on its line. */
+.md2pdf-article .math.inline {
+  white-space: nowrap;
+}
+
+.md2pdf-article mjx-container:not([display="true"]) {
+  display: inline-block !important;
+  margin: 0 0.06em !important;
+  line-height: 0;
+  vertical-align: -0.12em;
+}
+
+.md2pdf-article mjx-container[display="true"] {
+  margin: 0 auto !important;
+  font-size: 102%;
+}
+
+.md2pdf-article mjx-container svg {
+  max-inline-size: 100%;
+}
+
+.md2pdf-article .math.display {
+  margin: calc(var(--folio-u) * 0.75) 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  text-align: center;
+}
+
+.md2pdf-article figure.md2pdf-equation {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: calc(var(--folio-u) * 0.75) 0;
+}
+
+.md2pdf-article figure.md2pdf-equation .math.display {
+  margin: 0;
+  padding-inline: 3em;
+}
+
+.md2pdf-article .md2pdf-equation-number {
+  position: absolute;
+  inset-inline-end: 0;
+  color: var(--folio-muted);
+}
+
+/* ---- contents and lists of objects --------------------------------------------------- */
+.md2pdf-article nav.md2pdf-toc {
+  margin: 0 0 calc(var(--folio-para) * 2);
+}
+
+.md2pdf-article nav.md2pdf-toc > h2 {
+  margin: 0 0 calc(var(--folio-u) * 0.9);
+  padding: 0;
+}
+
+.md2pdf-article :is(nav.md2pdf-toc > h2, .md2pdf-reference-list-heading)::before {
+  content: none;
+}
+
+.md2pdf-article .toc-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.md2pdf-article .toc-list .toc-list {
+  padding-inline-start: calc(var(--folio-u) * 1.4);
+}
+
+.md2pdf-article .toc-item {
+  margin: 0;
+}
+
+.md2pdf-article .toc-item > a,
+.md2pdf-article .md2pdf-reference-list-item > a {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4em;
+  padding-block: 0.08em;
+  color: var(--folio-ink);
+  line-height: 1.45;
+  text-decoration: none;
+}
+
+.md2pdf-article .toc-item > a:hover .toc-title,
+.md2pdf-article .md2pdf-reference-list-item > a:hover .md2pdf-reference-list-title {
+  color: var(--folio-accent);
+}
+
+.md2pdf-article .toc-level-1 {
+  margin-block-start: calc(var(--folio-u) * 0.35);
+}
+
+.md2pdf-article .toc-level-1 > a {
+  color: var(--folio-heading);
+  font-weight: 700;
+}
+
+.md2pdf-article :is(.toc-number, .md2pdf-reference-list-number) {
+  flex: none;
+  color: var(--folio-accent);
+  font-family: var(--folio-mono);
+  font-size: 0.86em;
+  font-weight: 700;
+}
+
+.md2pdf-article .md2pdf-reference-lists {
+  margin-block-end: var(--folio-para);
+}
+
+.md2pdf-article .md2pdf-reference-list-heading {
+  margin-block: calc(var(--folio-u) * 1.4) calc(var(--folio-u) * 0.4);
+  padding: 0;
+  font-size: var(--folio-h3);
+}
+
+.md2pdf-article .md2pdf-reference-list-items {
+  margin: 0 0 var(--folio-para);
+  padding: 0;
+  list-style: none;
+}
+
+/* ---- notes, citations, bibliography -------------------------------------------------- */
+.md2pdf-article sup.footnote-ref a {
+  color: var(--folio-accent);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.md2pdf-article section.footnotes {
+  margin-block: calc(var(--folio-u) * 1.4) var(--folio-para);
+  padding-block-start: calc(var(--folio-u) * 0.5);
+  border-block-start: 0;
+  background: linear-gradient(var(--folio-line), var(--folio-line)) no-repeat 0 0 / 30% 0.6pt;
+  color: var(--folio-summary);
+  font-size: var(--folio-small);
+  line-height: 1.42;
+}
+
+.md2pdf-article section.footnotes:dir(rtl) {
+  background-position: 100% 0;
+}
+
+.md2pdf-article section.footnotes > :is(ol, ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.md2pdf-article .footnote-item {
+  display: flex;
+  gap: 0.45em;
+  margin-block-end: calc(var(--folio-u) * 0.25);
+}
+
+.md2pdf-article .footnote-marker {
+  flex: none;
+  color: var(--folio-accent);
+  font-weight: 700;
+}
+
+.md2pdf-article .footnote-body > :last-child {
+  margin-block-end: 0;
+}
+
+.md2pdf-article .footnote-body p {
+  text-align: start;
+}
+
+.md2pdf-article .footnote-backref {
+  margin-inline-start: 0.25em;
+  text-decoration: none;
+}
+
+.md2pdf-article .md2pdf-bibliography-heading::before {
+  content: none;
+}
+
+.md2pdf-article .md2pdf-bibliography-heading {
+  padding-inline-start: 0;
+}
+
+.md2pdf-article .md2pdf-bibliography-entry {
+  margin-block-end: calc(var(--folio-u) * 0.45);
+  padding-inline-start: 1.6em;
+  text-indent: -1.6em;
+  text-align: start;
+}
+
+.md2pdf-article .md2pdf-bib-title {
+  font-style: italic;
+}
+
+.md2pdf-article .md2pdf-bib-backref {
+  margin-inline-start: 0.3em;
+  font-size: 0.86em;
+}
+
+.md2pdf-article :is(.md2pdf-xref, .md2pdf-citation-item) {
+  white-space: nowrap;
+}
+
+.md2pdf-article :is(.md2pdf-xref--unresolved, .md2pdf-citation-item--unresolved) {
+  color: var(--folio-caution);
+  font-weight: 700;
+}
+
+.md2pdf-article .md2pdf-bibliography-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.md2pdf-article .md2pdf-bib-number {
+  display: inline-block;
+  min-inline-size: 1.6em;
+  color: var(--folio-accent);
+  font-weight: 700;
+  text-indent: 0;
+}
+
+.md2pdf-article .md2pdf-numbered-object {
+  scroll-margin-block-start: 1.2em;
+}
+
+.md2pdf-article .md2pdf-local-link-blocked {
+  color: inherit;
+  text-decoration: underline dotted var(--folio-line-strong);
+}
+
+.md2pdf-article .md2pdf-page-break {
+  break-after: page;
+  block-size: 0;
+}
+
+/* The page breaks the PDF takes: after the contents and the lists of objects, before the
+   bibliography, and before each chapter when the export asks for that. */
+@media print {
+  body.md2pdf-toc-break nav.md2pdf-toc,
+  .md2pdf-article .md2pdf-reference-lists {
+    break-after: page;
+  }
+
+  .md2pdf-article .md2pdf-bibliography {
+    break-before: page;
+  }
+
+  body.md2pdf-h1-break .md2pdf-article > h1:not(:first-child) {
+    break-before: page;
+  }
+
+  .md2pdf-article {
+    orphans: 3;
+    widows: 3;
+  }
+
+  .md2pdf-article :is(blockquote, .md2pdf-details, figure, .md2pdf-equation, pre) {
+    break-inside: avoid;
+  }
+
+  .md2pdf-article section.footnotes {
+    break-inside: avoid;
+  }
+}
+
+/* ---- cover --------------------------------------------------------------------------- */
+/* The PDF's title page, at the paper's proportions: one millimetre of paper is --mm. */
+.md2pdf-cover {
+  --mm: calc(100cqw / var(--folio-paper-mm, 210));
+  container-type: inline-size;
+  position: relative;
+  box-sizing: border-box;
+  margin: calc(-1 * var(--folio-margin-top)) calc(-1 * var(--folio-margin-x))
+    calc(var(--folio-u) * 2);
+  aspect-ratio: var(--folio-paper-ratio, 210 / 297);
+  overflow: hidden;
+  border-block-start: 4.2pt solid var(--folio-accent);
+  background: var(--folio-page);
+  break-after: page;
+}
+
+.md2pdf-cover__decor {
+  position: absolute;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+/* A 78 mm circle centred 18 mm in from the end edge and 20 mm down, and a 30 mm one beside it. */
+.md2pdf-cover__decor--one {
+  inset-block-start: calc(-58 * var(--mm) - 4.2pt);
+  inset-inline-end: calc(-60 * var(--mm));
+  inline-size: calc(156 * var(--mm));
+  background: var(--folio-accent-soft);
+}
+
+.md2pdf-cover__decor--two {
+  inset-block-start: calc(32 * var(--mm) - 4.2pt);
+  inset-inline-end: calc(4 * var(--mm));
+  inline-size: calc(60 * var(--mm));
+  background: var(--folio-cover-decor);
+  opacity: 0.8;
+}
+
+.md2pdf-cover__top,
+.md2pdf-cover__content,
+.md2pdf-cover__details {
+  position: absolute;
+  inset-inline: calc(var(--folio-cover-inset, 16) * var(--mm));
+}
+
+.md2pdf-cover__top {
+  inset-block-start: calc(var(--folio-cover-top, 18) * var(--mm) - 4.2pt);
+}
+
+.md2pdf-cover__brand {
+  display: flex;
+  align-items: center;
+  gap: calc(3.2 * var(--mm));
+}
+
+/* The brand stands at the document's start corner, its mark outermost. */
+.md2pdf-cover[dir="rtl"] .md2pdf-cover__brand {
+  flex-direction: row-reverse;
+  inline-size: max-content;
+  margin-inline-start: auto;
+  text-align: right;
+}
+
+.md2pdf-cover__mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: calc(11 * var(--mm));
+  block-size: calc(11 * var(--mm));
+}
+
+.md2pdf-cover__mark > img.md2pdf-cover__logo {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+}
+
+/* The product mark is white, drawn to sit on the accent tile as the initial does. */
+.md2pdf-cover__brand--product .md2pdf-cover__mark {
+  border-radius: 28%;
+  background: var(--folio-accent);
+}
+
+.md2pdf-cover__logo--fallback {
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: 28%;
+  background: var(--folio-accent);
+  color: #fff;
+  font-size: calc(6 * var(--mm));
+  font-weight: 700;
+  line-height: 1;
+}
+
+.md2pdf-cover__brand-copy {
+  display: grid;
+  line-height: 1.22;
+}
+
+.md2pdf-cover__brand-copy strong {
+  color: var(--folio-heading);
+  font-size: calc(3.25 * var(--mm));
+  font-weight: 700;
+}
+
+.md2pdf-cover__brand-copy em {
+  color: var(--folio-muted);
+  font-size: calc(2.75 * var(--mm));
+  font-style: normal;
+}
+
+.md2pdf-cover__brand--subtle strong {
+  color: var(--folio-muted);
+  font-size: calc(2.82 * var(--mm));
+}
+
+.md2pdf-cover__content {
+  inset-block-start: 30%;
+}
+
+.md2pdf-cover__eyebrow {
+  display: inline-block;
+  margin-block-end: calc(9 * var(--mm));
+  padding: calc(1.41 * var(--mm)) calc(2.82 * var(--mm));
+  border-radius: 999px;
+  background: var(--folio-accent-soft);
+  color: var(--folio-accent);
+  font-size: calc(2.96 * var(--mm));
+  font-weight: 700;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.md2pdf-cover h1 {
+  max-inline-size: 92%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--folio-heading);
+  font-family: var(--folio-heading-font);
+  font-size: calc(10.58 * var(--mm));
+  font-weight: 700;
+  line-height: 1.18;
+  text-align: start;
+}
+
+.md2pdf-cover--long-title h1 {
+  font-size: calc(8.82 * var(--mm));
+}
+
+.md2pdf-cover__subtitle {
+  max-inline-size: 90%;
+  margin: calc(3.2 * var(--mm)) 0 0;
+  color: var(--folio-muted);
+  font-size: calc(5.12 * var(--mm));
+  line-height: 1.35;
+  text-align: start;
+}
+
+.md2pdf-cover__summary {
+  max-inline-size: 86%;
+  margin-block-start: calc(7 * var(--mm));
+  color: var(--folio-summary);
+  font-size: calc(3.95 * var(--mm));
+  line-height: 1.6;
+}
+
+.md2pdf-cover__summary::before {
+  content: "";
+  display: block;
+  inline-size: calc(28 * var(--mm));
+  block-size: 1.6pt;
+  margin-block-end: calc(6 * var(--mm));
+  border-radius: 1pt;
+  background: var(--folio-accent);
+}
+
+.md2pdf-cover__summary p {
+  margin: 0 0 calc(2.5 * var(--mm));
+  text-align: start;
+}
+
+.md2pdf-cover__details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(5.7 * var(--mm)) calc(6 * var(--mm));
+  inset-block-end: calc(var(--folio-cover-bottom, 16) * var(--mm));
+  padding-block-start: calc(4 * var(--mm));
+  border-block-start: 0.7pt solid var(--folio-line);
+}
+
+.md2pdf-cover__details:has(> :nth-child(5)) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.md2pdf-cover__detail {
+  display: grid;
+  align-content: start;
+  gap: 1.2pt;
+  min-inline-size: 0;
+}
+
+.md2pdf-cover__detail > span {
+  color: var(--folio-muted);
+  font-size: calc(2.61 * var(--mm));
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.md2pdf-cover__detail > strong {
+  display: grid;
+  color: var(--folio-heading);
+  font-size: calc(3.39 * var(--mm));
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+/* ---- watermark ----------------------------------------------------------------------- */
+.md2pdf-watermark {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  display: grid;
+  place-items: center;
+  opacity: var(--watermark-opacity, 0.08);
+  pointer-events: none;
+  user-select: none;
+}
+
+.md2pdf-watermark--text {
+  color: var(--folio-muted);
+  font-size: 54pt;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: rotate(-30deg);
+}
+
+.md2pdf-watermark--image img {
+  inline-size: var(--watermark-width, 60%);
+  max-inline-size: 80vw;
+}
+
+/* ---- screens ------------------------------------------------------------------------- */
+@media screen and (max-width: 640px) {
+  main.md2pdf-document {
+    padding: 24px 18px 48px;
+  }
+
+  /* A phone gets the cover as a title block in the flow of the page. */
+  .md2pdf-cover {
+    margin: -24px -18px 28px;
+    aspect-ratio: auto;
+    padding: 28px 18px 24px;
+  }
+
+  .md2pdf-cover__top,
+  .md2pdf-cover__content,
+  .md2pdf-cover__details {
+    position: relative;
+    inset: auto;
+  }
+
+  .md2pdf-cover__content {
+    margin-block: 56px 32px;
+  }
+
+  .md2pdf-cover h1 {
+    font-size: 30px;
+  }
+
+  .md2pdf-cover__subtitle {
+    font-size: 18px;
+  }
+
+  .md2pdf-cover__summary {
+    font-size: 15px;
+  }
+
+  .md2pdf-cover__eyebrow,
+  .md2pdf-cover__detail > span {
+    font-size: 11px;
+  }
+
+  .md2pdf-cover__detail > strong,
+  .md2pdf-cover__brand-copy strong {
+    font-size: 13px;
+  }
+
+  .md2pdf-cover__details,
+  .md2pdf-cover__details:has(> :nth-child(5)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ---- print --------------------------------------------------------------------------- */
+@media print {
+  main.md2pdf-document {
+    max-width: none;
+    padding: 0;
+  }
+
+  .md2pdf-cover {
+    margin: 0;
+    block-size: 100vh;
+    aspect-ratio: auto;
+  }
+
+  .md2pdf-article .heading-anchor {
+    display: none;
+  }
+
+  .md2pdf-article .codehilite pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .md2pdf-watermark {
+    position: fixed;
+  }
+}

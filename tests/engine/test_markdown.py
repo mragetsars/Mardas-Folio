@@ -384,8 +384,9 @@ lang: fa
     assert "نویسندگان" in html
     assert "Alex Morgan (alex@example.com)" in html
     assert "Mardas Team" in html
-    assert "خط اول خلاصه برای جلد PDF.<br>خط دوم خلاصه" in html
-    assert "این پاراگراف دوم خلاصه است." in html
+    # As on the printed cover: a single line break is a space, a blank line a new paragraph.
+    assert "خط اول خلاصه برای جلد PDF. خط دوم خلاصه" in html
+    assert '<p dir="auto">این پاراگراف دوم خلاصه است.</p>' in html
     assert "Tehran University" in html
     assert "Data Science" in html
     assert "RTL" in html
@@ -463,7 +464,8 @@ Only English text.
         result,
         PdfOptions(input_path=input_path, output_path=tmp_path / "english.pdf", page_size="Letter"),
     )
-    assert "size: 8.5in 11in;" in html
+    assert "@page { size: 215.9mm 279.4mm;" in html
+    assert "--folio-paper-mm: 215.90;" in html
     assert '<html lang="en" dir="ltr">' in html
     assert "md2pdf-dir-ltr" in html
 
@@ -534,10 +536,11 @@ def test_math_scaling_rules_distinguish_inline_and_display_math(tmp_path):
     input_path.write_text(md, encoding="utf-8")
     html = build_html(result, PdfOptions(input_path=input_path, output_path=tmp_path / "math.pdf"))
 
-    assert "--md2pdf-inline-math-scale: 100%;" in html
-    assert "--md2pdf-display-math-scale: 130%;" in html
-    assert 'mjx-container:not([display="true"])' in html
-    assert 'mjx-container[display="true"]' in html
+    # Inline formulas keep the text's size; display formulas are 2% larger, as the PDF sets them.
+    inline = html.split('.md2pdf-article mjx-container:not([display="true"]) {', 1)[1]
+    assert "font-size" not in inline.split("}", 1)[0]
+    display = html.split('.md2pdf-article mjx-container[display="true"] {', 1)[1]
+    assert "font-size: 102%;" in display.split("}", 1)[0]
 
 
 def test_cover_label_aliases_and_ltr_cover_alignment(tmp_path):
@@ -563,11 +566,14 @@ lang: en
 
     assert "Custom Cover Label" in html
     assert "Generated Document" not in html
-    assert "body.md2pdf-dir-ltr .md2pdf-cover__content" in html
-    assert "margin-left: 0;" in html
-    assert "body.md2pdf-dir-ltr .md2pdf-cover__summary { margin: 5mm auto 0 0; }" in html
-    assert "body.md2pdf-dir-rtl .md2pdf-cover__detail > span" in html
-    assert "font-family: var(--font-fa), var(--font-en);" in html
+    # The cover takes the document's direction, so an English cover starts at the left; the
+    # summary block carries no direction of its own that could move its rule.
+    assert (
+        'class="md2pdf-cover md2pdf-cover--branding-off md2pdf-cover--unbranded" lang="en" dir="ltr"'
+        in html
+    )
+    assert '<div class="md2pdf-cover__summary"><p dir="auto">' in html
+    assert "text-align: start;" in html.split(".md2pdf-cover__summary p {", 1)[1].split("}", 1)[0]
 
 
 def test_fenced_code_without_language_renders_as_text_block():

@@ -82,10 +82,13 @@ def test_build_html_includes_print_flow_css(tmp_path: Path):
 
     html = build_html(result, options, include_cover=False)
 
-    assert "@media print" in html
-    assert "break-before: avoid-page" in html
-    assert "code-block--medium" in html
-    assert "table-wrap--medium" in html
+    # Printing the web page keeps headings with what follows and blocks whole, as the PDF does.
+    printed = html.split("@media print {\n  body.md2pdf-toc-break", 1)[1].split("\n}\n", 1)[0]
+    assert "orphans: 3;" in printed and "widows: 3;" in printed
+    assert "break-inside: avoid;" in printed
+    headings = html.split(".md2pdf-article :is(h1, h2, h3, h4, h5, h6) {", 1)[1].split("}", 1)[0]
+    assert "break-after: avoid;" in headings
+    assert "@page { size: 210.0mm 297.0mm; margin:" in html
 
 
 def test_image_caption_pair_becomes_semantic_figure_caption():
@@ -357,12 +360,13 @@ def test_build_html_contains_footnote_print_polish(tmp_path: Path):
 
     html = build_html(result, options, include_cover=False)
 
-    assert ".footnotes" in html
-    assert "break-inside: avoid-page" in html
-    assert ".footnotes--local" in html
-    assert "break-before: avoid" in html
-    assert "grid-template-columns: max-content minmax(0, 1fr) max-content" in html
-    assert ".footnote-backrefs" in html
+    # The notes: a short rule, small muted text, the marker hanging before the body.
+    notes = html.split(".md2pdf-article section.footnotes {", 1)[1].split("}", 1)[0]
+    assert "font-size: var(--folio-small);" in notes
+    assert "/ 30% 0.6pt" in notes
+    item = html.split(".md2pdf-article .footnote-item {", 1)[1].split("}", 1)[0]
+    assert "display: flex;" in item
+    assert ".md2pdf-article section.footnotes {\n    break-inside: avoid;" in html
     assert (
         '<section aria-label="Footnotes" class="footnotes footnotes--local footnotes--ltr" dir="ltr">'
         in html

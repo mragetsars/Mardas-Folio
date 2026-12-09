@@ -69,12 +69,15 @@ def test_v1_composition_is_semantic_ordered_and_keeps_private_fields_in_source(t
     assert [tag.get_text() for tag in soup.select("h3")] == ["Engineer", "Researcher", "Paper"]
     assert [tag.get_text() for tag in soup.select("li")] == ["First outcome", "Second outcome"]
     assert soup.select_one(".folio-resume-professional")
-    assert ".folio-resume-professional h2" in result.publication_css
+    # One canonical design in every format: the web stylesheet transcribes the PDF's layout.
+    assert ".folio-resume-entry.folio-resume-timeline {" in result.publication_css
+    assert "--rs-indent2: calc(28.2 * var(--rs-k));" in result.publication_css
     assert soup.select_one("a")["href"] == "https://example.org/works?a=1&b=2"
     assert "**literal** <script>" in soup.get_text()
     assert not soup.find("script")
-    assert "2022-03 – اکنون" in soup.get_text()
-    assert "2020 – 2022" in soup.get_text()
+    # Dates read as words in the résumé's language.
+    assert "مارس ۲۰۲۲ – اکنون" in soup.get_text()
+    assert "۲۰۲۰ – ۲۰۲۲" in soup.get_text()
     # A range of digits alone reads from the right in a Persian résumé, start date first.
     assert [tag["dir"] for tag in soup.select(".folio-resume-dates")] == ["rtl", "rtl"]
     assert "private" not in result.body_html
@@ -272,8 +275,9 @@ def test_every_template_reaches_html_and_latex(template, tmp_path):
     result = render_resume(profile, source_path=tmp_path / "resume.json")
     assert f'class="folio-resume folio-resume-{template}"' in result.body_html
     assert result.layout == f"resume:{template}"
-    if template != "minimal":
-        assert f".folio-resume-{template}" in result.publication_css
+    # Every template is published in the one canonical design.
+    assert "folio-resume-masthead" in result.body_html
+    assert ".folio-resume-masthead {" in result.publication_css
     tex = build_latex(result, PdfOptions(tmp_path / "resume.json", tmp_path / "resume.tex")).source
     assert f'% Résumé layout "{template}"' in tex
     assert r"\folioresumerole{Engineer}" in tex

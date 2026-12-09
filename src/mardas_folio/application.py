@@ -391,7 +391,7 @@ def preview_document_text(options: PdfOptions, content: str) -> dict[str, Any]:
         "diagnostics": [item.to_dict() for item in result.diagnostics],
         "source_map": [dict(item) for item in result.source_map],
         "document": _document_summary(result),
-        "appearance": preview_appearance_payload(result.metadata, options),
+        "appearance": preview_appearance_payload(result, options),
     }
 
 

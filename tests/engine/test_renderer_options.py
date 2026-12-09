@@ -41,13 +41,9 @@ def test_manual_pagebreak_css_breaks_after_marker_not_before(tmp_path):
     input_path.write_text(md, encoding="utf-8")
     html = build_html(result, PdfOptions(input_path=input_path, output_path=tmp_path / "out.pdf"))
 
-    marker_css = html.split(".md2pdf-page-break {", 1)[1].split("}", 1)[0]
+    marker_css = html.split(".md2pdf-article .md2pdf-page-break {", 1)[1].split("}", 1)[0]
     assert "break-after: page;" in marker_css
-    assert "page-break-after: always;" in marker_css
-    assert "break-before: auto;" in marker_css
-    assert "page-break-before: auto;" in marker_css
-    assert "break-before: page;" not in marker_css
-    assert "page-break-before: always;" not in marker_css
+    assert "break-before" not in marker_css
 
 
 def test_footer_template_isolates_mixed_title_in_ltr_footer_slot():
@@ -75,8 +71,8 @@ def test_print_css_hides_heading_permalink_markers(tmp_path):
     )
 
     assert 'class="heading-anchor"' in html
-    assert "@media print" in html
-    assert ".heading-anchor { display: none !important; }" in html
+    printed = html.split("@media print {\n  main.md2pdf-document", 1)[1]
+    assert ".md2pdf-article .heading-anchor {\n    display: none;" in printed
 
 
 def test_callout_direction_follows_resolved_document_direction(tmp_path):
@@ -93,10 +89,11 @@ def test_callout_direction_follows_resolved_document_direction(tmp_path):
         ),
     )
 
+    # The callout inherits the document's direction; its text starts at that edge.
+    assert '<html lang="en" dir="ltr">' in html
     assert "md2pdf-dir-ltr" in html
-    assert "body.md2pdf-dir-ltr .callout { direction: ltr; text-align: left; }" in html
-    assert "body.md2pdf-dir-ltr .callout-title," in html
-    assert "body.md2pdf-dir-ltr .callout p { text-align: left; }" in html
+    assert ".md2pdf-article blockquote.callout p {\n  text-align: start;" in html
+    assert "border-inline-start: 2.4pt solid var(--callout);" in html
 
 
 def test_mermaid_css_uses_appearance_color_variables(tmp_path):
@@ -110,13 +107,12 @@ def test_mermaid_css_uses_appearance_color_variables(tmp_path):
         render_markdown(md), PdfOptions(input_path=input_path, output_path=tmp_path / "out.pdf")
     )
 
-    assert "--md2pdf-mermaid-stroke" in html
-    assert "var(--accent, var(--blue" in html
-    assert "var(--md2pdf-mermaid-label-halo" in html
-    assert "var(--md2pdf-mermaid-figure-bg" in html
-    assert "var(--md2pdf-mermaid-figure-border" in html
-    assert "var(--md2pdf-mermaid-node-ink" in html
-    assert "var(--md2pdf-mermaid-label-bg" in html
+    # The diagram colours are the theme's, the ones the PDF draws with.
+    for token in ("node", "node-line", "edge", "ink", "muted", "label-fill"):
+        assert f"--folio-diagram-{token}: #" in html
+        assert f"var(--folio-diagram-{token})" in html
+    # No panel behind the diagram.
+    assert ".md2pdf-mermaid-bg {\n  fill: none;\n  stroke: none;" in html
 
 
 def test_mermaid_css_caps_diagram_height_for_print_layout(tmp_path):
@@ -130,10 +126,10 @@ def test_mermaid_css_caps_diagram_height_for_print_layout(tmp_path):
         render_markdown(md), PdfOptions(input_path=input_path, output_path=tmp_path / "out.pdf")
     )
 
-    assert "--md2pdf-mermaid-max-height" in html
-    assert "--md2pdf-mermaid-tall-max-height" in html
-    assert ".mermaid-diagram--tall .md2pdf-mermaid-svg" in html
-    assert ".mermaid-diagram--wide .md2pdf-mermaid-svg" in html
+    # The PDF's height limits: 185 mm, 108 mm for a wide diagram and 165 mm for a tall one.
+    assert "max-block-size: 185mm;" in html
+    assert ".mermaid-diagram--tall .md2pdf-mermaid-svg {\n  max-block-size: 165mm;" in html
+    assert ".mermaid-diagram--wide .md2pdf-mermaid-svg {\n  max-block-size: 108mm;" in html
 
 
 def test_cli_accepts_legacy_browser_flags_without_advertising_them():
@@ -238,9 +234,10 @@ def test_blocked_image_placeholder_css_is_print_friendly(tmp_path):
     result = render_markdown_file(input_path)
     html = build_html(result, PdfOptions(input_path=input_path, output_path=tmp_path / "out.pdf"))
 
-    assert ".md2pdf-image-placeholder" in html
-    assert "overflow-wrap: anywhere" in html
-    assert "page-break-inside: avoid" in html
+    assert 'class="md2pdf-image-placeholder' in html.split("<body", 1)[1]
+    rule = html.split(".md2pdf-article .md2pdf-image-placeholder {", 1)[1].split("}", 1)[0]
+    assert "overflow-wrap: anywhere" in rule
+    assert "break-inside: avoid" in rule
 
 
 def test_wide_table_css_fits_columns_for_print(tmp_path):
@@ -257,10 +254,10 @@ def test_wide_table_css_fits_columns_for_print(tmp_path):
         render_markdown(md), PdfOptions(input_path=input_path, output_path=tmp_path / "out.pdf")
     )
 
-    assert ".table-wrap--wide table" in html
-    assert "table-layout: fixed" in html
-    assert ".table-wrap--very-wide table" in html
-    assert "overflow-wrap: anywhere" in html
+    # A wide table scrolls inside its frame on a screen instead of widening the page.
+    assert "table-wrap--wide" in html or "table-wrap--very-wide" in html
+    frame = html.split(".md2pdf-article .table-wrap {", 1)[1].split("}", 1)[0]
+    assert "overflow-x: auto;" in frame
 
 
 def test_pdf_date_honors_source_date_epoch(monkeypatch):
@@ -288,11 +285,13 @@ def test_watermark_css_overlays_content_with_mode_aware_blending(tmp_path):
         ),
     )
 
-    assert ".md2pdf-watermark" in html
-    assert "z-index: 2 !important" in html
-    assert "mix-blend-mode: multiply" in html
-    assert "body.md2pdf-style-textbook.md2pdf-mode-dark .md2pdf-watermark" in html
-    assert "mix-blend-mode: screen" in html
+    assert '<div class="md2pdf-watermark md2pdf-watermark--text"' in html
+    rule = html.split(".md2pdf-watermark {", 1)[1].split("}", 1)[0]
+    # Behind the text, in the page's muted colour, untouchable.
+    assert "position: fixed;" in rule
+    assert "pointer-events: none;" in rule
+    assert "color: var(--folio-muted);" in html
+    assert "color-scheme: dark;" in html
 
 
 def test_build_html_uses_resolved_appearance_classes_and_palette_css(tmp_path):
@@ -315,8 +314,21 @@ def test_build_html_uses_resolved_appearance_classes_and_palette_css(tmp_path):
     assert "md2pdf-style-academic" in html
     assert "md2pdf-palette-emerald" in html
     assert "md2pdf-mode-dark" in html
-    assert "--accent: #34d399" in html
-    assert "--accent-line: #10b981" in html
+    # The tokens are the native theme's own colours for this appearance.
+    from mardas_folio.typeset.document import theme_for
+    from mardas_folio.typeset.theme import css_hex
+
+    options = PdfOptions(
+        input_path=input_path,
+        output_path=tmp_path / "out.pdf",
+        style="academic",
+        palette="emerald",
+        mode="dark",
+    )
+    theme = theme_for(render_markdown("# Appearance\n"), options, direction="ltr", lang="en")
+    assert theme.dark
+    assert f"--folio-accent: {css_hex(theme.accent)};" in html
+    assert f"--folio-page: {css_hex(theme.background)};" in html
 
 
 def test_front_matter_appearance_is_used_when_cli_keeps_defaults(tmp_path):
@@ -427,21 +439,16 @@ cover_label: Complete Guide
         ),
     )
 
-    assert "Complete Guide" in light_html
-    assert ".md2pdf-cover__eyebrow {" in light_html
-    assert "background: transparent !important;" in light_html
-    assert "padding: 0 !important;" in light_html
-    assert "background: #ddf4ff;" not in light_html
-    assert (
-        ".md2pdf-cover__eyebrow { color: var(--accent, #0969da); background: transparent; }"
-        in light_html
-    )
-
-    assert "Complete Guide" in dark_html
-    assert "body.md2pdf-mode-dark .md2pdf-cover__eyebrow {" in dark_html
-    assert "background: transparent !important;" in dark_html
-    assert "border-color: transparent !important;" in dark_html
-    assert "box-shadow: none !important;" in dark_html
+    # The label is the printed cover's pill: accent text on the soft accent, no shadow or border,
+    # in either mode.
+    for html in (light_html, dark_html):
+        assert '<span class="md2pdf-cover__eyebrow">Complete Guide</span>' in html
+        rule = html.split(".md2pdf-cover__eyebrow {", 1)[1].split("}", 1)[0]
+        assert "background: var(--folio-accent-soft);" in rule
+        assert "color: var(--folio-accent);" in rule
+        assert "box-shadow" not in rule and "border:" not in rule
+    assert "color-scheme: light;" in light_html
+    assert "color-scheme: dark;" in dark_html
 
 
 def test_numbered_code_css_aligns_line_numbers_with_code_rows(tmp_path):
@@ -456,26 +463,18 @@ def test_numbered_code_css_aligns_line_numbers_with_code_rows(tmp_path):
     )
 
     assert "code-block--numbered" in html
-    assert ".code-block--numbered .codehilitetable td" in html
-    assert "padding: 0 !important;" in html
-    assert ".code-block--numbered .linenos pre," in html
-    assert "font-size: var(--md2pdf-code-font-size, 8.8pt) !important;" in html
-    assert "line-height: var(--md2pdf-code-line-height, 1.65) !important;" in html
-    assert "padding: var(--md2pdf-code-pre-padding-block, 4.2mm)" in html
-    assert "font-variant-numeric: tabular-nums;" in html
-    assert "width: auto;" in html
-    assert "white-space: nowrap;" in html
-    assert "white-space: pre !important;" in html
-    assert "overflow-wrap: normal !important;" in html
-    assert "word-break: normal !important;" in html
-    assert ".code-block--numbered td.linenos .normal" in html
-    assert "background: transparent !important;" in html
-    assert "box-shadow: none !important;" in html
-    assert "display: inline !important;" in html
-    assert "body.md2pdf-style-textbook .code-block--numbered .linenos pre" not in html
-    assert "display: inline-block;" in html
-    assert "min-width: 100%;" in html
-    assert "background-color: var(--md2pdf-code-highlight-bg) !important;" in html
+    # Numbers and code share one font, size and line height, so each number stays on its row.
+    pre = html.split(".md2pdf-article figure.code-block > pre {", 1)[1].split("}", 1)[0]
+    assert "font-size: var(--folio-code-size);" in pre
+    assert "line-height: 1.5;" in pre
+    assert "white-space: pre;" in pre
+    cells = html.split(".md2pdf-article table.codehilitetable td {", 1)[1].split("}", 1)[0]
+    assert "padding: 0;" in cells and "vertical-align: top;" in cells
+    numbers = html.split(".md2pdf-article table.codehilitetable td.linenos pre {", 1)[1]
+    numbers = numbers.split("}", 1)[0]
+    assert "color: var(--folio-muted);" in numbers
+    assert "font-variant-numeric: tabular-nums;" in numbers
+    assert "user-select: none;" in html
 
 
 def test_highlighted_code_css_preserves_indentation_and_line_metrics(tmp_path):
@@ -496,11 +495,11 @@ def test_highlighted_code_css_preserves_indentation_and_line_metrics(tmp_path):
         render_markdown(md), PdfOptions(input_path=input_path, output_path=tmp_path / "out.pdf")
     )
 
-    assert ".codehilite .hll," in html
-    assert "padding-inline-start: 0;" in html
-    assert "line-height: inherit;" in html
-    assert "vertical-align: baseline;" in html
-    assert "padding-inline-start: 1.2mm" not in html
+    # A highlighted line is a full-width band in the PDF's highlight colour, its indentation kept.
+    band = html.split(".md2pdf-article .codehilite :is(.hll, .code-change) {", 1)[1]
+    assert "display: block;" in band.split("}", 1)[0]
+    assert ".md2pdf-article .codehilite .hll {\n  background: var(--folio-code-hll);" in html
+    assert "--folio-code-hll: #" in html
     assert '<span class="hll">    <span class="n">html</span>' in html
     assert '</span>\n    <span class="n">pdf</span>' in html
 
@@ -538,10 +537,10 @@ def test_cover_branding_full_is_explicit(tmp_path):
     assert "md2pdf-cover__brand--full" in html
     assert "md2pdf-cover__brand--product" in html
     assert "md2pdf-cover__brand--custom" not in html
-    assert "box-shadow: none !important;" in html
-    assert "linear-gradient(135deg, var(--accent), var(--accent-2))" in html
-    assert "linear-gradient(135deg, #0f172a, #2563eb)" not in html
-    assert "color-mix(in srgb, var(--accent) 54%, #64748b)" in html
+    # The printed cover's brand: an 11 mm mark, then the name and the footer line.
+    assert 'class="md2pdf-cover__mark"><img class="md2pdf-cover__logo"' in html
+    mark = html.split(".md2pdf-cover__mark {", 1)[1].split("}", 1)[0]
+    assert "inline-size: calc(11 * var(--mm));" in mark
     assert "Mardas Folio" in html
     assert "Markdown to PDF Engine" in html
 

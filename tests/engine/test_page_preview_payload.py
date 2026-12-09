@@ -117,7 +117,7 @@ def test_the_cover_is_returned_the_way_the_exporter_prints_it(tmp_path: Path) ->
     # The exporter renders the cover as its own full-bleed PDF, so the preview
     # gets the full-bleed layout rather than the content page's margins.
     assert "md2pdf-cover-full-bleed" in cover["body_classes"]
-    assert "--page-margin-top: 0" in cover["layout_css"]
+    assert "@page { size: 210.0mm 297.0mm; margin: 0; }" in cover["layout_css"]
 
 
 def test_no_cover_option_means_no_cover_sheet(tmp_path: Path) -> None:

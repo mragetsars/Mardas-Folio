@@ -1,9 +1,24 @@
 from mardas_folio.appearance import PALETTES_ORDER
 from mardas_folio.markdown import render_markdown
 from mardas_folio.renderer import PdfOptions, build_html
+from mardas_folio.typeset.canvas import mix
+from mardas_folio.typeset.document import theme_for
+from mardas_folio.typeset.theme import css_hex
 from tests._paths import ROOT
 
 STYLE_DIR = ROOT / "src" / "mardas_folio" / "assets"
+
+
+def _theme(md, input_path, *, direction="ltr", lang="en", **appearance):
+    """The native theme an export with these options is set with."""
+    options = PdfOptions(input_path=input_path, output_path=input_path.with_suffix(".pdf"))
+    for key, value in appearance.items():
+        setattr(options, key, value)
+    return theme_for(render_markdown(md), options, direction=direction, lang=lang)
+
+
+def _code_band(html):
+    return html.split(".md2pdf-article .codehilite .hll {", 1)[1].split("}", 1)[0]
 
 
 def test_toc_can_split_across_pages_without_moving_whole_sections():
@@ -81,6 +96,7 @@ def test_academic_palette_overrides_are_emitted_for_every_palette(tmp_path):
     md = "---\ntitle: Palette QA\ncover_label: Label\n---\n\n# Heading\n\n> [!NOTE]\n> Callout\n"
     input_path = tmp_path / "palette.md"
     input_path.write_text(md, encoding="utf-8")
+    accents: set[str] = set()
     for palette in PALETTES_ORDER:
         html = build_html(
             render_markdown(md),
@@ -92,9 +108,14 @@ def test_academic_palette_overrides_are_emitted_for_every_palette(tmp_path):
                 mode="light",
             ),
         )
-        assert f"body.md2pdf-style-academic.md2pdf-palette-{palette} blockquote" in html
-        assert "border-inline-start-color: var(--accent)" in html
-        assert "background: var(--accent-soft)" in html
+        # A note callout is drawn in the palette's accent, as in the PDF.
+        theme = _theme(md, input_path, style="academic", palette=palette, mode="light")
+        accent = css_hex(theme.accent)
+        assert f"--folio-accent: {accent};" in html
+        assert f"--folio-note: {accent};" in html
+        assert f"--folio-note-fill: {css_hex(mix(theme.background, theme.accent, 0.055))};" in html
+        accents.add(accent)
+    assert len(accents) == len(PALETTES_ORDER)
 
 
 def test_all_appearance_combinations_emit_clean_palette_css(tmp_path):
@@ -122,9 +143,13 @@ def test_all_appearance_combinations_emit_clean_palette_css(tmp_path):
                 assert f"md2pdf-style-{style}" in html
                 assert f"md2pdf-palette-{palette}" in html
                 assert f"md2pdf-mode-{mode}" in html
-                assert "background: transparent !important;" in html
-                assert "--md2pdf-code-highlight-bg: color-mix(in srgb, var(--accent" in html
-                assert "background-color: var(--md2pdf-code-highlight-bg) !important;" in html
+                theme = _theme(md, input_path, style=style, palette=palette, mode=mode)
+                assert f"--folio-page: {css_hex(theme.background)};" in html
+                assert f"--folio-mark: {css_hex(theme.mark)};" in html
+                hll = css_hex(mix(theme.code, theme.accent, 0.12))
+                assert f"--folio-code-hll: {hll};" in html
+                assert "background: var(--folio-code-hll);" in _code_band(html)
+                assert f"color-scheme: {'dark' if theme.dark else 'light'};" in html
 
 
 def test_dark_code_highlight_overrides_root_light_code_surface(tmp_path):
@@ -154,13 +179,12 @@ def test_dark_code_highlight_overrides_root_light_code_surface(tmp_path):
 
     assert "md2pdf-style-textbook" in html
     assert "md2pdf-mode-dark" in html
-    assert "--code-bg: #0a0a0a" in html
-    assert "--md2pdf-code-highlight-bg: color-mix(in srgb, var(--accent) 30%, #0a0a0a)" in html
-    assert (
-        "--md2pdf-code-highlight-bg: color-mix(in srgb, var(--accent, #2563eb) 24%, var(--code-bg, #0f172a))"
-        in html
-    )
-    assert "background-color: var(--md2pdf-code-highlight-bg) !important;" in html
+    theme = _theme(md, input_path, style="textbook", palette="slate", mode="dark")
+    assert theme.dark
+    # The band is the dark code surface tinted with the accent, never the light surface.
+    assert f"--folio-code: {css_hex(theme.code)};" in html
+    assert f"--folio-code-hll: {css_hex(mix(theme.code, theme.accent, 0.12))};" in html
+    assert sum(theme.code) < 1.5
 
 
 def test_code_highlight_uses_code_surface_not_pale_callout_color(tmp_path):
@@ -179,11 +203,10 @@ def test_code_highlight_uses_code_surface_not_pale_callout_color(tmp_path):
     )
 
     assert "code-block--highlighted" in html
-    assert "--md2pdf-code-highlight-bg: color-mix(in srgb, var(--accent" in html
-    assert "var(--code-bg" in html
-    assert "background-color: var(--md2pdf-code-highlight-bg) !important;" in html
-    assert "box-shadow: inset 3px 0 0 var(--md2pdf-code-highlight-border);" in html
-    assert "background-color: color-mix(in srgb, var(--accent-soft" not in html
+    theme = _theme(md, input_path, style="modern", palette="emerald", mode="light")
+    assert f"--folio-code-hll: {css_hex(mix(theme.code, theme.accent, 0.12))};" in html
+    assert "background: var(--folio-code-hll);" in _code_band(html)
+    assert "accent-soft" not in _code_band(html)
 
 
 def test_dark_mode_palettes_use_screen_safe_accent_tokens():
@@ -231,7 +254,9 @@ def test_rtl_script_code_blocks_use_persian_font_fallback(tmp_path):
 
     assert "code-block--rtl-script" in html
     assert "code-block--mixed-script" in html
-    assert "font-family: var(--font-fa), var(--font-code);" in html
+    # Persian letters in code fall back to the document's Persian face, as in the PDF.
+    assert '--folio-mono: "IBM Plex Mono", "Vazirmatn", monospace;' in html
+    assert 'font-family: "IBM Plex Mono"' in html and 'font-family: "Vazirmatn"' in html
 
 
 def test_modern_emerald_palette_has_strong_guide_identity_contract():

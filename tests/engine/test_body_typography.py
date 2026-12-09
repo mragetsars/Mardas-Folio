@@ -43,14 +43,23 @@ def test_invalid_typography_rejected(key, value):
         RENDER_OPTION_SPECS[key].validator(value)
 
 
-def test_explicit_vazirmatn_has_offline_font_faces_for_preview_and_print(tmp_path):
+def test_web_page_embeds_the_pdf_typefaces_subset_to_its_text(tmp_path):
     path = tmp_path / "bilingual.md"
     result = render_markdown_text("English and فارسی.\n", source_path=path)
     options = PdfOptions(input_path=path, output_path=path.with_suffix(".pdf"))
-    assert not compose_document(result, options).font_faces_css
+    faces = compose_document(result, options).font_faces_css
+    # The default sans set: IBM Plex Sans for Latin and Vazirmatn for Persian, regular and bold,
+    # and no italic or monospaced face for a page without such text.
+    assert faces.count("@font-face") == 4
+    assert 'font-family: "IBM Plex Sans"' in faces
+    assert 'font-family: "Vazirmatn"' in faces
+    assert "IBM Plex Mono" not in faces
+    assert "font-style: italic" not in faces
     options.body_font = "vazirmatn"
     printed = compose_document(result, options)
     previewed = compose_document(result, options, embed_fonts=True)
     assert printed.font_faces_css == previewed.font_faces_css
     assert printed.font_faces_css.count("data:font/ttf;base64,") == 2
-    assert "font-family: 'Vazirmatn'" in printed.font_faces_css
+    assert 'font-family: "Vazirmatn"' in printed.font_faces_css
+    # Subset: far smaller than the bundled files.
+    assert len(printed.font_faces_css) < 120_000

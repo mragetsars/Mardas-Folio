@@ -1,137 +1,211 @@
 /*
- * Résumé layout.
+ * The résumé, as the PDF sets it.
  *
- * The base size is the export's body size; every other size is relative to it, so the one-page fit
- * only has to change --resume-scale. The document style (modern, github, academic, textbook)
- * supplies colour and type through its tokens; a template only chooses how the same blocks are
- * arranged. The article's prose typography (justified, loose leading) is switched off inside a
- * résumé in print_layout.py. The list and text-oriented templates keep a linear flow; local
- * layouts can adjust presentation while the semantic document remains in reading order.
+ * One design in every format: these rules transcribe the native layout (typeset/resume.py)
+ * value for value. --rs-k is one point at the export's size scale; every size, line height,
+ * indent and gap below is the PDF's own figure in those points. Persian is set 7% smaller,
+ * as Vazirmatn's large x-height matches the Latin sizes there.
+ *
+ * Positions are measured from the résumé's start edge whatever the direction of a single
+ * line, so a Latin paragraph in a Persian résumé stays on the Persian margin: indents are
+ * physical margins through --rs-in, which no element inherits.
  */
-.folio-resume {
-  --resume-scale: 1;
-  --resume-accent: var(--accent, currentColor);
-  /* Room above a section or entry title for marks that rise above its line box, in the title's
-     own em. Every title's top margin gives up the same amount, so titles stay where they were. */
-  --resume-ink-room: 0em;
-  font-size: calc(var(--md2pdf-body-size, 11pt) * var(--resume-scale));
-  line-height: 1.5;
-  text-align: start;
-  overflow-wrap: anywhere;
+@property --rs-in {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
 }
 
-/* Undo the generic article headings: no marker box, rule, indent or positioning. A positioned
-   heading would also be painted after the body text and reach a text extractor last. */
-.folio-resume h1,
-.folio-resume h2,
-.folio-resume h3 {
-  position: static;
-  margin: 0;
+.folio-resume {
+  --rs-k: calc(var(--resume-k, 1) * 1pt);
+  --rs-indent: calc(14.1 * var(--rs-k));
+  --rs-indent2: calc(28.2 * var(--rs-k));
+  --rs-hang: calc(8 * var(--rs-k));
+  --rs-body: calc(10.45 * var(--rs-k));
+  --rs-body-lh: calc(13.7 * var(--rs-k));
+  --rs-small: calc(9.55 * var(--rs-k));
+  --rs-small-lh: calc(11.7 * var(--rs-k));
+  --rs-name: calc(27.2 * var(--rs-k));
+  --rs-name-lh: calc(31 * var(--rs-k));
+  --rs-section: calc(14 * var(--rs-k));
+  --rs-section-lh: calc(16.2 * var(--rs-k));
+  --rs-entry: calc(11.55 * var(--rs-k));
+  --rs-entry-lh: calc(13.9 * var(--rs-k));
+  --rs-subtitle: calc(10.2 * var(--rs-k));
+  --rs-subtitle-lh: calc(12.6 * var(--rs-k));
+  color: var(--resume-text, inherit);
+  font-family: var(--folio-font, inherit);
+  font-size: var(--rs-body);
+  line-height: var(--rs-body-lh);
+  text-align: left;
+  overflow-wrap: break-word;
+}
+
+.folio-resume[dir="rtl"] {
+  --rs-body: calc(9.9975 * var(--rs-k));
+  --rs-body-lh: calc(13.5 * var(--rs-k));
+  --rs-small: calc(9.0675 * var(--rs-k));
+  --rs-small-lh: calc(12.1 * var(--rs-k));
+  --rs-name: calc(25.296 * var(--rs-k));
+  --rs-section: calc(13.206 * var(--rs-k));
+  --rs-section-lh: calc(17 * var(--rs-k));
+  --rs-entry: calc(10.9275 * var(--rs-k));
+  --rs-entry-lh: calc(14.3 * var(--rs-k));
+  --rs-subtitle: calc(9.7185 * var(--rs-k));
+  --rs-subtitle-lh: calc(13.05 * var(--rs-k));
+  text-align: right;
+}
+
+.folio-resume[dir="ltr"] * {
+  margin-left: var(--rs-in);
+  margin-right: 0;
+}
+
+.folio-resume[dir="rtl"] * {
+  margin-right: var(--rs-in);
+  margin-left: 0;
+}
+
+/* The article's prose rules do not apply inside a résumé. */
+.folio-resume :is(h1, h2, h3, p, ul, ol, li) {
+  margin-block: 0;
   padding: 0;
   border: 0;
   background: none;
-  color: var(--ink, inherit);
-  font-family: inherit;
   letter-spacing: normal;
-  line-height: 1.25;
-  text-align: start;
+  text-align: inherit;
+  text-transform: none;
+  hyphens: manual;
+}
+
+.folio-resume :is(h1, h2, h3) {
+  position: static;
+  font-family: inherit;
   break-after: avoid;
 }
 
-.folio-resume :is(h2, h3) {
-  padding-block-start: var(--resume-ink-room);
-}
-
-.folio-resume h2::before,
-.folio-resume h2::after {
+.folio-resume :is(h1, h2, h3)::before,
+.folio-resume :is(h1, h2, h3)::after {
   content: none;
-  display: none;
-}
-
-/* Chromium records a named print destination only when an anchor references it. The anchor is
-   an empty, invisible box, so it adds neither a mark nor any text. */
-.folio-resume .folio-resume-anchor {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  border: 0;
-  background: none;
-  text-decoration: none;
-}
-
-.folio-resume h1 {
-  margin-block-end: 0.12em;
-  font-size: 2em;
-  font-weight: 800;
-}
-
-.folio-resume h2 {
-  margin-block: calc(1.1em - var(--resume-ink-room)) 0.4em;
-  font-size: 1.2em;
-  font-weight: 700;
-}
-
-.folio-resume h3 {
-  margin-block: calc(0.7em - var(--resume-ink-room)) 0.1em;
-  font-size: 1em;
-  font-weight: 700;
-}
-
-.folio-resume p,
-.folio-resume ul {
-  margin-block: 0.15em 0.4em;
-}
-
-.folio-resume ul {
-  padding-inline-start: 1.3em;
-}
-
-.folio-resume li {
-  margin-block: 0.1em;
 }
 
 .folio-resume a {
-  border: 0;
-  color: var(--resume-accent);
-  text-decoration: none;
+  color: var(--resume-link, inherit);
+  text-decoration: underline;
+  text-decoration-thickness: 0.06em;
+  text-underline-offset: 0.16em;
 }
 
-.folio-resume-role {
-  margin-block-end: 0.2em;
-  font-size: 1.06em;
-  font-weight: 600;
-  break-after: avoid;
+.folio-resume .folio-resume-anchor {
+  display: none;
 }
 
-.folio-resume .folio-resume-headline {
-  color: var(--muted, inherit);
-}
-
+/* ---- masthead: name and role, headline, accent rule, contacts ------------------------- */
 .folio-resume-masthead {
-  display: flex;
-  align-items: flex-start;
-  gap: 1.2em;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "name role"
+    "apart apart"
+    "headline headline"
+    "rule rule"
+    "contacts contacts";
+  align-items: center;
+  column-gap: calc(12 * var(--rs-k));
   break-inside: avoid;
 }
 
-.folio-resume-masthead-text {
-  flex: 1;
-  min-inline-size: 0;
+.folio-resume-masthead:has(> .folio-resume-photo) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "name role photo"
+    "apart apart photo"
+    "headline headline headline"
+    "rule rule rule"
+    "contacts contacts contacts";
 }
 
-.folio-resume-photo-start {
-  flex-direction: row-reverse;
+.folio-resume-masthead.folio-resume-photo-start:has(> .folio-resume-photo) {
+  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-template-areas:
+    "photo name role"
+    "photo apart apart"
+    "headline headline headline"
+    "rule rule rule"
+    "contacts contacts contacts";
+}
+
+.folio-resume-masthead-text {
+  display: contents;
+}
+
+.folio-resume h1 {
+  grid-area: name;
+  color: var(--resume-accent, inherit);
+  font-size: var(--rs-name);
+  font-weight: 400;
+  line-height: var(--rs-name-lh);
+}
+
+.folio-resume .folio-resume-role {
+  grid-area: role;
+  justify-self: end;
+  color: var(--resume-accent, inherit);
+  font-size: var(--rs-name);
+  line-height: var(--rs-name-lh);
+}
+
+/* A role too long to share the name's line takes its own, at the section size. */
+.folio-resume-role-apart .folio-resume-role {
+  grid-area: apart;
+  justify-self: stretch;
+  font-size: var(--rs-section);
+  line-height: var(--rs-section-lh);
+}
+
+.folio-resume-role-apart h1 {
+  align-self: end;
+}
+
+.folio-resume-role-apart .folio-resume-role {
+  align-self: start;
+}
+
+.folio-resume .folio-resume-headline {
+  grid-column: 1 / -1;
+}
+
+.folio-resume-masthead-text::after {
+  content: "";
+  grid-area: rule;
+  block-size: calc(1.25 * var(--rs-k));
+  margin-block: calc(5 * var(--rs-k));
+  background: var(--resume-accent, currentColor);
+}
+
+.folio-resume .folio-resume-contacts {
+  grid-area: contacts;
+  font-size: var(--rs-small);
+  line-height: var(--rs-small-lh);
 }
 
 .folio-resume img.folio-resume-photo {
-  inline-size: min(var(--resume-photo-size), 28%);
+  grid-area: photo;
+  inline-size: calc(48 * var(--rs-k));
   block-size: auto;
   aspect-ratio: 1;
-  flex: none;
-  object-fit: cover;
   margin: 0;
-  border: 0;
-  border-radius: 0;
+  object-fit: cover;
+  outline: calc(0.85 * var(--rs-k)) solid var(--resume-accent, currentColor);
+  outline-offset: calc(-0.425 * var(--rs-k));
+}
+
+.folio-resume img.folio-resume-photo[data-resume-photo-size="small"] {
+  inline-size: calc(40 * var(--rs-k));
+}
+
+.folio-resume img.folio-resume-photo[data-resume-photo-size="large"] {
+  inline-size: calc(60 * var(--rs-k));
 }
 
 .folio-resume img.folio-resume-photo-circle {
@@ -139,225 +213,312 @@
 }
 
 .folio-resume img.folio-resume-photo-rounded {
-  border-radius: 14%;
+  border-radius: 16%;
 }
 
-.folio-resume-contacts {
-  margin-block: 0 0.3em;
-  color: var(--muted, inherit);
-  font-size: 0.92em;
+/* ---- sections ------------------------------------------------------------------------- */
+.folio-resume h2 {
+  margin-block: calc(6 * var(--rs-k)) calc(2.8 * var(--rs-k));
+  color: var(--resume-accent, inherit);
+  font-size: var(--rs-section);
+  font-weight: 700;
+  line-height: var(--rs-section-lh);
 }
 
-.folio-resume-detail,
-.folio-resume-keywords {
-  color: var(--muted, inherit);
-  font-size: 0.93em;
+.folio-resume section > p {
+  --rs-in: var(--rs-indent);
+  margin-block-end: calc(2 * var(--rs-k));
 }
 
-.folio-resume-detail {
-  margin-block-end: 0.25em;
-  break-after: avoid;
+.folio-resume section > :is(ul, ol):not(.folio-resume-bullets) {
+  margin-block-end: calc(5 * var(--rs-k));
 }
 
+/* ---- records -------------------------------------------------------------------------- */
 .folio-resume-entry {
+  margin-block-end: calc(5 * var(--rs-k));
   break-inside: avoid;
 }
 
-/* "Keep with what follows" only means something when something follows. On the last block of an
-   entry, a section or the header, Chromium hands the avoid on to the end of the parent, so
-   sections that end in a detail line (memberships, courses, talks without a summary) were chained
-   into one unbreakable run and pushed whole to a new page, leaving the page before half empty. */
-.folio-resume :is(h1, h2, h3, .folio-resume-role, .folio-resume-detail):last-child {
-  break-after: auto;
+.folio-resume-entry > h3 {
+  --rs-in: var(--rs-indent);
+  margin-block-end: calc(1.2 * var(--rs-k));
+  color: var(--resume-strong, inherit);
+  font-size: var(--rs-entry);
+  font-weight: 700;
+  line-height: var(--rs-entry-lh);
 }
 
-.folio-resume-entry p,
-.folio-resume-entry li {
-  widows: 2;
-  orphans: 2;
+.folio-resume-entry > :is(p, ul.folio-resume-skills) {
+  --rs-in: var(--rs-indent);
 }
 
-.folio-resume-layout-compact h3 {
-  margin-block: calc(0.35em - var(--resume-ink-room)) 0.05em;
+.folio-resume-entry:has(> h3) > :is(p, ul.folio-resume-skills) {
+  --rs-in: var(--rs-indent2);
 }
 
-.folio-resume-layout-compact .folio-resume-entry > :is(p, ul) {
-  margin-block: 0.05em 0.2em;
+.folio-resume-entry > p {
+  margin-block-end: calc(1.5 * var(--rs-k));
 }
 
+.folio-resume-entry > .folio-resume-detail {
+  margin-block-end: calc(0.6 * var(--rs-k));
+}
+
+/* The first detail line under a title is its bold subtitle. */
+.folio-resume-entry > h3 ~ .folio-resume-detail:not(.folio-resume-detail ~ .folio-resume-detail) {
+  color: var(--resume-strong, inherit);
+  font-size: var(--rs-subtitle);
+  font-weight: 700;
+  line-height: var(--rs-subtitle-lh);
+  break-after: avoid;
+}
+
+.folio-resume .folio-resume-keywords {
+  color: var(--resume-muted, inherit);
+}
+
+/* Compact sections: titles at the body size, records close together. */
+.folio-resume-layout-compact .folio-resume-entry {
+  margin-block-end: calc(2 * var(--rs-k));
+}
+
+.folio-resume-layout-compact .folio-resume-entry > h3 {
+  margin-block-end: calc(0.6 * var(--rs-k));
+  font-size: var(--rs-body);
+  line-height: var(--rs-body-lh);
+}
+
+/* ---- bullets: a drawn dot on the hang, the text after it ------------------------------ */
+.folio-resume :is(ul, ol) {
+  list-style: none;
+}
+
+.folio-resume :is(ul, ol):not(.folio-resume-bullets) > li,
+.folio-resume-bullets > li:not(:has(> :is(h3, p, ul, ol, div))) {
+  --rs-in: calc(var(--rs-indent2) + var(--rs-hang));
+  position: relative;
+}
+
+.folio-resume-entry > :is(ul, ol) {
+  margin-block-end: 0;
+}
+
+.folio-resume :is(ul, ol):not(.folio-resume-bullets) > li::before,
+.folio-resume-bullets > li:not(:has(> :is(h3, p, ul, ol, div)))::before {
+  content: "";
+  position: absolute;
+  inset-block-start: calc(var(--rs-body-lh) / 2 - 0.14 * var(--rs-body));
+  inline-size: calc(0.28 * var(--rs-body));
+  block-size: calc(0.28 * var(--rs-body));
+  border-radius: 50%;
+  background: var(--resume-text, currentColor);
+}
+
+.folio-resume[dir="ltr"] li::before {
+  left: calc(-1 * var(--rs-hang));
+}
+
+.folio-resume[dir="rtl"] li::before {
+  right: calc(-1 * var(--rs-hang));
+}
+
+.folio-resume-bullets {
+  margin-block-end: calc(5 * var(--rs-k));
+}
+
+.folio-resume-bullets > li:not(:has(> :is(h3, p, ul, ol, div))) {
+  margin-block-end: 0;
+  break-inside: avoid;
+}
+
+/* Tag sections run their keywords on one line, between middle dots. */
+.folio-resume-layout-tags ul.folio-resume-skills {
+  margin-block-end: calc(1.5 * var(--rs-k));
+}
+
+.folio-resume-layout-tags ul.folio-resume-skills > li {
+  --rs-in: 0px;
+  display: inline;
+}
+
+.folio-resume-layout-tags ul.folio-resume-skills > li::before {
+  content: none;
+}
+
+.folio-resume-layout-tags ul.folio-resume-skills > li + li::before {
+  content: " · ";
+  position: static;
+  display: inline;
+  inline-size: auto;
+  block-size: auto;
+  background: none;
+  white-space: pre;
+}
+
+/* ---- columns: as wide as their content, sharing the spare width ----------------------- */
 .folio-resume-columns {
-  columns: 12em var(--resume-columns, 2);
-  column-gap: 1.4em;
-}
-
-.folio-resume-columns .folio-resume-entry:first-child h3 {
-  margin-block-start: 0;
-}
-
-.folio-resume-entry.folio-resume-timeline {
+  --rs-in: var(--rs-indent2);
   display: grid;
-  grid-template-columns: minmax(0, 0.25fr) minmax(0, 1fr);
+  grid-template-columns: var(--resume-tracks, repeat(var(--resume-columns, 2), auto));
+  column-gap: var(--resume-gutter, 0px);
   align-items: start;
-  column-gap: 0.8em;
+  margin-block-end: calc(5 * var(--rs-k));
+}
+
+.folio-resume-columns > .folio-resume-entry {
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.folio-resume-columns > .folio-resume-entry > * {
+  --rs-in: 0px;
+  margin-block-end: 0;
+  color: inherit;
+  font-size: var(--rs-body);
+  font-weight: 400;
+  line-height: var(--rs-body-lh);
+}
+
+.folio-resume-columns > .folio-resume-entry > h3 {
+  margin-block-end: calc(1.2 * var(--rs-k));
+  color: var(--resume-strong, inherit);
+  font-size: var(--rs-entry);
+  font-weight: 700;
+  line-height: var(--rs-entry-lh);
+}
+
+.folio-resume-columns > .folio-resume-entry > .folio-resume-keywords {
+  color: var(--resume-muted, inherit);
+}
+
+.folio-resume-columns .folio-resume-entry > :is(ul, ol) > li {
+  --rs-in: var(--rs-hang);
+}
+
+/* ---- timeline: the period, a dot on a connecting line, then the record ---------------- */
+.folio-resume-entry.folio-resume-timeline {
+  --rs-in: var(--rs-indent);
+  --rs-dot: calc(var(--rs-entry-lh) / 2);
+  --rs-axis: calc(119.2 * var(--rs-k));
+  position: relative;
+  display: grid;
+  grid-template-columns: calc(104 * var(--rs-k)) calc(31.4 * var(--rs-k)) minmax(0, 1fr);
+  align-items: baseline;
+  margin-block-end: 0;
+  padding-block-end: calc(8 * var(--rs-k));
 }
 
 .folio-resume-timeline-copy {
-  position: relative;
-  grid-area: 1 / 2;
-  align-self: stretch;
-  padding-inline-start: 0.9em;
-  border-inline-start: 1px solid var(--resume-accent);
-}
-
-.folio-resume-timeline-copy::before {
-  content: "";
-  position: absolute;
-  inset-inline-start: -0.26em;
-  inset-block-start: 0.88em;
-  inline-size: 0.46em;
-  block-size: 0.46em;
-  border-radius: 50%;
-  background: var(--resume-accent);
+  grid-area: 1 / 3;
+  min-inline-size: 0;
 }
 
 .folio-resume .folio-resume-period {
   grid-area: 1 / 1;
-  margin-block-start: 0.55em;
-  color: var(--muted, inherit);
-  font-size: 0.93em;
+  font-size: var(--rs-small);
+  line-height: var(--rs-small-lh);
 }
 
-.folio-resume-layout-tags .folio-resume-skills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3em 0.4em;
-  list-style: none;
-  padding: 0;
+.folio-resume-timeline-copy > * {
+  --rs-in: 0px;
 }
 
-.folio-resume-layout-tags .folio-resume-skills > li {
-  margin: 0;
-  padding: 0.02em 0.48em;
-  border: 1px solid var(--line, currentColor);
-  border-radius: 0.6em;
+.folio-resume-timeline-copy > h3 {
+  margin-block-end: calc(1.2 * var(--rs-k));
+  color: var(--resume-strong, inherit);
+  font-size: var(--rs-entry);
+  font-weight: 700;
+  line-height: var(--rs-entry-lh);
 }
 
-@media screen and (max-width: 34em) {
+.folio-resume-timeline-copy > .folio-resume-detail {
+  margin-block-end: calc(0.6 * var(--rs-k));
+}
+
+.folio-resume-timeline-copy > p {
+  margin-block-end: calc(1.5 * var(--rs-k));
+}
+
+.folio-resume-timeline-copy > :is(ul, ol) > li {
+  --rs-in: var(--rs-hang);
+}
+
+.folio-resume-timeline-copy > :last-child {
+  margin-block-end: 0;
+}
+
+/* The connecting line, through the record's own gap, and the dot on it. */
+.folio-resume-timeline::before,
+.folio-resume-timeline::after {
+  content: "";
+  position: absolute;
+  background: var(--resume-accent, currentColor);
+}
+
+.folio-resume-timeline::before {
+  inset-block: 0;
+  inline-size: calc(0.95 * var(--rs-k));
+}
+
+.folio-resume-timeline::after {
+  inset-block-start: calc(var(--rs-dot) - 2.4 * var(--rs-k));
+  inline-size: calc(4.8 * var(--rs-k));
+  block-size: calc(4.8 * var(--rs-k));
+  border-radius: 50%;
+}
+
+.folio-resume[dir="ltr"] .folio-resume-timeline::before {
+  left: calc(var(--rs-axis) - 0.475 * var(--rs-k));
+}
+
+.folio-resume[dir="ltr"] .folio-resume-timeline::after {
+  left: calc(var(--rs-axis) - 2.4 * var(--rs-k));
+}
+
+.folio-resume[dir="rtl"] .folio-resume-timeline::before {
+  right: calc(var(--rs-axis) - 0.475 * var(--rs-k));
+}
+
+.folio-resume[dir="rtl"] .folio-resume-timeline::after {
+  right: calc(var(--rs-axis) - 2.4 * var(--rs-k));
+}
+
+/* First of a run: the line starts at the dot. Last: it ends there, and the run's gap follows. */
+.folio-resume-timeline:not(.folio-resume-timeline + .folio-resume-timeline)::before {
+  inset-block-start: var(--rs-dot);
+}
+
+.folio-resume-timeline:not(:has(+ .folio-resume-timeline)) {
+  margin-block-end: calc(5 * var(--rs-k));
+  padding-block-end: 0;
+}
+
+.folio-resume-timeline:not(:has(+ .folio-resume-timeline))::before {
+  inset-block-end: auto;
+  block-size: var(--rs-dot);
+}
+
+.folio-resume-timeline:not(.folio-resume-timeline + .folio-resume-timeline):not(
+    :has(+ .folio-resume-timeline)
+  )::before {
+  content: none;
+}
+
+/* A phone keeps the order and the marks, on a narrower period column. */
+@media screen and (max-width: 520px) {
   .folio-resume-entry.folio-resume-timeline {
-    grid-template-columns: minmax(0, 0.36fr) minmax(0, 1fr);
-    column-gap: 0.45em;
+    --rs-axis: calc(78 * var(--rs-k));
+    grid-template-columns: calc(66 * var(--rs-k)) calc(28 * var(--rs-k)) minmax(0, 1fr);
+  }
+
+  .folio-resume-columns {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: calc(5 * var(--rs-k));
   }
 }
 
-/* ---- professional: coloured section titles over a thin rule ---- */
-.folio-resume-professional h2 {
-  padding-block-end: 0.2em;
-  border-block-end: 1px solid var(--line, currentColor);
-  color: var(--resume-accent);
-}
-
-/* ---- classic: serif, centred masthead, ruled capital section titles ---- */
-.folio-resume-classic {
-  font-family: Georgia, "Times New Roman", "Noto Serif", var(--font-fa, serif);
-}
-
-.folio-resume-classic h1,
-.folio-resume-classic .folio-resume-role,
-.folio-resume-classic .folio-resume-contacts {
-  text-align: center;
-}
-
-.folio-resume-classic h1 {
-  font-size: 2.1em;
-  font-weight: 700;
-}
-
-.folio-resume-classic h2 {
-  margin-block: calc(1em - var(--resume-ink-room)) 0.35em;
-  padding-block-end: 0.15em;
-  border-block-end: 1px solid var(--ink, currentColor);
-  font-size: 1em;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.folio-resume-classic .folio-resume-detail {
-  font-style: italic;
-}
-
-/* ---- modern: accent name and a short accent bar under each section title ---- */
-.folio-resume-modern h1 {
-  color: var(--resume-accent);
-  font-size: 2.3em;
-}
-
-.folio-resume-modern .folio-resume-role {
-  color: var(--muted, inherit);
-  font-weight: 500;
-}
-
-.folio-resume-modern .folio-resume-contacts {
-  padding-block: 0.35em;
-  border-block: 1px solid var(--line, currentColor);
-}
-
-.folio-resume-modern h2 {
-  margin-block: calc(1.2em - var(--resume-ink-room)) 0.5em;
-  font-size: 1.15em;
-}
-
-.folio-resume-modern h2::after {
-  content: "";
-  display: block;
-  inline-size: 2.4em;
-  block-size: 0.16em;
-  margin-block-start: 0.22em;
-  border-radius: 1em;
-  background: var(--resume-accent);
-}
-
-/* ---- compact: dense type and spacing for long histories ---- */
-.folio-resume-compact {
-  font-size: calc(var(--md2pdf-body-size, 11pt) * 0.9 * var(--resume-scale));
-  line-height: 1.38;
-}
-
-.folio-resume-compact h1 {
-  font-size: 1.7em;
-}
-
-.folio-resume-compact h2 {
-  margin-block: calc(0.85em - var(--resume-ink-room)) 0.25em;
-  padding-block-end: 0.1em;
-  border-block-end: 1px solid var(--line, currentColor);
-  font-size: 1em;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.folio-resume-compact h3 {
-  margin-block: calc(0.45em - var(--resume-ink-room)) 0.05em;
-}
-
-.folio-resume-compact p,
-.folio-resume-compact ul {
-  margin-block: 0.08em 0.25em;
-}
-
-.folio-resume-compact li {
-  margin-block: 0.04em;
-}
-
-/* ---- academic: restrained teal, a ruled masthead and clear hierarchy for longer CVs ---- */
-.folio-resume-academic {
-  --resume-accent: #1d6572;
-  line-height: 1.42;
-}
-
-.md2pdf-mode-dark .folio-resume-academic {
-  --resume-accent: #80c4cc;
-}
-
+/* ---- watermark ------------------------------------------------------------------------ */
 .md2pdf-watermark.folio-resume-watermark bdi {
   max-inline-size: min(var(--resume-watermark-width), 72%);
   overflow-wrap: anywhere;
@@ -366,74 +527,4 @@
   font-size: clamp(16pt, calc(var(--resume-watermark-width) / 3), 34pt);
   letter-spacing: normal;
   text-transform: none;
-}
-
-.folio-resume-academic h1 {
-  color: var(--resume-accent);
-  font-weight: 750;
-}
-
-.folio-resume-academic .folio-resume-contacts {
-  margin-block-start: 0.45em;
-  padding-block-start: 0.35em;
-  border-block-start: 1px solid var(--resume-accent);
-}
-
-.folio-resume-academic h2 {
-  color: var(--resume-accent);
-  font-size: 1.12em;
-}
-
-/* ---- ats: one plain column of black text for applicant-tracking parsers ---- */
-.folio-resume-ats {
-  font-family: Arial, "Liberation Sans", "Noto Sans", var(--font-fa, sans-serif);
-}
-
-.folio-resume-ats h1 {
-  font-size: 1.8em;
-}
-
-.folio-resume-ats h2 {
-  font-size: 1.1em;
-}
-
-.folio-resume-ats .folio-resume-role,
-.folio-resume-ats .folio-resume-contacts,
-.folio-resume-ats .folio-resume-detail,
-.folio-resume-ats .folio-resume-keywords {
-  color: var(--ink, inherit);
-}
-
-.folio-resume-ats a {
-  color: inherit;
-}
-
-/* Arabic-script résumés: Latin letter-spacing and capitals break the joins of the words, and a
-   Latin-first font stack splits every Persian word into a fallback run that a text extractor then
-   reads out of order. One Arabic-script family with Latin glyphs keeps each line one run. */
-:lang(fa) .folio-resume h2,
-:lang(ar) .folio-resume h2 {
-  letter-spacing: normal;
-  text-transform: none;
-}
-
-:lang(fa) .folio-resume,
-:lang(ar) .folio-resume {
-  font-family: var(--font-fa, sans-serif);
-}
-
-/* Persian dots and marks (ف, هٔ, آ) rise above a title's 1.25 line box. When such a title opens a
-   page, Chromium paints that ink at the foot of the page before as well: stray marks under its
-   last line, and stray letters in the PDF's text. The room above a title is taken from its own
-   top margin (see --resume-ink-room): a page break drops the margin but keeps the padding, so
-   only a title that opens a page moves. Text snaps to whole pixels, so the room is generous. */
-:lang(fa) .folio-resume,
-:lang(ar) .folio-resume {
-  --resume-ink-room: 0.2em;
-}
-
-/* The first entry's title stays with its section title and never opens a page; its top margin
-   collapses with that title's bottom margin, so taking room from it would move it. */
-.folio-resume h2 + .folio-resume-entry > h3 {
-  --resume-ink-room: 0em;
 }
