@@ -143,6 +143,50 @@ def test_existing_pdf_requires_confirmation_before_rendering(component_browser, 
         expect(modal).to_be_hidden()
 
 
+def test_latex_export_carries_the_remote_image_permission(component_browser, frontend_url):
+    """The LaTeX export downloads allowed remote images into its companion folder, so turning
+    the Security option on must reach its request as it does the PDF's."""
+    with component_browser.new_context(viewport={"width": 1440, "height": 960}) as context:
+        page = context.new_page()
+        page.add_init_script(
+            """localStorage.setItem('mardas.desktop.locale', 'en');
+            localStorage.setItem('mardas.desktop.preferences.v1',
+                JSON.stringify({onboardingComplete: true}));
+            globalThis.renders = [];
+            globalThis.__TAURI__ = {
+              core: {invoke: async (command, args = {}) => {
+                if (command === 'pick_publication_source') return '/fixtures/report.md';
+                if (command === 'take_launch_files') return [];
+                if (args.method === 'system.capabilities')
+                  return {methods: [], output_formats: ['pdf', 'html', 'latex']};
+                if (args.method === 'library.read') return {items: [], revision: 0};
+                if (args.method === 'publication.inspect_output') return {exists: false};
+                if (args.method === 'render.document') {
+                  renders.push(args.params);
+                  return {output_path: args.params.output_path};
+                }
+                return {};
+              }},
+              event: {listen: async () => () => {}}
+            };"""
+        )
+        page.goto(frontend_url)
+        page.locator('.area-nav [data-area="export"]').click()
+        page.locator("#choose-source").click()
+        page.locator('#output-format input[value="latex"]').check()
+        expect(page.locator("#output-path")).to_have_value("/fixtures/report.tex")
+        page.locator("#export-open-settings").click()
+        page.locator("#option-category").select_option("security")
+        remote = page.locator('[data-option-key="allow_remote_assets"] [role="radio"]')
+        remote.nth(2).click()
+        expect(remote.nth(2)).to_have_attribute("aria-checked", "true")
+        page.locator("#export-close-settings").click()
+        page.locator("#export-button").click()
+        expect(page.locator("#export-feedback")).to_have_attribute("data-state", "success")
+        assert page.evaluate("renders[0].output_path") == "/fixtures/report.tex"
+        assert page.evaluate("renders[0].options.allow_remote_assets") is True
+
+
 def test_export_preview_displays_engine_pages_and_loads_later_pages_on_demand(
     component_browser, frontend_url
 ):

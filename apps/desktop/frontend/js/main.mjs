@@ -1493,7 +1493,15 @@ function exportOptionApplies(key, group) {
     if (group === "typography") return key !== "paragraph_align" || sheet;
     if (group === "contents") return key !== "toc_page_break";
     if (group === "page" || group === "citations") return true;
-    return ["author", "cover", "description", "document_direction", "title"].includes(key);
+    // Allowed remote images are downloaded into the LaTeX companion folder.
+    return [
+      "allow_remote_assets",
+      "author",
+      "cover",
+      "description",
+      "document_direction",
+      "title",
+    ].includes(key);
   }
   if (
     state.outputFormat === "html" &&
