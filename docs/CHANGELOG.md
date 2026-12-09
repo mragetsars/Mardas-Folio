@@ -24,6 +24,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 - A damaged or incomplete image no longer fails the whole export: it is left out with a warning that says why. A PNG must now reach its end chunk, and a remote image whose connection closes before its declared length counts as not downloaded. Previously a dropped download could stop a PDF export with an internal error.
 - Remote images download whole through a local proxy. Requests no longer ask the server to close the connection, a close on which some proxies dropped the last kilobytes of the picture.
+- The Studio's "Allow remote assets" option applies to LaTeX exports too. It was dropped from LaTeX requests, so their remote images printed as blocked although the engine downloads them into the companion folder.
 - English prose that quotes a Persian phrase keeps its order: the words, inline formula and footnote mark after the phrase print after it. Latin runs were isolated in every block holding both scripts, which hid their direction from an English paragraph; they are now isolated only in right-to-left prose, in the PDF and the HTML alike.
 
 ## 1.0.0-beta.12 - 2026-12-07
