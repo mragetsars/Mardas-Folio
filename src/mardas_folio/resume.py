@@ -20,6 +20,7 @@ from .resume_dates import (
     SOLAR_HIJRI_FIRST_YEAR,
     SOLAR_HIJRI_LAST_YEAR,
     date_interval,
+    display_date,
     order_intervals,
     solar_hijri_month_days,
     solar_hijri_supported,
@@ -605,9 +606,13 @@ def _contact_markup(field: ResumeField, *, expose: bool) -> str:
 def _date_markup(entry: ResumeEntry, *, persian: bool, direction: str) -> str:
     date_end = ("اکنون" if persian else "Present") if entry.current else entry.end_date
     sep = " – "
-    # Keep each ISO date intact even when the range ends with a localized status in RTL text.
+    # Each date reads as words in the résumé's own language ("Sep 2015", "مهر ۱۳۸۸"), isolated so
+    # a range keeps its order whichever direction the line runs in.
     dates = sep.join(
-        f'<bdi dir="ltr">{escape(value)}</bdi>' if _DATE.fullmatch(value) else escape(value)
+        f'<bdi dir="{direction}">{escape(display_date(value, entry.calendar, persian=persian))}'
+        "</bdi>"
+        if _DATE.fullmatch(value)
+        else escape(value)
         for value in (entry.start_date, date_end)
         if value
     )

@@ -137,7 +137,7 @@ def test_persian_publication_keeps_latin_skills_in_rtl_list_and_iso_month_as_a_u
     result = render_resume(text, source_path=input_path)
     tex = build_latex(result, PdfOptions(input_path, tmp_path / "resume.tex")).source
     assert '<ul class="folio-resume-skills" dir="rtl">' in result.body_html
-    assert r"\textenglish{2020-08} – اکنون" in tex
+    assert "اوت ۲۰۲۰ – اکنون" in tex
     assert "\\begin{itemize}\n\\item\\relax \\textenglish{Python}" in tex
     assert "\\begin{english}\n\\begin{itemize}" not in tex
 

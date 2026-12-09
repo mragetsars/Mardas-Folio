@@ -17,6 +17,50 @@ _SOLAR_LEAP_REMAINDERS = (1, 5, 9, 13, 17, 22, 26, 30)
 _SOLAR_ANCHOR_YEAR = 1375
 _SOLAR_ANCHOR = date(1996, 3, 20).toordinal()
 
+# Month names a reader expects on a résumé, by the language it is printed in and the calendar
+# its dates were written in.
+_MONTHS = {
+    ("en", "gregorian"): (
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ),
+    ("en", "persian"): (
+        "Farvardin", "Ordibehesht", "Khordad", "Tir", "Mordad", "Shahrivar",
+        "Mehr", "Aban", "Azar", "Dey", "Bahman", "Esfand",
+    ),
+    ("fa", "gregorian"): (
+        "ژانویه", "فوریه", "مارس", "آوریل", "مه", "ژوئن",
+        "ژوئیه", "اوت", "سپتامبر", "اکتبر", "نوامبر", "دسامبر",
+    ),
+    ("fa", "persian"): (
+        "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
+        "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند",
+    ),
+}  # fmt: skip
+_PERSIAN_DIGITS = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
+
+
+def display_date(value: str, calendar: str, *, persian: bool) -> str:
+    """A validated partial date as a reader writes it, at the precision the author gave.
+
+    ``2015`` stays a year, ``2015-09`` becomes "Sep 2015" and ``2015-09-01`` "1 Sep 2015";
+    a Persian résumé names the month in Persian and prints Persian digits. Any other text is
+    returned unchanged.
+    """
+    parts = value.split("-")
+    if not 1 <= len(parts) <= 3 or not all(part.isdigit() for part in parts):
+        return value
+    months = _MONTHS[
+        ("fa" if persian else "en", "persian" if calendar == "persian" else "gregorian")
+    ]
+    year = str(int(parts[0]))
+    words = [year]
+    if len(parts) >= 2 and 1 <= int(parts[1]) <= 12:
+        words.insert(0, months[int(parts[1]) - 1])
+        if len(parts) == 3:
+            words.insert(0, str(int(parts[2])))
+    text = " ".join(words)
+    return text.translate(_PERSIAN_DIGITS) if persian else text
+
 
 def _leaps_before(year: int) -> int:
     cycles, remainder = divmod(year, 33)
