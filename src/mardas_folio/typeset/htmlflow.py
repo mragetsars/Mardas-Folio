@@ -1500,12 +1500,9 @@ class LayoutBuilder:
             elif data:
                 try:
                     result = load_image(data)
-                except ImageError:
+                except ImageError as exc:
                     mime = header[5:].split(";", 1)[0]
-                    self.warn(
-                        "image",
-                        f"An embedded {mime or 'image'} could not be decoded natively; only PNG, JPEG and SVG are supported.",
-                    )
+                    self.warn("image", f"An embedded {mime or 'image'} was left out: {exc}")
         else:
             self.warn("image", "An image that is not embedded in the document was left out.")
         self._images[key] = result

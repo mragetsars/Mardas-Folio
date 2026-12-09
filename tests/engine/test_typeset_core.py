@@ -146,6 +146,18 @@ def test_png_images_embed_natively_with_alpha() -> None:
         load_image(b"GIF89a")
 
 
+@pytest.mark.parametrize("cut", [12, 20, 40])
+def test_a_cut_off_png_is_refused(cut: int) -> None:
+    """Losing the end of the file (a dropped download) refuses the image instead of embedding a
+    truncated stream or failing deep inside the decoder."""
+    whole = _png(2, 1, 2, bytes([255, 0, 0, 0, 0, 255]))
+    with pytest.raises(ImageError):
+        load_image(whole[:-cut])
+    translucent = _png(2, 1, 6, bytes([255, 0, 0, 128, 0, 0, 255, 255]))
+    with pytest.raises(ImageError):
+        load_image(translucent[:-cut])
+
+
 def _pdfium_text(data: bytes) -> str:
     """Text as the app's preview engine (and Chromium-based viewers) read it."""
     pdfium = pytest.importorskip("pypdfium2")

@@ -41,11 +41,15 @@ class Image:
 
 
 def load_image(data: bytes) -> Image:
-    if data.startswith(b"\xff\xd8"):
-        return _jpeg(data)
-    if data.startswith(_PNG_SIGNATURE):
-        return _png(data)
-    raise ImageError("Only JPEG and PNG raster images are supported.")
+    """``data`` ready to embed; :class:`ImageError` for anything that is not a whole JPEG or PNG."""
+    try:
+        if data.startswith(b"\xff\xd8"):
+            return _jpeg(data)
+        if data.startswith(_PNG_SIGNATURE):
+            return _png(data)
+    except (struct.error, zlib.error, IndexError) as exc:
+        raise ImageError("The image data is damaged.") from exc
+    raise ImageError("Only PNG, JPEG and SVG images are supported.")
 
 
 @lru_cache(maxsize=64)
@@ -92,10 +96,14 @@ def _png(data: bytes) -> Image:
     palette = b""
     transparency = b""
     idat = bytearray()
-    while index + 8 <= len(data):
+    complete = False
+    while index + 12 <= len(data):
         length, kind = struct.unpack(">I4s", data[index : index + 8])
-        chunk = data[index + 8 : index + 8 + length]
-        index += 12 + length
+        end = index + 12 + length
+        if end > len(data):
+            break
+        chunk = data[index + 8 : end - 4]
+        index = end
         if kind == b"IHDR":
             header = struct.unpack(">IIBBBBB", chunk)
         elif kind == b"PLTE":
@@ -105,9 +113,14 @@ def _png(data: bytes) -> Image:
         elif kind == b"IDAT":
             idat += chunk
         elif kind == b"IEND":
+            complete = True
             break
     if header is None:
         raise ImageError("The PNG image has no header.")
+    if not complete:
+        # A file that stops before IEND lost its end (a dropped download, a partial copy); its
+        # pixel stream cannot be trusted even where it would still pass straight through.
+        raise ImageError("The PNG image is incomplete.")
     width, height, depth, color, _compression, _filter, interlace = header
     channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(color)
     if channels is None or depth not in (1, 2, 4, 8, 16):

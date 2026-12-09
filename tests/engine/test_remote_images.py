@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import base64
+import struct
 import subprocess
 import sys
 import threading
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -19,6 +21,20 @@ from mardas_folio.render_contracts import PdfOptions
 # A 2x2 red PNG.
 PNG = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg=="
+)
+
+
+def _chunk(kind: bytes, body: bytes) -> bytes:
+    return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+
+
+# A whole 2x2 RGBA PNG file whose pixel stream stops short: every chunk is intact, but the
+# compressed data inside IDAT cannot be inflated.
+DAMAGED_PNG = (
+    b"\x89PNG\r\n\x1a\n"
+    + _chunk(b"IHDR", struct.pack(">IIBBBBB", 2, 2, 8, 6, 0, 0, 0))
+    + _chunk(b"IDAT", zlib.compress(b"\x00" + b"\xff\x00\x00\x80" * 2 + b"\x00" + b"\x00" * 8)[:-6])
+    + _chunk(b"IEND", b"")
 )
 
 
@@ -40,10 +56,11 @@ def server():
                 self.end_headers()
                 self.wfile.write(PNG + b"\0" * (remote_images.MAX_IMAGE_BYTES + 16))
                 return
+            body = DAMAGED_PNG if self.path.startswith("/damaged") else PNG
             self.send_response(200)
             self.send_header("Content-Type", "image/png")
             self.end_headers()
-            self.wfile.write(PNG)
+            self.wfile.write(body)
 
         def log_message(self, *args: object) -> None:
             pass
@@ -89,6 +106,17 @@ def test_remote_images_stay_out_unless_allowed(tmp_path: Path, server) -> None:
 def test_unsafe_or_oversized_downloads_are_left_out(tmp_path: Path, server, path: str) -> None:
     base, _ = server
     assert remote_images.fetch_image(f"{base}{path}") is None
+
+
+def test_a_damaged_image_is_left_out_with_a_warning(tmp_path: Path, server) -> None:
+    """A picture that downloads whole but cannot be decoded costs the picture, not the export."""
+    base, _ = server
+    source = _source(tmp_path, f"{base}/damaged.png")
+    options = PdfOptions(source, tmp_path / "damaged.pdf", cover=False, allow_remote_assets=True)
+    render_document(options)
+    assert _images(tmp_path / "damaged.pdf") == 0
+    messages = [event["message"] for event in options.quality_log.events]
+    assert any("image/png was left out" in message for message in messages), messages
 
 
 _WITHOUT_TLS = """
