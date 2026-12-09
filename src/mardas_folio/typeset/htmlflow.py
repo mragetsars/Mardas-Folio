@@ -781,12 +781,17 @@ class LayoutBuilder:
         inset_end: float | None = None,
         before: float | None = None,
         after: float | None = None,
+        top_pad: float | None = None,
     ) -> None:
+        """Draw ``build``'s blocks inside ``frame``; ``top_pad`` replaces the padding above
+        the first block only (a header band), never the padding of a continued page."""
         theme = self.theme
         self.gap(theme.paragraph_space * 1.2 if before is None else before, ctx)
         inner = replace(ctx, frames=(*ctx.frames, frame))
         inner = self.indented(inner, inset, inset if inset_end is None else inset_end)
-        top = self.push(Box(frame.pad, frames=inner.frames, keep=True))
+        top = self.push(
+            Box(frame.pad if top_pad is None else top_pad, frames=inner.frames, keep=True)
+        )
         frame.first = top
         count = len(self.items)
         build(inner)
@@ -1112,6 +1117,10 @@ class LayoutBuilder:
         highlight = mix(theme.code, theme.accent, 0.12)
         number_style = style.derive(color=theme.muted)
 
+        # A titled block opens with a header band: the label centred in it, a hairline under it
+        # and the code a full step below, so the title reads as the block's own heading.
+        header_pad = theme.size * 0.5
+
         def build(inner: Ctx) -> None:
             ltr = replace(inner, direction="ltr", align="left", leading=1.5)
             if label:
@@ -1122,21 +1131,22 @@ class LayoutBuilder:
                 rule_color = theme.line
                 x0 = inner.x - pad
                 width = inner.width + 2 * pad
-                spacing = pad * 0.6
+                below = theme.size * 0.7
 
                 def rule(page: Page, x: float, y: float) -> None:
                     page.line(
                         x + x0,
-                        y + spacing / 2,
+                        y + header_pad,
                         x + x0 + width,
-                        y + spacing / 2,
+                        y + header_pad,
                         color=rule_color,
                         width=0.5,
                     )
 
                 if boxes:
-                    self.push(Box(spacing, draw=rule, frames=inner.frames, keep=True))
+                    self.push(Box(header_pad + below, draw=rule, frames=inner.frames, keep=True))
             text_ctx = replace(ltr, x=ltr.x + gutter, width=ltr.width - gutter)
+            space = self._mono_space(style)
             count = len(lines)
             for number, (tokens, flag) in enumerate(lines):
                 content: list[tuple[Any, TextStyle]] = []
@@ -1146,7 +1156,7 @@ class LayoutBuilder:
                     text = text.replace("\t", "    ")
                     if not leading_done:
                         stripped = text.lstrip(" ")
-                        indent += (len(text) - len(stripped)) * self._mono_space(style)
+                        indent += (len(text) - len(stripped)) * space
                         text = stripped
                         if not text:
                             continue
@@ -1164,15 +1174,27 @@ class LayoutBuilder:
                             ),
                         )
                     )
+                # A wrapped line continues under its own indentation, two spaces further in,
+                # so a long statement still reads as one statement of its block.
+                indent = min(indent, text_ctx.width * 0.6)
+                hang = 2 * space
                 paragraph = self.composer.compose(
                     content or [("", style)],
-                    text_ctx.width,
+                    text_ctx.width - indent,
                     base_style=style,
                     align="left",
                     direction="ltr",
                     line_height=1.5,
-                    indent=min(indent, text_ctx.width * 0.6),
                 )
+                if len(paragraph.lines) > 1:
+                    paragraph = self.composer.compose(
+                        content,
+                        text_ctx.width - indent - hang,
+                        base_style=style,
+                        align="left",
+                        direction="ltr",
+                        line_height=1.5,
+                    )
                 background = {"added": added, "removed": removed, "hll": highlight}.get(flag)
                 label_text = numbers[number] if number < len(numbers) else ""
                 for index, line in enumerate(paragraph.lines):
@@ -1182,7 +1204,7 @@ class LayoutBuilder:
                             line.height,
                             draw=_code_line_drawer(
                                 line,
-                                text_ctx.x,
+                                text_ctx.x + indent + (hang if index else 0.0),
                                 inner.x - pad,
                                 inner.width + 2 * pad,
                                 background,
@@ -1199,7 +1221,14 @@ class LayoutBuilder:
                         )
                     )
 
-        self.framed(ctx, frame, build, inset=pad, before=theme.paragraph_space * 1.1)
+        self.framed(
+            ctx,
+            frame,
+            build,
+            inset=pad,
+            before=theme.paragraph_space * 1.1,
+            top_pad=header_pad if label else None,
+        )
 
     def _mono_space(self, style: TextStyle) -> float:
         face, _ = self.composer.face_for(style.family, style.weight, False)
