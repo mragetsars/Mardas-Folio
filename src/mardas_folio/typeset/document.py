@@ -584,7 +584,12 @@ def _draw_brand(
     mark_x = left + width - mark if rtl else left
     text_edge = mark_x - gap if rtl else left + mark + gap
     if mark:
-        if logo is not None:
+        if logo is not None and cover.brand_product:
+            # The product mark is white and drawn to sit on the accent tile, like the initial.
+            tile_y = top + (block_height - mark) / 2
+            page.rect(mark_x, tile_y, mark, mark, fill=theme.accent, radius=mark * 0.28)
+            page.image(logo, mark_x, tile_y, mark, mark)
+        elif logo is not None:
             ratio = logo.width / logo.height if logo.height else 1.0
             logo_w, logo_h = (mark, mark / ratio) if ratio >= 1 else (mark * ratio, mark)
             offset = mark - logo_w if rtl else 0.0
