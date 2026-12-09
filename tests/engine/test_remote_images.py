@@ -39,12 +39,17 @@ DAMAGED_PNG = (
 
 
 @pytest.fixture
-def server():
+def server(monkeypatch: pytest.MonkeyPatch):
+    # The server is local; a proxy in the environment must not relay it (or rewrite its headers).
+    for name in ("no_proxy", "NO_PROXY"):
+        monkeypatch.setenv(name, "127.0.0.1,localhost")
     requests: list[str] = []
+    connection_headers: list[str | None] = []
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:  # noqa: N802 - the http.server contract
             requests.append(self.path)
+            connection_headers.append(self.headers.get("Connection"))
             if self.path.startswith("/to-file"):
                 self.send_response(302)
                 self.send_header("Location", "file:///etc/hostname")
@@ -73,7 +78,7 @@ def server():
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
     thread.start()
     try:
-        yield f"http://127.0.0.1:{httpd.server_address[1]}", requests
+        yield f"http://127.0.0.1:{httpd.server_address[1]}", requests, connection_headers
     finally:
         httpd.shutdown()
         remote_images._cache.clear()
@@ -92,7 +97,7 @@ def _source(tmp_path: Path, url: str) -> Path:
 
 
 def test_remote_images_stay_out_unless_allowed(tmp_path: Path, server) -> None:
-    base, requests = server
+    base, requests, _ = server
     source = _source(tmp_path, f"{base}/picture.png")
     render_document(PdfOptions(source, tmp_path / "private.pdf", cover=False))
     assert requests == [] and _images(tmp_path / "private.pdf") == 0
@@ -110,13 +115,23 @@ def test_remote_images_stay_out_unless_allowed(tmp_path: Path, server) -> None:
 def test_unsafe_oversized_or_cut_off_downloads_are_left_out(
     tmp_path: Path, server, path: str
 ) -> None:
-    base, _ = server
+    base, *_ = server
     assert remote_images.fetch_image(f"{base}{path}") is None
+
+
+def test_a_download_does_not_ask_the_server_to_close_first(tmp_path: Path, server) -> None:
+    """A server told 'Connection: close' closes as its last bytes leave, and a local proxy that
+    tears its tunnel down on that close loses the end of the picture. The body is read to its
+    declared length either way, so the request leaves the connection open."""
+    base, requests, connection_headers = server
+    assert remote_images.fetch_image(f"{base}/picture.png") is not None
+    assert requests == ["/picture.png"]
+    assert [str(value).lower() for value in connection_headers] != ["close"]
 
 
 def test_a_damaged_image_is_left_out_with_a_warning(tmp_path: Path, server) -> None:
     """A picture that downloads whole but cannot be decoded costs the picture, not the export."""
-    base, _ = server
+    base, *_ = server
     source = _source(tmp_path, f"{base}/damaged.png")
     options = PdfOptions(source, tmp_path / "damaged.pdf", cover=False, allow_remote_assets=True)
     render_document(options)
@@ -151,7 +166,7 @@ def test_the_engine_starts_and_degrades_without_tls() -> None:
 
 
 def test_latex_embeds_an_allowed_remote_image(tmp_path: Path, server) -> None:
-    base, _ = server
+    base, *_ = server
     source = _source(tmp_path, f"{base}/figure.png")
     render_document(
         PdfOptions(source, tmp_path / "remote.tex", cover=False, allow_remote_assets=True)

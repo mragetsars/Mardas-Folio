@@ -36,6 +36,36 @@ class _WebOnlyRedirects(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
+class _KeepOpenHTTP(http.client.HTTPConnection):
+    """Send no ``Connection: close``, which urllib adds to every request.
+
+    A server told to close does so as the last bytes leave, and a local proxy that tears its
+    tunnel down on that close drops the end of the body (seen on Windows: three downloads in four
+    lost their last kilobytes). Every body here is read to its declared length, and urllib closes
+    the socket with the response, so nothing waits on the open connection.
+    """
+
+    def request(self, method, url, body=None, headers=None, *, encode_chunked=False):  # type: ignore[override]
+        kept = {
+            name: value for name, value in (headers or {}).items() if name.lower() != "connection"
+        }
+        super().request(method, url, body, kept, encode_chunked=encode_chunked)
+
+
+class _KeepOpenHTTPS(_KeepOpenHTTP, http.client.HTTPSConnection):
+    pass
+
+
+class _HTTPHandler(urllib.request.HTTPHandler):
+    def http_open(self, req):  # type: ignore[override]
+        return self.do_open(_KeepOpenHTTP, req)
+
+
+class _HTTPSHandler(urllib.request.HTTPSHandler):
+    def https_open(self, req):  # type: ignore[override]
+        return self.do_open(_KeepOpenHTTPS, req, context=self._context)
+
+
 # Built on the first download, never at import: its HTTPS handler makes a TLS context, and a
 # runtime that cannot make one must still start and publish everything that is local.
 _opener: urllib.request.OpenerDirector | None = None
@@ -45,7 +75,7 @@ def _web_opener() -> urllib.request.OpenerDirector:
     global _opener
     with _lock:
         if _opener is None:
-            _opener = urllib.request.build_opener(_WebOnlyRedirects)
+            _opener = urllib.request.build_opener(_WebOnlyRedirects, _HTTPHandler, _HTTPSHandler)
         return _opener
 
 
