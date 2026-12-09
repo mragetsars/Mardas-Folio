@@ -80,6 +80,10 @@ def fetch_image(url: str) -> tuple[str, bytes] | None:
         with _web_opener().open(request, timeout=TIMEOUT_SECONDS) as response:
             declared = str(response.headers.get("Content-Type") or "")
             data = response.read(MAX_IMAGE_BYTES + 1)
+            if len(data) <= MAX_IMAGE_BYTES:
+                # A bounded read returns whatever arrived before the connection closed; reading
+                # on raises IncompleteRead when that is less than the declared length.
+                data += response.read()
     except (OSError, ValueError, http.client.HTTPException):
         return None
     if not data or len(data) > MAX_IMAGE_BYTES:

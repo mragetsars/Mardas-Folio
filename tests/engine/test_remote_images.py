@@ -59,7 +59,11 @@ def server():
             body = DAMAGED_PNG if self.path.startswith("/damaged") else PNG
             self.send_response(200)
             self.send_header("Content-Type", "image/png")
+            self.send_header("Content-Length", str(len(body)))
             self.end_headers()
+            if self.path.startswith("/cut-short"):
+                # The connection closes before the declared length arrives.
+                body = body[: len(body) // 2]
             self.wfile.write(body)
 
         def log_message(self, *args: object) -> None:
@@ -102,8 +106,10 @@ def test_remote_images_stay_out_unless_allowed(tmp_path: Path, server) -> None:
     assert requests == ["/picture.png"]
 
 
-@pytest.mark.parametrize("path", ["/to-file", "/huge"])
-def test_unsafe_or_oversized_downloads_are_left_out(tmp_path: Path, server, path: str) -> None:
+@pytest.mark.parametrize("path", ["/to-file", "/huge", "/cut-short"])
+def test_unsafe_oversized_or_cut_off_downloads_are_left_out(
+    tmp_path: Path, server, path: str
+) -> None:
     base, _ = server
     assert remote_images.fetch_image(f"{base}{path}") is None
 
