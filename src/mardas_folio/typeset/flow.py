@@ -180,7 +180,8 @@ def paginate(items: list[Item], body_height: float, note_separator: float = 0.0)
             pages.append(FlowPage())
             for placement in carried:
                 place(placement.box, placement.gap)
-            place(box, 0.0)
+            # Only the page's first box loses its gap: below a carried heading the gap stays.
+            place(box, gap)
         else:
             place(box, gap)
         gap = 0.0

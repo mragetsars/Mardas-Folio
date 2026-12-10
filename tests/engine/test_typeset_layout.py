@@ -42,6 +42,17 @@ def test_paginate_carries_keep_with_next_chains() -> None:
     assert [_boxes(page) for page in pages] == [[body], [heading, after]]
 
 
+def test_paginate_keeps_the_gap_below_a_heading_carried_to_a_new_page() -> None:
+    body = Box(60)
+    heading = Box(20, keep=True)
+    after = Box(30)
+    pages = paginate([body, Gap(10), heading, Gap(6), after], body_height=100)
+    assert [_boxes(page) for page in pages] == [[body], [heading, after]]
+    # The gap above the heading goes at the top of the page; the one below it stays.
+    assert pages[1].placements[0].y == 0.0
+    assert pages[1].placements[1].y == pytest.approx(26.0)
+
+
 def test_paginate_repeats_table_headers_and_pads_continued_frames() -> None:
     frame = Frame(0, 100, pad=5)
     header = Box(10, frames=(frame,))
