@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -80,7 +81,7 @@ def test_article_writes_semantic_html_and_tex(tmp_path: Path) -> None:
     assert r"\section{\texorpdfstring{Title}{Title}}" in document
     assert r"\textbf{statement}" in document
     assert r"\(x^2\)" in document
-    assert r"\begin{longtable}" in document and r"\toprule" in document
+    assert r"\begin{longtable}" in document and r"\folioheadrule" in document
     assert r"\hyperlink" in document
 
 
@@ -103,6 +104,8 @@ def test_book_text_exports_preserve_chapter_order(tmp_path: Path) -> None:
                 "render.book", {"config_path": str(config), "output_path": str(target)}
             )
             content = Path(result["output_path"]).read_text(encoding="utf-8")
+            if suffix == "tex":
+                content = content.split(r"\begin{document}", 1)[1]
             assert content.index("Second") < content.index("First")
             if suffix == "tex":
                 assert r"\chapter{\texorpdfstring{Second}{Second}}" in content
@@ -156,10 +159,22 @@ def test_publication_preview_is_what_the_text_export_writes(tmp_path: Path, name
 
     tex_output = tmp_path / f"{source.stem}.tex"
     render_document(PdfOptions(source, tex_output, cover=False))
-    assert latex_payload["source"] == tex_output.read_text(encoding="utf-8")
+    exported_tex = tex_output.read_text(encoding="utf-8")
+    companions = tmp_path / asset_directory(source.stem)
+    preview_assets = set()
+    for path in companions.iterdir():
+        # Only transaction-specific filename suffixes differ from the preview.
+        prefix = path.name.split("-", 1)[0]
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+        logical = f"{prefix}-{digest}{path.suffix}"
+        assert path.name in exported_tex
+        exported_tex = exported_tex.replace(path.name, logical)
+        preview_assets.add(f"{companions.name}/{logical}")
+    assert preview_assets and set(latex_payload["assets"]) == preview_assets
+    assert latex_payload["source"] == exported_tex
     assert latex_payload["compiler"] == "xelatex"
     assert latex_payload["lines"] == latex_payload["source"].count("\n") + 1
-    assert latex_payload["packages"] and latex_payload["assets"] == []
+    assert latex_payload["packages"] and latex_payload["fonts"]
     for payload in (html_payload, latex_payload):
         assert str(tmp_path) not in json.dumps(payload, ensure_ascii=False)
 
@@ -266,17 +281,17 @@ def test_latex_maps_blocks_to_real_environments(tmp_path: Path) -> None:
     document = tex.read_text(encoding="utf-8")
     for expected in (
         r"\begin{longtable}",
-        r"\toprule",
-        r"\midrule",
-        r"\bottomrule",
-        r"\begin{snugshade}",
+        r"\hline",
+        r"\folioheadrule",
+        r"\end{longtable}",
+        r"\begin{foliocodetitled}",
         r"\begin{Verbatim}",
         r"\PY{k}{def}",
         r"\begin{foliocallout}{foliocalloutnote}{Note}",
         r"\footnote{",
-        r"\foliochecked{}",
-        r"\foliounchecked{}",
-        r"\foliocode{x\_1}",
+        r"\foliotask{\foliochecked}",
+        r"\foliotask{\foliounchecked}",
+        r"\foliocodechip{x\_1}",
     ):
         assert expected in document, expected
     assert "tabularx" not in document
@@ -358,9 +373,10 @@ def test_latex_reuses_published_images_and_preserves_prior_artifacts(
     document = tex.read_text(encoding="utf-8")
     assets = tmp_path / "gallery-assets"
     files = sorted(path.name for path in assets.iterdir())
-    assert len(files) == 1 and files[0].startswith("img-") and files[0].endswith(".png")
-    assert (assets / files[0]).read_bytes().startswith(b"\x89PNG")
-    assert rf"\includegraphics{{gallery-assets/{files[0]}}}" in document
+    (image,) = [name for name in files if name.startswith("img-")]
+    assert image.endswith(".png")
+    assert (assets / image).read_bytes().startswith(b"\x89PNG")
+    assert rf"\includegraphics{{gallery-assets/{image}}}" in document
     assert "data:image" not in document
 
     render_document(PdfOptions(source, tex, cover=False))
@@ -382,7 +398,7 @@ def test_cancelling_after_staging_latex_assets_preserves_previous_files(tmp_path
     original = tex.read_bytes()
     folder = tmp_path / "note-assets"
     prior = list(folder.iterdir())
-    assert len(prior) == 1
+    assert len([path for path in prior if path.suffix == ".png"]) == 1
     _png(image, "#ff3d00")
 
     def cancelled() -> bool:
@@ -451,6 +467,8 @@ def test_concurrent_latex_create_only_failure_cannot_remove_the_winners_asset(
     assert results.count("MARDAS-OUTPUT-EXISTS") == 1
     winner = next(stem for stem in results if stem != "MARDAS-OUTPUT-EXISTS")
     assets = list((tmp_path / "report-assets").iterdir())
+    assert all(path.name in tex.read_text(encoding="utf-8") for path in assets)
+    assets = [path for path in assets if path.suffix == ".png"]
     assert len(assets) == 1
     assert assets[0].read_bytes() == (tmp_path / f"{winner}.png").read_bytes()
     assert rf"\includegraphics{{report-assets/{assets[0].name}}}" in tex.read_text(encoding="utf-8")
@@ -472,7 +490,7 @@ def test_latex_diagrams_are_vector_pdf_companions(tmp_path: Path) -> None:
     source.write_text("```mermaid\nflowchart LR\n  A[Start] --> B[Finish]\n```\n", encoding="utf-8")
     tex = tmp_path / "flow.tex"
     render_document(PdfOptions(source, tex, cover=False))
-    produced = sorted((tmp_path / "flow-assets").iterdir())
+    produced = sorted((tmp_path / "flow-assets").glob("*.pdf"))
     assert len(produced) == 1 and produced[0].name.startswith("dgm-")
     page = PdfReader(produced[0]).pages[0]
     text = page.extract_text()
@@ -491,7 +509,7 @@ def test_latex_svg_images_become_vector_pdf_companions(tmp_path: Path) -> None:
     source.write_text("![A mark](mark.svg)\n", encoding="utf-8")
     tex = tmp_path / "mark.tex"
     render_document(PdfOptions(source, tex, cover=False))
-    (produced,) = (tmp_path / "mark-assets").iterdir()
+    (produced,) = (tmp_path / "mark-assets").glob("*.pdf")
     box = PdfReader(produced).pages[0].mediabox
     assert (float(box.width), float(box.height)) == pytest.approx((60.0, 30.0))
     assert b"alert" not in produced.read_bytes()
@@ -541,7 +559,7 @@ def test_rich_latex_document_compiles_with_companion_files(tmp_path: Path) -> No
     assert "Missing character:" not in log
     assert "Overfull" not in log
     extracted = " ".join(page.extract_text() for page in PdfReader(tex.with_suffix(".pdf")).pages)
-    assert "Pinned resource" in extracted
+    assert "Pinned resource" in " ".join(extracted.split())
     assert "--block-remote-assets" in re.sub(r"\s+", "", extracted)
     assert r"\begin{enumerate}[start=7]" in tex.read_text(encoding="utf-8")
 
@@ -674,8 +692,8 @@ def test_latex_drops_text_free_permalinks_and_labels_code_in_place(tmp_path: Pat
     content = tex.read_text(encoding="utf-8")
     body = content[content.index(r"\begin{document}") :]
     assert not re.search(r"\\hyperlink\{[^}]*\}\{\}", body)
-    assert r"\foliocodelabel{PYTHON}" in body
-    assert r"\foliocodelabel{app.py}" in body
+    assert r"\begin{foliocodetitled}{\MakeUppercase{PYTHON}}" in body
+    assert r"\MakeUppercase{app.py}" in body
     assert r"\foliocaption{}{PYTHON}" not in body
 
 
@@ -763,18 +781,24 @@ def test_numbers_set_right_to_left_stay_whole_where_the_unicode_algorithm_keeps_
 
 def _visual_digits(pdf_path: Path) -> list[str]:
     """Each printed line's digits and plus signs, left to right as they stand on the page."""
+    from ctypes import byref, c_double
+
     import pypdfium2
 
-    rows: dict[int, list[tuple[float, str]]] = {}
+    lines = []
     with pypdfium2.PdfDocument(pdf_path) as pdf:
         for page in pdf:
+            rows: dict[float, list[tuple[float, str]]] = {}
             textpage = page.get_textpage()
             for index in range(textpage.count_chars()):
                 char = textpage.get_text_range(index, 1)
                 if (char.isascii() and (char.isdigit() or char == "+")) or "۰" <= char <= "۹":
-                    left, bottom, _right, top = textpage.get_charbox(index)
-                    rows.setdefault(round((bottom + top) / 8), []).append((left, char))
-    return ["".join(char for _left, char in sorted(row)) for row in rows.values()]
+                    # The baseline is shared even by a plus and a digit with different ink heights.
+                    x, y = c_double(), c_double()
+                    assert pypdfium2.raw.FPDFText_GetCharOrigin(textpage, index, byref(x), byref(y))
+                    rows.setdefault(round(y.value, 1), []).append((x.value, char))
+            lines.extend("".join(char for _, char in sorted(row)) for row in rows.values())
+    return lines
 
 
 @pytest.mark.skipif(
@@ -816,7 +840,7 @@ def test_persian_latex_prints_decimals_telephones_and_date_ranges_as_the_html_do
     # Reversed, these read 0142 0000 21 98+, 31-07-2020 – 15-02-2016 and 14.3.
     assert "+982100000142" in lines, lines
     # A right-to-left range: the start date stands at the right, each date whole.
-    assert "2020073120160215" in lines, lines
+    assert "۲۰۲۰۳۱۲۰۱۶۱۵" in lines, lines
     assert "314" in lines, lines
 
 

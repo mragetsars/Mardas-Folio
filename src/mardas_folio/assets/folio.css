@@ -74,6 +74,10 @@ main.md2pdf-document {
   unicode-bidi: plaintext;
 }
 
+html[dir="rtl"] .md2pdf-article :is(.persian-punctuation, .rtl-ascii-punctuation) {
+  direction: rtl;
+}
+
 .md2pdf-article .md2pdf-mixed-prose,
 .md2pdf-ltr-isolate,
 .md2pdf-rtl-isolate,

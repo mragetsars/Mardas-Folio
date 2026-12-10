@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 
 from bs4 import Tag
@@ -73,10 +73,19 @@ class LatexWriter:
         break_before_h1: bool = False,
         rtl_text: bool = False,
         resume: bool = False,
+        block_headings: bool = False,
+        table_widths: Callable[[Tag], list[float]] | None = None,
     ) -> None:
         self.base: Direction = base
         self.rtl_text = rtl_text
         self.resume = resume
+        # The PDF's column widths for a table, padding included, across the text block.
+        self.table_widths = table_widths
+        # The design sets every heading level as a block of its own, so the low levels need no
+        # empty line to stop them running into their paragraph.
+        self.block_headings = block_headings
+        # Targets a list of figures or tables prints the page of.
+        self.page_labels: set[str] = set()
         self._explicit = 0
         self.book = book
         self.targets = targets
@@ -105,7 +114,10 @@ class LatexWriter:
         if not identifier or str(identifier) not in self.targets:
             return ""
         command = "foliotarget" if vertical else "hypertarget"
-        target = rf"\{command}{{{self.label(str(identifier))}}}" + ("" if vertical else "{}")
+        name = self.label(str(identifier))
+        target = rf"\{command}{{{name}}}" + ("" if vertical else "{}")
+        if str(identifier) in self.page_labels:
+            target += rf"\label{{{name}}}"
         if inline:
             return target
         self._pending.append(target)
@@ -296,7 +308,7 @@ class LatexWriter:
         return "\n\n" + self.children(node) + "\n\n"
 
     def _t_hr(self, node: Tag) -> str:
-        return "\n\n\\par\\medskip\\noindent\\rule{\\linewidth}{0.4pt}\\par\\medskip\n\n"
+        return "\n\n\\foliorule\n\n"
 
     def _t_br(self, node: Tag) -> str:
         return r"\newline{}" + "\n"
@@ -313,7 +325,12 @@ class LatexWriter:
         return render_code(self, node)
 
     def _t_code(self, node: Tag) -> str:
-        return self._inline_code(_SPACE.sub(" ", node.get_text()))
+        code = self._inline_code(_SPACE.sub(" ", node.get_text()))
+        # A slash between two code identifiers is a natural line break, including
+        # when each identifier is an isolated Latin phrase in a Persian paragraph.
+        if isinstance(node.next_sibling, NavigableString) and node.next_sibling.startswith("/"):
+            code += r"\allowbreak{}"
+        return code
 
     def _inline_code(self, value: str) -> str:
         value = text.clean(value)
@@ -326,13 +343,23 @@ class LatexWriter:
             if len(value) > 12
             else value
         )
-        body = r"\foliocode{" + text.inline(text.breakable(breakable), "ltr", literal=True) + "}"
+        # Box short identifiers. Let phrases and longer paths wrap at their normal breaks.
+        chip = len(value) <= 14 and not any(c.isspace() for c in value)
+        command = r"\foliocodechip" if chip and not self.resume else r"\foliocode"
+        body = command + "{" + text.inline(text.breakable(breakable), "ltr", literal=True) + "}"
         isolate = self.rtl_text and (self._ambient == "rtl" or self._explicit > 0)
         return rf"\textenglish{{{body}}}" if isolate else body
 
     def _t_input(self, node: Tag) -> str:
-        checked = node.has_attr("checked")
-        return r"\foliochecked{}" if checked else r"\foliounchecked{}"
+        box = r"\foliochecked" if node.has_attr("checked") else r"\foliounchecked"
+        # A task item's own box is its marker, hung in the margin before the item's text.
+        item = node.find_parent("li")
+        task = (
+            item is not None
+            and "task-list-item" in item.get_attribute_list("class")
+            and item.find("input", attrs={"type": "checkbox"}) is node
+        )
+        return rf"\foliotask{{{box}}}" if task else rf"\foliotick{{{box}}}"
 
     def _t_img(self, node: Tag) -> str:
         return self._image(node)
@@ -449,7 +476,7 @@ class LatexWriter:
             prefix = "\\clearpage\n" if self._seen_h1 else ""
         self._seen_h1 = self._seen_h1 or level == 0
         anchor = self.anchor(node, inline=True, vertical=True)
-        run_in = r"\mbox{}\par" if level >= 3 else ""
+        run_in = r"\mbox{}\par" if level >= 3 and not self.block_headings else ""
         heading = anchor + rf"\{command}{{\texorpdfstring{{{title}}}{{{plain}}}}}{run_in}"
         return "\n\n" + prefix + self.wrap(heading, direction, outer) + "\n\n"
 
@@ -485,7 +512,7 @@ class LatexWriter:
             finally:
                 self._lists -= 1
         environment = "enumerate" if ordered else "itemize"
-        options = ["label={}", "leftmargin=*"] if tasks else []
+        options = ["label={}", "leftmargin=1.55em"] if tasks else []
         start = str(node.get("start") or "")
         if ordered and re.fullmatch(r"-?[0-9]{1,9}", start):
             options.append(f"start={int(start)}")
@@ -535,6 +562,8 @@ class LatexWriter:
 
     def _reference_list(self, node: Tag) -> str:
         heading = node.find(["h1", "h2", "h3"])
+        if self.block_headings:
+            return self._entry_list(node, heading)
         title = ""
         if isinstance(heading, Tag):
             title = rf"\section*{{{self.children(heading).strip()}}}" + "\n"
@@ -548,6 +577,29 @@ class LatexWriter:
         return (
             f"\n\n{title}\\begin{{itemize}}[label={{}},leftmargin=*]\n{body}\n\\end{{itemize}}\n\n"
         )
+
+    def _entry_list(self, node: Tag, heading: Tag | None) -> str:
+        """A list of figures, tables, equations or listings set as the PDF sets it: a small
+        heading, then each entry with its number, title, a dotted leader and its page."""
+        title = ""
+        if isinstance(heading, Tag):
+            title = rf"\foliolisthead{{{self.children(heading).strip()}}}" + "\n"
+        entries = []
+        for item in node.find_all("li", class_="md2pdf-reference-list-item"):
+            link = item.find("a", href=True)
+            if not isinstance(link, Tag):
+                continue
+            target = str(link["href"]).removeprefix("#")
+            number = link.find(class_="md2pdf-reference-list-number")
+            name = link.find(class_="md2pdf-reference-list-title")
+            number_text = self.flat(number).strip() if isinstance(number, Tag) else ""
+            name_text = self.flat(name if isinstance(name, Tag) else link).strip()
+            # The target records its page so the entry can print it.
+            self.page_labels.add(target)
+            entries.append(rf"\folioentry{{{number_text}}}{{{name_text}}}{{{self.label(target)}}}")
+        if not entries:
+            return "\n\n" + title
+        return "\n\n" + title + "\n".join(entries) + "\n\\foliolistend\n\n"
 
     def _literal(self, value: str) -> str:
         """Reproduce plain text exactly: every line, space and blank line is kept."""

@@ -364,7 +364,10 @@ def test_latex_follows_the_page_number_policy(tmp_path):
     never = build(pageNumbers="never")
     assert r"\pagestyle{empty}" in never.source and "foliolast" not in never.source
     always = build(pageNumbers="always")
-    assert "foliolast" not in always.source and r"\fancyfoot[C]" in always.source
+    assert (
+        r"\ifnum\getpagerefnumber{foliolast}>1" not in always.source
+        and r"\fancyfoot[C]" in always.source
+    )
     fitted = build(fit="one-page")
     # The compiler fits the page; the export says so instead of claiming a fit it cannot see.
     assert "\\FolioFitOnePage{%\n" in fitted.source and fitted.source.rstrip().endswith(

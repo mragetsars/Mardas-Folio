@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import hashlib
+import mimetypes
 import re
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from bs4 import BeautifulSoup, Tag
@@ -13,16 +15,19 @@ from ..appearance import PALETTES, resolve_appearance
 from ..markdown import MarkdownRenderResult
 from ..page_geometry import page_geometry
 from ..render_contracts import PdfOptions
+from ..resume_assets import PublishedWatermark, ResumeImage
 from ..sheet import Sheet
-from ..typeset.document import theme_for
+from ..typeset.document import cover_content, theme_for
 from ..typeset.fonts import library_for
 from ..typeset.htmlflow import LayoutBuilder
 from ..typeset.paragraph import Composer
-from . import latex_resume
+from ..typeset.theme import MM, Theme, length_pt
+from . import latex_resume, web_design
 from . import latex_text as text
+from .html_document import _footer_context
 from .latex_assets import AssetStore, DiagramRenderer
-from .latex_code import style_definitions
-from .latex_preamble import PREAMBLE_MACROS, font_setup
+from .latex_design import LatexDesign, logo_asset, syntax_definitions
+from .latex_preamble import PREAMBLE_MACROS
 from .latex_sheet import SHEET_PREAMBLE, build_sheet_pages
 from .latex_writer import LatexWriter
 from .remote_images import embed_remote_images
@@ -39,6 +44,8 @@ class LatexOutput:
     assets: dict[str, bytes]
     directory: str
     warnings: tuple[str, ...]
+    # The typefaces staged in the companion folder, by family.
+    fonts: tuple[str, ...] = ()
 
 
 def asset_directory(stem: str) -> str:
@@ -77,32 +84,24 @@ def _author_names(metadata: dict[str, Any]) -> list[str]:
     return names
 
 
-def _title_page(metadata: dict[str, Any], title: str, base: text.Direction) -> str:
-    def part(value: object) -> str:
-        return text.inline(str(value), base) if value else ""
-
-    authors = r" \\ ".join(part(name) for name in _author_names(metadata))
-    lines = [r"\begin{titlepage}", r"\centering", r"\vspace*{0.14\textheight}"]
-    if metadata.get("cover_label"):
-        lines.append(rf"{{\large\scshape {part(metadata['cover_label'])}\par}}\vspace{{1.4em}}")
-    lines.append(rf"{{\Huge\bfseries {part(title)}\par}}")
-    if metadata.get("subtitle"):
-        lines.append(rf"\vspace{{0.8em}}{{\LARGE {part(metadata['subtitle'])}\par}}")
-    if authors:
-        lines.append(rf"\vspace{{2.2em}}{{\Large {authors}\par}}")
-    details = [
-        part(metadata.get(key)) for key in ("institution", "course") if metadata.get(key)
-    ] + [part(metadata.get(key)) for key in ("version", "status", "date") if metadata.get(key)]
-    if details:
-        lines.append(r"\vspace{1.4em}{\large " + r" \\ ".join(details) + r"\par}")
-    summary = str(metadata.get("summary") or "").strip()
-    if summary:
-        lines.append(r"\vfill\begin{minipage}{0.82\linewidth}\small\noindent{} " + part(summary))
-        lines.append(r"\end{minipage}\vspace*{0.06\textheight}")
-    else:
-        lines.append(r"\vfill")
-    lines.append(r"\end{titlepage}")
-    return "\n".join(lines)
+def _document_watermark(options: PdfOptions) -> PublishedWatermark | None:
+    """The export's own watermark, as the PDF draws it: an image at its width, or words."""
+    width = length_pt(options.watermark_width, 105 * MM) / MM
+    opacity = float(options.watermark_opacity or 0.065)
+    image = None
+    if options.watermark_image:
+        path = Path(options.watermark_image)
+        mime = mimetypes.guess_type(str(path))[0] or ""
+        try:
+            data = path.read_bytes()
+        except OSError:
+            data = b""
+        if data and mime in {"image/png", "image/jpeg"}:
+            image = ResumeImage(path, mime, data, 0, 0)
+    words = str(options.watermark_text or "")
+    if image is None and not words:
+        return None
+    return PublishedWatermark(image, words, opacity, round(width))
 
 
 def _simple_title(metadata: dict[str, Any], title: str, base: text.Direction) -> str:
@@ -114,7 +113,18 @@ def _simple_title(metadata: dict[str, Any], title: str, base: text.Direction) ->
     return "\n".join(lines)
 
 
-def _geometry(options: PdfOptions, sheet: Sheet | None = None) -> str:
+_VERBATIM = re.compile(r"(\\begin\{Verbatim\}.*?\\end\{Verbatim\})", re.DOTALL)
+
+
+def _tidy_blank_lines(body: str) -> str:
+    """Collapse runs of blank lines between blocks; inside code a blank line is content."""
+    parts = _VERBATIM.split(body)
+    return "".join(
+        part if index % 2 else re.sub(r"\n{3,}", "\n\n", part) for index, part in enumerate(parts)
+    )
+
+
+def _geometry(options: PdfOptions, sheet: Sheet | None = None, theme: Theme | None = None) -> str:
     geometry = page_geometry(options)
     if sheet is not None:
         # Each Sheet page respecifies its own text area; the shared paper box must hold the largest.
@@ -124,10 +134,15 @@ def _geometry(options: PdfOptions, sheet: Sheet | None = None) -> str:
             "width_mm": max(width for width, _ in sizes),
             "height_mm": max(height for _, height in sizes),
         }
+    footer = ""
+    if theme is not None:
+        # The native footer: its hairline a third of the bottom margin (at most 18 pt) under the
+        # text, the footer's baseline 1.55 of its 7.6 pt size under the hairline.
+        footer = f",footskip={min(theme.margin_bottom * 0.32, 18) + 7.6 * 1.55:.2f}pt"
     return (
         f"paperwidth={geometry['width_mm']}mm,paperheight={geometry['height_mm']}mm,"
         f"top={geometry['margin_top_mm']}mm,bottom={geometry['margin_bottom_mm']}mm,"
-        f"left={geometry['margin_x_mm']}mm,right={geometry['margin_x_mm']}mm"
+        f"left={geometry['margin_x_mm']}mm,right={geometry['margin_x_mm']}mm{footer}"
     )
 
 
@@ -164,14 +179,35 @@ def build_latex(
         sample,
         composition_direction=resume_root.get("dir") if resume_root is not None else None,
     )
-    rtl_text = base == "rtl" or text.has_rtl(title + sample)
+    lang = "fa" if base == "rtl" else "en"
+    context = _footer_context(result, options, title)
+    theme = web_design.design_theme(result, options, direction=base, lang=lang)
+    cover = None
+    if options.cover and sheet is None and not resume:
+        cover = cover_content(result, options, title, context)
+    cover_text = ""
+    if cover is not None:
+        cover_text = " ".join(
+            [cover.title, cover.subtitle, cover.eyebrow, cover.brand_name, cover.brand_footer]
+            + cover.summary
+            + [part for label, values in cover.details for part in (label, *values)]
+        )
+    rtl_text = base == "rtl" or text.has_rtl(title + sample + cover_text + context.metadata)
     assets = AssetStore(directory)
     photo = resume and body_soup.select_one(".folio-resume-photo") is not None
     watermark = result.publication_watermark if resume else None
 
     def diagram_builder() -> LayoutBuilder:
-        theme = theme_for(result, options, direction=base, lang="fa" if base == "rtl" else "en")
-        return LayoutBuilder(theme, composer=Composer(library_for(options)))
+        diagram_theme = theme_for(result, options, direction=base, lang=lang)
+        return LayoutBuilder(diagram_theme, composer=Composer(library_for(options)))
+
+    # A table's columns take the widths the PDF measures for them, so its lines break alike.
+    measure: list[LayoutBuilder] = []
+
+    def table_widths(table: Tag) -> list[float]:
+        if not measure:
+            measure.append(LayoutBuilder(theme, composer=Composer(library_for(options))))
+        return measure[0].table_widths(table)
 
     with DiagramRenderer(options, diagram_builder) as diagrams:
         writer = LatexWriter(
@@ -185,13 +221,18 @@ def build_latex(
             break_before_h1=options.h1_page_break,
             rtl_text=rtl_text,
             resume=resume,
+            block_headings=sheet is None and not resume,
+            table_widths=table_widths if sheet is None and not resume else None,
         )
         body = (
             build_sheet_pages(sheet, body_soup, options, writer.render, rtl_base=base == "rtl")
             if sheet is not None
             else writer.children(body_soup).strip()
         )
-    body = re.sub(r"\n{3,}", "\n\n", body)
+        body = _tidy_blank_lines(body)
+        logo = None
+        if cover is not None and cover.brand_mode == "full":
+            logo = logo_asset(cover.brand_logo, assets, diagrams)
     columns = resume and r"\begin{FolioResumeColumns}" in body
     timeline = resume and r"\begin{FolioResumeTimeline}" in body
     appearance = resolve_appearance(style=options.style, mode=options.mode)
@@ -209,36 +250,58 @@ def build_latex(
     authors = ", ".join(_author_names(metadata))
     keywords = ", ".join(str(item) for item in metadata.get("keywords") or [])
     subject = _pdf_text(options.description or metadata.get("summary"))[:300]
+    # One design: the typefaces, colours and measures are the theme the PDF is set with.
+    persian = context.lang.lower().startswith("fa")
+    design = LatexDesign(theme, options, assets, base=base, rtl_text=rtl_text, persian=persian)
+    math = bool(re.search(r"\\\(|\\\[|\\begin\{(?:equation|align|gather|multline)", body))
+    numbering = result.page_numbers
+    running = sheet is None and not options.no_header_footer and numbering != "never"
+    if watermark is None and not resume and sheet is None:
+        watermark = _document_watermark(options)
     setup = [
         "% !TeX program = xelatex",
         "% Generated by Mardas Folio. Compile with XeLaTeX, twice, to settle contents and links:",
         "%   xelatex document.tex && xelatex document.tex",
-        "% Required packages: geometry, fontspec, polyglossia, amsmath, amssymb, graphicx, xcolor,",
-        "% longtable, booktabs, multirow, array, enumitem, fvextra, framed, ulem, fancyhdr, hyperref.",
+        "% The design is the PDF's: its typefaces are in the companion folder and its colours,",
+        "% measures and layout are the named colours, lengths and macros below.",
         document_class,
-        rf"\usepackage[{_geometry(options, sheet)}]{{geometry}}",
-        r"\usepackage{fontspec}",
-        r"\usepackage{amsmath,amssymb,graphicx,xcolor,array,longtable,booktabs,multirow}",
-        r"\usepackage{enumitem,fvextra,framed,fancyhdr}",
+        rf"\usepackage[{_geometry(options, sheet, theme if running else None)}]{{geometry}}",
+        r"\usepackage{amsmath,amssymb,graphicx,array,longtable,booktabs,multirow}",
+        r"\usepackage[table]{xcolor}",
+        r"\usepackage{etoolbox,enumitem,fvextra,fancyhdr,refcount,truncate}",
+        r"\usepackage[most]{tcolorbox}",
+        # largestsep: a heading straight after another keeps the larger gap, as the PDF does.
+        *(
+            [r"\usepackage[largestsep]{titlesec}", r"\usepackage{titletoc}"]
+            if sheet is None and not resume
+            else []
+        ),
         r"\usepackage[normalem]{ulem}",
-        rf"\usepackage[hidelinks,unicode,pdftitle={{{_pdf_text(title)}}},"
+        rf"\usepackage[unicode,pdftitle={{{_pdf_text(title)}}},"
         rf"pdfauthor={{{_pdf_text(authors)}}},pdfsubject={{{subject}}},"
         rf"pdfkeywords={{{_pdf_text(keywords)}}}]{{hyperref}}",
-        *([r"\usepackage{tikz}"] if photo or watermark is not None else []),
+        r"\usepackage{tikz}",
         *([r"\usepackage{eso-pic}"] if watermark is not None else []),
         *([r"\usepackage{multicol}"] if columns else []),
         *([r"\usepackage{needspace}"] if timeline else []),
-        *font_setup(options, base=base, rtl_text=rtl_text),
+        *design.fonts(math=math),
         PREAMBLE_MACROS,
-        style_definitions(appearance.mode == "dark"),
+        design.colors(),
+        design.macros(),
+        design.tables(),
+        syntax_definitions(theme),
     ]
-    leading = body_size * (latex_resume.leading(template) if resume else options.body_leading)
-    setup.append(
-        r"\makeatletter"
-        rf"\renewcommand\normalsize{{\@setfontsize\normalsize{{{body_size:g}bp}}"
-        rf"{{{leading:g}bp}}\abovedisplayskip=0.8em plus 0.2em minus 0.4em"
-        r"\belowdisplayskip=\abovedisplayskip}\makeatother"
-    )
+    if resume or sheet is not None:
+        leading = body_size * (latex_resume.leading(template) if resume else options.body_leading)
+        setup.append(
+            r"\makeatletter"
+            rf"\renewcommand\normalsize{{\@setfontsize\normalsize{{{body_size:g}bp}}"
+            rf"{{{leading:g}bp}}\abovedisplayskip=0.8em plus 0.2em minus 0.4em"
+            r"\belowdisplayskip=\abovedisplayskip}\makeatother"
+        )
+    else:
+        setup.append(design.body())
+        setup.append(design.headings(book=book))
     if resume:
         accent = PALETTES.get(appearance.palette, PALETTES["blue"])["accent"].lstrip("#")
         setup.append(latex_resume.resume_preamble(template, accent.upper()))
@@ -250,16 +313,14 @@ def build_latex(
         setup.append(latex_resume.TIMELINE_PREAMBLE)
     if watermark is not None:
         image = watermark.image
-        if image is not None and (path := assets.raster(image.mime, image.data)) is not None:
-            mark = rf"\includegraphics[width={watermark.width_mm}mm,height=.38\paperheight,keepaspectratio]{{{path}}}"
-        else:
-            mark = rf"\resizebox{{{watermark.width_mm}mm}}{{!}}{{\bfseries {text.inline(watermark.text, base)}}}"
+        path = assets.raster(image.mime, image.data) if image is not None else None
         setup.append(
-            "% The watermark is a background, repeated on each page.\n"
-            r"\AddToShipoutPictureBG{\AtPageCenter{\makebox(0,0){"
-            r"\begin{tikzpicture}"
-            rf"\node[rotate=22,opacity={watermark.opacity:g},inner sep=0pt] {{{mark}}};"
-            r"\end{tikzpicture}}}}"
+            design.watermark(
+                words=text.inline(watermark.text or "", base),
+                image=path,
+                opacity=watermark.opacity,
+                width_mm=watermark.width_mm,
+            )
         )
     warnings = set(writer.warnings | assets.warnings)
     if resume and body_soup.select_one(".folio-resume-layout-tags"):
@@ -282,28 +343,26 @@ def build_latex(
             "template's normal size."
         )
     # A document may own its page-number policy: "never", or "auto" (only when it has several pages).
-    numbering = result.page_numbers
     if sheet is not None:
         setup.append(SHEET_PREAMBLE)
-    elif options.no_header_footer or numbering == "never":
+    elif not running:
         setup.append(r"\pagestyle{empty}")
     else:
-        # A page can end inside a language environment; the number must not inherit its font.
-        number = r"\textenglish{\thepage}" if rtl_text else r"\thepage"
-        if numbering == "auto":
-            # Set from the previous run's \label, so it settles on the second compile.
-            number = rf"\ifnum\getpagerefnumber{{foliolast}}>1 {number}\fi"
-            setup.append(r"\AtEndDocument{\label{foliolast}}")
         setup.append(
-            rf"\newcommand{{\foliopage}}{{{number}}}"
-            r"\pagestyle{fancy}\fancyhf{}\renewcommand{\headrulewidth}{0pt}"
-            r"\fancyfoot[C]{\small\foliopage}\fancypagestyle{plain}{\fancyhf{}"
-            r"\renewcommand{\headrulewidth}{0pt}\fancyfoot[C]{\small\foliopage}}"
+            design.footer(
+                title=text.inline(context.title, base, explicit=rtl_text, european=True),
+                meta=text.inline(context.metadata, base, explicit=rtl_text, european=True),
+                persian=persian,
+                numbering=numbering,
+            )
         )
     front: list[str] = [r"\begin{document}", r"\normalsize"]
     if sheet is None:
-        if options.cover:
-            front.append(_title_page(metadata, title, base))
+        if cover is not None:
+            # Every cover line is a paragraph of its own: nothing before it makes a date Arabic.
+            front.append(
+                design.cover(cover, lambda value: text.inline(value, base, european=True), logo)
+            )
         elif options.title and body_soup.select_one(".folio-note-title") is None:
             front.append(_simple_title(metadata, title, base))
         toc_title = BeautifulSoup(result.toc_html, "html.parser").find("h2")
@@ -318,4 +377,5 @@ def build_latex(
         assets=assets.files,
         directory=directory,
         warnings=tuple(sorted(warnings)),
+        fonts=tuple(sorted(design.families)),
     )

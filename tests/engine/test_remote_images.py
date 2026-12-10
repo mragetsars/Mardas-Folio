@@ -171,5 +171,5 @@ def test_latex_embeds_an_allowed_remote_image(tmp_path: Path, server) -> None:
     render_document(
         PdfOptions(source, tmp_path / "remote.tex", cover=False, allow_remote_assets=True)
     )
-    (asset,) = (tmp_path / "remote-assets").iterdir()
+    (asset,) = (tmp_path / "remote-assets").glob("*.png")
     assert asset.read_bytes() == PNG

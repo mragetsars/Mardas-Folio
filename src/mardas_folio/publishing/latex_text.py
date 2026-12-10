@@ -60,15 +60,25 @@ _JOIN_CONTROLS = "\u200c\u200d"
 
 
 def _strong(char: str) -> str:
-    """Classify a character as strong right-to-left, strong left-to-right, or neutral."""
+    """Classify a character as strong right-to-left, strong left-to-right, or neutral.
+
+    Arabic-script punctuation the Unicode algorithm calls neutral (the comma ، is a separator)
+    stays neutral, so "Markdown، PDF" is one left-to-right phrase, as the PDF and the browser
+    set it.
+    """
     if char in _JOIN_CONTROLS:
         return "N"
     kind = unicodedata.bidirectional(char)
+    if kind in _NEUTRAL_CLASSES:
+        return "N"
     if kind in {"R", "AL", "AN"} or char in _PERSIAN_DIGITS_SET or _ARABIC_SCRIPT.match(char):
         return "R"
     if kind == "L":
         return "L"
     return "N"
+
+
+_NEUTRAL_CLASSES = frozenset({"CS", "ES", "ET", "ON", "WS", "B", "S"})
 
 
 _PERSIAN_DIGITS_SET = frozenset(chr(code) for code in range(0x06F0, 0x06FA))
@@ -137,7 +147,13 @@ def runs(text: str) -> list[tuple[str, str]]:
 
 
 def has_rtl(text: str) -> bool:
-    return any(_strong(char) == "R" for char in text)
+    """Whether the text needs the right-to-left languages and their typefaces."""
+    return any(_strong(char) == "R" or _ARABIC_SCRIPT.match(char) for char in text)
+
+
+def script_marks(encoded: str) -> str:
+    """Arabic-script punctuation inside a left-to-right run keeps the Persian typeface."""
+    return _ARABIC_SCRIPT.sub(lambda match: r"\textpersian{" + match.group() + "}", encoded)
 
 
 def dominant_direction(text: str) -> Direction:
@@ -169,7 +185,7 @@ def majority_direction(text: str, *, limit: int = 20000) -> Direction:
 _PERSIAN_NUMBER = r"[۰-۹]+(?:[.,:/٫٬][۰-۹]+)+"
 _RTL_NUMBER = re.compile(rf"(?<![A-Za-z])[0-9]+(?:[.,:/][0-9]+)+|(?P<persian>{_PERSIAN_NUMBER})")
 _EUROPEAN_NUMBER = re.compile(
-    rf"(?<![A-Za-z])[0-9]+(?:[-+.,:/][0-9]+)+|(?P<persian>{_PERSIAN_NUMBER})"
+    r"(?<![A-Za-z])[0-9]+(?:[-+.,:/][0-9]+)+|(?P<persian>[۰-۹]+(?:[-+.,:/٫٬][۰-۹]+)+)"
 )
 
 
@@ -184,6 +200,17 @@ def _escape_numbers(value: str, pattern: re.Pattern[str]) -> str:
     return "".join(parts)
 
 
+_RTL_LETTER = re.compile(r"[֐-ࣿיִ-﷿ﹰ-ﻼ]")
+
+
+def _first_rtl_letter(value: str) -> int:
+    """Where the first right-to-left letter is: after it, numbers are Arabic numbers (rule W2)."""
+    for index, char in enumerate(value):
+        if unicodedata.bidirectional(char) in {"R", "AL"} and _RTL_LETTER.match(char):
+            return index
+    return len(value)
+
+
 def inline(
     text: str,
     context: Direction,
@@ -196,15 +223,23 @@ def inline(
 
     ``explicit`` marks every strong run, for text TeX copies into another context (contents,
     bookmarks, footnotes) where the surrounding language cannot be assumed. ``european`` says no
-    Arabic-script letter precedes the numbers, so a hyphenated date also stays whole.
+    Arabic-script letter precedes the text, so a hyphenated date also stays whole until one
+    does (rule W2); a left-to-right word restores that.
     """
     result: list[str] = []
     for kind, value in runs(clean(text)):
         set_rtl = kind == "R" or (kind == "N" and context == "rtl")
         if set_rtl and not literal:
-            encoded = _escape_numbers(value, _EUROPEAN_NUMBER if european else _RTL_NUMBER)
+            split = _first_rtl_letter(value) if european else 0
+            encoded = _escape_numbers(value[:split], _EUROPEAN_NUMBER) + _escape_numbers(
+                value[split:], _RTL_NUMBER
+            )
+            european = european and split == len(value)
         else:
             encoded = escape(value, literal=literal)
+            european = european or kind == "L"
+        if not set_rtl:
+            encoded = script_marks(encoded)
         if kind == "R" and (explicit or context == "ltr"):
             result.append(r"\textpersian{" + encoded + "}")
         elif kind == "L" and (explicit or context == "rtl"):

@@ -106,6 +106,9 @@ _CALLOUTS = {
     "caution": ("#cf222e", "#f85149"),
 }
 _BULLETS = ("•", "◦", "▪")
+# A table cell's padding on either side, in body sizes, and the leading of its lines.
+_CELL_PAD_X = 0.65
+_CELL_LEADING = 1.45
 
 
 def _is_text(node: Any) -> bool:
@@ -1242,68 +1245,16 @@ class LayoutBuilder:
         caption = node.find("caption")
         if caption is not None:
             self.caption(caption, ctx, before=True)
-        header_rows: list[Tag] = []
-        body_rows: list[Tag] = []
-        for section in node.children:
-            if not isinstance(section, Tag):
-                continue
-            if section.name == "thead":
-                header_rows.extend(tr for tr in section.find_all("tr", recursive=False))
-            elif section.name in ("tbody", "tfoot"):
-                body_rows.extend(tr for tr in section.find_all("tr", recursive=False))
-            elif section.name == "tr":
-                if (
-                    all(
-                        cell.name == "th"
-                        for cell in section.find_all(["td", "th"], recursive=False)
-                    )
-                    and not body_rows
-                    and not header_rows
-                ):
-                    header_rows.append(section)
-                else:
-                    body_rows.append(section)
-        rows = [*header_rows, *body_rows]
+        header_rows, rows = _table_rows(node)
         if not rows:
             return
-        size = round(theme.size * 0.9, 2)
-        cell_style = ctx.style.derive(size=size)
-        pad_x = theme.size * 0.65
+        cell_style = ctx.style.derive(size=round(theme.size * 0.9, 2))
+        pad_x = theme.size * _CELL_PAD_X
         pad_y = theme.size * 0.42
-        leading = 1.45
-        grid: list[list[tuple[Tag, int]]] = []
-        columns = 0
-        for row in rows:
-            cells = [
-                (cell, max(1, _int(cell.get("colspan"), 1)))
-                for cell in row.find_all(["td", "th"], recursive=False)
-            ]
-            grid.append(cells)
-            columns = max(columns, sum(span for _, span in cells))
-        if columns == 0:
+        leading = _CELL_LEADING
+        grid, contents, widths = self._table_columns(rows, len(header_rows), cell_style, ctx)
+        if not widths:
             return
-        mins = [0.0] * columns
-        maxs = [0.0] * columns
-        contents: list[list[list[tuple[Any, TextStyle]]]] = []
-        for row_index, cells in enumerate(grid):
-            header = row_index < len(header_rows)
-            row_contents = []
-            column = 0
-            for cell, span in cells:
-                style = cell_style.derive(weight=700 if header or cell.name == "th" else 400)
-                inline = Inline()
-                self._cell_inline(cell, style, inline, ctx)
-                content = inline.finish()
-                row_contents.append(content)
-                if span == 1 and column < columns:
-                    measured = self.composer.compose(
-                        content or [("", style)], 1e6, base_style=style, line_height=leading
-                    )
-                    mins[column] = max(mins[column], measured.min_width + 2 * pad_x)
-                    maxs[column] = max(maxs[column], measured.max_width + 2 * pad_x)
-                column += span
-            contents.append(row_contents)
-        widths = _column_widths(mins, maxs, ctx.width)
         table_width = ctx.width
         frame = Frame(
             ctx.x, table_width, stroke=theme.line, line_width=0.7, radius=theme.size * 0.45
@@ -1375,6 +1326,56 @@ class LayoutBuilder:
             for box in boxes[:-1]:
                 box.keep = True
         self.gap(theme.paragraph_space * 1.1, ctx)
+
+    def _table_columns(
+        self, rows: list[Tag], header_count: int, cell_style: TextStyle, ctx: Ctx
+    ) -> tuple[list[list[tuple[Tag, int]]], list[list[list[tuple[Any, TextStyle]]]], list[float]]:
+        """Each row's cells with their spans, each cell's inline content, and the width of
+        each column: its content's narrowest and widest settings shared out across the measure."""
+        pad_x = self.theme.size * _CELL_PAD_X
+        grid: list[list[tuple[Tag, int]]] = []
+        columns = 0
+        for row in rows:
+            cells = [
+                (cell, max(1, _int(cell.get("colspan"), 1)))
+                for cell in row.find_all(["td", "th"], recursive=False)
+            ]
+            grid.append(cells)
+            columns = max(columns, sum(span for _, span in cells))
+        if columns == 0:
+            return grid, [], []
+        mins = [0.0] * columns
+        maxs = [0.0] * columns
+        contents: list[list[list[tuple[Any, TextStyle]]]] = []
+        for row_index, cells in enumerate(grid):
+            header = row_index < header_count
+            row_contents = []
+            column = 0
+            for cell, span in cells:
+                style = cell_style.derive(weight=700 if header or cell.name == "th" else 400)
+                inline = Inline()
+                self._cell_inline(cell, style, inline, ctx)
+                content = inline.finish()
+                row_contents.append(content)
+                if span == 1 and column < columns:
+                    measured = self.composer.compose(
+                        content or [("", style)], 1e6, base_style=style, line_height=_CELL_LEADING
+                    )
+                    mins[column] = max(mins[column], measured.min_width + 2 * pad_x)
+                    maxs[column] = max(maxs[column], measured.max_width + 2 * pad_x)
+                column += span
+            contents.append(row_contents)
+        return grid, contents, _column_widths(mins, maxs, ctx.width)
+
+    def table_widths(self, node: Tag) -> list[float]:
+        """The text width of each of a table's columns, the cell padding left out, when the
+        table spans the text block: another edition sizes its columns as this layout does."""
+        header_rows, rows = _table_rows(node)
+        ctx = self.root()
+        ctx = replace(ctx, direction=self.direction(node, ctx))
+        cell_style = ctx.style.derive(size=round(self.theme.size * 0.9, 2))
+        widths = self._table_columns(rows, len(header_rows), cell_style, ctx)[2]
+        return [width - 2 * self.theme.size * _CELL_PAD_X for width in widths]
 
     def _cell_inline(self, cell: Tag, style: TextStyle, inline: Inline, ctx: Ctx) -> None:
         for child in list(cell.children):
@@ -2175,6 +2176,30 @@ def _row_drawer(
             page.line(x + x0, y + row_height, x + x0 + width, y + row_height, color=rule, width=0.6)
 
     return draw
+
+
+def _table_rows(node: Tag) -> tuple[list[Tag], list[Tag]]:
+    """A table's header rows and all its rows, the header first: the rows of its head, or a
+    first row of header cells only."""
+    header_rows: list[Tag] = []
+    body_rows: list[Tag] = []
+    for section in node.children:
+        if not isinstance(section, Tag):
+            continue
+        if section.name == "thead":
+            header_rows.extend(tr for tr in section.find_all("tr", recursive=False))
+        elif section.name in ("tbody", "tfoot"):
+            body_rows.extend(tr for tr in section.find_all("tr", recursive=False))
+        elif section.name == "tr":
+            if (
+                all(cell.name == "th" for cell in section.find_all(["td", "th"], recursive=False))
+                and not body_rows
+                and not header_rows
+            ):
+                header_rows.append(section)
+            else:
+                body_rows.append(section)
+    return header_rows, [*header_rows, *body_rows]
 
 
 def _column_widths(mins: list[float], maxs: list[float], available: float) -> list[float]:

@@ -12,6 +12,7 @@ import pytest
 from mardas_folio import application, file_io, protocol, renderer, sidecar
 from mardas_folio.application import EngineError
 from mardas_folio.publishing import native_pdf
+from mardas_folio.publishing.latex import asset_directory
 from mardas_folio.render_contracts import PublicationCancellation
 from tests._paths import ROOT
 
@@ -394,6 +395,10 @@ def test_publication_commit_and_cancel_are_ordered(
         else:
             assert response["error"]["data"]["code"] == "MARDAS-OUTPUT-WRITE"
     expected_artifacts = {source, target}
+    if suffix == "tex" and phase == "after_commit_claim":
+        folder = target.parent / asset_directory(target.stem)
+        assert all(path.name in target.read_text(encoding="utf-8") for path in folder.iterdir())
+        expected_artifacts.add(folder)
     if phase == "report_failure":
         assert any(
             event["category"] == "report" and event["status"] == "warning"

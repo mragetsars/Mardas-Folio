@@ -1,4 +1,5 @@
-"""Translate HTML tables to booktabs ``longtable`` environments."""
+"""Translate HTML tables to ``longtable`` environments drawn as the PDF draws them: a hairline
+frame, the header rows on a tint above a stronger rule and a hairline between body rows."""
 
 from __future__ import annotations
 
@@ -14,6 +15,8 @@ if TYPE_CHECKING:
 _RAGGED = {"l": r"\raggedright", "c": r"\centering", "r": r"\raggedleft"}
 _ALIGN = {"left": "l", "centered": "c", "right": "r"}
 _SIZES = ((11, r"\scriptsize"), (8, r"\footnotesize"), (6, r"\small"))
+# The frame's side: the table's own hairline, in the rule colour.
+_EDGE = r"!{\color{folioline}\vrule width\arrayrulewidth}"
 MAX_SPAN = 64
 
 
@@ -89,10 +92,22 @@ def _weights(grid: list[list[_Cell]], columns: int) -> list[float]:
     return [share / scale for share in shares]
 
 
+def _measured_shares(writer: "LatexWriter", table: Tag, columns: int) -> list[float] | None:
+    """Each column's share of the room left for text, from the text widths the PDF sets the
+    table's columns at; the cell padding round them is the same here."""
+    if writer.table_widths is None:
+        return None
+    widths = [max(0.0, width) for width in writer.table_widths(table)]
+    room = sum(widths)
+    if len(widths) != columns or room <= 0:
+        return None
+    return [width / room for width in widths]
+
+
 def _body(writer: "LatexWriter", cell: _Cell) -> str:
     content = writer.flat(cell.tag)
     content = re.sub(r"\n{2,}", r" \\par ", content.strip())
-    return rf"\textbf{{{content}}}" if cell.header and content else content
+    return rf"\foliothead{{{content}}}" if cell.header and content else content
 
 
 def render_table(writer: "LatexWriter", table: Tag) -> str:
@@ -116,12 +131,13 @@ def _table_lines(writer: "LatexWriter", table: Tag) -> tuple[str, list[str]]:
     head_rows = sum(1 for row in rows if row.find_parent("thead") is thead) if thead else 0
     if not head_rows and rows and all(cell.header for cell in grid[0]):
         head_rows = 1
-    shares = _weights(grid, columns)
-    # Reserve room for headings in the actual print font before allocating
-    # remaining width by content. The collective reserve is capped at half of
+    measured = _measured_shares(writer, table, columns)
+    shares = measured or _weights(grid, columns)
+    # Without the PDF's measure, reserve room for headings in the actual print font before
+    # allocating the remaining width by content. The collective reserve is capped at half of
     # the table so ordinary cells can still wrap and long headings can flow.
     heading_samples = [""] * columns
-    for row in grid[:head_rows]:
+    for row in grid[:head_rows] if measured is None else []:
         for cell in row:
             if cell.colspan == 1:
                 words = cell.tag.get_text(" ", strip=True).split()
@@ -147,7 +163,8 @@ def _table_lines(writer: "LatexWriter", table: Tag) -> tuple[str, list[str]]:
         return rf"\dimexpr{part:.6f}\foliotabflex{minima}{extra}\relax"
 
     def spec(start: int, span: int, align: str) -> str:
-        return rf">{{{_RAGGED[align]}\arraybackslash}}p{{{width(start, span)}}}"
+        # The cell's last line takes the padding below it; \extrarowheight gives the one above.
+        return rf">{{{_RAGGED[align]}\arraybackslash}}p{{{width(start, span)}}}<{{\foliocellpad}}"
 
     def render_row(row: list[_Cell]) -> str:
         by_start = {cell.start: cell for cell in row}
@@ -165,9 +182,9 @@ def _table_lines(writer: "LatexWriter", table: Tag) -> tuple[str, list[str]]:
             if cell.colspan > 1 or cell.align != defaults[column]:
                 column_spec = spec(column, cell.colspan, cell.align)
                 if column == 0:
-                    column_spec = "@{}" + column_spec
+                    column_spec = _EDGE + column_spec
                 if column + cell.colspan == columns:
-                    column_spec += "@{}"
+                    column_spec += _EDGE
                 content = rf"\multicolumn{{{cell.colspan}}}{{{column_spec}}}{{{content}}}"
             out.append(content)
             column += cell.colspan
@@ -178,13 +195,17 @@ def _table_lines(writer: "LatexWriter", table: Tag) -> tuple[str, list[str]]:
         heading += "\\nopagebreak\n"
 
     column_spec = "".join(spec(index, 1, defaults[index]) for index in range(columns))
-    head, body = [], []
-    for index, row in enumerate(grid):
-        (head if index < head_rows else body).append(render_row(row))
-    size = next((command for limit, command in _SIZES if columns >= limit), "")
+    head = [r"\rowcolor{foliosoft}" + render_row(row) for row in grid[:head_rows]]
+    body = [render_row(row) for row in grid[head_rows:]]
+    # A hairline under every body row but the last, which the closing rule ends; a row that
+    # ends a page keeps its rule, so the frame closes there too.
+    body = [row + ("" if index == len(body) - 1 else r" \hline") for index, row in enumerate(body)]
+    size = next((command for limit, command in _SIZES if columns >= limit), r"\foliotablesize")
     lines = [
-        "{" + size,
-        rf"\setlength{{\foliotabw}}{{\dimexpr\linewidth-{2 * max(columns - 1, 0)}\tabcolsep\relax}}",
+        "{" + size + r"\foliotablesetup",
+        # The text width less the cell padding on both sides of every column and the frame.
+        rf"\setlength{{\foliotabw}}{{\dimexpr\linewidth-{2 * columns}\tabcolsep"
+        rf"-2\arrayrulewidth\relax}}",
     ]
     if reserved:
         lines.append(r"\setlength{\foliotabflex}{\foliotabw}")
@@ -193,11 +214,15 @@ def _table_lines(writer: "LatexWriter", table: Tag) -> tuple[str, list[str]]:
                 lines.append(
                     rf"\foliotabhead{{{index}}}{{{0.5 / columns:.6f}}}{{{writer.inline(sample)}}}"
                 )
-    lines.append(rf"\begin{{longtable}}{{@{{}}{column_spec}@{{}}}}")
+    lines.append(rf"\begin{{longtable}}{{{_EDGE}{column_spec}{_EDGE}}}")
     if head:
-        lines += [r"\toprule", *head, r"\midrule", r"\endfirsthead", r"\toprule", *head]
-        lines += [r"\midrule", r"\endhead"]
+        lines += [r"\hline", *head, r"\folioheadrule", r"\endfirsthead"]
+        lines += [r"\hline", *head, r"\folioheadrule", r"\endhead"]
     else:
-        lines.append(r"\toprule")
-    lines += [*body, r"\bottomrule", r"\end{longtable}", "}"]
+        lines += [r"\hline", r"\endhead"]
+    if not body:
+        # A table of header rows only closes under them.
+        lines += [r"\end{longtable}", "}"]
+        return heading, lines
+    lines += [*body, r"\hline", r"\end{longtable}", "}"]
     return heading, lines

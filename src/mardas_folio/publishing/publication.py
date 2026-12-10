@@ -29,7 +29,8 @@ from .pdf_output import _paths_refer_to_same_file
 
 PublicationFormat = Literal["pdf", "html", "latex"]
 _ASSET_NAME = (
-    r"(?P<stem>(?:img|dgm)-[0-9a-f]{16})(?:-[0-9a-f]{16})?(?P<extension>\.(?:png|jpg|pdf))"
+    r"(?P<stem>(?:img|dgm|font|lic)-[0-9a-f]{16})(?:-[0-9a-f]{16})?"
+    r"(?P<extension>\.(?:png|jpg|pdf|otf|ttf|txt))"
 )
 _TEX_REUSE_LIMIT = 16 * 1024 * 1024
 _FORMATS: dict[str, PublicationFormat] = {
@@ -47,7 +48,6 @@ def publication_format(path: Path) -> PublicationFormat:
         raise OutputPathError("Choose a .pdf, .html, or .tex output file.") from exc
 
 
-_TEX_FONT = re.compile(r"\\IfFontExistsTF\{([^{}]+)\}")
 _TEX_PACKAGE = re.compile(r"\\usepackage(?:\[[^\]]*\])?\{([^{}]+)\}")
 
 
@@ -84,7 +84,8 @@ def publication_preview(
         "size_bytes": len(source.encode("utf-8")),
         "compiler": "xelatex",
         "packages": sorted(packages, key=str.casefold),
-        "fonts": sorted(set(_TEX_FONT.findall(source)), key=str.casefold),
+        # The typefaces travel with the source, so nothing has to be installed.
+        "fonts": sorted(set(latex.fonts), key=str.casefold),
         "assets": sorted(f"{latex.directory}/{name}" for name in latex.assets),
         "warnings": list(latex.warnings),
     }
@@ -117,9 +118,13 @@ def _check_destination(target: Path, inputs: tuple[Path, ...]) -> None:
 def _asset_references(directory: str) -> re.Pattern[str]:
     # The résumé crop macro receives its image path before the display settings; background
     # images use graphicx sizing options. Both must reference the atomically staged filename.
+    # Typefaces name their files inside the companion folder that their Path= option gives.
     return re.compile(
-        rf"(?P<command>(?:\\includegraphics(?:\[[^\]\n]*\])?|\\FolioResumePhoto)"
-        rf"\{{{re.escape(directory)}/){_ASSET_NAME}\}}"
+        r"(?P<command>"
+        rf"(?:(?:\\includegraphics(?:\[[^\]\n]*\])?|\\FolioResumePhoto|\\foliolicense)"
+        rf"\{{{re.escape(directory)}/)"
+        r"|(?:(?:Upright|Bold|Italic|BoldItalic)Font=\{|\\setmathfont\{)"
+        rf"){_ASSET_NAME}\}}"
     )
 
 
