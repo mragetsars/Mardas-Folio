@@ -1,6 +1,7 @@
 import { enableDialogBackdrop } from "../../ui/dialog-backdrop.mjs";
 import { element, libraryIcon, shelfObject, useHandwriting } from "./objects.mjs";
-import { primaryType } from "./catalog.mjs";
+import { avatarArt, binderArt, coverPattern, paperClipArt } from "./specimen-art.mjs";
+import { primaryType, shelfTypeLabel } from "./catalog.mjs";
 import {
   choices,
   defaults,
@@ -11,14 +12,17 @@ import {
   paperKey,
 } from "./appearance-options.mjs";
 
-const paperStackFields = ["fastener", "letterhead", "sheets", "mark", "logo"];
-const fields = {
-  book: ["variant", "texture", "color", "pattern", "picture", "mark", "logo"],
-  document: [...paperStackFields, "chart", "color"],
-  note: ["material", "color", "ruling", "tape", "handFont"],
-  resume: ["avatar", "picture"],
-  article: ["binding", "color", "pattern", "picture"],
-  sheet: [...paperStackFields, "color"],
+const stackPanels = {
+  Stack: ["fastener", "sheets", "color"],
+  Letterhead: ["letterhead", "mark", "logo"],
+};
+const panels = {
+  book: { Cover: ["variant", "texture", "color"], Artwork: ["pattern", "picture", "mark", "logo"] },
+  document: { ...stackPanels, Letterhead: [...stackPanels.Letterhead, "chart"] },
+  sheet: stackPanels,
+  note: { Paper: ["material", "color", "ruling"], Details: ["tape", "handFont"] },
+  resume: { Portrait: ["avatar", "picture"] },
+  article: { Cover: ["binding", "color"], Artwork: ["pattern", "picture"] },
 };
 const buttonChoices = new Set([
   "variant",
@@ -28,6 +32,9 @@ const buttonChoices = new Set([
   "binding",
   "avatar",
   "privacy",
+  "ruling",
+  "tape",
+  "pattern",
 ]);
 
 async function thumbnail(file) {
@@ -85,6 +92,12 @@ export function editAppearance(item, t, save, restore, { heading, submit, remove
   dialog.setAttribute("aria-labelledby", title.id);
   const section = element("div", "library-appearance-main");
   const body = element("div", "library-form-fields");
+  const controls = element("div", "library-controls");
+  const tabs = element("div", "library-panel-tabs");
+  tabs.setAttribute("role", "tablist");
+  tabs.setAttribute("aria-label", t("shelfAppearance"));
+  controls.append(tabs, body);
+  let currentPanel;
   const values = { ...item.appearance };
   const proof = element("aside", "library-proof-panel");
   const stage = element("button", "library-proof");
@@ -97,8 +110,12 @@ export function editAppearance(item, t, save, restore, { heading, submit, remove
   stage.addEventListener("click", () =>
     stage.setAttribute("aria-pressed", String(stage.getAttribute("aria-pressed") === "false")),
   );
-  proof.append(proofLabel, stage);
-  section.append(body, proof);
+  const caption = element("span", "library-proof-caption");
+  caption.dir = "auto";
+  const captionGroup = element("div", "library-proof-caption-group");
+  captionGroup.append(caption, element("small", "", t("shelfProofHint")));
+  proof.append(proofLabel, stage, captionGroup);
+  section.append(controls, proof);
   const error = element("div", "library-form-error");
   error.setAttribute("role", "alert");
   const actions = element("div", "library-form-actions");
@@ -119,12 +136,17 @@ export function editAppearance(item, t, save, restore, { heading, submit, remove
     reset.disabled = Boolean(busy) || saving;
     cancel.disabled = saving;
     if (removal) removal.disabled = Boolean(busy) || saving;
-    body.inert = saving;
+    controls.inert = saving;
     const typeSelect = body.querySelector("#shelf-appearance-type");
     if (typeSelect) typeSelect.disabled = Boolean(busy) || saving;
   }
   function updateProof() {
     stage.dataset.type = type;
+    caption.textContent =
+      values.privacy === "hidden"
+        ? t("shelfPrivate")
+        : values.label || item.title || t(shelfTypeLabel(item));
+    body.style.setProperty("--cover", values.color || defaults(type).color);
     sample.replaceChildren(shelfObject({ ...item, type, appearance: values }, t));
   }
   function change(key, value) {
@@ -135,7 +157,12 @@ export function editAppearance(item, t, save, restore, { heading, submit, remove
   function choiceGroup(key, fieldLabel, value) {
     const group = element("fieldset", "library-appearance-choices wide");
     const legend = element("legend", "", fieldLabel);
-    const row = element("div", key === "texture" ? "library-textures" : "library-choice-row");
+    const row = element(
+      "div",
+      ["texture", "avatar", "fastener", "pattern"].includes(key)
+        ? "library-textures"
+        : "library-choice-row",
+    );
     for (const option of choices[key]) {
       const button = element("button", "library-action");
       button.type = "button";
@@ -148,6 +175,17 @@ export function editAppearance(item, t, save, restore, { heading, submit, remove
         chip.append(element("span", "folio-cover-skin"));
         button.append(chip);
       }
+      if (["avatar", "fastener", "pattern"].includes(key)) {
+        const art = element("span", "library-option-art");
+        art.dataset.art = key;
+        art.setAttribute("aria-hidden", "true");
+        if (key === "avatar") art.innerHTML = avatarArt(option);
+        if (key === "pattern") art.innerHTML = coverPattern(option);
+        if (option === "clip") art.innerHTML = paperClipArt(true);
+        if (option === "binder") art.innerHTML = binderArt;
+        if (option === "staple") art.append(element("i", "folio-staple"));
+        button.append(art);
+      }
       button.append(element("span", "", t("sv" + option)));
       button.addEventListener("click", () => {
         if (key === "material") {
@@ -155,6 +193,12 @@ export function editAppearance(item, t, save, restore, { heading, submit, remove
           build();
           body.querySelector(`[data-field="material"] button[value="${option}"]`)?.focus();
           return;
+        }
+        if (key === "avatar" || key === "pattern") {
+          if (values.picture) {
+            values.pictureSource = "preset";
+            body.querySelector('[data-field="picture"] select').value = "preset";
+          }
         }
         change(key, option);
         for (const peer of row.children) peer.setAttribute("aria-pressed", String(peer === button));
@@ -215,6 +259,11 @@ export function editAppearance(item, t, save, restore, { heading, submit, remove
     const input = element("input");
     const font = key === "handFont";
     const sourceKey = key + "Source";
+    const picker = element("label", "library-file-picker");
+    const fileLabel = element("span");
+    const thumb = element("img");
+    thumb.alt = "";
+    picker.append(thumb, fileLabel, input);
     input.type = "file";
     input.accept = font ? ".woff2,.woff,.ttf,.otf" : "image/jpeg,image/png,image/webp";
     input.setAttribute("aria-label", labelText);
@@ -230,6 +279,12 @@ export function editAppearance(item, t, save, restore, { heading, submit, remove
     source.addEventListener("change", () => change(sourceKey, source.value));
     sourceLabel.append(element("span", "", t("shelfDisplaySource")), source);
     function update() {
+      fileLabel.textContent = t(
+        values[key] ? "shelfReplaceFile" : font ? "shelfChooseFont" : "shelfChooseImage",
+      );
+      thumb.hidden = font || !values[key];
+      if (!thumb.hidden) thumb.src = values[key];
+      else thumb.removeAttribute("src");
       remove.hidden = !values[key];
       sourceLabel.hidden = font || !values[key];
       source.value = values[sourceKey] || "uploaded";
@@ -263,14 +318,17 @@ export function editAppearance(item, t, save, restore, { heading, submit, remove
         disabled();
       }
     });
-    row.append(input, remove);
+    row.append(picker, remove);
     if (!font) row.append(sourceLabel);
     group.append(element("legend", "", labelText), row);
     update();
     return group;
   }
   function control(key) {
-    const fieldLabel = t("sf" + key);
+    const fieldLabel =
+      key === "picture"
+        ? t(type === "resume" ? "shelfPortraitImage" : "shelfCoverImage")
+        : t("sf" + key);
     const value = values[key] ?? defaults(type)[key];
     if (key === "color") return colors(type === "note" ? t("shelfPaperColor") : fieldLabel);
     if (buttonChoices.has(key)) return choiceGroup(key, fieldLabel, value);
@@ -310,8 +368,57 @@ export function editAppearance(item, t, save, restore, { heading, submit, remove
     return label;
   }
   function build() {
-    const keys = fields[type].filter((key) => key !== "tape" || values.material !== "cotton");
-    body.replaceChildren(...["label", ...keys, "privacy"].map(control));
+    const groups = { ...panels[type], Shelf: ["label", "privacy"] };
+    const names = Object.keys(groups);
+    if (!names.includes(currentPanel)) currentPanel = names[0];
+    tabs.replaceChildren();
+    body.replaceChildren();
+    const sections = [];
+    function activate(index) {
+      currentPanel = names[index];
+      sections.forEach((panel, i) => {
+        panel.hidden = i !== index;
+        tabs.children[i].tabIndex = i === index ? 0 : -1;
+        tabs.children[i].setAttribute("aria-selected", String(i === index));
+      });
+      body.scrollTop = 0;
+    }
+    names.forEach((name, index) => {
+      const tab = element("button", "", t("shelfTab" + name));
+      tab.type = "button";
+      tab.id = "shelf-tab-" + name;
+      tab.setAttribute("role", "tab");
+      const panel = element("div", "library-control-panel");
+      panel.id = "shelf-panel-" + name;
+      panel.setAttribute("role", "tabpanel");
+      panel.setAttribute("aria-labelledby", tab.id);
+      tab.setAttribute("aria-controls", panel.id);
+      tab.addEventListener("click", () => activate(index));
+      tab.addEventListener("keydown", (event) => {
+        const forward = document.documentElement.dir === "rtl" ? -1 : 1;
+        const next = {
+          ArrowRight: index + forward,
+          ArrowLeft: index - forward,
+          Home: 0,
+          End: names.length - 1,
+        }[event.key];
+        if (next === undefined) return;
+        event.preventDefault();
+        const target = (next + names.length) % names.length;
+        activate(target);
+        tabs.children[target].focus();
+      });
+      for (const key of groups[name]) {
+        if (key === "tape" && values.material === "cotton") continue;
+        const field = control(key);
+        field.dataset.field = key;
+        panel.append(field);
+      }
+      sections.push(panel);
+      tabs.append(tab);
+      body.append(panel);
+    });
+    activate(names.indexOf(currentPanel));
     if (primaryType(item) === "article") {
       const label = element("label", "wide");
       const select = element("select");
@@ -332,7 +439,7 @@ export function editAppearance(item, t, save, restore, { heading, submit, remove
         body.querySelector("#shelf-appearance-type").focus();
       });
       label.append(element("span", "", t("shelfSpecimen")), select);
-      body.prepend(label);
+      sections[0].prepend(label);
     }
     disabled();
     updateProof();
@@ -375,7 +482,8 @@ export function editAppearance(item, t, save, restore, { heading, submit, remove
   removal?.addEventListener("click", () => void settle(remove.run));
   build();
   actions.append(...(removal ? [removal] : []), reset, cancel, apply);
-  title.prepend(libraryIcon("edit"));
+  const typeName = element("span", "library-appearance-type", t(shelfTypeLabel(item)));
+  title.append(typeName);
   form.append(title, section, error, actions);
   dialog.append(form);
   document.body.append(dialog);

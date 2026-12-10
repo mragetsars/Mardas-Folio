@@ -562,6 +562,24 @@ def test_library_specimens_pointer_reorder_and_live_appearance(
         expect(report.locator(".folio-binder-clip")).to_have_count(1)
         assert engine.dispatch("library.read", {})["items"][0]["appearance"]["fastener"] == "binder"
 
+        # Changing panels and cancelling a draft must not change the stored shelf item.
+        report.locator(".library-open").focus()
+        report.locator(".library-tools button").first.click()
+        tabs = form.get_by_role("tab")
+        tabs.first.press("ArrowRight" if locale == "en" else "ArrowLeft")
+        expect(tabs.nth(1)).to_be_focused()
+        tabs.nth(1).press("End")
+        expect(tabs.last).to_have_attribute("aria-selected", "true")
+        form.locator('[data-field="label"] input').fill("Draft shelf label")
+        expect(form.locator(".library-proof-caption")).to_have_text("Draft shelf label")
+        form.locator('[data-field="privacy"] button[value="hidden"]').click()
+        expect(form.locator(".library-proof-caption")).not_to_have_text("Draft shelf label")
+        page.keyboard.press("Escape")
+        expect(form).to_have_count(0)
+        stored = engine.dispatch("library.read", {})["items"][0]["appearance"]
+        assert stored["fastener"] == "binder"
+        assert "label" not in stored and "privacy" not in stored
+
         page.locator('#shelf-filter button[value="note"]').click()
         expect(grid.locator(".library-item")).to_have_count(2)
         expect(grid.locator(".library-slot")).to_have_count(2)
