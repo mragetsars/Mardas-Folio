@@ -3,21 +3,20 @@ import { element, libraryIcon, TYPE_ICONS as icons } from "./objects.mjs";
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
-/** Where the fanned cards sit around their anchor: a ring at the deck, a quarter at the corner. */
 const RING = { radius: 84, clearance: 48 };
-const QUARTER = { radius: 184, clearance: 44, scale: 0.82, inset: 24, size: 44 };
+const COLUMN = { width: 136, height: 40, gap: 6, inset: 24, size: 44 };
 
-/**
- * Offsets of the fanned cards from their anchor. Around the deck they form a
- * ring; at the corner button they form a quarter circle that opens up and
- * toward the shelf, from straight up to straight toward the inline start.
- */
 export function fanOffsets(count, { corner = false, rtl = false, scale = 1 } = {}) {
-  const radius = (corner ? QUARTER.radius : RING.radius) * scale;
+  const radius = RING.radius * scale;
   return Array.from({ length: count }, (_, index) => {
-    const degrees = corner
-      ? -90 - (count > 1 ? (index * 90) / (count - 1) : 45)
-      : index * (360 / count) - 90;
+    if (corner) {
+      const step = COLUMN.height + COLUMN.gap;
+      return {
+        x: ((COLUMN.width * scale - COLUMN.size) / 2) * (rtl ? 1 : -1),
+        y: -COLUMN.size / 2 - COLUMN.gap - (COLUMN.height / 2 + (count - 1 - index) * step) * scale,
+      };
+    }
+    const degrees = index * (360 / count) - 90;
     const angle = (degrees * Math.PI) / 180;
     return {
       x: Math.cos(angle) * radius * (rtl ? -1 : 1),
@@ -128,20 +127,19 @@ export function createTypeMenu({ t, create, boundary }) {
       // The shelf's own content box, inside its scroll bar on either side.
       const start = rtl ? edge.right - boundary.clientWidth : edge.left;
       const end = start + boundary.clientWidth;
-      const half = QUARTER.size / 2;
-      x = rtl ? start + QUARTER.inset + half : end - QUARTER.inset - half;
-      y = Math.min(edge.bottom, height) - QUARTER.inset - half;
+      const half = COLUMN.size / 2;
+      x = rtl ? start + COLUMN.inset + half : end - COLUMN.inset - half;
+      y = Math.min(edge.bottom, height) - COLUMN.inset - half;
       corner.style.left = x - half + "px";
       corner.style.top = y - half + "px";
       scale = clamp(
-        (Math.min(end - start, y - Math.max(0, edge.top)) - 16) /
-          (QUARTER.radius + QUARTER.clearance),
-        0.4,
+        (y - Math.max(0, edge.top) - half - COLUMN.gap - 4) /
+          (buttons.length * (COLUMN.height + COLUMN.gap) - COLUMN.gap),
+        0.1,
         1,
       );
       offsets = fanOffsets(buttons.length, { corner: true, rtl, scale });
-      scale *= QUARTER.scale;
-      margin = QUARTER.clearance * scale + 8;
+      margin = (COLUMN.width / 2) * scale + 4;
       buttons.forEach((button, index) => {
         button.style.setProperty("--orbit-x", offsets[index].x + "px");
         button.style.setProperty("--orbit-y", offsets[index].y + "px");
@@ -175,17 +173,18 @@ export function createTypeMenu({ t, create, boundary }) {
     menu.style.left = x + "px";
     menu.style.top = y + "px";
     // The region the pointer may cross between the button and the cards without closing them.
-    const reach = anchor === "corner" ? QUARTER.size / 2 + 6 : 45;
+    const reach = anchor === "corner" ? COLUMN.size / 2 + 6 : 45;
+    const verticalMargin = anchor === "corner" ? (COLUMN.height / 2) * scale + 4 : margin;
     area = {
       left: Math.min(x - reach, x + Math.min(...offsets.map((p) => p.x)) - margin),
       right: Math.max(x + reach, x + Math.max(...offsets.map((p) => p.x)) + margin),
       top: Math.min(
         y - (anchor === "corner" ? reach : 35),
-        y + Math.min(...offsets.map((p) => p.y)) - margin,
+        y + Math.min(...offsets.map((p) => p.y)) - verticalMargin,
       ),
       bottom: Math.max(
         y + (anchor === "corner" ? reach : 35),
-        y + Math.max(...offsets.map((p) => p.y)) + margin,
+        y + Math.max(...offsets.map((p) => p.y)) + verticalMargin,
       ),
     };
     return true;

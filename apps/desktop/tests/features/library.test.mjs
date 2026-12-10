@@ -194,15 +194,18 @@ test("a card excerpt is plain prose, not Markdown structure", () => {
   assert.equal(proseExcerpt("متن *فارسی* و English"), "متن فارسی و English");
   assert.equal(proseExcerpt("![only](image.png)\n\n---"), "");
 });
-test("the corner button fans the types on a quarter circle toward the shelf", () => {
+test("corner choices align vertically above the button in keyboard order", () => {
   const round = (points) => points.map(({ x, y }) => [Math.round(x) + 0, Math.round(y) + 0]);
-  const ltr = round(fanOffsets(5, { corner: true }));
-  assert.deepEqual(ltr[0], [0, -184]);
-  assert.deepEqual(ltr.at(-1), [-184, 0]);
-  assert.ok(ltr.every(([x, y]) => x <= 0 && y <= 0));
-  const rtl = round(fanOffsets(5, { corner: true, rtl: true, scale: 0.5 }));
-  assert.deepEqual(rtl.at(-1), [92, 0]);
-  assert.ok(rtl.every(([x, y]) => x >= 0 && y <= 0));
+  for (const scale of [0.5, 1]) {
+    const ltr = fanOffsets(5, { corner: true, scale });
+    const rtl = fanOffsets(5, { corner: true, rtl: true, scale });
+    ltr.forEach(({ x, y }, index) => {
+      assert.equal(x, ltr[0].x);
+      assert.deepEqual(rtl[index], { x: -x, y });
+      if (index) assert.ok(y - ltr[index - 1].y > 40 * scale);
+    });
+    assert.ok(ltr.at(-1).y + 20 * scale < -22);
+  }
   // Around the deck the cards still make a full ring, starting straight up.
   const ring = round(fanOffsets(4));
   assert.deepEqual(ring, [

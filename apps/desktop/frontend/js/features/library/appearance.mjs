@@ -118,7 +118,8 @@ export function editAppearance(item, t, save, restore, { heading, submit, remove
     apply.disabled = Boolean(busy) || saving;
     reset.disabled = Boolean(busy) || saving;
     cancel.disabled = saving;
-    if (removal) removal.disabled = saving;
+    if (removal) removal.disabled = Boolean(busy) || saving;
+    body.inert = saving;
     const typeSelect = body.querySelector("#shelf-appearance-type");
     if (typeSelect) typeSelect.disabled = Boolean(busy) || saving;
   }

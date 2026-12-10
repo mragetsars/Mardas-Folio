@@ -579,7 +579,7 @@ def test_library_specimens_pointer_reorder_and_live_appearance(
         expect(page.locator("#shelf-import")).to_have_class("button primary")
 
         # Scrolled away from the deck, New document waits in the shelf's corner and
-        # fans the same types out on a quarter circle toward the shelf.
+        # offers the same types in a vertical menu above the button.
         page.locator('#shelf-filter button[value=""]').click()
         page.set_viewport_size({"width": 520, "height": 360})
         shelf = page.locator("#library-view")
@@ -592,12 +592,13 @@ def test_library_specimens_pointer_reorder_and_live_appearance(
         expect(corner).to_have_attribute("aria-expanded", "true")
         page.evaluate("Promise.all(document.getAnimations().map(run => run.finished))")
         fab = corner.bounding_box()
-        centre_x, centre_y = fab["x"] + fab["width"] / 2, fab["y"] + fab["height"] / 2
-        for index in range(5):
-            card = deck.locator(".library-choice").nth(index).bounding_box()
-            x, y = card["x"] + card["width"] / 2, card["y"] + card["height"] / 2
-            assert y <= centre_y + 1 and (x >= centre_x - 1 if rtl else x <= centre_x + 1)
+        cards = [deck.locator(".library-choice").nth(i).bounding_box() for i in range(5)]
+        for i, card in enumerate(cards):
+            assert card["x"] == pytest.approx(cards[0]["x"], abs=1)
             assert card["x"] >= 0 and card["x"] + card["width"] <= 520 and card["y"] >= 0
+            if i:
+                assert card["y"] > cards[i - 1]["y"] + cards[i - 1]["height"]
+        assert cards[-1]["y"] + cards[-1]["height"] < fab["y"]
         corner.press("Escape")
         expect(corner).to_be_focused()
         expect(corner).to_have_attribute("aria-expanded", "false")

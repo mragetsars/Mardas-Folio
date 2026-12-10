@@ -109,7 +109,7 @@ export function installShelfDrag({ grid, scroller, closeMenus, move, settled }) 
   }
   function frame() {
     drag.frame = 0;
-    const { top, bottom, height } = scroller.getBoundingClientRect();
+    const { top, bottom, left, right, height } = scroller.getBoundingClientRect();
     const zone = Math.min(68, height * 0.14);
     const speed =
       drag.y < top + zone
@@ -118,7 +118,7 @@ export function installShelfDrag({ grid, scroller, closeMenus, move, settled }) 
           ? Math.min(16, (drag.y - bottom + zone) * 0.23)
           : 0;
     const previous = scroller.scrollTop;
-    if (speed) scroller.scrollTop += speed;
+    if (speed && drag.x >= left && drag.x <= right) scroller.scrollTop += speed;
     paint();
     if (scroller.scrollTop !== previous) drag.frame = requestAnimationFrame(frame);
   }
