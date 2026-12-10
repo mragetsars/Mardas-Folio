@@ -83,11 +83,9 @@ body[data-view="export"] #app-main {
 
 #export-view .export-layout {
   display: grid;
-  grid-template-columns: clamp(
-      320px,
-      var(--inspector-width, clamp(344px, 27vw, 390px)),
-      65%
-    ) 12px minmax(0, 1fr);
+  grid-template-columns:
+    clamp(320px, var(--inspector-width, clamp(344px, 27vw, 390px)), 65%)
+    12px minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
