@@ -220,7 +220,7 @@ body[data-view="workspace"] #workspace-view > .editor-header {
 #workspace-view[data-empty="true"]
   > .editor-header
   :is(.workspace-navigation, .document-identity, .toolbar-publish-actions) {
-  visibility: hidden;
+  display: none;
 }
 html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view > .editor-header {
   display: none;

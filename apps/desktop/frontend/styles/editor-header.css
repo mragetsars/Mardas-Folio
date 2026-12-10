@@ -17,8 +17,8 @@ body[data-view="workspace"] #workspace-view > .editor-header {
   box-shadow: inset 0 -1px var(--document-tab-edge);
 }
 body[data-view="workspace"] .author-toolbar .workspace-navigation {
-  padding-inline-end: 7px;
-  border-inline-end: 1px solid var(--ui-border-strong);
+  padding-inline-start: 7px;
+  border-inline-start: 1px solid var(--ui-border);
 }
 body[data-view="workspace"] .author-toolbar .tab-bar {
   gap: 6px;

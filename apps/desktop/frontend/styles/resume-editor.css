@@ -477,16 +477,27 @@ ul.resume-doc-entries > .resume-doc-entry::before {
   border-color: var(--ui-border);
 }
 
-@media (hover: hover) {
-  .resume-doc-paper
-    :is(.resume-doc-identity, .resume-doc-section, .resume-doc-entry)
-    .resume-doc-block-tools {
-    opacity: 0.45;
+@media (hover: hover) and (pointer: fine) {
+  .resume-doc-paper :is(.resume-doc-block-tools, .resume-doc-add-line),
+  .resume-doc-paper :is(.resume-doc-skills, .resume-doc-highlights) .icon-only {
+    opacity: 0;
   }
-
+  .resume-doc-paper .resume-doc-block-tools {
+    opacity: 0.35;
+  }
   .resume-doc-paper
-    :is(.resume-doc-identity, .resume-doc-section, .resume-doc-entry):is(:hover, :focus-within)
-    .resume-doc-block-tools {
+    :is(.resume-doc-identity, .resume-doc-section-header, .resume-doc-entry):is(
+      :hover,
+      :focus-within
+    )
+    > .resume-doc-block-tools,
+  .resume-doc-paper .resume-doc-entry:is(:hover, :focus-within) .resume-doc-add-line,
+  .resume-doc-paper
+    :is(.resume-doc-skills, .resume-doc-highlights)
+    li:is(:hover, :focus-within)
+    .icon-only,
+  .resume-doc-paper .resume-doc-block-tools:focus-within,
+  .resume-doc-paper .resume-doc-add-line:focus-visible {
     opacity: 1;
   }
 }

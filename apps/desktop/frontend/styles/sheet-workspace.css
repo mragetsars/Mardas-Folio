@@ -149,3 +149,25 @@
     inset-inline-start: 0;
   }
 }
+
+/* Keep the writing surface quiet while the selected cell still has a clear edge. */
+.sheet-workbench .sheet-cell-tile[aria-pressed="true"],
+.sheet-workbench .sheet-cell-tile[aria-pressed="true"]:not(:disabled):hover {
+  --tile-surface: var(--ui-page);
+}
+.sheet-workbench .sheet-cell-tile[aria-pressed="true"]:not(:focus-visible, :hover)::after {
+  opacity: 0;
+}
+.sheet-toolbar :is(button, summary):focus-visible {
+  outline: var(--ui-focus-ring);
+  outline-offset: 1px;
+}
+.sheet-toolbar .button.secondary:not(:hover, :focus-visible),
+.sheet-toolbar .sheet-cell-actions:not([open]) > summary:not(:hover, :focus-visible) {
+  border-color: transparent;
+  background: transparent;
+}
+.sheet-toolbar select {
+  max-inline-size: min(24ch, 35vw);
+  text-overflow: ellipsis;
+}
