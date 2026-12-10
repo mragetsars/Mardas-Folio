@@ -11,6 +11,7 @@ import struct
 import time
 import zlib
 from contextlib import closing
+from ctypes import byref, c_float, c_int
 from importlib.util import find_spec
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -162,6 +163,47 @@ def _rgb_png(width: int, height: int, stride: int, pixels: memoryview) -> bytes:
     )
 
 
+def _page_links(pdf: Any, page: Any) -> list[dict[str, Any]]:
+    """Internal destinations in the coordinate system of the printed preview image."""
+    from pypdfium2 import raw
+
+    links = []
+    index, link = c_int(), raw.FPDF_LINK()
+    width, height = page.get_size()
+    while raw.FPDFLink_Enumerate(page, byref(index), byref(link)):
+        dest = raw.FPDFLink_GetDest(pdf, link)
+        if not dest:
+            action = raw.FPDFLink_GetAction(link)
+            if not action or raw.FPDFAction_GetType(action) != raw.PDFACTION_GOTO:
+                continue
+            dest = raw.FPDFAction_GetDest(pdf, action)
+        if not dest:
+            continue
+        target = raw.FPDFDest_GetDestPageIndex(pdf, dest)
+        rect = raw.FS_RECTF()
+        if not 0 <= target < len(pdf) or not raw.FPDFLink_GetAnnotRect(link, byref(rect)):
+            continue
+        has_x, has_y, has_zoom = c_int(), c_int(), c_int()
+        x, y, zoom = c_float(), c_float(), c_float()
+        raw.FPDFDest_GetLocationInPage(
+            dest, byref(has_x), byref(has_y), byref(has_zoom), byref(x), byref(y), byref(zoom)
+        )
+        top = 1 - y.value / pdf.get_page_size(target)[1] if has_y.value else 0
+        links.append(
+            {
+                "rect": [
+                    rect.left / width,
+                    1 - rect.top / height,
+                    (rect.right - rect.left) / width,
+                    (rect.top - rect.bottom) / height,
+                ],
+                "page": target + 1,
+                "top": max(0, min(1, top)),
+            }
+        )
+    return links
+
+
 class PdfPreview:
     def __init__(self) -> None:
         self._directory: TemporaryDirectory[str] | None = None
@@ -266,6 +308,7 @@ class PdfPreview:
             if not 1 <= page_number <= len(pdf):
                 raise EngineError("PDF page is out of range.", code="MARDAS-INVALID-PARAMS")
             with closing(pdf[page_number - 1]) as page:
+                links = _page_links(pdf, page)
                 if width_px is None:
                     scale = min(2.5, 2100 / max(page.get_size()))
                 else:
@@ -286,6 +329,7 @@ class PdfPreview:
                         memoryview(bitmap.buffer).cast("B"),
                     )
         return {
+            "links": links,
             "png_base64": base64.b64encode(png).decode("ascii"),
             "width_px": width,
             "height_px": height,

@@ -38,6 +38,7 @@ import {
   normalizeOnboardingIntent,
 } from "./core/onboarding.mjs";
 import { PRESETS, presetById } from "./features/export/presets.mjs";
+import { bindExportResizer } from "./features/export/resizer.mjs";
 import { createExportOptionsPanel } from "./features/export/export-options-panel.mjs";
 import { createDocumentDesign } from "./features/export/document-design.mjs";
 import {
@@ -6079,6 +6080,7 @@ function bindEvents() {
     event.preventDefault();
     buttons[next].focus({ preventScroll: true });
   });
+  bindExportResizer($("#export-content"), $("#export-resizer"));
   createWorkspaceToolbar({
     toolbar: $(".document-toolbar"),
     menu: $("#workspace-view-menu"),

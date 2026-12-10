@@ -83,11 +83,32 @@ body[data-view="export"] #app-main {
 
 #export-view .export-layout {
   display: grid;
-  grid-template-columns: minmax(320px, clamp(344px, 27vw, 390px)) minmax(0, 1fr);
+  grid-template-columns: clamp(
+      320px,
+      var(--inspector-width, clamp(344px, 27vw, 390px)),
+      65%
+    ) 12px minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
-  gap: var(--export-gap);
+  gap: 0;
+}
+
+#export-resizer {
+  display: grid;
+  place-items: center;
+  cursor: col-resize;
+  touch-action: none;
+}
+#export-resizer::after {
+  content: "";
+  inline-size: 3px;
+  block-size: 38px;
+  border-radius: 2px;
+  background: var(--ui-border);
+}
+#export-resizer:is(:hover, :focus-visible)::after {
+  background: var(--ui-text-soft);
 }
 
 .export-setup-column {
@@ -1167,6 +1188,9 @@ body[data-view="export"] #app-main {
   }
 }
 @media (max-width: 900px) {
+  #export-resizer {
+    display: none;
+  }
   .export-format-mark {
     display: none;
   }

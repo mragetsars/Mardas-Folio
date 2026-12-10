@@ -212,6 +212,13 @@ body.pv-frame-body {
 .pv-page[data-kind="cover"] .pv-flow { left: 0; right: 0; }
 .pv-page[data-rendered="true"] .pv-window { inset: 0; }
 .pv-page[data-rendered="true"] .pv-flow { left: 0; right: 0; bottom: 0; }
+.pv-destination {
+  position: absolute; display: block; border: 0; padding: 0; margin: 0;
+  background: transparent; cursor: pointer; border-radius: 2px;
+}
+.pv-destination:hover, .pv-destination:focus-visible {
+  outline: 2px solid Highlight; outline-offset: 1px;
+}
 .pv-pdf-image { display: block; width: 100%; height: 100%; }
 /* A page arriving on blank paper fades in; an image replacing another (a new
    revision, a sharper zoom) swaps in place without one. */
@@ -447,6 +454,38 @@ export function createPageDeck(
     return image;
   }
 
+  function placePdfPage(sheet, image, links = []) {
+    const owner = sheet.flow.ownerDocument;
+    const buttons = links.map(({ rect, page, top }) => {
+      const button = owner.createElement("button");
+      button.type = "button";
+      button.className = "pv-destination";
+      const fa = host.ownerDocument.documentElement.lang === "fa";
+      button.setAttribute("aria-label", fa ? `رفتن به صفحهٔ ${page}` : `Go to page ${page}`);
+      const [left, y, width, height] = rect;
+      Object.assign(button.style, {
+        left: `${left * 100}%`,
+        top: `${y * 100}%`,
+        width: `${width * 100}%`,
+        height: `${height * 100}%`,
+      });
+      button.onclick = (event) => {
+        event.stopPropagation();
+        const box = scroller();
+        if (!box) return;
+        box.scrollTop = ((page - 1) * state.pitch + top * state.geometry.heightPx) * state.zoom;
+        materialise();
+        const target = state.sheets[page - 1]?.flow;
+        if (target) {
+          target.tabIndex = -1;
+          target.focus({ preventScroll: true });
+        }
+      };
+      return button;
+    });
+    sheet.flow.replaceChildren(image, ...buttons);
+  }
+
   function showPdfPage(sheet) {
     const pdf = state.pdf;
     const number = sheet.number;
@@ -458,7 +497,7 @@ export function createPageDeck(
     );
     const current = () => state.pdf === pdf && sheet.filled;
     return entry.request
-      .then(async ({ png_base64: png }) => {
+      .then(async ({ png_base64: png, links }) => {
         if (!png && pdf.images.get(number) === entry) pdf.images.delete(number);
         if (!current()) return;
         if (!png) throw new Error("The engine returned an empty PDF preview page.");
@@ -468,7 +507,7 @@ export function createPageDeck(
         if (!current() || (sheet.imageWidth || 0) >= entry.width) return;
         if (!sheet.imageWidth && !sheet.replacing) image.classList.add("pv-pdf-image--enter");
         sheet.imageWidth = entry.width;
-        sheet.flow.replaceChildren(image);
+        placePdfPage(sheet, image, links);
       })
       .catch(() => {
         if (pdf.images.get(number) === entry) pdf.images.delete(number);
@@ -612,8 +651,8 @@ export function createPageDeck(
       const entry = pdfPageEntry(pdf, number, width, isWanted);
       jobs.push(
         entry.request
-          .then(async ({ png_base64: png }) =>
-            png ? [number, { width, image: await decodedPageImage(document_, png) }] : null,
+          .then(async ({ png_base64: png, links }) =>
+            png ? [number, { width, links, image: await decodedPageImage(document_, png) }] : null,
           )
           .catch(() => null),
       );
@@ -819,7 +858,7 @@ export function createPageDeck(
         const ready = sheet.filled && prepared.get(sheet.number);
         if (!ready) continue;
         sheet.imageWidth = ready.width;
-        sheet.flow.replaceChildren(ready.image);
+        placePdfPage(sheet, ready.image, ready.links);
       }
       const loaded = await Promise.all(loading);
       if (loaded.includes(false)) throw new Error("A PDF preview page could not be loaded.");
