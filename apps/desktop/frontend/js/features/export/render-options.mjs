@@ -1,3 +1,5 @@
+import { searchKey } from "../../core/persian.mjs";
+
 /**
  * Every render option the engine accepts, described for the settings panel.
  *
@@ -650,24 +652,24 @@ export function modifiedCountsByGroup(values = {}, presetOptions = {}) {
  * does not looks for "side margins".
  */
 export function searchOptions(query, translate = (key) => key) {
-  const needle = String(query || "")
-    .trim()
-    .toLocaleLowerCase();
-  if (!needle) return null;
+  const normalized = searchKey(query);
+  if (!normalized) return null;
+  const words = normalized.split(" ");
   const matches = [];
   for (const group of OPTION_GROUPS) {
     for (const field of group.fields) {
       if (field.legacy) continue;
-      const haystack = [
-        field.key,
-        field.key.replaceAll("_", " "),
-        translate(`opt.${field.key}`),
-        field.helpKey ? translate(field.helpKey) : "",
-        translate(group.labelKey),
-      ]
-        .join(" ")
-        .toLocaleLowerCase();
-      if (haystack.includes(needle)) matches.push({ group, field });
+      const haystack = searchKey(
+        [
+          field.key,
+          field.key.replaceAll("_", " "),
+          translate(`opt.${field.key}`),
+          field.helpKey ? translate(field.helpKey) : "",
+          translate(group.labelKey),
+          ...(field.choices || []).flatMap((choice) => [choice, translate(choice)]),
+        ].join(" "),
+      );
+      if (words.every((word) => haystack.includes(word))) matches.push({ group, field });
     }
   }
   return matches;

@@ -174,6 +174,13 @@ test("options are findable by engine name and by plain language", () => {
   assert.ok(byKey.includes("margin_x"));
   const byWords = searchOptions("side margins", translate).map(({ field }) => field.key);
   assert.deepEqual(byWords, ["margin_x"]);
+  assert.ok(
+    searchOptions("landscape A۴", translate).some(({ field }) => field.key === "page_size"),
+  );
+  const persian = (key) => (key === "opt.citation_style" ? "سبک استناد" : key);
+  assert.ok(
+    searchOptions("اِستناد سبك", persian).some(({ field }) => field.key === "citation_style"),
+  );
   assert.equal(searchOptions("", translate), null);
   assert.deepEqual(searchOptions("zzzz", translate), []);
   // A legacy option is accepted from files but never offered, so search does not find it.

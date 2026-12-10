@@ -51,3 +51,14 @@ const ZERO_WIDTH = /[\u200b-\u200f\u2060\ufeff]/g;
 export function foldForFilter(value) {
   return foldPersianLetters(value).replace(ZERO_WIDTH, "").trim().toLocaleLowerCase();
 }
+
+/** Normalize words and digits for bilingual catalogue and settings searches. */
+export function searchKey(value) {
+  return foldPersianLetters(String(value ?? "").normalize("NFKC"))
+    .toLowerCase()
+    .replace(/[\u064b-\u065f\u0670]/gu, "")
+    .replace(/[۰-۹]/gu, (x) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(x)))
+    .replace(/[٠-٩]/gu, (x) => String("٠١٢٣٤٥٦٧٨٩".indexOf(x)))
+    .replace(/[\s\u200c]+/gu, " ")
+    .trim();
+}

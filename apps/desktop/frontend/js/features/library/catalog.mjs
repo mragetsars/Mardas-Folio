@@ -192,18 +192,7 @@ export function packNotes(items) {
   return slots;
 }
 
-export function searchKey(value) {
-  return String(value || "")
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/[يى]/gu, "ی")
-    .replace(/ك/gu, "ک")
-    .replace(/[\u064b-\u065f\u0670]/gu, "")
-    .replace(/[۰-۹]/gu, (x) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(x)))
-    .replace(/[٠-٩]/gu, (x) => String("٠١٢٣٤٥٦٧٨٩".indexOf(x)))
-    .replace(/[\s\u200c]+/gu, " ")
-    .trim();
-}
+export { searchKey } from "../../core/persian.mjs";
 
 export function createCatalogue({ read, write, changed }) {
   let snapshot = { items: [], revision: 0 };
