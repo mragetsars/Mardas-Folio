@@ -77,9 +77,13 @@ def _appearance(value: Any) -> None:
     for key, option in value.items():
         if not isinstance(option, str):
             raise invalid()
-        if key in {"color", "kraftColor", "stickyColor", "cottonColor"} and re.fullmatch(
-            r"#[0-9a-fA-F]{6}", option
-        ):
+        if key in {
+            "color",
+            "kraftColor",
+            "stickyColor",
+            "cottonColor",
+            "pinColor",
+        } and re.fullmatch(r"#[0-9a-fA-F]{6}", option):
             continue
         if key in {"picture", "logo"} and len(option) <= 98304 and THUMB.fullmatch(option):
             continue

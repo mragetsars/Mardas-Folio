@@ -51,14 +51,13 @@ const byType = {
 export function defaults(type) {
   return { ...byType[type], privacy: "visible" };
 }
-export function paperKey(material) {
-  return material + "Color";
-}
+export const defaultPinColor = "#ce423b";
 export function isColor(value) {
   return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
 }
 export function noteColor(a) {
-  const color = a[paperKey(a.material)] || (a.material === "sticky" ? a.color : undefined);
+  if (a.material === "kraft") return paperColors.kraft;
+  const color = a.material === "sticky" ? a.stickyColor || a.color : a.cottonColor;
   return isColor(color) ? color : paperColors[a.material];
 }
 export function chartValues(value = "") {
@@ -87,7 +86,8 @@ export function restoredAppearance(value) {
     if (typeof v !== "string") continue;
     if (
       choices[key]?.includes?.(v) ||
-      (["color", ...Object.keys(paperColors).map(paperKey)].includes(key) && isColor(v)) ||
+      (["color", "pinColor", "stickyColor", "kraftColor", "cottonColor"].includes(key) &&
+        isColor(v)) ||
       (["label", "chart", "letterhead"].includes(key) && v.length <= 180 && !v.includes("\0")) ||
       (key === "handFont" && handwritingSource(v)) ||
       (["picture", "logo"].includes(key) &&

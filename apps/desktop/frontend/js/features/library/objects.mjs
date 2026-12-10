@@ -1,5 +1,11 @@
 import { createTranslator } from "../../core/i18n.mjs";
-import { chartValues, defaults, handwritingSource, noteColor } from "./appearance-options.mjs";
+import {
+  chartValues,
+  defaultPinColor,
+  defaults,
+  handwritingSource,
+  noteColor,
+} from "./appearance-options.mjs";
 import { parseThumbnail } from "../documents/sheet-source.mjs";
 import { shelfTypeLabel } from "./catalog.mjs";
 import {
@@ -9,6 +15,8 @@ import {
   duoArt,
   paperClipArt,
   smallIcons,
+  stapleArt,
+  wireLoopArt,
 } from "./specimen-art.mjs";
 
 export function element(tag, className = "", text = "") {
@@ -80,7 +88,7 @@ function inkOn(color) {
   });
   return r * 0.2126 + g * 0.7152 + b * 0.0722 > 0.179 ? "#141417" : "#fff";
 }
-function mark(a, fallback, name) {
+export function mark(a, fallback, name) {
   const photo = a.logoSource === "preset" ? null : picture(a.logo);
   const node = part(name);
   if (photo) node.append(photo);
@@ -128,14 +136,12 @@ function sheetGrid(thumbnail) {
     const fractions = (weights) => weights.map((weight) => `minmax(0, ${weight}fr)`).join(" ");
     grid.style.gridTemplateRows = fractions(picture.rows);
     grid.style.gridTemplateColumns = fractions(picture.columns);
-    grid.style.setProperty("--sheet-aspect", String(picture.aspect));
+
     for (const [row, column, rows, columns] of picture.cells) {
       const cell = element("i");
       cell.style.gridArea = `${row + 1} / ${column + 1} / span ${rows} / span ${columns}`;
       grid.append(cell);
     }
-  } else {
-    for (let i = 0; i < 4; i++) grid.append(element("i"));
   }
   frame.append(grid);
   return frame;
@@ -185,7 +191,7 @@ function paperStack(shell, a, item, showSheet) {
   shell.append(front);
   if (a.fastener === "clip") shell.append(illustration("paperclip", paperClipArt(true)));
   else if (a.fastener === "binder") shell.append(illustration("binder-clip", binderArt));
-  else shell.append(part("staple"));
+  else shell.append(illustration("staple", stapleArt));
 }
 const handFonts = new Map();
 export async function useHandwriting(data) {
@@ -228,14 +234,17 @@ function note(shell, a, item) {
   const body = textPart("note-body", item.detail);
   for (const node of [title, body]) node.classList.add("folio-hand", "folio-clamp");
   face.append(title, body, part("dogear"));
-  const tape = a.tape === "auto" ? (a.material === "kraft" ? "masking" : "none") : a.tape;
-  if (a.material !== "cotton" && tape !== "none") {
+  const tape = a.tape === "auto" ? "masking" : a.tape;
+  if (a.material === "kraft" && tape !== "none") {
     const strip = part("note-tape");
     strip.dataset.tape = tape;
     loose.append(strip);
   }
   shell.append(loose);
-  if (a.material === "cotton") shell.append(part("note-pin"));
+  if (a.material === "cotton") {
+    shell.style.setProperty("--pin-color", a.pinColor || defaultPinColor);
+    shell.append(part("note-pin"));
+  }
 }
 function resume(shell, a, item, photo) {
   const { loose, face } = looseSheet("resume-stock", item.title);
@@ -270,6 +279,12 @@ function resume(shell, a, item, photo) {
   face.append(folio, part("dogear"));
   shell.append(loose);
 }
+export function articleBinding(style, loops = 14) {
+  if (style === "strip") return part("binding-strip");
+  const wire = part("wire-binding");
+  for (let i = 0; i < loops; i++) wire.append(illustration("wire-loop", wireLoopArt));
+  return wire;
+}
 function article(shell, a, item, photo) {
   const front = part("volume-front");
   front.classList.add("folio-article-front");
@@ -284,11 +299,7 @@ function article(shell, a, item, photo) {
     copy.append(kicker);
   }
   copy.append(title, byline);
-  const binding = part(a.binding === "wire" ? "wire-binding" : "binding-strip");
-  if (a.binding === "wire") {
-    for (let i = 0; i < 14; i++) binding.append(part("wire-loop"));
-  }
-  front.append(artwork(a, photo), copy, binding);
+  front.append(artwork(a, photo), copy, articleBinding(a.binding));
   shell.append(volume(front));
 }
 
@@ -312,7 +323,7 @@ export function shelfObject(item, t) {
   }
   if (item.type === "book") book(shell, a, text, photo);
   if (item.type === "document" || item.type === "sheet")
-    paperStack(shell, a, text, item.type === "sheet" && !masked);
+    paperStack(shell, a, text, item.type === "sheet");
   if (item.type === "note") note(shell, a, text);
   if (item.type === "resume") resume(shell, a, text, photo);
   if (item.type === "article") article(shell, a, text, photo);

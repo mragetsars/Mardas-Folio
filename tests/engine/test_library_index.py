@@ -27,6 +27,7 @@ def test_new_profile_and_removal_leave_the_source_alone(tmp_path: Path) -> None:
     assert service.dispatch("library.read", {}) == {"revision": 0, "items": []}
     assert not index_path().exists()
     entries = [row(str(source))]
+    entries[0]["appearance"] = {"material": "cotton", "pinColor": "#27554c"}
     assert service.dispatch("library.write", {"expected_revision": 0, "items": entries}) == {
         "revision": 1
     }
@@ -47,6 +48,7 @@ def test_new_profile_and_removal_leave_the_source_alone(tmp_path: Path) -> None:
         {"appearance": {"picture": "https://invalid.example/image.jpg"}},
         {"appearance": {"texture": "felt"}},
         {"appearance": {"color": ["red"]}},
+        {"appearance": {"pinColor": "red"}},
     ],
 )
 def test_rejects_invalid_rows_without_clobbering_previous_data(alter: dict) -> None:
