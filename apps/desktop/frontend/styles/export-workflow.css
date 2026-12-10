@@ -169,6 +169,16 @@ body[data-view="export"] #app-main {
 .export-format-choices {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+.export-format-choices label > .ui-icon {
+  position: absolute;
+  inset-inline-end: 7px;
+  inset-block-start: 7px;
+  inline-size: 13px;
+  block-size: 13px;
+  color: var(--ui-text-soft);
+  pointer-events: none;
+  z-index: 1;
+}
 .export-format-choices label {
   position: relative;
   display: grid;

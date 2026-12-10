@@ -62,7 +62,7 @@ export function createExportOptionsPanel({
   }
 
   /** Which category the settings browser is showing. */
-  let activeOptionGroup = OPTION_GROUPS[0].id;
+  let activeOptionGroup = "appearance";
   let optionSearchQuery = "";
   let showExpertOptions = false;
 
@@ -545,13 +545,14 @@ export function createExportOptionsPanel({
     if (!shortcuts || !onNavigateToGroup) return;
     const focused = documentRef.activeElement?.dataset.exportGroup;
     shortcuts.replaceChildren(
-      ...["page", "typography", "appearance", "contents"].flatMap((id) => {
+      ...["page", "document", "appearance", "typography", "contents", "branding"].flatMap((id) => {
         const group = groups.find((candidate) => candidate.id === id);
         if (!group) return [];
         const button = documentRef.createElement("button");
         button.type = "button";
         button.className = "button secondary export-shortcut";
         button.dataset.exportGroup = id;
+        button.title = t(group.descriptionKey);
         if (id === "typography") button.id = "export-type-settings";
         const label = documentRef.createElement("span");
         label.textContent = t(group.labelKey);
@@ -580,10 +581,8 @@ export function createExportOptionsPanel({
 
     if (optionSearchQuery) {
       pane.setAttribute("aria-labelledby", "option-search-label");
-      const matches = (searchOptions(optionSearchQuery, t) || []).filter(
-        ({ field, group }) =>
-          optionApplies(field.key, group.id) &&
-          (showExpertOptions || (!field.expert && !group.expert)),
+      const matches = (searchOptions(optionSearchQuery, t) || []).filter(({ field, group }) =>
+        optionApplies(field.key, group.id),
       );
       if (!matches.length) {
         const empty = documentRef.createElement("p");

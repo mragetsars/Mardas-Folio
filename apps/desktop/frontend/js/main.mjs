@@ -1486,29 +1486,16 @@ function exportOptionApplies(key, group) {
     return false;
   // Sheet cells keep their own heading steps for small areas.
   if (sheet && key === "type_scale") return false;
-  // Headings and the accent are designed by the native typesetter, which only the PDF uses.
-  if (state.outputFormat !== "pdf" && ["accent_color", "heading_font", "type_scale"].includes(key))
-    return false;
-  if (state.outputFormat === "latex") {
-    if (group === "typography") return key !== "paragraph_align" || sheet;
-    if (group === "contents") return key !== "toc_page_break";
-    if (group === "page" || group === "citations") return true;
-    // Allowed remote images are downloaded into the LaTeX companion folder.
-    return [
-      "allow_remote_assets",
-      "author",
-      "cover",
-      "description",
-      "document_direction",
-      "title",
-    ].includes(key);
+  // Shared publication tokens also drive HTML and XeLaTeX. Keep engine-only
+  // diagnostics off text exports, which cannot write the PDF report sidecars.
+  if (state.outputFormat !== "pdf") {
+    if (group === "quality" || (group === "engine" && key !== "font_dir")) return false;
+    if (key === "unsafe_html") return false;
   }
-  if (
-    state.outputFormat === "html" &&
-    (["quality", "engine"].includes(group) ||
-      ["no_header_footer", "unsafe_html", "math_error_policy", "brand_footer"].includes(key))
-  )
+  if (sheet && key === "no_header_footer") return false;
+  if (state.outputFormat === "latex" && (group === "maths" || key === "toc_page_break"))
     return false;
+  if (state.outputFormat === "html" && key === "no_header_footer") return false;
   return true;
 }
 
