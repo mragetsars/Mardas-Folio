@@ -35,7 +35,7 @@ SOURCE = (
 
 
 def test_editor_diagram_separates_repeated_connections(component_browser, frontend_url):
-    for direction, axis in [("TD", 0), ("LR", 1)]:
+    for direction, axis, size in [("TD", "x", "width"), ("LR", "y", "height")]:
         svg = render_mermaid_to_svg(f"flowchart {direction}\nA -->|validate| B\nB -->|retry| A")
         assert svg
         with component_browser.new_page() as page:
@@ -48,16 +48,16 @@ def test_editor_diagram_separates_repeated_connections(component_browser, fronte
                   const svg = prepareEditorDiagram(doc.documentElement);
                   return [...svg.querySelectorAll('.md2pdf-mermaid-edge')].map(edge => ({
                     path: edge.querySelector('path').getAttribute('d'),
-                    shift: edge.querySelector('g').getAttribute('transform').match(/-?[0-9.]+/g)
-                      .map(Number)
+                    label: Object.fromEntries(['x','y','width','height'].map(name =>
+                      [name, Number(edge.querySelector('rect').getAttribute(name))]))
                   }));
                 }""",
                 svg,
             )
         first, second = groups
         assert first["path"] != second["path"]
-        assert first["shift"][axis] < 0 < second["shift"][axis]
-        assert first["shift"][1 - axis] == second["shift"][1 - axis] == 0
+        near, far = sorted((first["label"], second["label"]), key=lambda label: label[axis])
+        assert near[axis] + near[size] < far[axis]
 
 
 @pytest.mark.parametrize("locale", ["en", "fa"])
@@ -728,10 +728,11 @@ def test_geist_document_controls(
         expect(original_svg).to_be_visible()
         assert diagram.bounding_box()["height"] == original_height
         assert diagram.locator("input").count() == 0
-        assert (
-            canvas.locator(".md2pdf-mermaid-bg").evaluate("el => getComputedStyle(el).fill")
-            != "rgb(0, 0, 0)"
+        expect(original_svg.locator(".md2pdf-mermaid-bg")).to_have_count(0)
+        node_fill = original_svg.locator(".md2pdf-mermaid-node-shape").first.evaluate(
+            "el => getComputedStyle(el).fill"
         )
+        assert node_fill not in {"none", "rgb(0, 0, 0)", "rgba(0, 0, 0, 0)"}
 
         properties = drawing.locator(".cm-diagram-properties")
         original_svg.locator('[data-diagram-pick="nodes"]').first.dblclick()
