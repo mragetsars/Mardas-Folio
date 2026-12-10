@@ -93,7 +93,9 @@ export function createTypeMenu({ t, create, boundary }) {
 
   function setAnchor(next) {
     if (next === anchor) return;
-    if (open) close(owner() === document.activeElement || menu.contains(document.activeElement));
+    const restoreFocus =
+      owner() === document.activeElement || menu.contains(document.activeElement);
+    if (open) close();
     anchor = next;
     menu.dataset.anchor = next;
     menu.toggleAttribute("data-settling", true);
@@ -101,7 +103,7 @@ export function createTypeMenu({ t, create, boundary }) {
     const floating = next === "corner";
     corner.toggleAttribute("data-shown", floating);
     corner.inert = !floating;
-    if (!floating && document.activeElement === corner) trigger.focus({ preventScroll: true });
+    if (restoreFocus && !menu.hidden) owner().focus({ preventScroll: true });
   }
 
   function layout() {
@@ -189,7 +191,7 @@ export function createTypeMenu({ t, create, boundary }) {
     };
     return true;
   }
-  function show(focus = false) {
+  function show(focus = false, index = 0) {
     clearTimeout(closeTimer);
     closeTimer = undefined;
     if (!layout()) return;
@@ -198,7 +200,7 @@ export function createTypeMenu({ t, create, boundary }) {
     menu.inert = false;
     menu.removeAttribute("aria-hidden");
     owner().setAttribute("aria-expanded", "true");
-    if (focus) buttons[0].focus({ preventScroll: true });
+    if (focus) buttons.at(index).focus({ preventScroll: true });
   }
   function close(focus = false) {
     clearTimeout(closeTimer);
@@ -235,7 +237,7 @@ export function createTypeMenu({ t, create, boundary }) {
     });
     button.addEventListener("click", (event) => {
       if (pinned) return close();
-      pinned = event.detail === 0 || event.pointerType !== "mouse";
+      pinned = true;
       show(event.detail === 0);
     });
     button.addEventListener("keydown", (event) => {
@@ -246,7 +248,7 @@ export function createTypeMenu({ t, create, boundary }) {
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
         pinned = true;
-        show(true);
+        show(true, event.key === "ArrowUp" ? -1 : 0);
       }
     });
   }

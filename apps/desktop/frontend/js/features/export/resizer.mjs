@@ -25,18 +25,29 @@ export function bindExportResizer(layout, handle) {
       /* Session-only layout. */
     }
   };
-  new ResizeObserver(() => {
+  const observer = new ResizeObserver(() => {
     if (!handle.offsetWidth) return;
     handle.setAttribute("aria-valuenow", String(panel.offsetWidth));
     handle.setAttribute("aria-valuemax", String(max()));
-  }).observe(panel);
+  });
+  observer.observe(panel);
+  observer.observe(layout);
   let pointer = null;
   let initialWidth = 0;
   let initialX = 0;
+  let initialSetting = "";
+  function cancelDrag() {
+    if (pointer === null) return;
+    const previous = pointer;
+    pointer = null;
+    layout.style.setProperty("--inspector-width", initialSetting);
+    if (handle.hasPointerCapture(previous)) handle.releasePointerCapture(previous);
+  }
   handle.addEventListener("pointerdown", (event) => {
-    if (!event.isPrimary || event.button !== 0) return;
+    if (pointer !== null || !event.isPrimary || event.button !== 0) return;
     pointer = event.pointerId;
     initialWidth = panel.offsetWidth;
+    initialSetting = layout.style.getPropertyValue("--inspector-width");
     initialX = event.clientX;
     handle.setPointerCapture(pointer);
   });
@@ -45,13 +56,22 @@ export function bindExportResizer(layout, handle) {
       setWidth(initialWidth + (event.clientX - initialX) * (rtl() ? -1 : 1));
   });
   handle.addEventListener("pointerup", (event) => {
-    if (pointer === event.pointerId) save();
-  });
-  handle.addEventListener("pointercancel", () => setWidth(initialWidth));
-  handle.addEventListener("lostpointercapture", () => {
+    if (pointer !== event.pointerId) return;
     pointer = null;
+    if (panel.offsetWidth !== initialWidth) save();
   });
+  for (const name of ["pointercancel", "lostpointercapture"])
+    handle.addEventListener(name, (event) => {
+      if (event.pointerId === pointer) cancelDrag();
+    });
   handle.addEventListener("keydown", (event) => {
+    if (pointer !== null) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        cancelDrag();
+      }
+      return;
+    }
     const step = rtl() ? -16 : 16;
     const next = {
       ArrowLeft: panel.offsetWidth - step,
