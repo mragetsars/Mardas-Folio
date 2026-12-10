@@ -100,6 +100,7 @@ class LatexWriter:
         self._european = 0
         self._ambient: Direction = base
         self._lists = 0
+        self._timeline_index = 0
         self._seen_h1 = False
         self._footnotes_used: set[str] = set()
 
@@ -450,10 +451,14 @@ class LatexWriter:
             date_label = self.children(period).strip()
         if not body or body.startswith(r"\begin{itemize}"):
             body = r"\leavevmode\strut\par" + "\n" + body
+        self._timeline_index += 1
+        index = self._timeline_index
+        before, after = node.find_previous_sibling(), node.find_next_sibling()
+        previous = index - 1 if before and "folio-resume-timeline" in before.get("class", []) else 0
+        following = index + 1 if after and "folio-resume-timeline" in after.get("class", []) else 0
         return (
-            f"\n\\begin{{FolioResumeTimeline}}{{{date_label}}}\n"
-            + body
-            + "\n\\end{FolioResumeTimeline}\n"
+            f"\n\\begin{{FolioResumeTimeline}}{{{date_label}}}"
+            f"{{{index}}}{{{previous}}}{{{following}}}\n" + body + "\n\\end{FolioResumeTimeline}\n"
         )
 
     def _heading(self, node: Tag) -> str:

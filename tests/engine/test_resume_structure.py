@@ -182,7 +182,8 @@ def test_native_columns_and_timeline_fit_or_flow_on_later_pages(
                         "startDate": "2020-03",
                         "current": True,
                         "summary": "\n".join(record),
-                    }
+                    },
+                    {"title": "Earlier record", "startDate": "2015"},
                 ],
             },
         ],
@@ -191,21 +192,29 @@ def test_native_columns_and_timeline_fit_or_flow_on_later_pages(
     src.write_text(json.dumps(profile, ensure_ascii=False), encoding="utf-8")
     tex = tmp_path / "cv.tex"
     pdf = tmp_path / "chromium.pdf"
-    render_document(PdfOptions(src, tex))
+    render_document(PdfOptions(src, tex, accent_color="#8054bc"))
     render_document(PdfOptions(src, pdf))
     tex_text = tex.read_text(encoding="utf-8")
     assert r"\begin{FolioResumeColumns}{3}" in tex_text
     assert r"\begin{FolioResumeTimeline}" in tex_text
-    run = subprocess.run(
-        [compiler, "-no-shell-escape", "-halt-on-error", "-interaction=nonstopmode", tex.name],
-        cwd=tmp_path,
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=90,
-    )
-    assert run.returncode == 0, run.stdout[-1800:] + run.stderr
+    assert r"\definecolor{folioaccent}{HTML}{8054BC}" in tex_text
+    for _ in range(2):
+        run = subprocess.run(
+            [compiler, "-no-shell-escape", "-halt-on-error", "-interaction=nonstopmode", tex.name],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=90,
+        )
+        assert run.returncode == 0, run.stdout[-1800:] + run.stderr
     assert ("resume fits one page" if fits else "resume needs more than one page") in run.stdout
+    positions = re.findall(
+        r"\\zref@newlabel\{folio-time-\d+\}\{\\posx\{\d+\}\\posy\{\d+\}\\abspage\{(\d+)\}",
+        tex.with_suffix(".aux").read_text(),
+    )
+    assert len(positions) == 2
+    assert (positions[0] == positions[1]) == fits
     for output in (pdf, tex.with_suffix(".pdf")):
         pages = PdfReader(output).pages
         assert (len(pages) == 1) == fits

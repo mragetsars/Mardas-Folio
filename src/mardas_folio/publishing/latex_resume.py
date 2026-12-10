@@ -12,6 +12,8 @@ import math
 from dataclasses import dataclass
 
 from ..typeset.resume import MIN_TEXT_PT as MIN_FONT_PT
+from ..typeset.resume import Palette
+from ..typeset.theme import css_hex
 
 # Paragraph classes the writer wraps in a macro of the same meaning.
 RESUME_LINES = {
@@ -177,17 +179,24 @@ def leading(template: str) -> float:
     return _LAYOUTS.get(template, _LAYOUTS["minimal"]).leading
 
 
-def resume_preamble(template: str, accent: str) -> str:
-    """Section and line macros for one template; ``accent`` is a six-digit hex colour."""
+def resume_preamble(template: str, palette: Palette) -> str:
+    """Section and line macros with the colours of the rendered résumé."""
     layout = _LAYOUTS.get(template, _LAYOUTS["minimal"])
     center = r"\centering" if layout.centered else ""
     contacts_rule = r"\hrule height 0.4pt\nobreak\vskip 0.3em" if template == "academic" else ""
-    accent = "1D6572" if template == "academic" else accent
+    colors = "\n".join(
+        rf"\definecolor{{{name}}}{{HTML}}{{{css_hex(color)[1:].upper()}}}"
+        for name, color in (
+            ("folioaccent", palette.accent),
+            ("foliomuted", palette.muted),
+            ("folioresumelink", palette.link),
+        )
+    )
     return rf"""
 % Résumé layout "{template}": edit these macros to restyle the whole document.
 \makeatletter
-\definecolor{{folioaccent}}{{HTML}}{{{accent}}}
-\definecolor{{foliomuted}}{{gray}}{{0.38}}
+{colors}
+\hypersetup{{linkcolor=folioresumelink,urlcolor=folioresumelink,citecolor=folioresumelink}}
 \setlength{{\parskip}}{{0.25em plus 0.1em}}
 \setlist{{itemsep=0.1em,topsep=0.15em,parsep=0.1em}}
 \newcommand{{\FolioRule}}[1]{{#1\nobreak\vskip 0.2em{{\color{{black!25}}\hrule height 0.4pt}}}}
@@ -257,19 +266,38 @@ COLUMNS_PREAMBLE = r"""
 
 
 TIMELINE_PREAMBLE = r"""
-% Each timeline record has a period gutter and its own marker. Its paragraphs and lists remain
-% in normal page flow, so there is no connector across a page break or through another record.
+% Positions are measured at shipout. The second pass joins consecutive markers on the
+% same page, with short continuation strokes at a page boundary.
 \makeatletter
-\newcommand{\FolioTimelineMarker}{%
-  \makebox[0.7em]{\color{folioaccent}\rlap{\raisebox{-0.57em}[0pt][0pt]{\rule{0.4pt}{0.65em}}}%
-    \textbullet}}
-\newcommand{\FolioTimelineLabel}[1]{%
+\zref@addprop{savepos}{abspage}
+\newcommand{\FolioTimelineMarker}[3]{%
+  \makebox[0.7em]{\raisebox{0.25em}[0pt][0pt]{%
+    \zsavepos{folio-time-#1}%
+    \begin{tikzpicture}[overlay]
+      \ifnum#2>0
+        \ifnum\zref@extractdefault{folio-time-#1}{abspage}{0}>0
+          \ifnum\zref@extractdefault{folio-time-#2}{abspage}{0}=\zref@extractdefault{folio-time-#1}{abspage}{0}
+            \draw[folioaccent,line width=0.6pt] (0,0) --
+              (0,\the\dimexpr\zposy{folio-time-#2}sp-\zposy{folio-time-#1}sp\relax);
+          \else
+            \draw[folioaccent,line width=0.6pt] (0,0) -- (0,0.85em);
+          \fi
+        \fi
+      \fi
+      \ifnum#3>0
+        \ifnum\zref@extractdefault{folio-time-#3}{abspage}{0}>\zref@extractdefault{folio-time-#1}{abspage}{0}
+          \draw[folioaccent,line width=0.6pt] (0,0) -- (0,-0.85em);
+        \fi
+      \fi
+      \fill[folioaccent] (0,0) circle[radius=1.65pt];
+    \end{tikzpicture}}}}
+\newcommand{\FolioTimelineLabel}[4]{%
   \begin{minipage}[t]{\dimexpr\labelwidth-0.8em\relax}%
     \FolioRagged\small\color{foliomuted}#1\strut
-  \end{minipage}\hfill\FolioTimelineMarker}
+  \end{minipage}\hfill\FolioTimelineMarker{#2}{#3}{#4}}
 \newcommand{\FolioTimelineTitle}[1]{%
   \noindent{\FolioRagged\bfseries#1\par}\nobreak\@afterheading}
-\newenvironment{FolioResumeTimeline}[1]{%
+\newenvironment{FolioResumeTimeline}[4]{%
   \par\ifinner\else\Needspace*{3.5\baselineskip}\fi
   \begin{list}{}{%
      \setlength{\leftmargin}{0.24\linewidth}%
@@ -280,7 +308,7 @@ TIMELINE_PREAMBLE = r"""
      \setlength{\parsep}{\parskip}%
      \renewcommand{\makelabel}[1]{##1}%
   }%
-  \item[\FolioTimelineLabel{#1}]%
+  \item[\FolioTimelineLabel{#1}{#2}{#3}{#4}]%
 }{\end{list}}
 \makeatother
 """.strip()

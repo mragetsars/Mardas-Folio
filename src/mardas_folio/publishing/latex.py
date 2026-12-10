@@ -11,7 +11,6 @@ from typing import Any
 
 from bs4 import BeautifulSoup, Tag
 
-from ..appearance import PALETTES, resolve_appearance
 from ..markdown import MarkdownRenderResult
 from ..page_geometry import page_geometry
 from ..render_contracts import PdfOptions
@@ -235,7 +234,6 @@ def build_latex(
             logo = logo_asset(cover.brand_logo, assets, diagrams)
     columns = resume and r"\begin{FolioResumeColumns}" in body
     timeline = resume and r"\begin{FolioResumeTimeline}" in body
-    appearance = resolve_appearance(style=options.style, mode=options.mode)
     metadata = result.metadata
     if options.author is not None:
         metadata = {**metadata, "authors": [], "author": options.author}
@@ -283,7 +281,7 @@ def build_latex(
         r"\usepackage{tikz}",
         *([r"\usepackage{eso-pic}"] if watermark is not None else []),
         *([r"\usepackage{multicol}"] if columns else []),
-        *([r"\usepackage{needspace}"] if timeline else []),
+        *([r"\usepackage{needspace,zref-savepos,zref-abspage}"] if timeline else []),
         *design.fonts(math=math),
         PREAMBLE_MACROS,
         design.colors(),
@@ -303,8 +301,9 @@ def build_latex(
         setup.append(design.body())
         setup.append(design.headings(book=book))
     if resume:
-        accent = PALETTES.get(appearance.palette, PALETTES["blue"])["accent"].lstrip("#")
-        setup.append(latex_resume.resume_preamble(template, accent.upper()))
+        from ..typeset.resume import resume_palette
+
+        setup.append(latex_resume.resume_preamble(template, resume_palette(theme, options)))
     if photo:
         setup.append(latex_resume.PHOTO_PREAMBLE)
     if columns:
