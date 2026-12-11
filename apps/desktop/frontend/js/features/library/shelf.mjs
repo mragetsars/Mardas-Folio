@@ -573,7 +573,34 @@ export function createShelf({
       direction === "first" ? 0 : direction === "last" ? ids.length - 1 : position + direction;
     if (ids[target]) void guard(move(id, ids[target], ids));
   }
+  document.addEventListener(
+    "keydown",
+    (event) => {
+      if (
+        document.body.dataset.view === "library" &&
+        (event.key === "Tab" || grid.contains(event.target))
+      )
+        grid.dataset.toolsKeyboard = "";
+    },
+    true,
+  );
+  document.addEventListener(
+    "pointermove",
+    (event) => {
+      if ((event.movementX || event.movementY) && Object.hasOwn(grid.dataset, "toolsKeyboard"))
+        delete grid.dataset.toolsKeyboard;
+    },
+    { passive: true },
+  );
+  window.addEventListener("blur", () => {
+    delete grid.dataset.toolsKeyboard;
+    for (const tile of grid.querySelectorAll("[data-tools-hovered]"))
+      delete tile.dataset.toolsHovered;
+    touchItem?.classList.remove("tools-open");
+    touchItem = null;
+  });
   document.addEventListener("pointerdown", (event) => {
+    delete grid.dataset.toolsKeyboard;
     if (touchItem && !touchItem.contains(event.target)) {
       touchItem.classList.remove("tools-open");
       touchItem = null;

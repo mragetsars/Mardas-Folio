@@ -230,10 +230,18 @@
 .library-tools .library-remove:hover {
   color: var(--ui-danger);
 }
-.library-item:is(:focus-within, .tools-open, [data-tools-hovered]) {
+.library-item:where(
+  .tools-open,
+  [data-tools-hovered],
+  .library-grid[data-tools-keyboard] .library-item:has(:focus-visible)
+) {
   z-index: 3;
 }
-.library-item:not([data-tools-suppressed]):is(:focus-within, .tools-open, [data-tools-hovered])
+.library-item:not([data-tools-suppressed]):where(
+    .tools-open,
+    [data-tools-hovered],
+    .library-grid[data-tools-keyboard] .library-item:has(:focus-visible)
+  )
   .library-tools {
   opacity: 1;
   pointer-events: auto;
@@ -244,7 +252,7 @@
     --motion: 1;
   }
 }
-.library-item:has(.library-open:focus-visible) {
+.library-grid[data-tools-keyboard] .library-item:has(.library-open:focus-visible) {
   --motion: 1;
 }
 .library-note-slot:has(.library-item + .library-item) .library-item {
@@ -261,7 +269,11 @@
   --note-shift: calc(27px * var(--desk-scale));
 }
 .library-note-slot:has(.library-item + .library-item)
-  .library-item:not([data-tools-suppressed]):is(:focus-within, .tools-open, [data-tools-hovered])
+  .library-item:not([data-tools-suppressed]):where(
+    .tools-open,
+    [data-tools-hovered],
+    .library-grid[data-tools-keyboard] .library-item:has(:focus-visible)
+  )
   .library-open {
   transform: translateX(var(--note-shift));
 }
