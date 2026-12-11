@@ -26,6 +26,7 @@ export function createShelf({
   create,
   open,
   locate,
+  readShelfSource,
   editDraft,
   discardDraft,
   errorCode,
@@ -111,7 +112,13 @@ export function createShelf({
       }
     }
     if (recentlyRemoved) {
-      undoText.textContent = t("shelfRemoved");
+      undoText.textContent =
+        recentlyRemoved.entries.length === 1
+          ? t("shelfRemoved")
+          : t("shelfRemovedMany").replace(
+              "{count}",
+              new Intl.NumberFormat(state.locale).format(recentlyRemoved.entries.length),
+            );
       undoButton.textContent = t("undo");
       notice.append(undoNotice);
       displayUndoTime();
@@ -223,18 +230,26 @@ export function createShelf({
    * Add a workspace document to the Library, or change or remove its entry,
    * through the same appearance editor the shelf uses, with its live proof.
    */
+  function previewFor(item) {
+    const model = state.documents.find((m) =>
+      item.path ? pathIdentity(m.path) === pathIdentity(item.path) : m.id === item.id,
+    );
+    if (model && item.type !== "book") return describe(model, item);
+    return readShelfSource(item, item.path);
+  }
   function manage(model, { restore, done }) {
     const entry = entryFor(model);
     if (entry) {
       editAppearance(
         entry,
         t,
-        async (appearance, type) => {
-          await changeAppearance(entry, appearance, type);
+        async (appearance, type, preview) => {
+          await changeAppearance(entry, appearance, type, preview);
           done("changed");
         },
         restore,
         {
+          readPreview: previewFor,
           remove: {
             label: t("shelfRemove"),
             run: async () => {
@@ -322,7 +337,7 @@ export function createShelf({
     button.addEventListener("click", run);
     return button;
   }
-  async function changeAppearance(item, appearance, type = item.type) {
+  async function changeAppearance(item, appearance, type = item.type, preview) {
     const model = state.documents.find((m) => m.id === item.id && !m.path);
     if (model) {
       editDraft({ ...model, libraryAppearance: appearance, libraryType: type });
@@ -334,7 +349,7 @@ export function createShelf({
     await catalogue.change((items) =>
       items.map((row) => {
         if (row.id !== item.id) return row;
-        const updated = { ...row, appearance, type };
+        const updated = { ...row, ...preview, path: row.path, appearance, type };
         const model = state.documents.find((m) => pathIdentity(m.path) === pathIdentity(row.path));
         if (row.type !== "book" && model) return record(model, updated);
         return appearance.privacy === "hidden" ? { ...updated, ...privatePreview() } : updated;
@@ -358,7 +373,14 @@ export function createShelf({
       return items.filter((i) => i.id !== item.id);
     });
     if (!removed) return;
-    recentlyRemoved = { removed, index, deadline: performance.now() + undoWindow };
+    const entries =
+      recentlyRemoved && performance.now() < recentlyRemoved.deadline
+        ? recentlyRemoved.entries
+        : [];
+    recentlyRemoved = {
+      entries: [...entries, { removed, index }],
+      deadline: performance.now() + undoWindow,
+    };
     feedback = null;
     clearInterval(undoTimer);
     drawNotice();
@@ -371,22 +393,22 @@ export function createShelf({
   async function undo() {
     const original = recentlyRemoved;
     if (!original) return;
-    clearUndo();
     if (performance.now() >= original.deadline) return;
     await catalogue.change((items) => {
-      if (
-        items.some(
-          (i) =>
-            i.id === original.removed.id ||
-            pathIdentity(i.path) === pathIdentity(original.removed.path),
-        )
-      )
-        return items;
       const next = [...items];
-      next.splice(Math.min(original.index, next.length), 0, original.removed);
+      for (const { removed, index } of original.entries.slice().reverse()) {
+        if (
+          next.some(
+            (i) => i.id === removed.id || pathIdentity(i.path) === pathIdentity(removed.path),
+          )
+        )
+          continue;
+        next.splice(Math.min(index, next.length), 0, removed);
+      }
       return next;
     });
-    focus(original.removed.id);
+    if (original === recentlyRemoved) clearUndo();
+    focus(original.entries[0].removed.id);
   }
   async function relink(item) {
     const replacement = await locate(item, catalogue.items);
@@ -494,8 +516,9 @@ export function createShelf({
         editAppearance(
           item,
           t,
-          (a, type) => changeAppearance(item, a, type),
+          (a, type, preview) => changeAppearance(item, a, type, preview),
           () => focus(item.id),
+          { readPreview: previewFor },
         ),
       ),
     );
@@ -525,7 +548,7 @@ export function createShelf({
       }
     }
     const removeButton = actionIcon(
-      "trash",
+      item.path ? "unshelve" : "close",
       t(item.path ? "shelfRemove" : "shelfDiscard"),
       () => void guard(remove(item)),
     );
@@ -593,10 +616,15 @@ export function createShelf({
     const slot = element("div", "library-slot library-add-slot");
     slot.setAttribute("role", "listitem");
     slot.append(menu.host);
+    const noResults = !visible.length && Boolean(filterType || search.value);
+    slot.hidden = noResults;
     grid.append(slot);
+    if (count) count.hidden = Boolean(search.value);
+    document.getElementById("shelf-reset").textContent = t(
+      search.value ? "shelfClearSearch" : "clearFilters",
+    );
     sizeShelf();
-    document.getElementById("shelf-no-results").hidden =
-      Boolean(visible.length) || (!filterType && !search.value);
+    document.getElementById("shelf-no-results").hidden = !noResults;
     if (focused) focus(focused);
   }
   function selectFilter(type) {
@@ -641,8 +669,10 @@ export function createShelf({
   if (typeof ResizeObserver !== "undefined") new ResizeObserver(sizeShelf).observe(grid);
   else window.addEventListener("resize", sizeShelf);
   document.getElementById("shelf-reset").addEventListener("click", () => {
-    search.value = "";
-    selectFilter("");
+    if (search.value) {
+      search.value = "";
+      render();
+    } else selectFilter("");
     search.focus();
   });
   search.addEventListener("input", render);

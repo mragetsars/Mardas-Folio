@@ -55,6 +55,12 @@ export const defaultPinColor = "#ce423b";
 export function isColor(value) {
   return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
 }
+export function resolvedNoteOption(key, a) {
+  if (a[key] !== "auto") return a[key];
+  return key === "tape"
+    ? "masking"
+    : { kraft: "lined", sticky: "plain", cotton: "dot" }[a.material];
+}
 export function noteColor(a) {
   if (a.material === "kraft") return paperColors.kraft;
   const color = a.material === "sticky" ? a.stickyColor || a.color : a.cottonColor;
@@ -92,7 +98,7 @@ export function restoredAppearance(value) {
       (key === "handFont" && handwritingSource(v)) ||
       (["picture", "logo"].includes(key) &&
         v.length <= 98304 &&
-        /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/u.test(v))
+        /^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/u.test(v))
     )
       result[key] = v;
   }

@@ -6112,7 +6112,26 @@ function bindEvents() {
   window.visualViewport?.addEventListener("resize", scheduleToastPlacement);
 }
 
+async function readShelfSource(item, path) {
+  if (item.type === "book") {
+    const project = await openProject(path);
+    if (!project.book) throw new Error();
+    return {
+      path: project.path,
+      title: String(project.book.title || project.name).slice(0, 240),
+      detail: "",
+      author: "",
+    };
+  }
+  const result = await (isMarkdownPath(path) ? readDocument : readTextDocument)(path);
+  if (item.type === "resume" && !resumeData(result.content)) throw new Error();
+  if (item.type === "sheet" && !sheetData(result.content)) throw new Error();
+  const data = describe({ ...result, libraryType: item.type });
+  return { ...data, path: result.path };
+}
+
 const library = createShelf({
+  readShelfSource,
   state,
   t,
   create(type) {
@@ -6161,28 +6180,15 @@ const library = createShelf({
       return null;
     }
     try {
-      if (item.type === "book") {
-        const project = await openProject(path);
-        if (!project.book) throw new Error();
-        return {
-          path: project.path,
-          title: String(project.book.title || project.name).slice(0, 240),
-          detail: "",
-          author: "",
-        };
-      }
-      const ok =
-        item.type === "note"
-          ? /\.txt$/i.test(path)
-          : item.type === "resume" || item.type === "sheet"
-            ? /\.json$/i.test(path)
-            : isMarkdownPath(path);
-      if (!ok) throw new Error();
-      const result = await (isMarkdownPath(path) ? readDocument : readTextDocument)(path);
-      if (item.type === "resume" && !resumeData(result.content)) throw new Error();
-      if (item.type === "sheet" && !sheetData(result.content)) throw new Error();
-      const data = describe({ ...result, libraryType: item.type });
-      return { ...data, path: result.path };
+      if (item.type === "note" && !/\.txt$/i.test(path)) throw new Error();
+      if (["resume", "sheet"].includes(item.type) && !/\.json$/i.test(path)) throw new Error();
+      if (
+        ["article", "document"].includes(item.type) &&
+        !isMarkdownPath(path) &&
+        !(item.type === "document" && /\.json$/i.test(item.path) && /\.json$/i.test(path))
+      )
+        throw new Error();
+      return await readShelfSource(item, path);
     } catch {
       toast(t("shelfInvalidLink"), "error");
       return null;

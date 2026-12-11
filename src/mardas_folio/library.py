@@ -15,7 +15,7 @@ from .engine_errors import EngineError
 
 MAX_ITEMS = 1500
 MAX_INDEX_BYTES = 4 * 1024 * 1024
-THUMB = re.compile(r"data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}")
+THUMB = re.compile(r"data:image/(?:jpeg|png);base64,[A-Za-z0-9+/]+={0,2}")
 HAND_FONT = re.compile(r"data:font/(?:woff2?|ttf|otf);base64,[A-Za-z0-9+/]+={0,2}")
 PREVIEW_FIELDS = {
     "author": 110,

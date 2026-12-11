@@ -552,7 +552,7 @@ def test_library_specimens_pointer_reorder_and_live_appearance(
         form = page.locator(".library-appearance")
         expect(form).to_be_visible()
         form.locator('button[value="binder"]').click()
-        expect(form.locator(".folio-binder-clip")).to_have_count(1)
+        expect(form.locator(".library-proof .folio-binder-clip")).to_have_count(1)
         expect(grid.locator(".folio-paperclip")).to_have_count(1)
         expect(form.locator(".library-color-picker svg use")).to_have_attribute(
             "href", "#icon-eyedropper"
@@ -586,17 +586,39 @@ def test_library_specimens_pointer_reorder_and_live_appearance(
         expect(cotton).to_have_css("--motion", "1")
         cotton.locator(".library-tools button").first.click()
         form.locator('[data-field="pinColor"] button[value="#24564c"]').click()
-        expect(form.locator(".folio-note-pin")).to_have_css("--pin-color", "#24564c")
+        expect(form.locator(".library-proof .folio-note-pin")).to_have_css("--pin-color", "#24564c")
         form.locator('button[value="kraft"]').click()
         expect(form.locator('[data-field="color"], [data-field="pinColor"]')).to_have_count(0)
         form.locator('button[value="washi"]').click()
-        expect(form.locator(".folio-note-tape")).to_have_attribute("data-tape", "washi")
+        expect(form.locator(".library-proof .folio-note-tape")).to_have_attribute(
+            "data-tape", "washi"
+        )
+        tape = form.locator('[data-field="tape"] [value="washi"]')
+        expect(tape.locator(".folio-note-tape")).to_have_attribute("data-tape", "washi")
+        background = "node => getComputedStyle(node).backgroundImage"
+        expect(tape.locator(".folio-note-tape")).to_have_css(
+            "background-image", form.locator(".library-proof .folio-note-tape").evaluate(background)
+        )
+        tape.press("Home")
+        expect(form.locator('[data-field="tape"] [value="auto"]')).to_be_focused()
+        expect(form.locator('[data-field="tape"] button[tabindex="0"]')).to_have_count(1)
+        form.locator('[data-field="ruling"] [value="grid"]').click()
+        expect(form.locator(".library-proof .folio-note-scene")).to_have_attribute(
+            "data-ruling", "grid"
+        )
+        expect(form.locator('[data-field="ruling"] [value="grid"] .folio-note-stock')).to_have_css(
+            "background-image", form.locator(".library-proof .folio-note-stock").evaluate(background)
+        )
         form.locator('button[value="sticky"]').click()
-        expect(form.locator('[data-field="tape"], .folio-note-tape')).to_have_count(0)
+        expect(form.locator('[data-field="tape"], .library-proof .folio-note-tape')).to_have_count(
+            0
+        )
+        form.locator('[data-field="color"] input').fill("#103249")
+        expect(form.locator('[data-field="color"] button[tabindex="0"]')).to_have_count(1)
         form.locator('[data-field="color"] button[value="#aad4e8"]').click()
-        expect(form.locator(".folio-note-scene")).to_have_css("--paper", "#aad4e8")
+        expect(form.locator(".library-proof .folio-note-scene")).to_have_css("--paper", "#aad4e8")
         form.locator('button[value="cotton"]').click()
-        expect(form.locator(".folio-note-pin")).to_have_css("--pin-color", "#24564c")
+        expect(form.locator(".library-proof .folio-note-pin")).to_have_css("--pin-color", "#24564c")
         page.keyboard.press("Escape")
         page.set_viewport_size({"width": 280, "height": 760})
         expect(grid).to_have_css("--columns", "1")
@@ -680,7 +702,12 @@ def test_library_specimens_pointer_reorder_and_live_appearance(
         first_tick = countdown.text_content()
         page.clock.run_for(2000)
         assert countdown.text_content() != first_tick
+        second = grid.locator('[data-id="3"]')
+        second.locator(".library-open").focus()
+        second.locator(".library-remove").click()
+        expect(second).to_have_count(0)
         page.locator(".library-undo-notice button").click()
+        expect(second).to_have_count(1)
         expect(paper).to_have_count(1)
         expect(countdown).to_have_count(0)
         paper.locator(".library-open").focus()

@@ -3,6 +3,7 @@ import {
   articleBinding,
   element,
   libraryIcon,
+  inkOn,
   mark,
   shelfObject,
   useHandwriting,
@@ -14,6 +15,7 @@ import {
   defaults,
   FONT_SOURCE_LIMIT,
   noteColor,
+  resolvedNoteOption,
   notePalette,
   palette,
   defaultPinColor,
@@ -45,7 +47,7 @@ const buttonChoices = new Set([
   "mark",
 ]);
 
-async function thumbnail(file) {
+async function thumbnail(file, transparent) {
   if (
     !file ||
     file.size > 10 * 1024 * 1024 ||
@@ -61,17 +63,25 @@ async function thumbnail(file) {
   const img = new Image();
   img.src = url;
   await img.decode();
-  const scale = Math.min(1, 280 / Math.max(img.naturalWidth, img.naturalHeight));
+  let scale = Math.min(1, 280 / Math.max(img.naturalWidth, img.naturalHeight));
   const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
-  canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
   const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#fff";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-  const data = canvas.toDataURL("image/jpeg", 0.74);
-  if (data.length > 98304 || !data.startsWith("data:image/jpeg;")) throw new Error("image");
-  return data;
+  const format = transparent ? "image/png" : "image/jpeg";
+  while (scale > 0) {
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    if (!transparent) {
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const data = canvas.toDataURL(format, 0.74);
+    if (!data.startsWith("data:" + format + ";")) break;
+    if (data.length <= 98304) return data;
+    if (Math.max(canvas.width, canvas.height) === 1) break;
+    scale *= 0.75;
+  }
+  throw new Error("image");
 }
 async function fontSource(file) {
   const format = /\.(woff2?|ttf|otf)$/i.exec(file.name)?.[1].toLowerCase();
@@ -91,8 +101,16 @@ async function fontSource(file) {
  * the Library (with its own heading and submit label) and, given `remove`,
  * offers to take a document off the shelf.
  */
-export function editAppearance(item, t, save, restore, { heading, submit, remove } = {}) {
+export function editAppearance(
+  item,
+  t,
+  save,
+  restore,
+  { heading, submit, remove, readPreview } = {},
+) {
   let type = item.type;
+  let preview;
+  let revealPending = false;
   const dialog = element("dialog", "library-form library-appearance");
   const form = element("form");
   const title = element("h2", "", heading || t("shelfAppearance"));
@@ -136,7 +154,7 @@ export function editAppearance(item, t, save, restore, { heading, submit, remove
     reset.disabled = Boolean(busy) || saving;
     cancel.disabled = saving;
     if (removal) removal.disabled = Boolean(busy) || saving;
-    body.inert = saving;
+    body.inert = saving || revealPending;
     const typeSelect = body.querySelector("#shelf-appearance-type");
     if (typeSelect) typeSelect.disabled = Boolean(busy) || saving;
   }
@@ -145,25 +163,81 @@ export function editAppearance(item, t, save, restore, { heading, submit, remove
     caption.textContent =
       values.privacy === "hidden"
         ? t("shelfPrivate")
-        : values.label || item.title || t(shelfTypeLabel(item));
+        : values.label || preview?.title || item.title || t(shelfTypeLabel(item));
     body.style.setProperty("--cover", values.color || defaults(type).color);
-    sample.replaceChildren(shelfObject({ ...item, type, appearance: values }, t));
+    body.style.setProperty("--art-ink", inkOn(values.color || defaults(type).color));
+    sample.replaceChildren(shelfObject({ ...item, ...preview, type, appearance: values }, t));
   }
   function change(key, value) {
     if (value) values[key] = value;
     else delete values[key];
     updateProof();
+    drawSpecimens();
   }
   function defaultMark() {
     if (type !== "book") return "brand";
     return (values.variant || defaults(type).variant) === "full" ? "duo" : "triangle";
+  }
+  // These tiles are views of the shelf object itself. CSS selects the scale and crop.
+  function drawSpecimens() {
+    for (const art of body.querySelectorAll("[data-specimen-option]")) {
+      const key = art.dataset.art;
+      const appearance = { ...values, [key]: art.dataset.specimenOption };
+      const miniature = shelfObject({ ...item, ...preview, type, appearance }, t);
+      art.replaceChildren(miniature);
+    }
+  }
+  function syncChoice(key) {
+    const group = body.querySelector('[data-field="' + key + '"]');
+    if (!group) return;
+    const upload = { avatar: "picture", pattern: "picture", mark: "logo" }[key];
+    const overridden = upload && values[upload] && values[upload + "Source"] !== "preset";
+    const value = values[key] ?? defaults(type)[key];
+    const buttons = [...group.querySelectorAll("button[value]")];
+    const hasSelection = !overridden && buttons.some((button) => button.value === value);
+    buttons.forEach((button, index) => {
+      const selected = !overridden && button.value === value;
+      button.setAttribute("aria-pressed", String(selected));
+      button.tabIndex = selected || (!hasSelection && index === 0) ? 0 : -1;
+    });
+  }
+  async function reveal() {
+    if (item.appearance?.privacy !== "hidden" || preview || !readPreview) return true;
+    busy++;
+    revealPending = true;
+    disabled();
+    error.textContent = "";
+    try {
+      preview = await readPreview({ ...item, type });
+      const labelInput = body.querySelector('[data-field="label"] input');
+      if (labelInput) labelInput.placeholder = preview.title || "";
+      return true;
+    } catch {
+      error.textContent = t("shelfRevealError");
+      return false;
+    } finally {
+      busy--;
+      revealPending = false;
+      disabled();
+    }
   }
   function choiceGroup(key, fieldLabel, value) {
     const group = element("fieldset", "library-appearance-choices wide");
     const legend = element("legend", "", fieldLabel);
     const row = element(
       "div",
-      ["texture", "avatar", "fastener", "pattern", "mark", "binding", "material"].includes(key)
+      [
+        "texture",
+        "avatar",
+        "fastener",
+        "pattern",
+        "mark",
+        "binding",
+        "material",
+        "variant",
+        "ruling",
+        "tape",
+      ].includes(key)
         ? "library-textures"
         : "library-choice-row",
     );
@@ -179,7 +253,19 @@ export function editAppearance(item, t, save, restore, { heading, submit, remove
         chip.append(element("span", "folio-cover-skin"));
         button.append(chip);
       }
-      if (["avatar", "fastener", "pattern", "mark", "binding", "material"].includes(key)) {
+      if (
+        [
+          "avatar",
+          "fastener",
+          "pattern",
+          "mark",
+          "binding",
+          "material",
+          "variant",
+          "ruling",
+          "tape",
+        ].includes(key)
+      ) {
         const art = element("span", "library-option-art");
         art.dataset.art = key;
         art.setAttribute("aria-hidden", "true");
@@ -189,22 +275,23 @@ export function editAppearance(item, t, save, restore, { heading, submit, remove
         if (option === "binder") art.innerHTML = binderArt;
         if (option === "staple") art.innerHTML = stapleArt;
         if (key === "binding") art.append(articleBinding(option, 4));
-        if (key === "material") {
-          art.dataset.material = option;
-          art.style.setProperty(
-            "--paper",
-            noteColor({ ...defaults("note"), ...values, material: option }),
-          );
-          art.style.setProperty("--pin-color", values.pinColor || defaultPinColor);
-        }
+        if (["variant", "material", "ruling", "tape"].includes(key))
+          art.dataset.specimenOption = option;
         if (key === "mark") {
           if (option === "none") art.classList.add("library-no-emblem");
           else art.append(mark({ mark: option }, defaultMark(), "choice-mark"));
         }
         button.append(art);
       }
-      button.append(element("span", "", t("sv" + option)));
-      button.addEventListener("click", () => {
+      let name = t(key === "tape" && option === "none" ? "shelfNoTape" : "sv" + option);
+      if ((key === "ruling" || key === "tape") && option === "auto") {
+        name +=
+          " · " +
+          t("sv" + resolvedNoteOption(key, { ...defaults(type), ...values, [key]: option }));
+      }
+      button.append(element("span", "", name));
+      button.addEventListener("click", async () => {
+        if (key === "privacy" && option === "visible" && !(await reveal())) return;
         if (key === "material") {
           values.material = option;
           build();
@@ -214,14 +301,16 @@ export function editAppearance(item, t, save, restore, { heading, submit, remove
         const upload = { avatar: "picture", pattern: "picture", mark: "logo" }[key];
         if (upload && values[upload]) {
           values[upload + "Source"] = "preset";
-          body.querySelector(`[data-field="${upload}"] select`).value = "preset";
+          const field = body.querySelector(`[data-field="${upload}"]`);
+          field.querySelector("select").value = "preset";
+          field.querySelector(".library-file-picker").removeAttribute("data-active-upload");
         }
         change(key, option);
         if (key === "variant") {
           const auto = body.querySelector('[data-field="mark"] [value="auto"] .library-option-art');
           auto.replaceChildren(mark({ mark: "auto" }, defaultMark(), "choice-mark"));
         }
-        for (const peer of row.children) peer.setAttribute("aria-pressed", String(peer === button));
+        syncChoice(key);
       });
       row.append(button);
     }
@@ -235,12 +324,15 @@ export function editAppearance(item, t, save, restore, { heading, submit, remove
     const input = list.querySelector("input");
     input.value = selected;
     input.parentElement.style.setProperty("--swatch", selected);
-    if (key === "stickyColor" || key === "pinColor") {
-      const material = key === "stickyColor" ? "sticky" : "cotton";
-      body
-        .querySelector(`.library-option-art[data-material="${material}"]`)
-        ?.style.setProperty(key === "stickyColor" ? "--paper" : "--pin-color", selected);
-    }
+    const active = list.querySelector('button[aria-pressed="true"]');
+    const tabStop = active ?? list.querySelector("button");
+    for (const button of list.querySelectorAll("button"))
+      button.tabIndex = button === tabStop ? 0 : -1;
+    input.parentElement.toggleAttribute("data-selected", !active);
+    input.parentElement.style.setProperty("--swatch-ink", inkOn(selected));
+    input.title = t("shelfCustomColor") + " · " + selected;
+    input.setAttribute("aria-label", input.title);
+    list.querySelector("output").textContent = selected.toUpperCase();
     if (key === "color") {
       for (const chip of body.querySelectorAll(".library-texture-chip"))
         chip.style.backgroundColor = selected;
@@ -260,12 +352,15 @@ export function editAppearance(item, t, save, restore, { heading, submit, remove
       change(key, color);
       pressColors(key, color, list);
     }
-    for (const color of isNote && key !== "pinColor" ? notePalette : palette) {
+    const paper = isNote && key !== "pinColor";
+    const colors = paper ? notePalette : palette;
+    const names = t(paper ? "shelfPaperPalette" : "shelfPalette").split("|");
+    for (const [index, color] of colors.entries()) {
       const button = element("button", "library-swatch");
       button.type = "button";
       button.value = color;
-      button.title = color;
-      button.setAttribute("aria-label", fieldLabel + " " + color);
+      button.title = names[index] + " · " + color;
+      button.setAttribute("aria-label", fieldLabel + " · " + button.title);
       button.style.setProperty("--swatch", color);
       button.addEventListener("click", () => select(color));
       list.append(button);
@@ -274,7 +369,9 @@ export function editAppearance(item, t, save, restore, { heading, submit, remove
     const picker = element("label", "library-color-picker");
     picker.title = input.title;
     picker.append(libraryIcon("eyedropper"), input);
-    list.append(picker);
+    const hex = element("output", "library-color-value");
+    hex.dir = "ltr";
+    list.append(picker, hex);
     pressColors(
       key,
       key === "pinColor" ? a.pinColor || defaultPinColor : isNote ? noteColor(a) : a.color,
@@ -306,7 +403,14 @@ export function editAppearance(item, t, save, restore, { heading, submit, remove
       entry.value = option;
       source.append(entry);
     }
-    source.addEventListener("change", () => change(sourceKey, source.value));
+    function syncPreset() {
+      if (!font) syncChoice(key === "logo" ? "mark" : type === "resume" ? "avatar" : "pattern");
+      drawSpecimens();
+    }
+    source.addEventListener("change", () => {
+      change(sourceKey, source.value);
+      update();
+    });
     sourceLabel.append(element("span", "", t("shelfDisplaySource")), source);
     function update() {
       fileLabel.textContent = t(
@@ -318,6 +422,11 @@ export function editAppearance(item, t, save, restore, { heading, submit, remove
       remove.hidden = !values[key];
       sourceLabel.hidden = font || !values[key];
       source.value = values[sourceKey] || "uploaded";
+      picker.toggleAttribute(
+        "data-active-upload",
+        Boolean(values[key]) && (font || source.value === "uploaded"),
+      );
+      syncPreset();
     }
     remove.addEventListener("click", () => {
       delete values[key];
@@ -335,7 +444,9 @@ export function editAppearance(item, t, save, restore, { heading, submit, remove
       disabled();
       error.textContent = "";
       try {
-        values[key] = await (font ? fontSource(input.files[0]) : thumbnail(input.files[0]));
+        values[key] = await (font
+          ? fontSource(input.files[0])
+          : thumbnail(input.files[0], key === "logo"));
         if (!font) values[sourceKey] = "uploaded";
         update();
         updateProof();
@@ -398,6 +509,33 @@ export function editAppearance(item, t, save, restore, { heading, submit, remove
       input.addEventListener("input", () => change(key, input.value));
     }
     label.append(input);
+    if (key === "sheets") {
+      const field = element("fieldset", "library-appearance-choices");
+      const samples = element("div", "library-stack-samples");
+      field.append(element("legend", "", fieldLabel), samples, input);
+      input.setAttribute("aria-label", fieldLabel);
+      for (const [count, name] of [
+        ["2", "shelfThin"],
+        ["6", "shelfMedium"],
+        ["12", "shelfThick"],
+      ]) {
+        const button = element("button", "library-action");
+        button.type = "button";
+        button.value = count;
+        const art = element("span", "library-option-art");
+        art.dataset.art = "sheets";
+        art.dataset.specimenOption = count;
+        art.setAttribute("aria-hidden", "true");
+        button.append(art, element("span", "", t(name)));
+        button.addEventListener("click", () => {
+          input.value = count;
+          input.dispatchEvent(new Event("change"));
+        });
+        samples.append(button);
+      }
+      input.addEventListener("change", () => syncChoice("sheets"));
+      return field;
+    }
     if (key === "chart") label.append(element("small", "", t("shelfChartHint")));
     return label;
   }
@@ -441,10 +579,34 @@ export function editAppearance(item, t, save, restore, { heading, submit, remove
       label.append(element("span", "", t("shelfSpecimen")), select);
       body.firstElementChild.querySelector("h3").after(label);
     }
+    for (const key of [...buttonChoices, "sheets"]) syncChoice(key);
+    drawSpecimens();
     disabled();
     updateProof();
   }
-  reset.addEventListener("click", () => {
+  body.addEventListener("keydown", (event) => {
+    const button = event.target.closest("button[value]");
+    if (
+      !button ||
+      !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)
+    )
+      return;
+    const options = [...button.parentElement.querySelectorAll("button[value]")];
+    const horizontal = document.documentElement.dir === "rtl" ? -1 : 1;
+    const offset = { ArrowLeft: -horizontal, ArrowRight: horizontal, ArrowUp: -1, ArrowDown: 1 };
+    const index =
+      event.key === "Home"
+        ? 0
+        : event.key === "End"
+          ? options.length - 1
+          : (options.indexOf(button) + offset[event.key] + options.length) % options.length;
+    event.preventDefault();
+    options[index].focus();
+    options[index].click();
+  });
+  reset.addEventListener("click", async () => {
+    if (!(await reveal())) return;
+    if (primaryType(item) === "article") type = "article";
     for (const key of Object.keys(values)) delete values[key];
     error.textContent = "";
     build();
@@ -477,7 +639,7 @@ export function editAppearance(item, t, save, restore, { heading, submit, remove
   }
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    void settle(() => save({ ...values }, type));
+    void settle(() => save({ ...values }, type, values.privacy === "hidden" ? undefined : preview));
   });
   removal?.addEventListener("click", () => void settle(remove.run));
   build();

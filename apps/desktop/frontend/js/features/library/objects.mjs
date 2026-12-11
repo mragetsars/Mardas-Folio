@@ -5,6 +5,7 @@ import {
   defaults,
   handwritingSource,
   noteColor,
+  resolvedNoteOption,
 } from "./appearance-options.mjs";
 import { parseThumbnail } from "../documents/sheet-source.mjs";
 import { shelfTypeLabel } from "./catalog.mjs";
@@ -57,7 +58,10 @@ function illustration(name, markup) {
 }
 
 function picture(src) {
-  if (typeof src !== "string" || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/u.test(src))
+  if (
+    typeof src !== "string" ||
+    !/^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/u.test(src)
+  )
     return null;
   const image = element("img");
   image.alt = "";
@@ -81,7 +85,7 @@ function textPart(name, value) {
   node.dir = "auto";
   return node;
 }
-function inkOn(color) {
+export function inkOn(color) {
   const [r, g, b] = [1, 3, 5].map((i) => {
     const value = parseInt(color.slice(i, i + 2), 16) / 255;
     return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
@@ -182,12 +186,6 @@ function paperStack(shell, a, item, showSheet) {
     }
     front.append(bars);
   }
-  const number = new Intl.NumberFormat(front.dir === "rtl" ? "fa-IR" : "en", {
-    useGrouping: false,
-  });
-  const folio = part("report-folio");
-  folio.append(textPart("page-count", number.format(1) + " / " + number.format(pages)));
-  front.append(folio);
   shell.append(front);
   if (a.fastener === "clip") shell.append(illustration("paperclip", paperClipArt(true)));
   else if (a.fastener === "binder") shell.append(illustration("binder-clip", binderArt));
@@ -219,8 +217,7 @@ function looseSheet(name, title) {
 function note(shell, a, item) {
   const paper = noteColor(a);
   shell.dataset.material = a.material;
-  shell.dataset.ruling =
-    a.ruling === "auto" ? { kraft: "lined", sticky: "plain", cotton: "dot" }[a.material] : a.ruling;
+  shell.dataset.ruling = resolvedNoteOption("ruling", a);
   shell.style.setProperty("--paper", paper);
   shell.style.setProperty("--paper-ink", inkOn(paper));
   if (a.handFont)
@@ -234,7 +231,7 @@ function note(shell, a, item) {
   const body = textPart("note-body", item.detail);
   for (const node of [title, body]) node.classList.add("folio-hand", "folio-clamp");
   face.append(title, body, part("dogear"));
-  const tape = a.tape === "auto" ? "masking" : a.tape;
+  const tape = resolvedNoteOption("tape", a);
   if (a.material === "kraft" && tape !== "none") {
     const strip = part("note-tape");
     strip.dataset.tape = tape;
