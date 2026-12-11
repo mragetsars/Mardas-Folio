@@ -77,6 +77,15 @@ export const stapleArt = `<svg viewBox="0 0 32 8" aria-hidden="true">
   <path d="M4.6 4h22.8" stroke="#60676a" stroke-width="2.35" stroke-linecap="round"/>
   <path d="M5 3.45h22" stroke="#edf0ee" stroke-width=".95" stroke-linecap="round"/>
 </svg>`;
+export const looseStapleArt = `<svg viewBox="0 0 42 23" aria-hidden="true">
+  <path d="M7 18V7q0-2 2-2h24q2 0 2 2v11" fill="none" stroke="#626b70" stroke-width="3.1" stroke-linejoin="round"/>
+  <path d="M7 17V7q0-2 2-2h24q2 0 2 2v11" fill="none" stroke="#e3e7e8" stroke-width="1.15"/>
+  <path d="M6 17l1.5 2m27-2 1.5 2" stroke="#bcc3c5" stroke-width=".8"/>
+</svg>`;
+export const loosePaperClipArt = `<svg viewBox="0 0 42 23" aria-hidden="true">
+  <path d="M29 15H12a4.5 4.5 0 0 1 0-9h18a6.5 6.5 0 0 1 0 13H10a3.75 3.75 0 0 1 0-7.5h15" fill="none" stroke="#6b7478" stroke-width="2.7" stroke-linecap="round"/>
+  <path d="M29 14.5H12a4.5 4.5 0 0 1 0-9h18a6.5 6.5 0 0 1 0 13H10a3.75 3.75 0 0 1 0-7.5h15" fill="none" stroke="#e3e7e8" stroke-width=".95" stroke-linecap="round"/>
+</svg>`;
 const wireTurns = "M18 3.3c-3.1 0-5.3-1.6-9.9-1.6C4.1 1.7 2 3.1 2 4.9c0 3 6.5 4 11.9 1.9l4.1-1.6";
 const punchedWire = (offset) => `<g transform="translate(0 ${offset})">
   <path d="M14.4 3.15h4.8v3.2h-4.8z" fill="#252925" stroke="#fff" stroke-opacity=".35" stroke-width=".6"/>

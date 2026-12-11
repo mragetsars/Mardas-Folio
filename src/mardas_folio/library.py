@@ -5,11 +5,13 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import sqlite3
+import stat
 import sys
 from contextlib import closing
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from .engine_errors import EngineError
 
@@ -177,3 +179,79 @@ def write_index(expected_revision: Any, items: Any) -> dict[str, Any]:
         raise EngineError(
             "The local shelf could not be saved.", code="MARDAS-LIBRARY-WRITE"
         ) from exc
+
+
+def delete_source(
+    item_id: Any, confirmed_path: Any, *, is_book_root: Callable[[Path], bool]
+) -> dict[str, Any]:
+    """Accept only the exact source identified by the current shelf entry."""
+    if not _bounded(item_id, 100, required=True) or not _bounded(
+        confirmed_path, 8192, required=True
+    ):
+        raise invalid()
+    index = index_path()
+    failure = "MARDAS-LIBRARY-DELETE"
+    try:
+        with closing(sqlite3.connect(index, timeout=3)) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            revision, payload = _index(conn)
+            items = json.loads(payload)
+            _payload(items)
+            entry = next((item for item in items if item["id"] == item_id), None)
+            if not entry or entry["path"] != confirmed_path:
+                raise invalid()
+            source = Path(confirmed_path)
+            if not source.is_absolute() or source.resolve() != source:
+                raise EngineError("The source path is not a direct path.", code=failure)
+            kind = entry["type"]
+            book = kind == "book"
+            if not book:
+                markdown = {".md", ".markdown", ".mdown", ".mkd"}
+                suffixes = {
+                    "article": markdown,
+                    "document": markdown | {".json"},
+                    "sheet": {".json"},
+                    "resume": {".json"},
+                    "note": {".txt"},
+                }
+                if source.suffix.lower() not in suffixes[kind]:
+                    raise EngineError("The path does not match the document type.", code=failure)
+            if book:
+                protected = (
+                    index.resolve(),
+                    Path.cwd().resolve(),
+                    Path.home().resolve(),
+                    Path(sys.executable).resolve(),
+                )
+                if source == source.parent or any(
+                    p == source or p.is_relative_to(source) for p in protected
+                ):
+                    raise EngineError("The project folder is in use.", code=failure)
+            try:
+                status = source.lstat()
+            except FileNotFoundError:
+                status = None
+            if status is not None:
+                if book:
+                    if not stat.S_ISDIR(status.st_mode) or not is_book_root(source):
+                        raise EngineError("The source is not a book project folder.", code=failure)
+                    shutil.rmtree(source)
+                else:
+                    if not stat.S_ISREG(status.st_mode) or source == index.resolve():
+                        raise EngineError("The source is not a document file.", code=failure)
+                    source.unlink()
+            remaining = [
+                item
+                for item in items
+                if item["id"] != item_id
+                and not (book and Path(item["path"]).is_relative_to(source))
+            ]
+            conn.execute(
+                "INSERT OR REPLACE INTO shelf VALUES (1, ?, ?)", (revision + 1, _payload(remaining))
+            )
+            conn.commit()
+        return {"revision": revision + 1, "items": remaining}
+    except EngineError:
+        raise
+    except (OSError, sqlite3.Error, ValueError, RuntimeError) as exc:
+        raise EngineError("The document source could not be deleted.", code=failure) from exc

@@ -203,8 +203,8 @@ export function createCatalogue({ read, write, changed }) {
     pending = task.catch(() => {});
     return task;
   };
-  async function load() {
-    const data = await read();
+  async function load(request = read) {
+    const data = await request();
     if (!Number.isSafeInteger(data?.revision) || !Array.isArray(data.items))
       throw new Error("Invalid shelf response");
     snapshot = data;
@@ -240,9 +240,9 @@ export function createCatalogue({ read, write, changed }) {
     get revision() {
       return snapshot.revision;
     },
-    refresh: () =>
+    refresh: (request) =>
       serial(async () => {
-        await load();
+        await load(request);
         changed();
       }),
   };

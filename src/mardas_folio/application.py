@@ -52,7 +52,7 @@ from .engine_errors import (
     EngineValidationError as EngineValidationError,
 )
 from .file_io import atomic_write_text as _atomic_write_text
-from .library import read_index, write_index
+from .library import delete_source, read_index, write_index
 from .markdown import MarkdownInputError, MarkdownRenderResult
 from .pdf_preview import (
     PAGE_IMAGE_MAX_WIDTH,
@@ -570,6 +570,7 @@ class EngineService:
                 "job.cancel",
                 "library.read",
                 "library.write",
+                "library.delete_source",
                 "document.read",
                 "document.read_text",
                 "document.save",
@@ -659,6 +660,19 @@ class EngineService:
         if method == "library.write":
             _validate_params(params, {"expected_revision", "items"})
             return write_index(params.get("expected_revision"), params.get("items"))
+        if method == "library.delete_source":
+            _validate_params(params, {"id", "path"})
+
+            def is_book_root(path: Path) -> bool:
+                workspace = _load_workspace_request(str(path))
+                return bool(
+                    workspace.root == path
+                    and workspace.config.path
+                    and workspace.config.path.parent == path
+                    and workspace.manifest
+                )
+
+            return delete_source(params.get("id"), params.get("path"), is_book_root=is_book_root)
         raise _unsupported_method(method)
 
     def _dispatch_system(

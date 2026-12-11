@@ -300,7 +300,7 @@ function sheetCellEditor(textarea, { onChange, label, placeholder }) {
   adapter.setTextPresentation?.({ wrap: true, prompt: placeholder });
   return adapter;
 }
-const { toast } = createNotifications({ query: $ });
+const { toast } = createNotifications({ query: $, t });
 const { updateUi, initializeUpdater, checkUpdates, installAvailableUpdate } = createUpdater({
   state,
   query: $,
@@ -6198,6 +6198,25 @@ const library = createShelf({
     if (!saveRecovery(model).ok) throw new Error("recovery");
   },
   discardDraft: requestCloseDocument,
+  sourceIsOpen(item) {
+    const key = pathKey(item.path);
+    const matches = (value) => {
+      const path = pathKey(value);
+      return path && (path === key || (item.type === "book" && path.startsWith(key + "/")));
+    };
+    return matches(state.project?.path) || state.documents.some((model) => matches(model.path));
+  },
+  sourceDeleted(item) {
+    const key = pathKey(item.path);
+    for (const { path } of state.recents) {
+      const current = pathKey(path);
+      if (current === key || (item.type === "book" && current.startsWith(key + "/")))
+        state.recents = removeRecent(state.recents, path);
+    }
+    state.recents = writeRecents(state.recents);
+    newTabPage.render();
+    toast(t("shelfSourceDeleted"), "success");
+  },
   errorCode: (error) => {
     const data = errorPayload(error);
     return data.application_code || data.data?.application_code || data.code;

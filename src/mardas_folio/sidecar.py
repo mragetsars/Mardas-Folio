@@ -40,6 +40,7 @@ _PUBLICATION_METHODS = {"book.export", "render.document", "render.book"}
 _HEAVY_METHODS = {
     "library.read",
     "library.write",
+    "library.delete_source",
     "system.support_bundle",
     "document.read",
     "document.read_text",

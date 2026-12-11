@@ -575,9 +575,13 @@ def test_library_specimens_pointer_reorder_and_live_appearance(
         expect(report.locator(".folio-binder-clip")).to_have_count(1)
         assert engine.dispatch("library.read", {})["items"][0]["appearance"]["fastener"] == "binder"
 
+        # Returning focus after editing keeps the shelf actions out of the way.
+        expect(report.locator(".library-open")).to_be_focused()
+        expect(report.locator(".library-tools")).to_have_css("opacity", "0")
+        report.locator(".library-open").press("Tab")
+        expect(report.locator(".library-tools button").first).to_be_focused()
         # All groups share a scrolling pane. Cancelling leaves the saved specimen intact.
-        report.locator(".library-open").focus()
-        report.locator(".library-tools button").first.click()
+        report.locator(".library-tools button").first.press("Enter")
         expect(form.get_by_role("tab")).to_have_count(0)
         expect(form.locator(".library-control-panel h3")).to_have_count(3)
         form.locator('[data-field="label"] input').fill("Draft shelf label")
@@ -710,6 +714,7 @@ def test_library_specimens_pointer_reorder_and_live_appearance(
         paper.locator(".library-open").focus()
         expect(paper.locator(".library-tools button")).to_have_count(2)
         paper.locator(".library-remove").click()
+        page.locator(".library-remove-dialog button.primary").click()
         countdown = page.locator(".library-undo-countdown")
         expect(countdown).to_be_visible()
         first_tick = countdown.text_content()
@@ -718,6 +723,7 @@ def test_library_specimens_pointer_reorder_and_live_appearance(
         second = grid.locator('[data-id="3"]')
         second.locator(".library-open").focus()
         second.locator(".library-remove").click()
+        page.locator(".library-remove-dialog button.primary").click()
         expect(second).to_have_count(0)
         page.locator(".library-undo-notice button").click()
         expect(second).to_have_count(1)
@@ -725,6 +731,7 @@ def test_library_specimens_pointer_reorder_and_live_appearance(
         expect(countdown).to_have_count(0)
         paper.locator(".library-open").focus()
         paper.locator(".library-remove").click()
+        page.locator(".library-remove-dialog button.primary").click()
         expect(countdown).to_be_visible()
         page.clock.run_for(10500)
         expect(page.locator(".library-undo-notice")).to_have_count(0)

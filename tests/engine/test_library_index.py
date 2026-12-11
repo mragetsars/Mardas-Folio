@@ -86,3 +86,56 @@ def test_separate_writers_commit_one_complete_snapshot() -> None:
     current = read_index()
     assert current["revision"] == 1
     assert current["items"] in ([row("/note1")], [row("/note2")])
+
+
+def test_delete_source_requires_matching_entry_and_keeps_other_files(tmp_path: Path) -> None:
+    source = tmp_path / "قفسه.txt"
+    beside = tmp_path / "keep.txt"
+    source.write_text("delete this", encoding="utf-8")
+    beside.write_text("keep this", encoding="utf-8")
+    entries = [row(str(source)), row(str(beside), "beside")]
+    write_index(0, entries)
+    service = EngineService()
+    with pytest.raises(EngineError):
+        service.dispatch("library.delete_source", {"id": "first", "path": str(beside)})
+    assert source.is_file()
+    assert read_index()["items"] == entries
+    result = service.dispatch("library.delete_source", {"id": "first", "path": str(source)})
+    assert result == read_index() == {"revision": 2, "items": entries[1:]}
+    assert not source.exists()
+    assert beside.read_text(encoding="utf-8") == "keep this"
+
+
+def test_delete_book_clears_the_project_and_its_shelf_entries(tmp_path: Path) -> None:
+    service = EngineService()
+    created = service.dispatch(
+        "book.create",
+        {"parent_path": str(tmp_path), "folder_name": "draft", "title": "Notes"},
+    )
+    source = Path(created["path"])
+    child = source / "note.txt"
+    child.write_text("test", encoding="utf-8")
+    nearby = tmp_path / "nearby.txt"
+    nearby.write_text("keep", encoding="utf-8")
+    entries = [
+        {**row(str(source)), "type": "book"},
+        row(str(child), "child"),
+        row(str(nearby), "nearby"),
+    ]
+    write_index(0, entries)
+    result = service.dispatch("library.delete_source", {"id": "first", "path": str(source)})
+    assert result["items"] == entries[2:]
+    assert not source.exists()
+    assert nearby.read_text(encoding="utf-8") == "keep"
+
+
+def test_delete_source_rejects_directory_not_owned_by_a_book(tmp_path: Path) -> None:
+    source = tmp_path / "folder"
+    source.mkdir()
+    original = source / "file.txt"
+    original.write_text("keep this", encoding="utf-8")
+    write_index(0, [{**row(str(source)), "type": "book"}])
+    with pytest.raises(EngineError):
+        EngineService().dispatch("library.delete_source", {"id": "first", "path": str(source)})
+    assert original.read_text(encoding="utf-8") == "keep this"
+    assert read_index()["revision"] == 1

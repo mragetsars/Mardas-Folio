@@ -1,61 +1,109 @@
-/** Owns this feature's DOM interactions; cross-feature actions are injected. */
-export function createNotifications({ query: $ }) {
-  const TOAST_LIMIT = 3;
-  const TOAST_TTL = 4200;
+import { spriteIcon } from "./icons.mjs";
 
-  function dismissToast(element) {
-    if (!element) return;
-    clearTimeout(Number(element.dataset.toastTimer || 0));
-    element.remove();
+const styles = {
+  info: { icon: "info", duration: 4800 },
+  success: { icon: "check", duration: 4800 },
+  warning: { icon: "alert", duration: 6800 },
+  error: { icon: "alert", duration: 9000 },
+};
+
+export function createNotifications({ query: $, t }) {
+  const notices = new Map();
+
+  function dismiss(card) {
+    const notice = notices.get(card);
+    if (!notice) return;
+    clearTimeout(notice.timer);
+    notices.delete(card);
+    const restore = card.contains(document.activeElement);
+    card.remove();
+    if (restore) notice.returnFocus?.focus?.({ preventScroll: true });
   }
-
+  function pause(notice) {
+    if (!notice.timer) return;
+    clearTimeout(notice.timer);
+    notice.timer = 0;
+    notice.remaining = Math.max(0, notice.deadline - performance.now());
+  }
+  function schedule(card, notice) {
+    pause(notice);
+    if (notice.hovered || card.contains(document.activeElement)) return;
+    notice.deadline = performance.now() + notice.remaining;
+    notice.timer = setTimeout(() => dismiss(card), notice.remaining);
+  }
   function toast(message, kind = "info") {
     const region = $("#toast-region");
-    if (!region) return;
-    const text = String(message ?? "");
-
-    // A repeat counts up on the notice already standing rather than adding
-    // another copy of it.
-    const repeat = [...region.children].find(
-      (item) => item.dataset.toastMessage === text && item.dataset.toastKind === kind,
+    const text = String(message ?? "").trim();
+    if (!region || !text) return;
+    if (!Object.hasOwn(styles, kind)) kind = "info";
+    const { icon, duration } = styles[kind];
+    const duplicate = [...notices].find(
+      ([, notice]) => notice.text === text && notice.kind === kind,
     );
-    if (repeat) {
-      const count = Number(repeat.dataset.toastCount || "1") + 1;
-      repeat.dataset.toastCount = String(count);
-      const badge = repeat.querySelector(".toast-count");
-      if (badge) {
-        badge.textContent = `\u00d7${count}`;
-        badge.hidden = false;
-      }
-      clearTimeout(Number(repeat.dataset.toastTimer || 0));
-      repeat.dataset.toastTimer = String(setTimeout(() => dismissToast(repeat), TOAST_TTL));
+    if (duplicate) {
+      const [card, notice] = duplicate;
+      pause(notice);
+      notice.remaining = duration;
+      notice.count += 1;
+      notice.badge.textContent =
+        "×" + new Intl.NumberFormat(document.documentElement.lang || "en").format(notice.count);
+      notice.badge.hidden = false;
+      schedule(card, notice);
       return;
     }
 
-    // Nothing is learned from a fourth card; the oldest makes room.
-    while (region.children.length >= TOAST_LIMIT) dismissToast(region.firstElementChild);
+    if (notices.size >= 3) {
+      const evictable = [...notices].find(
+        ([card, notice]) => !notice.hovered && !card.contains(document.activeElement),
+      );
+      if (evictable) dismiss(evictable[0]);
+    }
 
-    const element = document.createElement("div");
-    element.className = `toast ${kind}`;
-    element.setAttribute("role", kind === "error" ? "alert" : "status");
-    element.setAttribute("aria-atomic", "true");
-    element.dataset.toastMessage = text;
-    element.dataset.toastKind = kind;
-    element.dataset.toastCount = "1";
+    const card = document.createElement("div");
+    card.classList.add("toast", kind);
+    const indicator = document.createElement("span");
+    indicator.className = "toast-indicator";
+    indicator.append(spriteIcon(icon));
     const label = document.createElement("span");
     label.className = "toast-text";
-    // A notice can be either language: an engine or filesystem message arrives in
-    // English even when the interface is Persian, and in an RTL container its
-    // full stop was drawn at the head of the sentence. The run decides its own
-    // direction.
     label.dir = "auto";
     label.textContent = text;
     const badge = document.createElement("span");
     badge.className = "toast-count";
+    badge.dir = "ltr";
     badge.hidden = true;
-    element.append(label, badge);
-    region.append(element);
-    element.dataset.toastTimer = String(setTimeout(() => dismissToast(element), TOAST_TTL));
+    const close = document.createElement("button");
+    close.className = "icon-button toast-close";
+    close.type = "button";
+    close.title = t("dismissNotification");
+    close.setAttribute("aria-label", close.title);
+    close.append(spriteIcon("close"));
+    card.append(indicator, label, badge, close);
+
+    const notice = { text, kind, badge, count: 1, remaining: duration };
+    notices.set(card, notice);
+    close.addEventListener("click", () => dismiss(card));
+    card.addEventListener("pointerenter", () => {
+      notice.hovered = true;
+      pause(notice);
+    });
+    card.addEventListener("pointerleave", () => {
+      notice.hovered = false;
+      schedule(card, notice);
+    });
+    card.addEventListener("focusin", (event) => {
+      notice.returnFocus = event.relatedTarget;
+      pause(notice);
+    });
+    card.addEventListener("focusout", () =>
+      queueMicrotask(() => {
+        if (notices.has(card)) schedule(card, notice);
+      }),
+    );
+    region.append(card);
+    const announcement = $(kind === "error" ? "#toast-alert" : "#toast-status");
+    if (announcement) announcement.textContent = text;
+    schedule(card, notice);
   }
   return { toast };
 }

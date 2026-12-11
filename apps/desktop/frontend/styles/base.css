@@ -278,25 +278,88 @@ main {
 
 .toasts {
   position: fixed;
-  inset-inline-end: 24px;
-  bottom: 52px;
+  inset-inline-end: var(--ui-space-5);
+  bottom: var(--ui-space-5);
   z-index: 10;
   display: grid;
-  gap: 10px;
+  gap: var(--ui-space-2);
+  width: min(390px, calc(100vw - 96px));
+  pointer-events: none;
 }
 
+/* The activity rail remains on the physical left. */
+html[dir="rtl"] .toasts {
+  inset-inline-end: calc(var(--activity-rail-width, 52px) + var(--ui-space-5));
+}
+
+body[data-view="export"] .toasts {
+  inset-inline-start: var(--export-toast-start, var(--ui-space-5));
+  inset-inline-end: auto;
+  bottom: var(--export-toast-bottom, var(--ui-space-5));
+  max-inline-size: min(var(--export-toast-width, 390px), calc(100vw - 2 * var(--ui-space-5)));
+}
 .toast {
-  max-width: 380px;
-  padding: 12px 15px;
-  border-radius: var(--ui-radius);
-  background: var(--ui-text);
-  color: var(--ui-bg);
+  --toast-accent: var(--ui-info);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ui-space-3);
+  padding: 10px;
+  min-inline-size: 0;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-surface-floating);
+  color: var(--ui-text);
   box-shadow: var(--ui-shadow-float);
   font-size: var(--ui-text-sm);
+  line-height: 1.65;
+  pointer-events: auto;
 }
-
+.toast.success {
+  --toast-accent: var(--ui-success);
+}
+.toast.warning {
+  --toast-accent: var(--ui-warning);
+}
 .toast.error {
-  background: var(--ui-danger);
+  --toast-accent: var(--ui-danger);
+}
+.toast-indicator {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: var(--ui-radius-sm);
+  background: color-mix(in srgb, var(--toast-accent) 13%, var(--ui-surface-floating));
+  color: var(--toast-accent);
+}
+.toast-indicator .ui-icon,
+.toast-close .ui-icon {
+  width: 16px;
+  height: 16px;
+}
+.toast-text {
+  flex: 1;
+  min-inline-size: 0;
+  padding-block: 3px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  text-align: start;
+}
+.toast-count {
+  flex: none;
+  align-self: center;
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-panel-muted);
+  color: var(--ui-text-soft);
+  padding: 1px 6px;
+  font-size: var(--ui-text-2xs);
+  font-variant-numeric: tabular-nums;
+}
+.toast .toast-close {
+  width: 28px;
+  height: 28px;
+  flex: none;
 }
 
 .hidden {

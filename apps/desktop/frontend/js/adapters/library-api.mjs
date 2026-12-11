@@ -11,3 +11,4 @@ function request(method, params) {
 export const readLibrary = () => request("library.read", {});
 export const writeLibrary = (expectedRevision, items) =>
   request("library.write", { expected_revision: expectedRevision, items });
+export const deleteLibrarySource = (id, path) => request("library.delete_source", { id, path });

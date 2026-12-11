@@ -1,7 +1,7 @@
 import { captureDrafts, orderedShelf, promoteDraft } from "./draft-order.mjs";
 import { basename } from "../../core/path-names.mjs";
 import { pathIdentity } from "../../core/path-identity.mjs";
-import { readLibrary, writeLibrary } from "../../adapters/library-api.mjs";
+import { deleteLibrarySource, readLibrary, writeLibrary } from "../../adapters/library-api.mjs";
 import {
   createCatalogue,
   describe,
@@ -18,6 +18,7 @@ import {
 import { editAppearance } from "./appearance.mjs";
 import { createTypeMenu } from "./create-menu.mjs";
 import { element, shelfObject, libraryIcon } from "./objects.mjs";
+import { enableDialogBackdrop } from "../../ui/dialog-backdrop.mjs";
 import { installShelfDrag, shelfGeometry } from "./shelf-layout.mjs";
 
 export function createShelf({
@@ -29,6 +30,8 @@ export function createShelf({
   readShelfSource,
   editDraft,
   discardDraft,
+  sourceIsOpen,
+  sourceDeleted,
   errorCode,
   onChange = () => {},
 }) {
@@ -328,6 +331,100 @@ export function createShelf({
       preventScroll: true,
     });
   }
+  function resetTools(id) {
+    const item = [...grid.querySelectorAll(".library-item")].find((node) => node.dataset.id === id);
+    if (!item) return;
+    if (touchItem === item) touchItem = null;
+    item.classList.remove("tools-open");
+    delete item.dataset.toolsHovered;
+    item.dataset.toolsSuppressed = "";
+    focus(id);
+  }
+  function askRemove(item) {
+    if (!item.path) return guard(remove(item));
+    const book = item.type === "book";
+    const dialog = element("dialog", "modal-card library-remove-dialog");
+    const title = element("h2", "", t("shelfRemoveQuestion"));
+    title.id = "shelf-remove-heading";
+    dialog.setAttribute("aria-labelledby", title.id);
+    const name = element("p", "", displayName(item));
+    name.dir = "auto";
+    const message = element("p", "", t(book ? "shelfRemoveBookChoice" : "shelfRemoveChoice"));
+    const path = element("bdi", "library-source-path", item.path);
+    path.hidden = true;
+    const alert = element("p", "library-form-error");
+    alert.setAttribute("role", "alert");
+    const actions = element("div", "modal-actions");
+    const cancel = element("button", "button secondary", t("cancel"));
+    const unlist = element("button", "button primary", t("shelfRemoveOnly"));
+    const destroy = element(
+      "button",
+      "button danger",
+      t(book ? "shelfDeleteBook" : "shelfDeleteFile"),
+    );
+    actions.append(cancel, destroy, unlist);
+    dialog.append(title, name, message, path, alert, actions);
+    let confirming = false;
+    let pending = false;
+    let completed = false;
+    async function apply(erase) {
+      if (pending) return;
+      pending = true;
+      for (const button of actions.children) button.disabled = true;
+      alert.textContent = "";
+      try {
+        if (erase) {
+          if (sourceIsOpen(item)) {
+            alert.textContent = t("shelfDeleteOpen");
+            return;
+          }
+          await catalogue.refresh(() => deleteLibrarySource(item.id, item.path));
+          sourceDeleted(item);
+        } else await remove(item);
+        completed = true;
+        dialog.close();
+      } catch {
+        alert.textContent = t(erase ? "shelfDeleteError" : "shelfWriteError");
+      } finally {
+        pending = false;
+        for (const button of actions.children) button.disabled = false;
+      }
+    }
+    cancel.onclick = () => dialog.close();
+    unlist.onclick = () => void apply(false);
+    destroy.onclick = () => {
+      if (confirming) {
+        void apply(true);
+        return;
+      }
+      if (sourceIsOpen(item)) {
+        alert.textContent = t("shelfDeleteOpen");
+        return;
+      }
+      confirming = true;
+      title.textContent = destroy.textContent;
+      message.textContent = t(book ? "shelfDeleteBookWarning" : "shelfDeleteFileWarning");
+      path.hidden = false;
+      unlist.hidden = true;
+      cancel.focus();
+    };
+    dialog.addEventListener("cancel", (event) => {
+      if (pending) event.preventDefault();
+    });
+    dialog.addEventListener(
+      "close",
+      () => {
+        dialog.remove();
+        if (completed) menu.focus();
+        else resetTools(item.id);
+      },
+      { once: true },
+    );
+    enableDialogBackdrop(dialog, () => !pending);
+    document.body.append(dialog);
+    dialog.showModal();
+    cancel.focus();
+  }
   function actionIcon(symbol, label, run) {
     const button = element("button");
     button.append(libraryIcon(symbol));
@@ -495,6 +592,24 @@ export function createShelf({
     const specimen = element("span", "library-specimen");
     specimen.append(shelfObject(item, t));
     button.append(specimen);
+    let concealTimer;
+    const reveal = (event) => {
+      if (event.pointerType === "touch") return;
+      if (Object.hasOwn(node.dataset, "toolsSuppressed")) {
+        if (event.type !== "pointermove" || !(event.movementX || event.movementY)) return;
+        delete node.dataset.toolsSuppressed;
+      }
+      clearTimeout(concealTimer);
+      node.dataset.toolsHovered = "";
+    };
+    node.addEventListener("pointerenter", reveal);
+    node.addEventListener("pointermove", reveal);
+    node.addEventListener("pointerleave", () => {
+      clearTimeout(concealTimer);
+      concealTimer = setTimeout(() => {
+        delete node.dataset.toolsHovered;
+      }, 280);
+    });
     let pointerType;
     button.addEventListener("pointerdown", (event) => {
       pointerType = event.pointerType;
@@ -503,12 +618,16 @@ export function createShelf({
       if (event.detail && pointerType === "touch" && touchItem !== node) {
         touchItem?.classList.remove("tools-open");
         touchItem = node;
+        delete node.dataset.toolsSuppressed;
         node.classList.add("tools-open");
         return;
       }
       void openItem(item);
     });
     const tools = element("div", "library-tools");
+    tools.addEventListener("focusin", (event) => {
+      if (event.target.matches(":focus-visible")) delete node.dataset.toolsSuppressed;
+    });
     tools.setAttribute("role", "group");
     tools.setAttribute("aria-label", t("shelfTools") + " " + name);
     tools.append(
@@ -517,7 +636,7 @@ export function createShelf({
           item,
           t,
           (a, type, preview) => changeAppearance(item, a, type, preview),
-          () => focus(item.id),
+          () => resetTools(item.id),
           { readPreview: previewFor },
         ),
       ),
@@ -550,7 +669,7 @@ export function createShelf({
     const removeButton = actionIcon(
       item.path ? "unshelve" : "close",
       t(item.path ? "shelfRemove" : "shelfDiscard"),
-      () => void guard(remove(item)),
+      () => void askRemove(item),
     );
     removeButton.className = "library-remove";
     tools.append(removeButton);

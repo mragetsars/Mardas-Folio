@@ -1,6 +1,12 @@
 import { enableDialogBackdrop } from "../../ui/dialog-backdrop.mjs";
 import { element, libraryIcon, inkOn, mark, shelfObject, useHandwriting } from "./objects.mjs";
-import { avatarArt, binderArt, coverPattern, paperClipArt, stapleArt } from "./specimen-art.mjs";
+import {
+  avatarArt,
+  binderArt,
+  coverPattern,
+  loosePaperClipArt,
+  looseStapleArt,
+} from "./specimen-art.mjs";
 import { primaryType, shelfTypeLabel } from "./catalog.mjs";
 import {
   choices,
@@ -226,7 +232,6 @@ export function editAppearance(
         "mark",
         "binding",
         "material",
-        "variant",
         "ruling",
         "tape",
       ].includes(key)
@@ -246,27 +251,19 @@ export function editAppearance(
         button.append(chip);
       }
       if (
-        [
-          "avatar",
-          "fastener",
-          "pattern",
-          "mark",
-          "binding",
-          "material",
-          "variant",
-          "ruling",
-          "tape",
-        ].includes(key)
+        ["avatar", "fastener", "pattern", "mark", "binding", "material", "ruling", "tape"].includes(
+          key,
+        )
       ) {
         const art = element("span", "library-option-art");
         art.dataset.art = key;
         art.setAttribute("aria-hidden", "true");
         if (key === "avatar") art.innerHTML = avatarArt(option);
         if (key === "pattern") art.innerHTML = coverPattern(option);
-        if (option === "clip") art.innerHTML = paperClipArt(true);
+        if (option === "clip") art.innerHTML = loosePaperClipArt;
         if (option === "binder") art.innerHTML = binderArt;
-        if (option === "staple") art.innerHTML = stapleArt;
-        if (["variant", "material", "ruling", "tape", "binding"].includes(key))
+        if (option === "staple") art.innerHTML = looseStapleArt;
+        if (["material", "ruling", "tape", "binding"].includes(key))
           art.dataset.specimenOption = option;
         if (key === "mark") {
           if (option === "none") art.classList.add("library-no-emblem");
@@ -299,7 +296,7 @@ export function editAppearance(
         change(key, option);
         if (key === "variant") {
           const auto = body.querySelector('[data-field="mark"] [value="auto"] .library-option-art');
-          auto.replaceChildren(mark({ mark: "auto" }, defaultMark(), "choice-mark"));
+          auto?.replaceChildren(mark({ mark: "auto" }, defaultMark(), "choice-mark"));
         }
         syncChoice(key);
       });

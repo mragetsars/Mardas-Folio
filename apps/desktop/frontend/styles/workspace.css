@@ -2336,20 +2336,6 @@ body {
   min-height: 18px;
 }
 
-.toast .toast-text {
-  min-width: 0;
-}
-
-.toast .toast-count {
-  flex: none;
-  border-radius: var(--ui-radius-pill);
-  padding: 1px 7px;
-  background: var(--ui-panel-muted);
-  font-size: var(--ui-text-2xs);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
 .tab-bar {
   min-width: 0;
   display: flex;
@@ -2429,43 +2415,6 @@ body {
 
 .codemirror-mount .cm-content {
   padding-inline: var(--ui-space-2) var(--ui-space-6);
-}
-
-.toasts {
-  inset-inline-end: var(--ui-space-5);
-  bottom: var(--ui-space-5);
-  gap: var(--ui-space-2);
-  pointer-events: none;
-}
-
-/* The activity rail stays on the physical left, which is the inline end in RTL. */
-html[dir="rtl"] .toasts {
-  inset-inline-end: calc(var(--activity-rail-width, 52px) + var(--ui-space-5));
-}
-
-body[data-view="export"] .toasts {
-  inset-inline-start: var(--export-toast-start, var(--ui-space-5));
-  inset-inline-end: auto;
-  bottom: var(--export-toast-bottom, var(--ui-space-5));
-  max-inline-size: min(420px, var(--export-toast-width, calc(100vw - 2 * var(--ui-space-5))));
-}
-
-.toast {
-  display: flex;
-  align-items: center;
-  gap: var(--ui-space-2);
-  border-inline-start: 3px solid var(--ui-border-strong);
-  line-height: 1.5;
-}
-
-.toast.success {
-  border-inline-start-color: var(--ui-success);
-}
-
-.toast.error {
-  border-inline-start-color: var(--ui-danger);
-  background: var(--ui-panel);
-  color: var(--ui-text);
 }
 
 body[data-view="workspace"] .app-footer {
@@ -3588,17 +3537,6 @@ html[dir="rtl"] .launcher-heading {
 .popover-menu button {
   min-height: 38px;
   border-radius: var(--ui-radius-sm);
-}
-
-.toast {
-  max-width: 420px;
-  padding: 13px 16px;
-  border-radius: var(--ui-radius-lg);
-  background: var(--ui-panel);
-  color: var(--ui-text);
-  border: 1px solid var(--ui-border);
-  box-shadow: var(--ui-shadow-float);
-  font-size: var(--ui-text-sm);
 }
 
 .onboarding-card {
