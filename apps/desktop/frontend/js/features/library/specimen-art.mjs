@@ -71,17 +71,19 @@ export function avatarArt(gender) {
     : '<path d="M17 25c0-12 5-17 16-17 7 0 12 4 14 10l-4 10-3-11c-8 5-15 6-23 8z" fill="#303c35"/>';
   return `<svg viewBox="0 0 62 76" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="62" height="76" fill="${female ? "#d5e4da" : "#d6e1ed"}"/><circle cx="15" cy="13" r="32" fill="#fff" opacity=".23"/>${hair}<path d="M3 79c1-16 7-23 20-27h15c13 3 20 12 23 27z" fill="${female ? "#435c50" : "#465d70"}"/><path d="M25 43h13l1 11-8 8-9-8z" fill="#bd8e70"/><path d="M18 26c0-9 5-14 13-14 10 0 15 6 14 17l-1 6c-1 9-8 16-13 16s-12-6-13-16z" fill="#dab59a"/>${fringe}<path d="M22 31q3-1.5 5 0m8 0q3-1.5 5 0m-9 2-1.5 5 2 .4m-4 4q3 2 6 0" fill="none" stroke="#765d50" stroke-width="1.1" stroke-linecap="round"/><circle cx="25" cy="33" r=".8" fill="#3d3933"/><circle cx="37" cy="33" r=".8" fill="#3d3933"/><path d="m22 53 9 9-5 4-8-12m21-1-8 9 6 4 7-11" fill="#ffffff38"/></svg>`;
 }
-// A staple bridges two punctures; the short returns disappear into the paper.
-export const stapleArt = `<svg viewBox="0 0 42 17" aria-hidden="true">
-  <g fill="#4a4741"><ellipse cx="5" cy="12" rx="2.8" ry="1.7"/><ellipse cx="37" cy="10" rx="2.8" ry="1.7"/></g>
-  <path d="M5 12V8Q5 6 8 6L34 4.5Q37 4.5 37 7V10" fill="none" stroke="#525754" stroke-width="3.3" stroke-linejoin="round"/>
-  <path d="M5 10V8Q5 6 8 6L34 4.5Q36 4.5 36.5 6" fill="none" stroke="#e8eae6" stroke-width="1.25" stroke-linecap="round"/>
+// A flat crown lies between the two impressions in the paper.
+export const stapleArt = `<svg viewBox="0 0 32 8" aria-hidden="true">
+  <path d="M4 4.5h24" stroke="#382f25" stroke-opacity=".31" stroke-width="3.1" stroke-linecap="round"/>
+  <path d="M4.6 4h22.8" stroke="#60676a" stroke-width="2.35" stroke-linecap="round"/>
+  <path d="M5 3.45h22" stroke="#edf0ee" stroke-width=".95" stroke-linecap="round"/>
 </svg>`;
-export const wireLoopArt = `<svg viewBox="0 0 24 13" aria-hidden="true">
-  <ellipse cx="18" cy="9" rx="3.1" ry="2.2" fill="#222522" stroke="#ffffff70" stroke-width=".7"/>
-  <path d="M7 2C-.5.8-.8 10.1 6 10.7C11.3 11.2 15.9 6.3 18.4 8.8" fill="none" stroke="#161b1c" stroke-width="3.1" stroke-linecap="round"/>
-  <path d="M6.5 1.8C1.4 1.5.8 8.9 5.7 9.5C10.8 10.7 15.1 5.7 18 7.6" fill="none" stroke="#c7cbcb" stroke-width="1.2" stroke-linecap="round"/>
-</svg>`;
+const wireTurns = "M18 3.3c-3.1 0-5.3-1.6-9.9-1.6C4.1 1.7 2 3.1 2 4.9c0 3 6.5 4 11.9 1.9l4.1-1.6";
+const punchedWire = (offset) => `<g transform="translate(0 ${offset})">
+  <path d="M14.4 3.15h4.8v3.2h-4.8z" fill="#252925" stroke="#fff" stroke-opacity=".35" stroke-width=".6"/>
+  <path d="${wireTurns}" fill="none" stroke="#343838" stroke-width="1.85" stroke-linecap="round"/>
+  <path d="${wireTurns}" fill="none" stroke="#bfc6c5" stroke-width=".72" stroke-linecap="round" transform="translate(0 -.35)"/>
+</g>`;
+export const wireLoopArt = `<svg viewBox="0 0 21 15" aria-hidden="true">${punchedWire(0)}${punchedWire(5.2)}</svg>`;
 export const binderArt = `<svg viewBox="0 0 36 35" aria-hidden="true"><path d="M9 22 7 8C6 1 15 1 15 7l-1 12m8 0-1-12c0-6 9-6 8 1l-2 14" fill="none" stroke="#676b6d" stroke-width="2.7"/><path d="M9 22 7 8C6 1 15 1 15 7m7 12-1-12c0-6 9-6 8 1l-2 14" fill="none" stroke="#e5e7e5" stroke-width="1"/><path d="M2 19h32l-3 13H5z" fill="#292d2e" stroke="#16191a"/><path d="M3 21h30M6 30h24" stroke="#575c5b"/><path d="M1 18.7h34" stroke="#a1a5a3" stroke-width="2" stroke-linecap="round"/></svg>`;
 export const duoArt = `<svg viewBox="0 0 36 57" aria-hidden="true"><circle cx="18" cy="18" r="18" fill="#43ddbe"/><circle cx="18" cy="39" r="18" fill="#ed4f56"/><path d="M3.38 28.5a18 18 0 0 0 29.24 0 18 18 0 0 0-29.24 0Z" fill="#096bff"/></svg>`;
 export const smallIcons = {

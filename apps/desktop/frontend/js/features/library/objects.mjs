@@ -132,29 +132,99 @@ function book(shell, a, item, photo) {
   front.append(artwork(a, photo), copy, part("cover-skin"), part("hinge"));
   shell.append(volume(front));
 }
-function sheetGrid(thumbnail) {
-  const frame = part("sheet-grid-frame");
-  const grid = part("sheet-grid");
-  const picture = parseThumbnail(thumbnail);
-  if (picture) {
-    const fractions = (weights) => weights.map((weight) => `minmax(0, ${weight}fr)`).join(" ");
-    grid.style.gridTemplateRows = fractions(picture.rows);
-    grid.style.gridTemplateColumns = fractions(picture.columns);
+const sampleGrid = {
+  rows: [1, 0.8, 1.15, 0.75, 1.25, 0.9, 1.1],
+  columns: [0.85, 1.65, 1, 1.3, 0.75],
+  cells: [
+    [0, 0, 1, 2],
+    [0, 2, 1, 3],
+    [1, 0, 2, 1],
+    [1, 3, 1, 2],
+    [2, 1, 1, 2],
+    [3, 0, 1, 3],
+    [3, 3, 2, 2],
+    [4, 1, 1, 2],
+    [5, 0, 2, 2],
+    [5, 2, 1, 3],
+    [6, 3, 1, 2],
+  ],
+};
 
-    for (const [row, column, rows, columns] of picture.cells) {
-      const cell = element("i");
-      cell.style.gridArea = `${row + 1} / ${column + 1} / span ${rows} / span ${columns}`;
-      grid.append(cell);
-    }
+function sheetGrid(thumbnail) {
+  const picture = parseThumbnail(thumbnail);
+  const { rows, columns, cells } =
+    picture && picture.rows.length * picture.columns.length > 1 ? picture : sampleGrid;
+  // Each position belongs to one rectangle. Ignore conflicting old thumbnail ranges.
+  const owner = rows.map((_, row) => columns.map((_, column) => row * columns.length + column));
+  cells.forEach(([row, column, height, width], index) => {
+    const area = owner.slice(row, row + height).map((line) => line.slice(column, column + width));
+    if (area.some((line) => line.some((id) => id < 0))) return;
+    for (let r = row; r < row + height; r++) owner[r].fill(-index - 1, column, column + width);
+  });
+
+  function edges(weights) {
+    const total = weights.reduce((sum, weight) => sum + weight, 0);
+    let offset = 0;
+    const positions = weights.map((weight) => {
+      offset += weight;
+      return Math.round((offset / total) * 1000);
+    });
+    return [0, ...positions];
   }
-  frame.append(grid);
-  return frame;
+  const x = edges(columns);
+  const y = edges(rows);
+  const lines = [];
+  const tint = [];
+  owner.forEach((line, r) =>
+    line.forEach((id, c) => {
+      const left = x[c],
+        right = x[c + 1],
+        top = y[r],
+        bottom = y[r + 1];
+      if (c && id !== line[c - 1]) lines.push("M" + left + " " + top + "V" + bottom);
+      if (r && id !== owner[r - 1][c]) lines.push("M" + left + " " + top + "H" + right);
+      if (Math.abs(id) % 3 === 1)
+        tint.push("M" + left + " " + top + "H" + right + "V" + bottom + "H" + left + "Z");
+    }),
+  );
+  const grid = document.createElementNS(ns, "svg");
+  grid.setAttribute("class", "folio-sheet-grid");
+  grid.setAttribute("viewBox", "0 0 1000 1000");
+  grid.setAttribute("preserveAspectRatio", "none");
+  for (const [name, data] of [
+    ["tint", tint],
+    ["rules", lines],
+  ]) {
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("class", "folio-sheet-" + name);
+    path.setAttribute("d", data.join(" "));
+    grid.append(path);
+  }
+  return grid;
+}
+
+function sheetFace(grid, copy) {
+  const mast = part("sheet-mast");
+  const heading = part("sheet-title");
+  const sub = part("sheet-subtitle");
+  const corner = part("sheet-index");
+  const label = part("sheet-label");
+  if (copy) {
+    const { logo, letterhead, title, body } = copy;
+    directed(mast, letterhead.textContent || title.textContent).append(logo, letterhead);
+    directed(heading, title.textContent).append(title);
+    directed(sub, body.textContent).append(body);
+  }
+  const face = part("sheet-grid-frame");
+  face.append(corner, mast, heading, sub, label, grid);
+  return face;
 }
 
 function paperStack(shell, a, item, showSheet) {
   const pages = Number(a.sheets);
   const freedom = { staple: 1, clip: 0.64, binder: 0.47 }[a.fastener];
   shell.dataset.fastener = a.fastener;
+  const grid = showSheet ? sheetGrid(item.grid) : null;
   if (a.fastener === "clip") shell.append(illustration("paperclip-back", paperClipArt(false)));
   for (let i = pages - 1; i >= 1; i--) {
     const progress = i / (pages - 1);
@@ -162,20 +232,22 @@ function paperStack(shell, a, item, showSheet) {
     const leaf = part("a4-leaf");
     leaf.style.setProperty("--rest", (sign * (0.4 + progress * 1.6)).toFixed(2) + "deg");
     leaf.style.setProperty("--swing", (sign * freedom * (1.9 + progress * 4.8)).toFixed(2) + "deg");
+    if (grid) leaf.append(sheetFace(grid.cloneNode(true)));
     shell.append(leaf);
   }
   const front = directed(part("report-front"), item.title);
-  const masthead = part("report-mast");
-  masthead.append(
-    mark(a, "brand", "report-logo"),
-    textPart("clamp", a.letterhead || item.organization),
-  );
+  const logo = mark(a, "brand", "report-logo");
+  const letterhead = textPart("clamp", a.letterhead || item.organization);
   const title = textPart("report-heading", item.title);
   title.classList.add("folio-clamp");
   const body = textPart("report-body", item.detail);
   body.classList.add("folio-mini-copy", "folio-clamp");
-  front.append(masthead, title, body);
-  if (showSheet) front.append(sheetGrid(item.grid));
+  if (grid) front.append(sheetFace(grid, { logo, letterhead, title, body }));
+  else {
+    const masthead = part("report-mast");
+    masthead.append(logo, letterhead);
+    front.append(masthead, title, body);
+  }
   const chart = showSheet ? [] : chartValues(a.chart);
   if (chart.length) {
     const bars = part("report-bars");
@@ -235,7 +307,8 @@ function note(shell, a, item) {
   if (a.material === "kraft" && tape !== "none") {
     const strip = part("note-tape");
     strip.dataset.tape = tape;
-    loose.append(strip);
+    shell.append(strip);
+    shell.dataset.attached = "";
   }
   shell.append(loose);
   if (a.material === "cotton") {
@@ -276,13 +349,14 @@ function resume(shell, a, item, photo) {
   face.append(folio, part("dogear"));
   shell.append(loose);
 }
-export function articleBinding(style, loops = 14) {
+function articleBinding(style) {
   if (style === "strip") return part("binding-strip");
   const wire = part("wire-binding");
-  for (let i = 0; i < loops; i++) wire.append(illustration("wire-loop", wireLoopArt));
+  for (let i = 0; i < 14; i++) wire.append(illustration("wire-loop", wireLoopArt));
   return wire;
 }
 function article(shell, a, item, photo) {
+  shell.dataset.binding = a.binding;
   const front = part("volume-front");
   front.classList.add("folio-article-front");
   const copy = directed(part("article-copy"), item.title);

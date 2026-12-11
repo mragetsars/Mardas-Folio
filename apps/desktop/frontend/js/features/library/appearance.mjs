@@ -1,13 +1,5 @@
 import { enableDialogBackdrop } from "../../ui/dialog-backdrop.mjs";
-import {
-  articleBinding,
-  element,
-  libraryIcon,
-  inkOn,
-  mark,
-  shelfObject,
-  useHandwriting,
-} from "./objects.mjs";
+import { element, libraryIcon, inkOn, mark, shelfObject, useHandwriting } from "./objects.mjs";
 import { avatarArt, binderArt, coverPattern, paperClipArt, stapleArt } from "./specimen-art.mjs";
 import { primaryType, shelfTypeLabel } from "./catalog.mjs";
 import {
@@ -274,8 +266,7 @@ export function editAppearance(
         if (option === "clip") art.innerHTML = paperClipArt(true);
         if (option === "binder") art.innerHTML = binderArt;
         if (option === "staple") art.innerHTML = stapleArt;
-        if (key === "binding") art.append(articleBinding(option, 4));
-        if (["variant", "material", "ruling", "tape"].includes(key))
+        if (["variant", "material", "ruling", "tape", "binding"].includes(key))
           art.dataset.specimenOption = option;
         if (key === "mark") {
           if (option === "none") art.classList.add("library-no-emblem");
@@ -478,17 +469,43 @@ export function editAppearance(
         : colors(fieldLabel, key);
     if (buttonChoices.has(key)) return choiceGroup(key, fieldLabel, value);
     if (["picture", "logo", "handFont"].includes(key)) return uploadControl(key, fieldLabel);
+    if (key === "sheets") {
+      const field = element("label", "library-thickness");
+      const heading = element("span", "", fieldLabel);
+      const count = element("output");
+      count.setAttribute("aria-hidden", "true");
+      const readout = element("span", "library-thickness-heading");
+      readout.append(heading, count);
+      const input = element("input");
+      input.type = "range";
+      input.dir = "ltr";
+      input.min = choices.sheets[0];
+      input.max = choices.sheets.at(-1);
+      input.value = value;
+      input.setAttribute("aria-label", fieldLabel);
+      const number = new Intl.NumberFormat(document.documentElement.lang);
+      const update = () => {
+        count.textContent = number.format(input.valueAsNumber);
+        const progress =
+          (input.valueAsNumber - Number(input.min)) / (Number(input.max) - Number(input.min));
+        input.style.setProperty("--range-progress", progress * 100 + "%");
+        input.setAttribute("aria-valuetext", count.textContent);
+      };
+      input.addEventListener("input", () => {
+        update();
+        change(key, input.value);
+      });
+      update();
+      field.append(readout, input);
+      return field;
+    }
     const label = element("label", choices[key] ? "" : "wide");
     label.append(element("span", "", fieldLabel));
     let input;
     if (choices[key]) {
       input = element("select");
       for (const option of choices[key]) {
-        const text =
-          key === "sheets"
-            ? new Intl.NumberFormat(document.documentElement.lang).format(Number(option))
-            : t("sv" + option);
-        const entry = element("option", "", text);
+        const entry = element("option", "", t("sv" + option));
         entry.value = option;
         input.append(entry);
       }
@@ -509,33 +526,6 @@ export function editAppearance(
       input.addEventListener("input", () => change(key, input.value));
     }
     label.append(input);
-    if (key === "sheets") {
-      const field = element("fieldset", "library-appearance-choices");
-      const samples = element("div", "library-stack-samples");
-      field.append(element("legend", "", fieldLabel), samples, input);
-      input.setAttribute("aria-label", fieldLabel);
-      for (const [count, name] of [
-        ["2", "shelfThin"],
-        ["6", "shelfMedium"],
-        ["12", "shelfThick"],
-      ]) {
-        const button = element("button", "library-action");
-        button.type = "button";
-        button.value = count;
-        const art = element("span", "library-option-art");
-        art.dataset.art = "sheets";
-        art.dataset.specimenOption = count;
-        art.setAttribute("aria-hidden", "true");
-        button.append(art, element("span", "", t(name)));
-        button.addEventListener("click", () => {
-          input.value = count;
-          input.dispatchEvent(new Event("change"));
-        });
-        samples.append(button);
-      }
-      input.addEventListener("change", () => syncChoice("sheets"));
-      return field;
-    }
     if (key === "chart") label.append(element("small", "", t("shelfChartHint")));
     return label;
   }
@@ -579,7 +569,7 @@ export function editAppearance(
       label.append(element("span", "", t("shelfSpecimen")), select);
       body.firstElementChild.querySelector("h3").after(label);
     }
-    for (const key of [...buttonChoices, "sheets"]) syncChoice(key);
+    for (const key of buttonChoices) syncChoice(key);
     drawSpecimens();
     disabled();
     updateProof();

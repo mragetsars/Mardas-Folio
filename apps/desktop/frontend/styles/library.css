@@ -87,8 +87,8 @@
   grid-template-columns: repeat(var(--columns), calc(196px * var(--desk-scale)));
   justify-content: center;
   align-items: center;
-  gap: 52px var(--shelf-gap);
-  padding: 20px 0 40px;
+  gap: 64px var(--shelf-gap);
+  padding: 20px 0 58px;
   isolation: isolate;
 }
 .library-slot {
@@ -100,8 +100,9 @@
   align-items: center;
   justify-content: center;
 }
-.library-note-slot {
-  gap: calc(16px * var(--desk-scale));
+.library-note-slot:has(.library-item + .library-item) {
+  height: calc(224px * var(--desk-scale) + 60px);
+  gap: 60px;
 }
 .library-item,
 .library-drag-image,
@@ -174,7 +175,7 @@
 .library-tools {
   position: absolute;
   z-index: 3;
-  bottom: 2px;
+  top: calc(100% + 15px);
   left: 50%;
   width: max-content;
   opacity: 0;
@@ -196,8 +197,8 @@
 .library-tools::before {
   content: "";
   position: absolute;
-  inset: -5px 0 auto;
-  height: 5px;
+  inset: -17px 0 auto;
+  height: 17px;
 }
 .library-tools .library-remove {
   border-inline-start: 1px solid var(--ui-border);
@@ -908,8 +909,8 @@ body:not([data-view="library"]) :is(.library-type-deck, .library-fab) {
 :is(.folio-document-scene, .folio-sheet-scene) {
   width: 154px;
   height: 217.8px;
-  --pin-x: 14%;
-  --pin-y: 7%;
+  --pin-x: 15px;
+  --pin-y: 13px;
   transform: rotate(-2.5deg);
 }
 .folio-a4-leaf,
@@ -941,10 +942,10 @@ body:not([data-view="library"]) :is(.library-type-deck, .library-fab) {
   position: absolute;
   left: var(--pin-x);
   top: var(--pin-y);
-  width: 22px;
-  height: 9px;
-  transform: translate(-50%, -50%) rotate(-24deg);
-  filter: drop-shadow(0 1px 0.6px #2928234d);
+  width: 18px;
+  height: 4.5px;
+  transform: translate(-50%, -50%) rotate(-38deg);
+  pointer-events: none;
 }
 .folio-staple svg,
 .folio-wire-loop svg {
@@ -1023,44 +1024,79 @@ body:not([data-view="library"]) :is(.library-type-deck, .library-fab) {
 .folio-sheet-grid-frame {
   position: absolute;
   inset: 0;
-  z-index: -1;
-  background-color: #fcfcf8;
-  background-image:
-    linear-gradient(to right, var(--grid-ink) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--grid-ink) 1px, transparent 1px);
-  background-size: 13px 15px;
-  --grid-ink: color-mix(in srgb, var(--cover) 30%, #a9afb0);
-}
-.folio-sheet-grid {
   display: grid;
   direction: ltr;
+  grid-template: 23px 42px 24px minmax(0, 1fr) / 25px minmax(0, 1fr) 26px;
+  --grid-ink: color-mix(in srgb, var(--cover) 34%, #798681);
+  --grid-wash: color-mix(in srgb, var(--cover) 12%, #fcfcf8);
+  background: #fcfcf8;
+  overflow: hidden;
+}
+.folio-sheet-grid-frame > span {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  overflow: hidden;
+  border-block-end: 1px solid var(--grid-ink);
+}
+.folio-sheet-index {
+  grid-area: 1 / 1;
+  background: var(--grid-wash);
+  border-inline-end: 1px solid var(--grid-ink);
+}
+.folio-sheet-mast {
+  grid-area: 1 / 2 / 2 / 4;
+  gap: 4px;
+  padding-inline: 5px;
+  font-size: 7px;
+  color: #414841;
+}
+.folio-sheet-title {
+  grid-area: 2 / 1 / 3 / 4;
+  padding-inline: 8px;
+  background: var(--grid-wash);
+}
+.folio-sheet-title .folio-report-heading {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.28;
+}
+.folio-sheet-subtitle {
+  grid-area: 3 / 1 / 4 / 3;
+  padding-inline: 8px;
+}
+.folio-sheet-subtitle .folio-report-body {
+  --lines: 2;
+  line-height: 1.3;
+}
+.folio-sheet-label {
+  grid-area: 3 / 3;
+  border-inline-start: 1px solid var(--grid-ink);
+  background: var(--grid-wash);
+}
+.folio-sheet-grid {
+  grid-area: 4 / 1 / 5 / 4;
+  display: block;
   width: 100%;
   height: 100%;
 }
-.folio-sheet-grid i {
-  border-inline-end: 1px solid color-mix(in srgb, var(--cover) 45%, #909697);
-  border-block-end: 1px solid color-mix(in srgb, var(--cover) 45%, #909697);
+.folio-sheet-tint {
+  fill: var(--grid-wash);
 }
-.folio-sheet-grid i:nth-child(odd) {
-  background: color-mix(in srgb, var(--cover) 7%, transparent);
+.folio-sheet-rules {
+  vector-effect: non-scaling-stroke;
+  fill: none;
+  stroke: var(--grid-ink);
+  stroke-width: 0.8px;
 }
 .folio-sheet-scene .folio-report-logo {
-  color: color-mix(in srgb, var(--cover) 50%, #303535);
+  color: color-mix(in srgb, var(--cover) 47%, #303535);
+  width: 12px;
+  height: 12px;
 }
-.folio-sheet-scene .folio-report-front {
-  isolation: isolate;
+.folio-sheet-scene .folio-a4-leaf .folio-sheet-grid-frame {
+  filter: brightness(0.98);
 }
-.folio-sheet-scene .folio-report-heading,
-.folio-sheet-scene .folio-report-body {
-  align-self: flex-start;
-  max-width: 100%;
-  background: #fcfcf8eb;
-  padding-inline: 3px;
-}
-.folio-sheet-scene .folio-report-mast {
-  border-bottom-color: color-mix(in srgb, var(--cover) 62%, #737879);
-}
-.folio-report-folio,
 .folio-resume-folio {
   display: flex;
   align-items: center;
@@ -1070,7 +1106,6 @@ body:not([data-view="library"]) :is(.library-type-deck, .library-fab) {
   font-size: 6.5px;
   color: #606168;
 }
-.folio-report-folio:before,
 .folio-resume-folio:before {
   content: "";
   width: 22px;
@@ -1078,11 +1113,11 @@ body:not([data-view="library"]) :is(.library-type-deck, .library-fab) {
   background: #c5c5c6;
 }
 
-/* The cut outline, underside and shadow share the same animated corner. */
+/* The paper and the back of the corner meet on the same diagonal. */
 @property --folio-turn {
   syntax: "<length>";
   inherits: true;
-  initial-value: 5px;
+  initial-value: 0px;
 }
 .folio-note-scene,
 .folio-resume-scene {
@@ -1092,25 +1127,25 @@ body:not([data-view="library"]) :is(.library-type-deck, .library-fab) {
   width: 156px;
   height: 220.6px;
   --rest: 2.5deg;
-  --light: #fff;
-  --dark: #b5b9bd;
+  --light: #f8f8f5;
+  --dark: #a7aaa7;
+  --lift: 20px;
 }
 .folio-loose {
   position: absolute;
   inset: 0;
-  --folio-turn: calc(3px + var(--motion) * 34px);
-  --turn-height: calc(var(--folio-turn) * 0.8);
-  transform-origin: 50% 8%;
-  transform: rotate(var(--rest)) rotateX(calc(var(--motion) * 6deg))
-    rotateY(calc(var(--motion) * -8deg)) translateY(calc(var(--motion) * -3px));
-  filter: drop-shadow(1px 3px 2px #22201d23) drop-shadow(3px 9px 7px #231b101c);
+  --folio-turn: calc(var(--motion) * var(--lift));
+  transform-origin: 50% 12%;
+  transform: rotate(var(--rest)) rotateX(calc(var(--motion) * 8deg));
+  filter: drop-shadow(1px 2px 2px #1f1b1a33) drop-shadow(2px 5px 5px #1f1b1a1f);
   transition:
-    transform 0.42s cubic-bezier(0.2, 0.72, 0.25, 1),
-    --folio-turn 0.42s cubic-bezier(0.2, 0.72, 0.25, 1);
+    transform 0.44s cubic-bezier(0.2, 0.72, 0.25, 1),
+    --folio-turn 0.44s cubic-bezier(0.2, 0.72, 0.25, 1);
 }
 .folio-resume-scene .folio-loose {
-  transform-origin: 18% 12%;
-  --folio-turn: calc(3px + var(--motion) * 32px);
+  transform-origin: 22% 30%;
+  transform: rotate(calc(var(--rest) - var(--motion) * 1.6deg)) rotateY(calc(var(--motion) * -6deg))
+    rotateX(calc(var(--motion) * 4deg));
 }
 .folio-loose-face {
   position: absolute;
@@ -1119,36 +1154,27 @@ body:not([data-view="library"]) :is(.library-type-deck, .library-fab) {
   clip-path: polygon(
     0 0,
     100% 0,
-    100% calc(100% - var(--turn-height)),
+    100% calc(100% - var(--folio-turn)),
     calc(100% - var(--folio-turn)) 100%,
     0 100%
   );
-}
-.folio-loose-face::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(ellipse at 87% 90%, #3b342730, transparent 67%) right bottom /
-    calc(var(--folio-turn) * 1.55) calc(var(--turn-height) * 1.5) no-repeat;
-  opacity: var(--motion);
-  transition: opacity 0.42s;
 }
 .folio-dogear {
   position: absolute;
   right: 0;
   bottom: 0;
   width: var(--folio-turn);
-  height: var(--turn-height);
-  clip-path: polygon(0 0, 27% 10%, 58% 12%, 83% 8%, 100% 0, 0 100%, 7% 66%, 8% 38%);
-  background: linear-gradient(
-    145deg,
-    var(--dark) 1%,
-    var(--light) 37%,
-    var(--light) 55%,
-    var(--dark) 90%
-  );
+  height: var(--folio-turn);
+  overflow: visible;
+  filter: drop-shadow(-0.9px -0.7px 1.15px #30291f49);
   pointer-events: none;
+}
+.folio-dogear::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(100% 0, 0 100%, 22% 22%);
+  background: linear-gradient(135deg, var(--light) 17%, var(--dark) 64%, var(--light) 87%);
 }
 .folio-note-tape {
   position: absolute;
@@ -1256,8 +1282,12 @@ body:not([data-view="library"]) :is(.library-type-deck, .library-fab) {
 .folio-article-scene {
   width: 177px;
   height: 223px;
-  --depth: 18px;
+  --depth: 11px;
   --radius: 2px;
+}
+.folio-article-scene[data-binding="wire"] {
+  --depth: 8px;
+  --radius: 1px;
 }
 .folio-article-front {
   background: #fff;
@@ -1316,17 +1346,20 @@ body:not([data-view="library"]) :is(.library-type-deck, .library-fab) {
 }
 .folio-wire-binding {
   position: absolute;
-  left: -5px;
+  left: -7px;
   top: 7px;
-  bottom: 8px;
+  bottom: 7px;
   width: 20px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
 }
 .folio-wire-loop {
-  height: 10px;
+  height: 13px;
   position: relative;
+}
+.folio-article-front:has(.folio-wire-binding) .folio-cover-art {
+  box-shadow: inset 8px 0 8px -8px #1117;
 }
 .folio-cover-skin {
   position: absolute;
@@ -1383,6 +1416,7 @@ body:not([data-view="library"]) :is(.library-type-deck, .library-fab) {
   width: 176px;
   height: 176px;
   --rest: -3.2deg;
+  --lift: 19px;
   --light: color-mix(in srgb, var(--paper) 67%, #fff);
   --dark: color-mix(in srgb, var(--paper) 75%, #29261d);
   --rule: color-mix(in srgb, var(--paper-ink) 24%, transparent);
@@ -1418,6 +1452,7 @@ body:not([data-view="library"]) :is(.library-type-deck, .library-fab) {
 }
 .folio-note-scene[data-material="sticky"] {
   --rest: 2.6deg;
+  --lift: 23px;
   --paper-finish: linear-gradient(
     to bottom,
     #0000000c 0%,
@@ -1428,19 +1463,21 @@ body:not([data-view="library"]) :is(.library-type-deck, .library-fab) {
     #00000007
   );
 }
-.folio-note-scene[data-material="sticky"] .folio-loose {
-  transform-origin: 50% 12%;
+.folio-note-scene[data-attached] .folio-loose {
+  --lift: 14px;
+  transform-origin: 50% 2%;
+  transform: rotate(var(--rest)) rotateX(calc(var(--motion) * 7deg));
 }
 /* The needle meets the paper at the same point throughout the hover animation. */
 .folio-note-scene[data-material="cotton"] {
   --rest: -2.2deg;
   --pin-point: 16px;
+  --lift: 16px;
   --paper-finish: linear-gradient(124deg, #fff4, transparent 59%, #8f807f1e);
 }
 .folio-note-scene[data-material="cotton"] .folio-loose {
   transform-origin: 50% var(--pin-point);
-  transform: rotate(calc(var(--rest) + var(--motion) * 2deg)) rotateX(calc(var(--motion) * 9deg))
-    rotateY(calc(var(--motion) * -6deg));
+  transform: rotate(calc(var(--rest) + var(--motion) * 1.4deg)) rotateX(calc(var(--motion) * 7deg));
 }
 .folio-note-scene[data-material="cotton"] .folio-note-stock {
   padding-top: 31px;
@@ -1920,20 +1957,48 @@ body:not([data-view="library"]) :is(.library-type-deck, .library-fab) {
   --object-h: 240px;
   --tile-scale: 0.21;
 }
-.library-stack-samples {
+.library-thickness-heading {
   display: flex;
-  gap: 6px;
-  margin-block-end: 6px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
-.library-stack-samples button {
-  flex: 1;
-  min-width: 0;
+.library-thickness-heading output {
+  color: var(--ui-text);
+  font-variant-numeric: tabular-nums;
 }
-.library-option-art[data-art="sheets"] {
-  --object-w: 154px;
-  --object-h: 217.8px;
-  --motion: 1;
-  --tile-scale: 0.22;
+.library-form .library-thickness input {
+  appearance: none;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.library-thickness input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 99px;
+  background: linear-gradient(
+    to right,
+    var(--ui-text) var(--range-progress),
+    var(--ui-border-strong) var(--range-progress)
+  );
+}
+.library-thickness input::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: 50%;
+  background: var(--ui-page);
+  box-shadow: var(--ui-shadow-float);
+}
+.library-thickness input:focus-visible {
+  outline: var(--ui-focus-ring);
+  outline-offset: 3px;
 }
 .library-control-panel [data-field="logo"] .library-file-picker img {
   background: var(--cover);
@@ -1980,17 +2045,19 @@ body:not([data-view="library"]) :is(.library-type-deck, .library-fab) {
   background: var(--ui-muted);
 }
 .library-option-art[data-art="binding"] {
-  width: 52px;
-  height: 46px;
-  overflow: visible;
-  background: var(--cover);
-  box-shadow:
-    inset 0 -12px #f7f6f1,
-    2px 2px 0 #cccac3;
+  --object-w: 177px;
+  --object-h: 223px;
+  --tile-scale: 0.73;
+  width: min(100%, 102px);
+  height: 57px;
+  justify-self: center;
 }
-.library-option-art[data-art="binding"] .folio-wire-binding {
-  top: 2px;
-  bottom: 2px;
+.library-option-art[data-art="binding"] > .folio-object {
+  left: 81px;
+  top: 38px;
+}
+.library-option-art[data-art="binding"] .folio-article-copy {
+  visibility: hidden;
 }
 .library-option-art[data-art="fastener"] svg {
   width: 40px;
