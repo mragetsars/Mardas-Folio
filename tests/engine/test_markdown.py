@@ -1064,3 +1064,13 @@ def test_dangerous_url_schemes_never_become_links():
         html = render_markdown(source).body_html
         assert 'href="javascript:' not in html
         assert 'href="vbscript:' not in html
+
+
+
+def test_inline_highlights_preserve_code_and_equals_runs():
+    result = render_markdown(
+        "==**Selected** متن== and `x == y` and x == y and ===literal===."
+    )
+    assert "<mark><strong>Selected</strong> متن</mark>" in result.body_html
+    assert BeautifulSoup(result.body_html, "html.parser").code.get_text() == "x == y"
+    assert "x == y and ===literal===" in result.body_html

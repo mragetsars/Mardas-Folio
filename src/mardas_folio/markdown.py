@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Sequence
 from urllib.parse import quote, unquote, urlparse
 
+from .markup.highlight import inline_highlight
 from .markup.bidi import (
     ARABIC_DIGIT_RE as ARABIC_DIGIT_RE,
 )
@@ -2419,6 +2420,7 @@ def render_markdown_tree(
         },
     )
     md.enable(["table", "strikethrough"])
+    md.use(inline_highlight)
     fence_reference_diagnostics: list[Diagnostic] = []
 
     def render_table_cell_open(
