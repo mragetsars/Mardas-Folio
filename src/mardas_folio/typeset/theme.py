@@ -32,40 +32,31 @@ MATH_FAMILY = "Libertinus Math"
 # Heading ratio presets; a number is accepted as well.
 TYPE_SCALES = {"compact": 1.125, "balanced": 1.2, "expressive": 1.25, "dramatic": 1.333}
 
-# The former publication styles are presets of the one template now: a file that still names
-# one gets its typeface and heading scale unless it chooses those itself.
-STYLE_DEFAULTS: dict[str, tuple[str, str]] = {
-    "modern": ("sans", "balanced"),
-    "github": ("sans", "compact"),
-    "academic": ("serif", "compact"),
-    "textbook": ("serif", "expressive"),
-}
-
 _LIGHT = {
     "page": None,
-    "ink": "#1c2433",
-    "heading": "#0f172a",
-    "muted": "#5f6b7d",
-    "line": "#dde3ec",
-    "line_strong": "#c4cfdd",
-    "soft": "#f5f7fa",
-    "panel": "#fafbfc",
-    "code": "#f6f8fa",
-    "zebra": "#f9fafb",
-    "mark": "#fef08a",
+    "ink": "#171717",
+    "heading": "#000000",
+    "muted": "#666666",
+    "line": "#e5e5e5",
+    "line_strong": "#c9c9c9",
+    "soft": "#f5f5f5",
+    "panel": "#fafafa",
+    "code": "#f7f7f7",
+    "zebra": "#fafafa",
+    "mark": "#e5e5e5",
 }
 _DARK = {
-    "page": "#0b1020",
-    "ink": "#e5e7eb",
-    "heading": "#f8fafc",
-    "muted": "#a1a1aa",
-    "line": "#2c3a50",
-    "line_strong": "#475569",
-    "soft": "#111827",
-    "panel": "#0f172a",
-    "code": "#050a1a",
-    "zebra": "#0e1526",
-    "mark": "#854d0e",
+    "page": "#000000",
+    "ink": "#ededed",
+    "heading": "#ffffff",
+    "muted": "#a3a3a3",
+    "line": "#333333",
+    "line_strong": "#525252",
+    "soft": "#171717",
+    "panel": "#101010",
+    "code": "#111111",
+    "zebra": "#0d0d0d",
+    "mark": "#404040",
 }
 
 # Syntax colours after GitHub's light and dark themes, keyed by Pygments' short
@@ -166,6 +157,7 @@ class Theme:
     direction: str
     lang: str
     dark: bool
+    monochrome: bool
     page: Color | None
     ink: Color
     heading: Color
@@ -251,13 +243,13 @@ def palette_colors(palette: str, dark: bool) -> dict[str, str]:
     from ..appearance import DARK_PALETTES, PALETTES
 
     table = DARK_PALETTES if dark else PALETTES
-    return table.get(palette) or table["blue"]
+    return table.get(palette) or table["neutral"]
 
 
 def build_theme(
     options: Any,
     *,
-    palette: str = "blue",
+    palette: str = "neutral",
     mode: str = "light",
     style: str = "modern",
     direction: str = "ltr",
@@ -281,9 +273,8 @@ def build_theme(
         accent_soft = mix(background, accent, 0.18 if dark else 0.08)
         accent_line = mix(background, accent, 0.55)
 
-    default_font, default_scale = STYLE_DEFAULTS.get(str(style or "").lower(), ("sans", "balanced"))
     font_key = str(getattr(options, "body_font", "theme") or "theme").strip().lower()
-    font_key = default_font if font_key == "theme" else FONT_ALIASES.get(font_key, font_key)
+    font_key = "sans" if font_key == "theme" else FONT_ALIASES.get(font_key, font_key)
     family, rtl_family = FONT_SETS.get(font_key, FONT_SETS["sans"])
     heading_key = str(getattr(options, "heading_font", "") or "").strip().lower()
     heading_key = (
@@ -291,7 +282,7 @@ def build_theme(
     )
     heading_family, heading_rtl_family = FONT_SETS.get(heading_key, (family, rtl_family))
 
-    raw_scale = getattr(options, "type_scale", None) or default_scale
+    raw_scale = getattr(options, "type_scale", None) or "balanced"
     if isinstance(raw_scale, str):
         scale = TYPE_SCALES.get(raw_scale.strip().lower(), 0.0)
         if not scale:
@@ -305,8 +296,8 @@ def build_theme(
         scale = TYPE_SCALES["balanced"]
     scale = min(1.5, max(1.0, scale))
 
-    size = min(18.0, max(7.0, float(getattr(options, "body_size_pt", 11.0) or 11.0)))
-    leading = min(2.4, max(1.1, float(getattr(options, "body_leading", 1.6) or 1.6)))
+    size = min(30.0, max(7.0, float(getattr(options, "body_size_pt", 11.0) or 11.0)))
+    leading = min(2.5, max(1.0, float(getattr(options, "body_leading", 1.6) or 1.6)))
     align = str(getattr(options, "paragraph_align", "justify") or "justify").strip().lower()
     if align not in ("justify", "start", "left", "right", "center"):
         align = "justify"
@@ -320,9 +311,10 @@ def build_theme(
     margin_top = min(margin_top, height / 3)
     margin_bottom = min(margin_bottom, height / 3)
 
+    monochrome = palette == "neutral" and not custom
     syntax_source = _SYNTAX_DARK if dark else _SYNTAX_LIGHT
     syntax = {
-        key: (hex_color(color) if color else None, bold, italic)
+        key: (hex_color(color) if color and not monochrome else None, bold, italic)
         for key, (color, bold, italic) in syntax_source.items()
     }
     return Theme(
@@ -344,6 +336,7 @@ def build_theme(
         direction="rtl" if direction == "rtl" else "ltr",
         lang=lang or ("fa" if direction == "rtl" else "en"),
         dark=dark,
+        monochrome=monochrome,
         page=page,
         ink=hex_color(surface["ink"]),
         heading=hex_color(surface["heading"]),

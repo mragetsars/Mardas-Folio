@@ -128,7 +128,7 @@ def test_pdf_options_request_validates_and_normalizes_all_supported_overrides(
         "no_header_footer": True,
         "no_mathjax": True,
         "timeout_ms": 1_500,
-        "style": "ACADEMIC",
+        "style": "MODERN",
         "palette": "EMERALD",
         "mode": "DARK",
         "cover": False,
@@ -175,7 +175,7 @@ def test_pdf_options_request_validates_and_normalizes_all_supported_overrides(
     assert options.document_language == "fa-IR"
     assert options.document_direction == "rtl"
     assert options.chromium_sandbox == "off"
-    assert options.style == "academic"
+    assert options.style == "modern"
     assert options.palette == "emerald"
     assert options.mode == "dark"
     assert options.numbering_scope == "chapter"

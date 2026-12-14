@@ -816,7 +816,7 @@ class LayoutBuilder:
         if kind is not None:
             light, dark = _CALLOUTS[kind]
             color = parse_color(dark if theme.dark else light)[0] or theme.accent
-            if kind == "note":
+            if kind == "note" or theme.monochrome:
                 color = theme.accent
             frame = Frame(
                 ctx.x,
@@ -1115,8 +1115,8 @@ class LayoutBuilder:
         if numbers:
             digits = max(len(n) for n in numbers)
             gutter = theme.code_size * (0.62 * digits + 1.2)
-        added = mix(theme.code, (0.1, 0.7, 0.3), 0.14)
-        removed = mix(theme.code, (0.9, 0.2, 0.2), 0.14)
+        added = mix(theme.code, theme.muted if theme.monochrome else (0.1, 0.7, 0.3), 0.14)
+        removed = mix(theme.code, theme.ink if theme.monochrome else (0.9, 0.2, 0.2), 0.14)
         highlight = mix(theme.code, theme.accent, 0.12)
         number_style = style.derive(color=theme.muted)
 

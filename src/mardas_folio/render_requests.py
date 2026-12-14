@@ -222,6 +222,9 @@ def pdf_options_from_request(
     project_typography = frozenset(
         key for key in BODY_TYPOGRAPHY_FIELDS if key in merged and key not in requested
     )
+    # An explicit palette replaces the project's custom accent for this export.
+    if requested.get("palette"):
+        merged.pop("accent_color", None)
     merged.update(requested)
     normalized = _normalize_option_values(merged, base_dir=base_dir)
     resolved = PdfOptions(

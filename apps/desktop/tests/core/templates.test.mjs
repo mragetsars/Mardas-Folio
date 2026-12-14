@@ -6,7 +6,7 @@ test("document templates are local, bounded, and bilingual", () => {
   const templates = templateList();
   assert.deepEqual(
     templates.map((item) => item.id),
-    ["blank", "report", "academic", "technical"],
+    ["blank"],
   );
   for (const template of templates) {
     assert.equal("content" in template, false);
@@ -17,6 +17,6 @@ test("document templates are local, bounded, and bilingual", () => {
     assert.ok(fa.length < 4096);
     assert.ok(en.length < 4096);
   }
-  assert.match(templateContent("academic", "fa"), /citations: true/);
+  assert.equal(templateContent("academic", "fa"), templateContent("blank", "fa"));
   assert.match(templateContent("missing", "en"), /# New document/);
 });

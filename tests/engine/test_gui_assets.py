@@ -905,16 +905,16 @@ def test_studio_validates_render_options():
     assert options["watermark_opacity"] == 0.35
     assert options["page_size"] == "A4 landscape"
     assert options["style"] == "modern"
-    assert options["palette"] == "blue"
+    assert options["palette"] == "neutral"
     assert options["mode"] == "light"
     assert options["branding"] == "off"
     assert options["toc"] is False
     assert options["cover"] is False
 
     custom = gui._validated_render_options(
-        {"style": "textbook", "palette": "emerald", "mode": "dark", "branding": "full"}
+        {"style": "modern", "palette": "emerald", "mode": "dark", "branding": "full"}
     )
-    assert custom["style"] == "textbook"
+    assert custom["style"] == "modern"
     assert custom["palette"] == "emerald"
     assert custom["mode"] == "dark"
     assert custom["branding"] == "full"
@@ -963,16 +963,15 @@ def test_gui_groups_export_settings_into_user_facing_sections():
     assert "Appearance<small>Shape, color, and light/dark output</small>" in html
     assert "Branding<small>Keep output owned by the document</small>" in html
     assert "Layout<small>TOC, cover, and page flow</small>" in html
-    assert 'class="choice-title"' in html
+    assert "Template · Modern" in html
     assert "#icon-settings" in html
 
 
 def test_gui_uses_visual_choice_cards_for_appearance_workflow():
     html = GUI_HTML.read_text(encoding="utf-8")
 
-    assert 'data-choice-group="style"' in html
-    assert 'data-choice-value="modern"' in html
-    assert 'data-choice-value="academic"' in html
+    assert 'data-choice-group="style"' not in html
+    assert 'value="neutral" selected' in html
     assert 'data-choice-group="palette"' in html
     assert 'class="palette-dot"' in html
     assert 'data-choice-group="mode"' in html
@@ -1094,8 +1093,8 @@ def test_gui_export_button_keeps_contrast_on_hover_and_active():
     # foreground accents are separate from filled button backgrounds.
     assert ".btn-primary:hover{color:var(--on-accent-fill)" in html
     assert ".btn-primary:active{color:var(--on-accent-fill)" in html
-    assert "--on-accent-fill:#241600" in html
-    assert "--accent-fill:#ff9f00" in html
+    assert "--on-accent-fill:#000000" in html
+    assert "--accent-fill:#ededed" in html
     assert ".btn-primary:focus-visible" in html
 
 

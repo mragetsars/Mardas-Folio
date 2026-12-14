@@ -33,20 +33,20 @@ def test_toc_can_split_across_pages_without_moving_whole_sections():
 def test_dark_style_overrides_details_and_mermaid_for_contrast():
     from mardas_folio.appearance import palette_css
 
-    css = palette_css("neutral", "dark", "textbook")
-    assert "--md2pdf-details-bg: #101010" in css
-    assert "--md2pdf-details-ink: #e5e5e5" in css
-    assert "--md2pdf-code-highlight-bg: color-mix(in srgb, var(--accent) 30%, #0a0a0a)" in css
-    assert "--md2pdf-code-highlight-border: color-mix(in srgb, var(--accent) 68%, #343434)" in css
+    css = palette_css("neutral", "dark", "modern")
+    assert "--md2pdf-details-bg: #171717" in css
+    assert "--md2pdf-details-ink: #eeeeee" in css
+    assert "--md2pdf-code-highlight-bg: color-mix(in srgb, var(--accent) 30%, #101010)" in css
+    assert "--md2pdf-code-highlight-border: color-mix(in srgb, var(--accent) 68%, #333333)" in css
     assert "--md2pdf-mermaid-figure-bg: color-mix(in srgb, #0a0a0a 90%, var(--accent) 4%)" in css
-    assert "--md2pdf-mermaid-figure-border: color-mix(in srgb, var(--accent) 28%, #343434)" in css
-    assert "--md2pdf-mermaid-bg: color-mix(in srgb, #0a0a0a 94%, #050505 6%)" in css
-    assert "--md2pdf-mermaid-node-bg: color-mix(in srgb, #171717 88%, var(--accent) 8%)" in css
+    assert "--md2pdf-mermaid-figure-border: color-mix(in srgb, var(--accent) 28%, #333333)" in css
+    assert "--md2pdf-mermaid-bg: color-mix(in srgb, #0a0a0a 94%, #000000 6%)" in css
+    assert "--md2pdf-mermaid-node-bg: color-mix(in srgb, #222222 88%, var(--accent) 8%)" in css
     assert "--md2pdf-mermaid-node-ink: #ffffff" in css
     assert "--md2pdf-mermaid-stroke: color-mix(in srgb, var(--accent) 76%, #ffffff 24%)" in css
     assert "--md2pdf-mermaid-edge-ink: #ffffff" in css
-    assert "--md2pdf-mermaid-label-bg: color-mix(in srgb, #0a0a0a 84%, #050505 16%)" in css
-    assert "--md2pdf-mermaid-label-border: color-mix(in srgb, var(--accent) 38%, #343434)" in css
+    assert "--md2pdf-mermaid-label-bg: color-mix(in srgb, #0a0a0a 84%, #000000 16%)" in css
+    assert "--md2pdf-mermaid-label-border: color-mix(in srgb, var(--accent) 38%, #333333)" in css
     assert "--md2pdf-mermaid-label-halo: #0a0a0a" in css
     assert "background: var(--md2pdf-mermaid-figure-bg) !important;" in css
     assert "border-color: var(--md2pdf-mermaid-figure-border) !important;" in css
@@ -82,17 +82,11 @@ def test_all_dark_appearance_styles_emit_complete_mermaid_contrast_contract():
             assert "border-color: var(--md2pdf-mermaid-figure-border) !important;" in css
 
 
-def test_academic_style_keeps_accent_colors_palette_driven():
-    css = (STYLE_DIR / "style-academic.css").read_text(encoding="utf-8")
-    forbidden_legacy_colors = ["#7c2d12", "#c2410c", "#fff7ed", "#fed7aa", "#fffaf5", "124, 45, 18"]
-    for color in forbidden_legacy_colors:
-        assert color not in css
-    assert "--blue: var(--accent" in css
-    assert "--md2pdf-mermaid-stroke: var(--accent" in css
-    assert "--md2pdf-mermaid-edge-ink: var(--accent" in css
+def test_only_the_modern_stylesheet_is_packaged():
+    assert sorted(file.name for file in STYLE_DIR.glob("style-*.css")) == ["style-modern.css"]
 
 
-def test_academic_palette_overrides_are_emitted_for_every_palette(tmp_path):
+def test_palette_overrides_are_emitted_for_every_palette(tmp_path):
     md = "---\ntitle: Palette QA\ncover_label: Label\n---\n\n# Heading\n\n> [!NOTE]\n> Callout\n"
     input_path = tmp_path / "palette.md"
     input_path.write_text(md, encoding="utf-8")
@@ -103,13 +97,13 @@ def test_academic_palette_overrides_are_emitted_for_every_palette(tmp_path):
             PdfOptions(
                 input_path=input_path,
                 output_path=tmp_path / f"{palette}.pdf",
-                style="academic",
+                style="modern",
                 palette=palette,
                 mode="light",
             ),
         )
         # A note callout is drawn in the palette's accent, as in the PDF.
-        theme = _theme(md, input_path, style="academic", palette=palette, mode="light")
+        theme = _theme(md, input_path, style="modern", palette=palette, mode="light")
         accent = css_hex(theme.accent)
         assert f"--folio-accent: {accent};" in html
         assert f"--folio-note: {accent};" in html
@@ -171,15 +165,15 @@ def test_dark_code_highlight_overrides_root_light_code_surface(tmp_path):
         PdfOptions(
             input_path=input_path,
             output_path=tmp_path / "dark-highlight.pdf",
-            style="textbook",
+            style="modern",
             palette="slate",
             mode="dark",
         ),
     )
 
-    assert "md2pdf-style-textbook" in html
+    assert "md2pdf-style-modern" in html
     assert "md2pdf-mode-dark" in html
-    theme = _theme(md, input_path, style="textbook", palette="slate", mode="dark")
+    theme = _theme(md, input_path, style="modern", palette="slate", mode="dark")
     assert theme.dark
     # The band is the dark code surface tinted with the accent, never the light surface.
     assert f"--folio-code: {css_hex(theme.code)};" in html
@@ -226,8 +220,8 @@ def test_dark_mode_palettes_use_screen_safe_accent_tokens():
         )
         return (lighter + 0.05) / (darker + 0.05)
 
-    slate_css = palette_css("slate", "dark", "textbook")
-    neutral_css = palette_css("neutral", "dark", "textbook")
+    slate_css = palette_css("slate", "dark", "modern")
+    neutral_css = palette_css("neutral", "dark", "modern")
     emerald_css = palette_css("emerald", "dark", "modern")
 
     assert "--accent: #cbd5e1" in slate_css

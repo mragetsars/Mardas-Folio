@@ -21,7 +21,7 @@ from bs4 import BeautifulSoup
 from bs4.element import Tag
 
 from .canvas import Page
-from .document import NativeDocument, _footer, _number, _watermark, theme_for
+from .document import NativeDocument, _number, _watermark, theme_for
 from .flow import Box, FlowPage, Gap, Placement, draw_flow_page
 from .fonts import library_for
 from .htmlflow import Ctx, LayoutBuilder, first_strong
@@ -33,7 +33,6 @@ from .theme import MM, Theme
 
 # Headings inside a cell step up gently: 1.57, 1.40, 1.25 and 1.12 times the cell's type.
 CELL_TYPE_SCALE = 1.12
-TITLE_SPACE_MM = 3.0
 DEFAULT_PADDING_MM = 1.5
 _FIT_STEPS = 9
 _LOWEST_SCALE = 0.3
@@ -95,9 +94,8 @@ class PlacedCell:
 @dataclass(slots=True)
 class PlacedPage:
     theme: Theme
-    title: FlowPage | None
-    title_height: float
     cells: list[PlacedCell]
+    empty_boxes: list[tuple[float, float, float, float]]
 
 
 def tracks(weights: tuple[float, ...], total: float, gap: float) -> list[tuple[float, float]]:
@@ -216,11 +214,9 @@ class SheetPlan:
                 margin_bottom=margin,
                 margin_x=margin,
             )
-            title, title_height = self._title(section, theme)
-            top = margin + (title_height + TITLE_SPACE_MM * MM if title is not None else 0.0)
             gap = layout.gap_mm * MM
             columns = tracks(layout.columns, theme.content_width, gap)
-            rows = tracks(layout.rows, theme.page_height - margin - top, gap)
+            rows = tracks(layout.rows, theme.content_height, gap)
             nodes = _cell_nodes(section)
             cells: list[PlacedCell] = []
             for index, cell in enumerate(sheet_page.cells):
@@ -237,7 +233,7 @@ class SheetPlan:
                         index=index,
                         node=node,
                         left=margin + x,
-                        top=top + y,
+                        top=margin + y,
                         width=cell_width,
                         height=cell_height,
                         pad=pad * MM,
@@ -251,18 +247,11 @@ class SheetPlan:
                         vertical=look.vertical_align or "start",
                     )
                 )
-            self.pages.append(PlacedPage(theme, title, title_height, cells))
-
-    def _title(self, section: Tag, theme: Theme) -> tuple[FlowPage | None, float]:
-        heading = section.find("h2", class_="folio-sheet-page-title")
-        if not isinstance(heading, Tag):
-            return None, 0.0
-        for link in heading.find_all("a"):
-            link.unwrap()
-        builder = LayoutBuilder(theme, composer=self.composer)
-        builder._images = self.images
-        builder.block(heading, builder.root())
-        return _stack(builder)
+            empty_boxes = [
+                (margin + columns[c][0], margin + rows[r][0], columns[c][1], rows[r][1])
+                for r, c in sheet.empty_slots(sheet_page)
+            ]
+            self.pages.append(PlacedPage(theme, cells, empty_boxes))
 
     def attempt(
         self, page: PlacedPage, cell: PlacedCell, size: float, visuals: float
@@ -291,19 +280,13 @@ class SheetPlan:
         )
 
     def draw(self, index: int, page: Page) -> list[tuple[PlacedCell, CellFit]]:
-        """Draw page ``index``'s title and cells; a cell that cannot fit its area is an error."""
+        """Draw page ``index``'s cells; a cell that cannot fit its area is an error."""
         from ..sheet import SheetSourceError
 
         placed = self.pages[index]
         theme = placed.theme
-        if placed.title is not None:
-            draw_flow_page(
-                page,
-                placed.title,
-                theme.margin_x,
-                theme.margin_top,
-                body_height=placed.title_height,
-            )
+        for box in placed.empty_boxes:
+            page.rect(*box, stroke=theme.line_strong, line_width=0.75)
         drawn: list[tuple[PlacedCell, CellFit]] = []
         for cell in placed.cells:
             fitted = self.fit(placed, cell)
@@ -370,10 +353,6 @@ def render_sheet_document(result: Any, options: Any, *, title: str, footer: Any)
     plan = SheetPlan(result, options, direction=footer.document_direction, lang=footer.lang)
     persian = footer.lang.lower().startswith("fa")
     labels = [_number(index + 1, persian) for index in range(len(plan.pages))]
-    show_footer = (
-        not getattr(options, "no_header_footer", False)
-        and str(getattr(result, "page_numbers", "") or "") != "never"
-    )
     warnings: list[tuple[str, str]] = []
     records: list[tuple[str, str, str, dict[str, Any]]] = []
     pages: list[Page] = []
@@ -409,8 +388,6 @@ def render_sheet_document(result: Any, options: Any, *, title: str, footer: Any)
             for warning in fitted.layout.warnings:
                 if warning not in warnings:
                     warnings.append(warning)
-        if show_footer:
-            _footer(page, theme, plan.composer, footer, labels[page_index], labels[-1])
         pages.append(page)
     timings = {"layout": time.perf_counter() - started}
     mark = time.perf_counter()

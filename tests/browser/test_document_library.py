@@ -887,6 +887,7 @@ def test_sheet_cells_move_resize_and_style_by_keyboard_and_pointer(
         page.locator("#workspace-export").click()
         design = page.locator("#export-document-design")
         expect(design).to_be_visible()
+        design.locator("summary").first.click()
 
         def studio(key: str):
             return design.locator(f'[data-design-action="{key}"]')
@@ -901,12 +902,15 @@ def test_sheet_cells_move_resize_and_style_by_keyboard_and_pointer(
                 page.wait_for_timeout(100)
             return False
 
-        # The page level overrides the Sheet, presets fill values, reset inherits again.
+        # The page level overrides the Sheet, reset inherits again.
         studio("sheet-design-scope").select_option("page")
         studio("appearance_font_size_pt").fill("12")
         studio("appearance_font_size_pt").press("Tab")
         expect(studio("appearance_font_size_pt")).to_have_value("12")
-        studio("sheetPreset_compact").click()
+        studio("appearance_font_size_pt").fill("8.5")
+        studio("appearance_font_size_pt").press("Tab")
+        studio("appearance_padding_mm").fill("1")
+        studio("appearance_padding_mm").press("Tab")
         expect(studio("appearance_font_size_pt")).to_have_value("8.5")
         studio("appearance_fit").select_option("none")
         studio("sheet-design-page-size").select_option("A5")
@@ -1027,6 +1031,7 @@ def test_sheet_canvas_checks_print_fit_continues_and_copies_cells(
             page.locator("#workspace-export").click()
             design = page.locator("#export-document-design")
             expect(design).to_be_visible()
+            design.locator("summary").first.click()
 
             def studio(key: str):
                 return design.locator(f'[data-design-action="{key}"]')

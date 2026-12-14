@@ -155,6 +155,22 @@ export function createPublicationView(host, { t, locale = () => "en", onViewport
     const article = document_.createElement("article");
     article.className = "md2pdf-article";
     article.append(sanitizePageHtml(document_, payload?.content_html));
+    // The preview strips every input from document HTML. Recreate only the reader's
+    // fixed radio buttons and switch, using no attributes from the source document.
+    const reader = article.querySelector(":scope > .folio-reader");
+    if (reader) {
+      const choices = reader.querySelectorAll(":scope > [role=radiogroup] > label");
+      ["narrow", "standard", "wide"].forEach((value, index) => {
+        const input = document_.createElement("input");
+        Object.assign(input, { type: "radio", name: "folio-width", value, checked: index === 1 });
+        choices[index]?.prepend(input);
+      });
+      const toggle = document_.createElement("input");
+      toggle.type = "checkbox";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-label", html.lang.startsWith("fa") ? "حالت تیره" : "Dark mode");
+      reader.querySelector(":scope > .folio-theme")?.prepend(toggle);
+    }
     main.append(article);
     body.replaceChildren(sanitizePageHtml(document_, payload?.watermark_html), main);
     if (payload?.math?.typeset_at_export !== false) {

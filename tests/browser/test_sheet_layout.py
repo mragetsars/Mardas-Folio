@@ -12,9 +12,9 @@ from mardas_folio.sheet import SHEET_TYPE, parse_sheet
 pytestmark = pytest.mark.browser
 
 
-@pytest.mark.parametrize("style", ["modern", "github", "academic"])
+@pytest.mark.parametrize("mode", ["light", "dark"])
 def test_headings_follow_their_cells_alignment_and_drop_the_side_marker(
-    component_browser, tmp_path: Path, style: str
+    component_browser, tmp_path: Path, mode: str
 ):
     cells = [
         {
@@ -37,7 +37,7 @@ def test_headings_follow_their_cells_alignment_and_drop_the_side_marker(
             }
         )
     )
-    options = PdfOptions(tmp_path / "aligned.sheet.json", tmp_path / "aligned.pdf", style=style)
+    options = PdfOptions(tmp_path / "aligned.sheet.json", tmp_path / "aligned.pdf", mode=mode)
     html_text = build_html(compose_sheet(sheet, options), options)
     page = component_browser.new_page()
     try:

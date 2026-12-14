@@ -119,7 +119,7 @@ def _h2_mark(theme: Theme, options: Any) -> str:
     return f"{baseline - 0.36 - 0.15:.3f}em"
 
 
-def tokens_css(theme: Theme, options: Any, *, resume: bool = False) -> str:
+def tokens_css(theme: Theme, options: Any, *, resume: bool = False, selector: str = ":root") -> str:
     """The theme as custom properties on the document root."""
     background = theme.background
     serif = "Libertinus" in theme.family or "Naskh" in theme.family or theme.family == "Caladea"
@@ -148,8 +148,12 @@ def tokens_css(theme: Theme, options: Any, *, resume: bool = False) -> str:
         "--folio-summary": _mix(theme.ink, theme.muted, 0.25),
         "--folio-cover-decor": _mix(theme.accent_soft, theme.accent, 0.18),
         "--folio-code-hll": _mix(theme.code, theme.accent, 0.12),
-        "--folio-code-added": _mix(theme.code, (0.1, 0.7, 0.3), 0.14),
-        "--folio-code-removed": _mix(theme.code, (0.9, 0.2, 0.2), 0.14),
+        "--folio-code-added": _mix(
+            theme.code, theme.muted if theme.monochrome else (0.1, 0.7, 0.3), 0.14
+        ),
+        "--folio-code-removed": _mix(
+            theme.code, theme.ink if theme.monochrome else (0.9, 0.2, 0.2), 0.14
+        ),
         "--folio-font": _stack(theme.family, theme.rtl_family, generic=generic),
         "--folio-heading-font": _stack(
             theme.heading_family, theme.heading_rtl_family, generic=generic
@@ -176,7 +180,11 @@ def tokens_css(theme: Theme, options: Any, *, resume: bool = False) -> str:
     for level in range(1, 7):
         values[f"--folio-h{level}"] = _pt(theme.heading_size(level))
     for kind, (light, dark) in _CALLOUTS.items():
-        color = theme.accent if kind == "note" else hex_color(dark if theme.dark else light)
+        color = (
+            theme.accent
+            if kind == "note" or theme.monochrome
+            else hex_color(dark if theme.dark else light)
+        )
         values[f"--folio-{kind}"] = css_hex(color)
         values[f"--folio-{kind}-fill"] = _mix(background, color, 0.12 if theme.dark else 0.055)
         values[f"--folio-{kind}-line"] = _mix(background, color, 0.35 if theme.dark else 0.25)
@@ -185,7 +193,7 @@ def tokens_css(theme: Theme, options: Any, *, resume: bool = False) -> str:
     if resume:
         from ..typeset.resume import resume_palette, size_scale
 
-        palette = resume_palette(theme, options)
+        palette = resume_palette(theme)
         values.update(
             {
                 "--resume-text": css_hex(palette.text),
@@ -198,10 +206,10 @@ def tokens_css(theme: Theme, options: Any, *, resume: bool = False) -> str:
         )
     body = "".join(f"\n  {name}: {value};" for name, value in values.items())
     scheme = "dark" if theme.dark else "light"
-    return f":root {{{body}\n  color-scheme: {scheme};\n}}\n"
+    return f"{selector} {{{body}\n  color-scheme: {scheme};\n}}\n"
 
 
-def syntax_css(theme: Theme) -> str:
+def syntax_css(theme: Theme, prefix: str = "") -> str:
     """Pygments' classes in the theme's syntax colours, the colours the PDF prints."""
     rules = []
     for short in sorted({name for name in STANDARD_TYPES.values() if name}):
@@ -214,8 +222,20 @@ def syntax_css(theme: Theme) -> str:
         if italic:
             declarations.append("font-style: italic")
         if declarations:
-            rules.append(f".codehilite .{short} {{ {'; '.join(declarations)} }}")
+            rules.append(f"{prefix}.codehilite .{short} {{ {'; '.join(declarations)} }}")
     return "\n".join(rules) + "\n"
+
+
+def reader_css(dark: Theme, options: Any, *, resume: bool) -> str:
+    selector = ":root:has(.folio-reader > .folio-theme > input:checked)"
+    colors = tokens_css(dark, options, resume=resume, selector=selector)
+    syntax = syntax_css(dark, prefix=selector + " ")
+    return f"@media screen {{\n{colors}{syntax}}}\n" + _reader_stylesheet()
+
+
+@lru_cache(maxsize=1)
+def _reader_stylesheet() -> str:
+    return (resources.files("mardas_folio") / "assets" / "reader.css").read_text(encoding="utf-8")
 
 
 @lru_cache(maxsize=1)

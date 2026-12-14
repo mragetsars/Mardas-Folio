@@ -1,6 +1,5 @@
 import {
   labels,
-  RESUME_TEMPLATES,
   resumeSectionPresets,
   resumeContentLabels,
   resumeLayoutLabels,
@@ -48,20 +47,6 @@ function assetPath(value) {
           !/^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)/iu.test(part),
       ))
   );
-}
-
-/**
- * A sketch of the top of a page in one template: name, role, then two sections. It is drawn
- * from the template's traits (alignment, rules, accent, density), not rendered, so it costs
- * nothing to show and reads the same in either direction.
- */
-function templateSketch(name) {
-  const sketch = node("span", "resume-template-sketch");
-  sketch.dataset.template = name;
-  sketch.setAttribute("aria-hidden", "true");
-  for (const part of ["name", "role", "contacts", "head", "line", "line short", "head", "line"])
-    sketch.append(node("i", `resume-sketch-${part.replace(" ", " resume-sketch-")}`));
-  return sketch;
 }
 
 function layoutSketch(layout) {
@@ -413,11 +398,11 @@ export function createResumeInspector(
             commit(setResumeField(view.source, [...path, "columns"], Number(amount)), true),
           "section-columns",
         );
-      const layouts = node("fieldset", "resume-templates resume-layouts");
+      const layouts = node("fieldset", "resume-layouts");
       layouts.append(node("legend", "sr-only", local("sectionLayout")));
       sectionLayout.append(layouts);
       for (const [layout, names] of Object.entries(resumeLayoutLabels)) {
-        const label = node("label", "resume-template resume-layout-option");
+        const label = node("label", "resume-layout-option");
         const radio = newFocus(node("input"), `section-layout-${layout}`);
         radio.type = "radio";
         radio.name = "resume-section-layout";
@@ -439,36 +424,6 @@ export function createResumeInspector(
         error(panel);
         return;
       }
-      const layout = card(local("template"), t("resumeTemplateHelp"));
-      panel.append(layout);
-      const options = node("fieldset", "resume-templates");
-      const legend = node("legend", "sr-only", local("template"));
-      options.append(legend);
-      const template = settings.template || "minimal";
-      for (const name of RESUME_TEMPLATES) {
-        const option = node("label", "resume-template");
-        const input = newFocus(node("input"), `template-${name}`);
-        input.type = "radio";
-        input.name = "resume-template";
-        input.value = name;
-        input.checked = name === template;
-        input.disabled = !writable;
-        input.addEventListener("change", () => {
-          if (publication("template", name)) redraw(`template-${name}`);
-        });
-        option.append(
-          templateSketch(name),
-          input,
-          node("span", "resume-label", local(name)),
-          node(
-            "small",
-            "resume-help",
-            name === "academic" ? local("academicHelp") : t(`resumeTemplate_${name}`),
-          ),
-        );
-        options.append(option);
-      }
-      layout.append(options);
       const print = card(t("resumePrintSettings"));
       panel.append(print);
       const printFields = fields(print);
@@ -507,18 +462,15 @@ export function createResumeInspector(
       fitHelp.id = "resume-fit-help";
       printFit.setAttribute("aria-describedby", fitHelp.id);
       printFit.parentElement.append(fitHelp);
-      const defaultNumbers =
-        template === "ats" ? local("pageNumbersNever") : local("pageNumbersAuto");
       choice(
         printFields,
         local("pageNumbers"),
         [
-          ["", t("resumeTemplateDefault").replace("%s", defaultNumbers)],
           ["auto", local("pageNumbersAuto")],
           ["always", local("pageNumbersAlways")],
           ["never", local("pageNumbersNever")],
         ],
-        settings.pageNumbers || "",
+        settings.pageNumbers || "auto",
         (value) => publication("pageNumbers", value),
         "page-numbers",
       );

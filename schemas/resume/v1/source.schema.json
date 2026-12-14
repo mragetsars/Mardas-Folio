@@ -46,7 +46,7 @@
       "type": "object",
       "properties": {
         "template": {
-          "enum": ["", "minimal", "professional", "classic", "modern", "compact", "academic", "ats"],
+          "enum": ["", "minimal"],
           "default": "minimal"
         },
         "lang": { "$ref": "#/$defs/language" },

@@ -79,13 +79,11 @@ def export_panel(component_browser, frontend_url, request):
           root.classList.remove('hidden');
           root.querySelector('#export-settings').hidden = false;
           root.querySelector('#export-setup').hidden = true;
-          window.presetOptions = {mode: 'light', palette: 'blue', toc: true, cover: true};
           window.changes = [];
           window.pickErrors = [];
           window.pickPath = async () => null;
           window.panel = createExportOptionsPanel({
             root, t: (key) => translator.t(key),
-            getPresetOptions: () => window.presetOptions,
             onChange: () => window.changes.push(window.panel.overrides()),
             pickPath: (field) => window.pickPath(field),
             onError: (error) => window.pickErrors.push(error.message),

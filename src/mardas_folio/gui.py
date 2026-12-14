@@ -444,7 +444,7 @@ def _validated_render_options(options: dict[str, Any]) -> dict[str, Any]:
     except ValueError as exc:
         raise StudioRequestError(str(exc), code="invalid_style") from exc
     try:
-        palette = validate_palette_name(options.get("palette") or "blue")
+        palette = validate_palette_name(options.get("palette"))
     except ValueError as exc:
         raise StudioRequestError(str(exc), code="invalid_palette") from exc
     try:

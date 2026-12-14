@@ -1,8 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  APPEARANCE_KEYS,
-  APPEARANCE_PRESETS,
   SHEET_TYPE,
   duplicateSheetCell,
   duplicateSheetPage,
@@ -83,8 +81,6 @@ test("appearance overrides are set, inherited again by omission, and reset as a 
     ),
     { border: true, font_size_pt: 12 },
   );
-  for (const preset of Object.values(APPEARANCE_PRESETS))
-    assert.ok(Object.keys(preset).every((key) => APPEARANCE_KEYS.includes(key)));
 });
 
 test("keyboard moves and resizes stop at the grid edge and at other cells", () => {

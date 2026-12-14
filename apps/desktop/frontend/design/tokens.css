@@ -50,7 +50,7 @@
   --ui-page: var(--geist-background);
   --ui-desk: var(--geist-background-200);
   --ui-library-surface: var(--geist-background-100);
-  --ui-library-insert: #0068d6;
+  --ui-library-insert: var(--ui-accent);
   --ui-scrollbar-thumb: color-mix(in srgb, var(--ui-muted) 35%, transparent);
   --ui-overlay: rgb(0 0 0 / 0.42);
   --ui-shadow: 0 2px 8px rgb(0 0 0 / 0.025);
@@ -188,7 +188,6 @@ html[data-theme="dark"] {
   --ui-surface-floating: var(--geist-gray-100);
   --ui-desk: var(--geist-background-100);
   --ui-library-surface: #171717;
-  --ui-library-insert: #58a8ff;
   --ui-scrollbar-thumb: color-mix(in srgb, var(--ui-muted) 25%, transparent);
   --ui-overlay: rgb(0 0 0 / 0.62);
   --ui-shadow: 0 2px 8px rgb(0 0 0 / 0.08);
@@ -201,6 +200,19 @@ html[data-theme="dark"] {
   --cm-function: #93c5fd;
   --cm-keyword: #c4b5fd;
   --cm-type: #5eead4;
+}
+
+/* The default palette uses contrast and weight to distinguish editor tokens. */
+:root[data-accent="monochrome"] {
+  --ui-info: var(--ui-text);
+  --ui-special: var(--ui-text);
+  --cm-code: var(--ui-text);
+  --cm-number: var(--ui-muted);
+  --cm-string: var(--ui-text-soft);
+  --cm-key: var(--ui-text);
+  --cm-function: var(--ui-text);
+  --cm-keyword: var(--ui-text);
+  --cm-type: var(--ui-muted);
 }
 
 /* Keep button fills consistent across themes and adapt ink and selection to the surface. */
@@ -270,7 +282,7 @@ html[data-theme="dark"] {
   --ui-muted: #595959;
   --ui-border: #dedede;
   --ui-border-strong: #adadad;
-  --ui-accent: #0069d6;
+  --ui-accent: #171717;
   --ui-info: #0069d6;
   --ui-danger: #c62828;
 }

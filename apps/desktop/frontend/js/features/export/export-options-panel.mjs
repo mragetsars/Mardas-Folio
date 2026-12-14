@@ -1,4 +1,5 @@
 import {
+  OPTION_FIELDS,
   OPTION_GROUP_BY_KEY,
   OPTION_GROUPS,
   collectRenderOptions,
@@ -31,13 +32,12 @@ function hexColor(value) {
 
 /**
  * Own the publishing settings draft and its controls.
- * The shell supplies translation, the selected preset, and native path picking.
+ * The shell supplies translation, and native path picking.
  * Rendering the panel alone never changes the export request.
  */
 export function createExportOptionsPanel({
   root,
   t,
-  getPresetOptions,
   optionApplies = () => true,
   onChange,
   onNavigateToGroup,
@@ -56,9 +56,19 @@ export function createExportOptionsPanel({
   const advancedValues = new Map();
   const invalidValues = new Map();
   let effectiveTypography = null;
+  let appearance = {};
+  const defaults = { mode: "light", palette: "neutral", body_font: "theme", body_size_pt: 11 };
+  function effective(key) {
+    return (
+      advancedValues.get(key) ??
+      appearance[key] ??
+      effectiveTypography?.[key]?.value ??
+      defaults[key]
+    );
+  }
 
   function selectedValue(key) {
-    return advancedValues.has(key) ? advancedValues.get(key) : getPresetOptions()[key];
+    return advancedValues.get(key);
   }
 
   /** Which category the settings browser is showing. */
@@ -85,8 +95,11 @@ export function createExportOptionsPanel({
       return;
     }
     const source =
-      { override: "typographyOutput", preset: "fromPreset" }[row.dataset.source] ||
-      (entry.from_project ? "typographyProject" : "typographyDefault");
+      row.dataset.source === "override"
+        ? "typographyOutput"
+        : entry.from_project
+          ? "typographyProject"
+          : "typographyDefault";
     const value =
       typeof entry.value === "number"
         ? new Intl.NumberFormat(documentRef.documentElement.lang).format(entry.value)
@@ -114,7 +127,8 @@ export function createExportOptionsPanel({
     const focusIndex = controls.indexOf(active);
     const focusIdentity = focusIndex >= 0 ? optionControlIdentity(active) : "";
     invalidValues.delete(key);
-    if (reset || (value === undefined && !(key in getPresetOptions()))) advancedValues.delete(key);
+    if (key === "palette" && value !== undefined) advancedValues.delete("accent_color");
+    if (reset || value === undefined) advancedValues.delete(key);
     else advancedValues.set(key, value);
     renderOptionCategories();
     if (keepControls && row) {
@@ -149,23 +163,29 @@ export function createExportOptionsPanel({
     group.setAttribute("role", "radiogroup");
     group.setAttribute("aria-labelledby", `${advancedControlId(field.key)}-label`);
     const current = selectedValue(field.key) ?? null;
-    const states = [
-      [null, t("inherit")],
-      [false, t("off")],
-      [true, t("on")],
-    ];
-    const buttons = states.map(([, label]) => {
+    const paper = field.widget === "paper";
+    const states = paper
+      ? field.choices.map((value) => [value, t(value)])
+      : [
+          [null, t("inherit")],
+          [false, t("off")],
+          [true, t("on")],
+        ];
+    const buttons = states.map(([value, label]) => {
       const button = documentRef.createElement("button");
       button.type = "button";
       button.className = "tri-toggle-option";
       button.setAttribute("aria-label", label);
       button.textContent = label;
+      if (paper) button.dataset.paper = value;
       group.append(button);
       return button;
     });
     bindRadioGroup(group, {
       buttons,
-      selectedIndex: states.findIndex(([value]) => current === value),
+      selectedIndex: states.findIndex(
+        ([value]) => (paper ? effective(field.key) : current) === value,
+      ),
       onSelect(index) {
         setOptionValue(field.key, states[index][0] ?? undefined);
         focusRadio(field.key, index);
@@ -186,7 +206,7 @@ export function createExportOptionsPanel({
     control.id = advancedControlId(field.key);
     const inherit = documentRef.createElement("option");
     inherit.value = "";
-    inherit.textContent = `— ${t("inherit")}`;
+    inherit.textContent = field.key === "body_font" ? t("automatic") : "— " + t("inherit");
     control.append(inherit);
     for (const choice of field.choices) {
       const option = documentRef.createElement("option");
@@ -216,19 +236,15 @@ export function createExportOptionsPanel({
     wrapper.className = "swatch-row";
     wrapper.setAttribute("role", "radiogroup");
     wrapper.setAttribute("aria-labelledby", `${advancedControlId(field.key)}-label`);
-    const current = selectedValue(field.key) ?? "";
-    const choices = ["", ...field.choices];
+    const current = effective(field.key);
+    const choices = field.choices;
     const buttons = choices.map((choice) => {
       const button = documentRef.createElement("button");
       button.type = "button";
       button.className = "swatch";
       button.setAttribute("aria-label", choice ? choiceLabel(choice) : t("inherit"));
       button.title = button.getAttribute("aria-label");
-      if (choice) button.style.setProperty("--swatch", PALETTE_ACCENTS[choice]);
-      else {
-        button.classList.add("swatch-inherit");
-        button.textContent = "—";
-      }
+      button.style.setProperty("--swatch", PALETTE_ACCENTS[choice]);
       wrapper.append(button);
       return button;
     });
@@ -254,8 +270,8 @@ export function createExportOptionsPanel({
     control.type = "color";
     control.id = advancedControlId(field.key);
     const stored = selectedValue(field.key);
-    const palette = selectedValue("palette");
-    control.value = hexColor(stored) || PALETTE_ACCENTS[palette] || PALETTE_ACCENTS.blue;
+    const palette = effective("palette");
+    control.value = hexColor(stored) || PALETTE_ACCENTS[palette] || PALETTE_ACCENTS.neutral;
     const readout = documentRef.createElement("output");
     readout.htmlFor = control.id;
     readout.dir = "ltr";
@@ -360,7 +376,7 @@ export function createExportOptionsPanel({
         browse.disabled = true;
         try {
           const picked = await pickPath(field);
-          // A preset change, category change, or disposal invalidates this draft.
+          // A file change, category change, or disposal invalidates this draft.
           if (!picked || !control.isConnected || lifecycle.signal.aborted) return;
           setOptionValue(field.key, picked);
         } catch (error) {
@@ -376,7 +392,7 @@ export function createExportOptionsPanel({
   }
 
   function buildOptionControl(field) {
-    if (field.kind === "toggle") return buildToggleControl(field);
+    if (field.kind === "toggle" || field.widget === "paper") return buildToggleControl(field);
     if (field.widget === "swatches") return buildSwatchControl(field);
     if (field.widget === "slider") return buildSliderControl(field);
     if (field.widget === "color") return buildColorControl(field);
@@ -386,21 +402,12 @@ export function createExportOptionsPanel({
 
   function renderOptionState(row, key) {
     const isSet = advancedValues.has(key);
-    const preset = key in getPresetOptions();
     row.dataset.modified = String(isSet);
-    row.dataset.source =
-      isSet && selectedValue(key) !== undefined
-        ? "override"
-        : !isSet && preset
-          ? "preset"
-          : "inherited";
+    row.dataset.source = isSet ? "override" : "inherited";
     const badge = row.querySelector("[data-option-source]");
     badge.dataset.origin = row.dataset.source;
-    badge.textContent = t(
-      { override: "exportCustomizedValue", preset: "fromPreset", inherited: "inherit" }[
-        row.dataset.source
-      ],
-    );
+    badge.textContent =
+      key === "palette" ? t(effective(key)) : t(isSet ? "exportCustomizedValue" : "inherit");
     row.querySelector(".option-reset").hidden = !isSet && !invalidValues.has(key);
     const readout = row.querySelector("[data-typography-value]");
     if (readout) renderTypographyValue(readout);
@@ -410,14 +417,13 @@ export function createExportOptionsPanel({
     const row = documentRef.createElement("div");
     row.className = "option-row";
     row.dataset.optionKey = field.key;
-    // Track provenance so reset restores the preset instead of silently inheriting.
     const head = documentRef.createElement("div");
     head.className = "option-head";
     const label = documentRef.createElement("label");
     label.className = "option-label";
     label.id = `${advancedControlId(field.key)}-label`;
     label.textContent = t(`opt.${field.key}`);
-    if (field.kind !== "toggle" && field.widget !== "swatches") {
+    if (field.kind !== "toggle" && !["swatches", "paper"].includes(field.widget)) {
       label.setAttribute("for", advancedControlId(field.key));
     }
     head.append(label);
@@ -432,8 +438,7 @@ export function createExportOptionsPanel({
     source.className = "option-badge";
     source.dataset.optionSource = "";
     head.append(source);
-    const resetsToPreset = field.key in getPresetOptions();
-    const resetLabel = t(resetsToPreset ? "resetToPreset" : "resetOption");
+    const resetLabel = t("resetOption");
     const reset = documentRef.createElement("button");
     reset.type = "button";
     reset.className = "option-reset";
@@ -448,7 +453,7 @@ export function createExportOptionsPanel({
     help.id = `${advancedControlId(field.key)}-help`;
     help.textContent = field.helpKey ? t(field.helpKey) : "";
 
-    const active = fieldIsActive(field, requestedValues(), getPresetOptions());
+    const active = fieldIsActive(field, requestedValues());
     const control = buildOptionControl(field);
     row.append(head, help, control);
     const interactive = control.matches("input, select, [role=radiogroup]")
@@ -505,7 +510,7 @@ export function createExportOptionsPanel({
   }
 
   function requestedValues() {
-    const values = { ...getPresetOptions(), ...Object.fromEntries(advancedValues) };
+    const values = Object.fromEntries(advancedValues);
     for (const key of invalidValues.keys()) delete values[key];
     return applicableValues(values);
   }
@@ -521,7 +526,7 @@ export function createExportOptionsPanel({
         (field) =>
           invalidValues.has(field.key) &&
           optionApplies(field.key, group.id) &&
-          fieldIsActive(field, values, getPresetOptions()),
+          fieldIsActive(field, values),
       ),
     );
   }
@@ -545,7 +550,7 @@ export function createExportOptionsPanel({
     if (!shortcuts || !onNavigateToGroup) return;
     const focused = documentRef.activeElement?.dataset.exportGroup;
     shortcuts.replaceChildren(
-      ...["page", "document", "appearance", "typography", "contents", "branding"].flatMap((id) => {
+      ...["appearance", "typography", "page", "document", "contents", "branding"].flatMap((id) => {
         const group = groups.find((candidate) => candidate.id === id);
         if (!group) return [];
         const button = documentRef.createElement("button");
@@ -574,10 +579,60 @@ export function createExportOptionsPanel({
     );
   }
 
+  // The slider and the point field edit a single value. Dragging only updates the
+  // readout until the user releases the thumb, so it schedules one new preview.
+  function buildFontScale(size) {
+    const label = documentRef.createElement("div");
+    label.className = "export-font-scale";
+    const caption = documentRef.createElement("label");
+    caption.textContent = t("exportFontScale");
+    const slider = documentRef.createElement("input");
+    slider.type = "range";
+    slider.id = "export-font-scale";
+    slider.min = size.min;
+    slider.max = size.max;
+    slider.step = size.step;
+    const value = documentRef.createElement("output");
+    value.setAttribute("for", slider.id + " " + size.id);
+    const update = () => {
+      const points = size.valueAsNumber || effective("body_size_pt");
+      slider.value = String(points);
+      value.textContent = Math.round((points / defaults.body_size_pt) * 100) + "%";
+      slider.setAttribute("aria-valuetext", value.textContent + " · " + points + " pt");
+    };
+    caption.htmlFor = slider.id;
+    size.placeholder = String(effective("body_size_pt"));
+    size.addEventListener("input", update);
+    slider.addEventListener("input", () => {
+      size.value = slider.value;
+      update();
+    });
+    slider.addEventListener("change", () => {
+      size.dispatchEvent(new documentRef.defaultView.Event("change"));
+    });
+    update();
+    label.append(caption, slider, value);
+    return label;
+  }
+
   function renderOptionPane() {
     const pane = $("#option-pane");
     if (!pane) return;
     pane.replaceChildren();
+    const essentials = $("#export-essentials");
+    if (essentials) {
+      essentials.replaceChildren();
+      if ($("#export-settings").hidden) {
+        for (const key of ["mode", "palette", "body_font", "body_size_pt"]) {
+          const group = OPTION_GROUP_BY_KEY[key];
+          if (!optionApplies(key, group.id)) continue;
+          const row = buildOptionRow(OPTION_FIELDS[key], group);
+          essentials.append(row);
+          if (key === "body_size_pt") essentials.append(buildFontScale(row.querySelector("input")));
+        }
+        return;
+      }
+    }
 
     if (optionSearchQuery) {
       pane.setAttribute("aria-labelledby", "option-search-label");
@@ -683,11 +738,12 @@ export function createExportOptionsPanel({
     },
     { signal: lifecycle.signal },
   );
-  $("#export-settings").addEventListener(
+  root.addEventListener(
     "keydown",
     (event) => {
       if (
         event.key !== "Enter" ||
+        !event.target.closest("#export-settings, #export-essentials") ||
         event.isComposing ||
         !event.target.matches('input[type="search"], input[type="text"], input[type="number"]')
       )
@@ -731,8 +787,24 @@ export function createExportOptionsPanel({
       documentRef.getElementById(advancedControlId(field.key))?.focus();
     },
     reset,
+    setAppearance(next = {}) {
+      const changed = ["mode", "palette"].some((key) => appearance[key] !== next[key]);
+      appearance = next;
+      if (changed) {
+        for (const key of ["mode", "palette"]) {
+          const row = root.querySelector('[data-option-key="' + key + '"]');
+          if (row && !advancedValues.has(key) && !row.contains(documentRef.activeElement))
+            row.replaceWith(buildOptionRow(OPTION_FIELDS[key], OPTION_GROUP_BY_KEY[key]));
+        }
+      }
+    },
     setEffectiveTypography(typography) {
       effectiveTypography = typography;
+      const size = $("#export-essentials #adv-body-size-pt");
+      if (size && !size.value) {
+        size.placeholder = String(effective("body_size_pt"));
+        size.dispatchEvent(new documentRef.defaultView.Event("input"));
+      }
       for (const readout of root.querySelectorAll("[data-typography-value]")) {
         renderTypographyValue(readout);
       }

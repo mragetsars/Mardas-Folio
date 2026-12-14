@@ -639,8 +639,7 @@ def test_sheet_latex_declares_a_page_box_and_text_area_for_every_sheet_page(tmp_
     assert "paperwidth=297.0mm,paperheight=210.0mm" in content
     assert content.count(r"\newgeometry{") == 2
     assert (
-        r"\newgeometry{textwidth=277mm,textheight=190mm,left=10mm,top=10mm,nohead,nofoot}"
-        in content
+        r"\newgeometry{textwidth=297mm,textheight=210mm,left=0mm,top=0mm,nohead,nofoot}" in content
     )
     for width, height in (("297", "210"), ("120", "200")):
         assert rf"\setlength{{\pdfpagewidth}}{{{width}mm}}" in content
@@ -872,8 +871,7 @@ def test_persian_digit_numbers_print_in_latex_as_in_the_preview(tmp_path: Path) 
 def test_latex_breaks_a_long_printed_address_instead_of_running_off_the_page(
     tmp_path: Path,
 ) -> None:
-    # The ATS template prints every link in full, here inside an entry title, a heading TeX
-    # could not break: the address ran 167 pt past the margin.
+    # A full address used as the visible link label must wrap inside the entry heading.
     entries = [
         {
             "title": "Mirrorline, a bidirectional proofing toolkit",
@@ -885,12 +883,12 @@ def test_latex_breaks_a_long_printed_address_instead_of_running_off_the_page(
             "breaking-lines-both-ways-measuring-bidi-aware-line-breaking",
         },
     ]
+    entries[1]["title"] = entries[1]["url"]
     resume = {
         "kind": "mardas-resume",
         "version": 1,
         "basics": {"name": "Ava Flow"},
         "sections": [{"id": "projects", "kind": "projects", "entries": entries}],
-        "publication": {"template": "ats"},
     }
     path = tmp_path / "resume.json"
     path.write_text(json.dumps(resume), encoding="utf-8")

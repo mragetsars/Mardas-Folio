@@ -141,10 +141,10 @@ def _parse_appearances(value: str | None, *, all_appearances: bool) -> tuple[App
         )
     if not value:
         return (
-            AppearanceCase("modern", "blue", "light"),
-            AppearanceCase("modern", "blue", "dark"),
-            AppearanceCase("github", "slate", "dark"),
-            AppearanceCase("academic", "amber", "dark"),
+            AppearanceCase("modern", "neutral", "light"),
+            AppearanceCase("modern", "neutral", "dark"),
+            AppearanceCase("modern", "slate", "dark"),
+            AppearanceCase("modern", "amber", "dark"),
         )
     return tuple(_parse_appearance(part) for part in value.split(",") if part.strip())
 

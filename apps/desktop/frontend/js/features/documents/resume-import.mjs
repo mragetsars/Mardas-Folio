@@ -273,7 +273,6 @@ export function importReferenceResume(source) {
     lang,
     basics,
     sections,
-    publication: { template: "modern" },
   };
   // Compact fallback keeps a valid large input from expanding just because of indentation.
   let converted = JSON.stringify(native, null, 2) + "\n";

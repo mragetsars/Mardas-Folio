@@ -33,10 +33,10 @@ class SheetSourceError(EngineError):
 @dataclass(frozen=True, slots=True)
 class SheetLayout:
     page_size: str = "A4"
-    margin_mm: float = 10.0
+    margin_mm: float = 0.0
     rows: tuple[float, ...] = (1.0,)
     columns: tuple[float, ...] = (1.0, 1.0)
-    gap_mm: float = 3.0
+    gap_mm: float = 0.0
 
     @property
     def dimensions_mm(self) -> tuple[float, float]:
@@ -98,12 +98,33 @@ class Sheet:
     def layout_for(self, page: SheetPage) -> SheetLayout:
         return replace(self.layout, **_overrides(page.layout))
 
-    def appearance_for(self, cell: SheetCell, page: SheetPage | None = None) -> SheetAppearance:
-        """Sheet values, then the page's, then the cell's own; an explicit value always wins."""
-        inherited = self.appearance
+    def page_appearance(self, page: SheetPage | None) -> SheetAppearance:
+        inherited = replace(SheetAppearance(border=True), **_overrides(self.appearance))
         if page is not None:
             inherited = replace(inherited, **_overrides(page.appearance))
-        return replace(inherited, **_overrides(cell.appearance))
+        return inherited
+
+    def appearance_for(self, cell: SheetCell, page: SheetPage | None = None) -> SheetAppearance:
+        """Sheet values, then the page's, then the cell's own; an explicit value always wins."""
+        return replace(self.page_appearance(page), **_overrides(cell.appearance))
+
+    def empty_slots(self, page: SheetPage) -> list[tuple[int, int]]:
+        """Unoccupied grid positions that still need a border, excluding merged cells."""
+        if not self.page_appearance(page).border:
+            return []
+        layout = self.layout_for(page)
+        occupied = {
+            (row, column)
+            for cell in page.cells
+            for row in range(cell.row, cell.row + cell.row_span)
+            for column in range(cell.column, cell.column + cell.column_span)
+        }
+        return [
+            (row, column)
+            for row in range(len(layout.rows))
+            for column in range(len(layout.columns))
+            if (row, column) not in occupied
+        ]
 
     def to_json(self) -> str:
         """Serialize UTF-8 JSON with stable page order, cell order, and identities."""
@@ -192,7 +213,8 @@ def _integer(value: Any, path: str, minimum: int, maximum: int) -> int:
 def _number(value: Any, path: str, minimum: float, maximum: float) -> float:
     if type(value) not in (int, float) or not minimum <= value <= maximum:
         raise SheetSourceError(path, f"must be a number from {minimum:g} to {maximum:g}.")
-    return float(value)
+    # Preserve the JSON number supplied by the editor across save and reopen.
+    return value
 
 
 def _choice(value: Any, path: str, choices: tuple[str, ...]) -> str:

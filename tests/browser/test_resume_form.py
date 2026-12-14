@@ -349,7 +349,8 @@ def test_resume_document_editing_round_trips_source(
         def studio(key):
             return design.locator(f'[data-resume-focus="{key}"]')
 
-        studio("template-modern").check()
+        design.locator("summary").first.click()
+        expect(design.locator('input[name="resume-template"]')).to_have_count(0)
         studio("page-fit").select_option("one-page")
         design.get_by_text(
             "Include profile photo" if locale == "en" else "نمایش عکس پروفایل", exact=True
@@ -360,7 +361,7 @@ def test_resume_document_editing_round_trips_source(
         for _ in range(80):
             written = source.read_text(encoding="utf-8")
             parsed = parse_resume(written)
-            if (parsed.template, parsed.fit, parsed.photo.enabled) == ("modern", "one-page", True):
+            if (parsed.fit, parsed.photo.enabled) == ("one-page", True):
                 break
             page.wait_for_timeout(100)
         assert unknown in written
@@ -373,7 +374,7 @@ def test_resume_document_editing_round_trips_source(
         assert parsed.sections[0].entries[1].start_date == "1403-02"
         assert parsed.sections[0].entries[1].calendar == "persian"
         assert parsed.sections[1].entries[0].keywords == ("PostgreSQL",)
-        assert (parsed.template, parsed.fit, parsed.photo.enabled) == ("modern", "one-page", True)
+        assert (parsed.fit, parsed.photo.enabled) == ("one-page", True)
         assert (tmp_path / "assets" / asset.name).is_file()
 
         page.locator("#open-library").click()

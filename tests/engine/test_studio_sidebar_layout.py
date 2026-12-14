@@ -315,10 +315,10 @@ def test_studio_uses_monochromatic_accent_controls() -> None:
 
     dark_root = _css_rule(html, ":root")
     light_root = _css_rule(html, "body.light-mode")
-    assert "--accent-2:#ffc46f" in dark_root
-    assert "--accent-3:#ff9f00" in dark_root
-    assert "--accent-2:#7d3d00" in light_root
-    assert "--accent-3:#ff9f00" in light_root
+    assert "--accent-2:#ededed" in dark_root
+    assert "--accent-3:#ededed" in dark_root
+    assert "--accent-2:#000000" in light_root
+    assert "--accent-3:#ededed" in light_root
 
     primary_rule = _css_rule(html, ".btn-primary")
     assert "background:var(--accent-fill)" in primary_rule

@@ -316,13 +316,6 @@ export const APPEARANCE_KEYS = [
   ...Object.keys(APPEARANCE_CHOICES),
   ...APPEARANCE_BOOLEANS,
 ];
-export const APPEARANCE_PRESETS = {
-  compact: { font_size_pt: 8.5, line_height: 1.3, padding_mm: 1 },
-  comfortable: { font_size_pt: 10, line_height: 1.5, padding_mm: 2 },
-  large: { font_size_pt: 14, line_height: 1.6, padding_mm: 3 },
-  reference: { font_size_pt: 9, line_height: 1.35, padding_mm: 1.5, border: true },
-};
-
 /** Set one appearance value on a Sheet, page or cell; an empty value inherits again. */
 export function setAppearance(target, key, value) {
   const next = { ...target.appearance };

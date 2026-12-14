@@ -101,13 +101,11 @@ def measure_sheet(sheet: Sheet, options: PdfOptions) -> dict[str, Any]:
     }
 
 
-def _probe_sheet(
-    sheet: Sheet, page_index: int, cell_index: int, candidates: list[str], *, title: str
-) -> Sheet:
+def _probe_sheet(sheet: Sheet, page_index: int, cell_index: int, candidates: list[str]) -> Sheet:
     """One page per candidate: the cell alone in its grid area, at its base size, never shrunk.
 
     Grid tracks are fractions of the page, so the other cells of the page do not change this
-    cell's box; a page title does, which is why the first piece is measured under it.
+    cell's box. Each piece uses the same geometry.
     """
     source_page = sheet.pages[page_index]
     cell = source_page.cells[cell_index]
@@ -116,7 +114,6 @@ def _probe_sheet(
         replace(
             source_page,
             id=f"probe-{index}",
-            title=title,
             cells=(replace(cell, id=f"probe-{index}", markdown=text, appearance=fixed),),
         )
         for index, text in enumerate(candidates)
@@ -164,7 +161,6 @@ def continue_cell(
             )
         # The furthest cut whose piece still fits. Taller text never fits where shorter text
         # did not, so each round narrows the gap between the best fit and the first failure.
-        title = source_page.title if start == 0 else ""
         low, high = start + 1, len(cuts) - 1
         best: int | None = None
         while True:
@@ -173,7 +169,7 @@ def continue_cell(
                 step = (len(span) - 1) / (_PROBES_PER_ROUND - 1)
                 span = sorted({span[round(i * step)] for i in range(_PROBES_PER_ROUND)})
             candidates = [text[cuts[start] : cuts[end]] for end in span]
-            probe = _probe_sheet(sheet, page_index, cell_index, candidates, title=title)
+            probe = _probe_sheet(sheet, page_index, cell_index, candidates)
             fits = _probe_fits(probe, options)
             for end, ok in zip(span, fits, strict=True):
                 if ok and (best is None or end > best):

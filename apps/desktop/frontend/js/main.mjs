@@ -37,7 +37,6 @@ import {
   onboardingPrimaryActionKey,
   normalizeOnboardingIntent,
 } from "./core/onboarding.mjs";
-import { PRESETS, presetById } from "./features/export/presets.mjs";
 import { bindExportResizer } from "./features/export/resizer.mjs";
 import { createExportOptionsPanel } from "./features/export/export-options-panel.mjs";
 import { createDocumentDesign } from "./features/export/document-design.mjs";
@@ -141,7 +140,6 @@ const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 const state = {
   locale: readLocalePreference(undefined, "en"),
-  presetId: "automatic",
   sourcePath: "",
   // The workspace document the Studio last took as its source, so that Publishing can follow
   // a newly selected document without replacing a file chosen in the Studio itself.
@@ -643,7 +641,6 @@ function setLocale(value) {
   renderDocumentViewControls();
   const localeSetting = $("#setting-locale");
   if (localeSetting) localeSetting.value = state.locale;
-  renderPresets();
   renderExportFiles();
   renderExportStatus();
   library.translate();
@@ -1468,12 +1465,6 @@ function publicationSourceType(path) {
   return source.endsWith(".txt") ? "note" : "article";
 }
 
-function publicationPresetOptions() {
-  return publicationSourceType(state.sourcePath) === "article"
-    ? presetById(state.presetId).options
-    : {};
-}
-
 function exportOptionApplies(key, group) {
   const type = publicationSourceType(state.sourcePath);
   const sheet = type === "sheet";
@@ -1484,7 +1475,8 @@ function exportOptionApplies(key, group) {
   )
     return false;
   if (structured && !sheet && ["citations", "maths"].includes(group)) return false;
-  if (sheet && group === "page" && key !== "no_header_footer") return false;
+  if (sheet && group === "page") return false;
+  if (type === "resume" && key === "no_header_footer") return false;
   // The résumé template sets its own type sizes; it takes the body face and an overall size.
   if (type === "resume" && group === "typography" && !["body_size_pt", "body_font"].includes(key))
     return false;
@@ -1496,17 +1488,20 @@ function exportOptionApplies(key, group) {
     if (group === "quality" || (group === "engine" && key !== "font_dir")) return false;
     if (key === "unsafe_html") return false;
   }
-  if (sheet && key === "no_header_footer") return false;
+
   if (state.outputFormat === "latex" && (group === "maths" || key === "toc_page_break"))
     return false;
-  if (state.outputFormat === "html" && key === "no_header_footer") return false;
+  if (
+    state.outputFormat === "html" &&
+    (key === "mode" || group === "page" || key === "toc_page_break")
+  )
+    return false;
   return true;
 }
 
 const exportOptions = createExportOptionsPanel({
   root: $("#export-view"),
   t,
-  getPresetOptions: publicationPresetOptions,
   optionApplies: exportOptionApplies,
   onNavigateToGroup: openExportOptionGroup,
   onChange() {
@@ -1654,6 +1649,7 @@ function openExportOptionGroup(group) {
 function setExportSettingsOpen(open, { focus = true } = {}) {
   $("#export-setup").hidden = open;
   $("#export-settings").hidden = !open;
+  exportOptions.render();
   $("#export-open-settings").setAttribute("aria-expanded", String(open));
   $("#export-close-settings").hidden = !open;
   const title = $("#export-inspector-title");
@@ -2045,6 +2041,8 @@ async function drawExportPreview() {
         requestId: id,
       });
       if (!exportPreviewIsCurrent(sequence)) return;
+      exportOptions.setAppearance(result?.appearance);
+      exportOptions.setEffectiveTypography(result?.typography);
       void paintPublicationPreview(deck, result, sequence);
       return;
     }
@@ -2063,6 +2061,7 @@ async function drawExportPreview() {
         : pagePayloadFromBodyPreview(await previewDocumentText(request));
     }
     if (!exportPreviewIsCurrent(sequence)) return;
+    exportOptions.setAppearance(result?.appearance);
     exportOptions.setEffectiveTypography(result?.typography);
     // Layout and MathJax run in the webview. They must not keep the engine
     // flight occupied when the user changes files or starts a PDF job.
@@ -2182,43 +2181,20 @@ function exportOverrides() {
   return exportOptions.overrides();
 }
 
-function renderPresets() {
-  const select = $("#export-preset");
-  select.replaceChildren(
-    ...[presetById("automatic"), ...Object.values(PRESETS)].map(
-      (preset) => new Option(t(preset.titleKey), preset.id),
-    ),
-  );
-  select.value = state.presetId;
-}
-
-/**
- * Show the profile's values alongside the user's explicit choices.
- */
-function selectPreset(id) {
-  invalidateExportStatus();
-  const preset = presetById(id);
-  state.presetId = preset.id;
-  $("#export-preset").value = preset.id;
-  exportOptions.render();
-  renderSummary();
-  syncExportControls();
-  schedulePdfPreview();
-}
-
 function renderSummary() {
-  const container = $("#preset-summary");
-  const preset = presetById(state.presetId);
+  const container = $("#export-summary");
   const options = exportOverrides();
   const changed = exportOptions.modifiedCount();
   const invalid = exportOptions.hasInvalidOptions();
   $("#export-invalid").hidden = !invalid;
   $("#export-invalid-message").textContent = invalid ? t("exportSettingsNeedAttention") : "";
-  $("#export-preset-help").textContent = t(preset.descriptionKey);
   const count = $("#export-change-count");
   count.hidden = changed === 0;
   count.textContent = changed ? `${changed} ${t("changedCount")}` : "";
   const rows = [
+    ["appearance", "palette", t("opt.palette"), t(options.palette || "inherit")],
+    ["appearance", "mode", t("opt.mode"), t(options.mode || "inherit")],
+    ["typography", "body_font", t("opt.body_font"), t(options.body_font || "inherit")],
     ["page", "page_size", t("pageSize"), options.page_size ? t(options.page_size) : t("inherit")],
     [
       "typography",
@@ -2392,6 +2368,7 @@ function toggleWorkspaceExportMenu(force) {
 }
 
 function renderExportFiles() {
+  $("#export-view").dataset.format = state.outputFormat;
   for (const option of $$("#output-format input")) {
     option.checked = option.value === state.outputFormat;
     option.disabled = !outputAvailable(option.value);
@@ -2408,8 +2385,12 @@ function renderExportFiles() {
     latex: "preview",
   }[state.outputFormat];
   previewLabel.textContent = t(previewLabel.dataset.i18n);
-  $("#export-preset").closest(".export-field").hidden =
-    publicationSourceType(state.sourcePath) !== "article";
+  const sourceType = publicationSourceType(state.sourcePath);
+  $("#export-template-name").textContent = t(
+    { resume: "templateResume", sheet: "templateSheet", note: "templateNote" }[sourceType] ||
+      "modern",
+  );
+  $("#export-reader-help").hidden = state.outputFormat !== "html";
   for (const [kind, path] of [
     ["source", state.sourcePath],
     ["output", state.outputPath],
@@ -2442,6 +2423,7 @@ function openExportSource(path, format = state.outputFormat, draft = null) {
     pageDeck?.showMessage(t(path ? "previewUpdating" : "previewChooseSource"));
     publicationView?.showMessage(t(path ? "previewUpdating" : "previewChooseSource"));
   }
+  if (changed) exportOptions.setAppearance();
   state.sourcePath = path;
   state.outputFormat = format;
   state.studioDraftId = draft?.id ?? null;
@@ -5239,7 +5221,6 @@ function bindEvents() {
     });
   }
   $("#reset-advanced").addEventListener("click", resetAdvancedOptions);
-  $("#export-preset").addEventListener("change", (event) => selectPreset(event.target.value));
   $("#export-open-settings").addEventListener("click", () => {
     exportSettingsOrigin = null;
     setExportSettingsOpen(true);
@@ -6282,7 +6263,7 @@ async function boot() {
   }
   setLocale(state.locale);
   renderAdvancedOptions();
-  selectPreset("automatic");
+  renderSummary();
   bindEvents();
   void library.initialize();
   renderAssets([]);

@@ -42,13 +42,28 @@ def test_export_setup_shortcuts_and_error_recovery(
             """
         )
         page.goto(frontend_url)
+        expect(page.locator("#engine-state")).to_have_attribute("data-state", "ready")
         assert not errors, errors
         expect(page.locator("html")).to_have_attribute("data-theme", theme)
         page.locator('.area-nav [data-area="export"]').click()
         page.locator("#choose-source").click()
         path = page.locator("#output-path")
         html = page.locator('#output-format input[value="html"]')
+        expect(page.locator("#export-essentials [data-paper=light]")).to_have_attribute(
+            "aria-checked", "true"
+        )
+        page.locator("#export-essentials [data-paper=dark]").click()
+        scale = page.locator("#export-font-scale")
+        expect(scale).to_have_value("11")
+        scale.focus()
+        scale.press("ArrowUp")
+        expect(scale).to_be_focused()
+        expect(page.locator("#adv-body-size-pt")).to_have_value("11.25")
+        expect(page.locator("#export-essentials output")).to_have_text("102%")
         html.check()
+        expect(scale).to_have_value("11.25")
+        expect(page.locator("[data-paper]")).to_have_count(0)
+        expect(page.locator("#export-reader-help")).to_be_visible()
         expect(path).to_have_value("/fixtures/گزارش.html")
         expect(page.locator("#export-preview-title")).to_contain_text(
             "پیش‌نمایش وب" if locale == "fa" else "Web preview"
@@ -84,6 +99,7 @@ def test_export_setup_shortcuts_and_error_recovery(
         expect(page.locator("#export-invalid")).to_be_hidden()
         page.locator("#export-button").click()
         expect(page.locator("#export-result")).to_be_visible()
+        assert page.evaluate("renders[0].options.body_size_pt") == 11.25
         assert page.evaluate("renders[0].options.page_size") == "A4 landscape"
         assert page.evaluate("renders[0].options.margin_top") == "22mm"
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -115,6 +131,7 @@ def test_existing_pdf_requires_confirmation_before_rendering(component_browser, 
             };"""
         )
         page.goto(frontend_url)
+        expect(page.locator("#engine-state")).to_have_attribute("data-state", "ready")
         page.locator('.area-nav [data-area="export"]').click()
         page.locator("#choose-source").click()
         export = page.locator("#export-button")
@@ -171,6 +188,7 @@ def test_latex_export_carries_the_remote_image_permission(component_browser, fro
             };"""
         )
         page.goto(frontend_url)
+        expect(page.locator("#engine-state")).to_have_attribute("data-state", "ready")
         page.locator('.area-nav [data-area="export"]').click()
         page.locator("#choose-source").click()
         page.locator('#output-format input[value="latex"]').check()
@@ -400,17 +418,15 @@ def test_render_and_search_never_change_publication_options(export_panel):
     assert page.evaluate("window.changes.length") == 1
 
 
-def test_profile_switch_keeps_explicit_values_and_explicit_inheritance(export_panel):
+def test_effective_appearance_does_not_override_explicit_settings(export_panel):
     page = export_panel
-    page.locator("#adv-mode").select_option("dark")
-    page.locator('[data-option-key="palette"] [role="radio"]').first.click()
-    page.evaluate("window.presetOptions = {mode: 'light', palette: 'rose'}; window.panel.render()")
+    page.locator('[data-paper="dark"]').click()
+    page.evaluate("window.panel.setAppearance({mode: 'light', palette: 'rose'})")
     assert page.evaluate("window.panel.overrides()") == {"mode": "dark"}
-    assert page.evaluate("window.panel.modifiedCount()") == 2
+    expect(page.locator('[data-paper="dark"]')).to_have_attribute("aria-checked", "true")
     page.locator('[data-option-key="mode"] .option-reset').click()
-    assert page.evaluate("window.panel.overrides()") == {"mode": "light"}
-    page.evaluate("window.panel.reset()")
-    assert page.evaluate("window.panel.overrides()") == {"mode": "light", "palette": "rose"}
+    assert page.evaluate("window.panel.overrides()") == {}
+    expect(page.locator('[data-paper="light"]')).to_have_attribute("aria-checked", "true")
 
 
 def test_preview_serializes_lazy_pages_and_releases_latest_print_when_idle(
@@ -463,8 +479,10 @@ def test_preview_serializes_lazy_pages_and_releases_latest_print_when_idle(
         page.locator('.area-nav [data-area="export"]').click()
         page.locator("#choose-source").click()
         page.wait_for_function("() => calls.some(([method]) => method === 'preview.pdf_page')")
-        page.locator("#export-preset").select_option("academic")
-        page.locator("#export-preset").select_option("report")
+        page.locator('[data-export-group="page"]').click()
+        toggle = page.locator('[data-option-key="h1_page_break"] [role=radio]')
+        toggle.nth(1).click()
+        toggle.last.click()
         deck = page.frame_locator("#export-preview iframe")
         sheets = deck.locator(".pv-page[data-rendered=true]")
         expect(sheets).to_have_count(3)
@@ -487,31 +505,30 @@ def test_preview_serializes_lazy_pages_and_releases_latest_print_when_idle(
 def test_palette_has_one_tab_stop_and_supports_directional_navigation(export_panel):
     page = export_panel
     radios = page.locator('[data-option-key="palette"] [role="radio"]')
-    assert radios.count() == 8  # inherit plus the seven publication palettes
+    assert radios.count() == 7
     expect(page.locator('[data-option-key="palette"] [tabindex="0"]')).to_have_count(1)
     selected = page.locator('[data-option-key="palette"] [aria-checked="true"]')
     selected.focus()
     right = "ArrowLeft" if page.locator("html").get_attribute("dir") == "rtl" else "ArrowRight"
     selected.press(right)
-    assert page.evaluate("window.panel.overrides().palette") == "emerald"
+    assert page.evaluate("window.panel.overrides().palette") == "blue"
     expect(page.locator('[data-option-key="palette"] [aria-checked="true"]')).to_be_focused()
     page.locator('[data-option-key="palette"] [aria-checked="true"]').press("ArrowUp")
-    page.locator('[data-option-key="palette"] [aria-checked="true"]').press("ArrowUp")
+    page.locator('[data-option-key="palette"] .option-reset').click()
     assert "palette" not in page.evaluate("window.panel.overrides()")
     expect(page.locator('[data-option-key="palette"] [tabindex="0"]')).to_have_count(1)
 
 
-def test_changing_and_resetting_option_restores_the_preset(export_panel):
+def test_changing_and_resetting_option_restores_inheritance(export_panel):
     page = export_panel
-    control = page.locator("#adv-mode")
-    control.focus()
-    control.select_option("dark")
+    control = page.locator('[data-paper="dark"]')
+    control.click()
     expect(control).to_be_focused()
     assert page.evaluate("window.panel.modifiedCount()") == 1
     page.locator('[data-option-key="mode"] .option-reset').click()
-    assert page.evaluate("window.panel.overrides().mode") == "light"
+    assert "mode" not in page.evaluate("window.panel.overrides()")
     assert page.evaluate("window.panel.modifiedCount()") == 0
-    expect(control).to_be_focused()
+    expect(page.locator('[data-paper="light"]')).to_be_focused()
 
 
 def test_accent_colour_inherits_the_palette_until_one_is_picked(export_panel):
@@ -548,7 +565,7 @@ def test_disabled_dependents_and_boolean_keyboard_state(export_panel):
     page.locator("#option-search").fill("toc")
     selected = page.locator('[data-option-key="toc"] [aria-checked="true"]')
     selected.focus()
-    selected.press("ArrowUp")
+    selected.press("ArrowDown")
     assert page.evaluate("window.panel.overrides().toc") is False
     expect(page.locator("#adv-toc-depth")).to_be_disabled()
     expect(page.locator('[data-option-key="toc"] [aria-checked="true"]')).to_be_focused()
@@ -563,7 +580,7 @@ def test_late_native_picker_cannot_overwrite_a_replaced_or_disposed_draft(export
     )
     page.locator('[data-option-key="cover_logo"] .text-row button').click()
     if action == "reset":
-        page.evaluate("window.presetOptions = {mode: 'dark'}; window.panel.reset()")
+        page.evaluate("window.panel.reset()")
     else:
         page.evaluate("window.panel.destroy()")
     expected = page.evaluate("window.panel.overrides()")
@@ -590,5 +607,5 @@ def test_disposal_removes_feature_listeners(export_panel):
     page = export_panel
     page.evaluate("window.panel.destroy()")
     page.locator("#option-category").select_option("page")
-    expect(page.locator("#adv-mode")).to_have_count(0)
+    expect(page.locator("[data-paper]")).to_have_count(0)
     expect(page.locator("#adv-margin-top")).to_have_count(0)

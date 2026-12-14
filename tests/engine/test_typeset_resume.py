@@ -19,7 +19,6 @@ from mardas_folio.typeset.flow import draw_flow_page
 from mardas_folio.typeset.images import load_image
 from mardas_folio.typeset.pdf import PdfWriter
 from mardas_folio.typeset.resume import (
-    ACCENT,
     MIN_TEXT_PT,
     _Photo,
     measure_resume,
@@ -106,7 +105,7 @@ def test_name_and_role_share_a_line_over_the_accent_rule() -> None:
     assert name[3] == pytest.approx(role[3])
     assert name[1] == pytest.approx(theme.margin_x, abs=0.5)
     assert role[2] == pytest.approx(theme.page_width - theme.margin_x, abs=0.5)
-    assert name[4].color == hex_color(ACCENT) and plan.layout.body.family == "Caladea"
+    assert name[4].color == hex_color("#404040") and plan.layout.body.family == "Caladea"
     # The contacts follow the rule in the template's order, then the record steps in twice.
     contacts = _find(runs, "City")
     title, detail = _find(runs, "Role"), _find(runs, "Company")
@@ -137,14 +136,15 @@ def test_persian_resume_mirrors_the_template() -> None:
 
 def test_every_customization_changes_the_page() -> None:
     theme = build_theme(SimpleNamespace(), palette="blue")
-    assert resume_palette(theme, SimpleNamespace()).accent == hex_color(ACCENT)
-    custom = resume_palette(theme, SimpleNamespace(accent_color="#8a2be2"))
+    assert resume_palette(theme).accent == theme.accent
+    options = SimpleNamespace(accent_color="#8a2be2")
+    custom = resume_palette(build_theme(options))
     assert custom.accent == hex_color("#8a2be2") and custom.link != hex_color("#467886")
     emerald = build_theme(SimpleNamespace(), palette="emerald")
-    assert resume_palette(emerald, SimpleNamespace(palette="emerald")).accent == emerald.accent
+    assert resume_palette(emerald).accent == emerald.accent
     dark = build_theme(SimpleNamespace(), palette="blue", mode="dark")
-    night = resume_palette(dark, SimpleNamespace())
-    assert night.text == dark.ink and sum(night.accent) > sum(hex_color(ACCENT))
+    night = resume_palette(dark)
+    assert night.text == dark.ink and sum(night.accent) > sum(hex_color("#404040"))
 
     assert resume_fonts(SimpleNamespace(), "ltr") == ("Caladea", "Vazirmatn")
     assert resume_fonts(SimpleNamespace(), "rtl") == ("Vazirmatn", "Vazirmatn")

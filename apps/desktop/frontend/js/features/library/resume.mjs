@@ -286,22 +286,10 @@ export const labels = {
   publish: ["Show section in output", "نمایش بخش در خروجی"],
   hideSection: ["Hide section in export", "پنهان‌کردن بخش در خروجی"],
   showSection: ["Show section in export", "نمایش بخش در خروجی"],
-  template: ["Publication template", "قالب انتشار"],
   publicationLang: ["Publication language", "زبان انتشار"],
   publicationLangHelp: [
     "Controls headings and date labels. Leave blank to use the document language.",
     "زبان عنوان‌ها و برچسب تاریخ را تعیین می‌کند. برای استفاده از زبان سند، خالی بگذارید.",
-  ],
-  minimal: ["Minimal", "ساده"],
-  professional: ["Professional", "حرفه‌ای"],
-  classic: ["Classic (centered, serif)", "کلاسیک (وسط‌چین، با سریف)"],
-  modern: ["Modern (accent color)", "مدرن (رنگ تأکیدی)"],
-  compact: ["Compact (dense)", "فشرده (متراکم)"],
-  ats: ["Plain for applicant-tracking systems (ATS)", "ساده برای سامانه‌های ردیابی متقاضی (ATS)"],
-  academic: ["Academic", "دانشگاهی"],
-  academicHelp: [
-    "Teal section rules and a clear hierarchy for longer CVs.",
-    "خطوط جداکنندهٔ سبزآبی و سلسله‌مراتب روشن برای رزومه‌های بلند.",
   ],
   fit: ["Page fit", "برازش صفحه"],
   fitNone: ["Flow across as many pages as needed", "ادامه در هر تعداد صفحهٔ لازم"],
@@ -323,16 +311,6 @@ export const labels = {
 export function updateBasics(source, values) {
   return resumeData(source) ? updateResumeFields(source, values) : null;
 }
-
-export const RESUME_TEMPLATES = [
-  "minimal",
-  "professional",
-  "classic",
-  "modern",
-  "compact",
-  "academic",
-  "ats",
-];
 
 export const resumeEntryLabels = {
   work: {

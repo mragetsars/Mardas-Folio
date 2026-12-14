@@ -166,3 +166,19 @@ def test_a_persian_line_is_as_tall_as_its_own_leading() -> None:
         )
         (line,) = paragraph.lines
         assert line.ascent + line.descent == pytest.approx(14.0)
+
+
+def test_full_page_grid_counts_empty_slots_once_and_respects_spans() -> None:
+    sheet = _sheet(
+        [{"id": "merged", "row": 0, "column": 0, "column_span": 2, "markdown": "Wide"}],
+        layout={"rows": [1, 1], "columns": [1, 1]},
+    )
+    grid = _plan(sheet).pages[0]
+    assert sheet.empty_slots(sheet.pages[0]) == [(1, 0), (1, 1)]
+    assert len(grid.cells) == 1
+    assert (grid.cells[0].left, grid.cells[0].top) == (0, 0)
+    assert grid.cells[0].width == pytest.approx(grid.theme.page_width)
+    assert len(grid.empty_boxes) == 2
+    x, y, w, h = grid.empty_boxes[-1]
+    assert x + w == pytest.approx(grid.theme.page_width)
+    assert y + h == pytest.approx(grid.theme.page_height)

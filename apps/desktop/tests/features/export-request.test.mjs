@@ -33,10 +33,9 @@ test("sidecar request contract", () => {
   const p = buildDocumentParams({
     sourcePath: "/tmp/a.md",
     outputPath: "/tmp/a.pdf",
-    presetId: "technical",
     overrides: { toc: false },
   });
   assert.equal(p.discover_config, true);
-  assert.equal(p.options.quality_profile, "strict-publication");
+  assert.deepEqual(p.options, { toc: false });
   assert.equal(p.options.toc, false);
 });

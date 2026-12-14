@@ -293,23 +293,16 @@ def run_audit(
         page.screenshot(path=str(output_dir / "export-empty-fa-dark.png"), full_page=True)
         checks["export_settings_start_closed"] = page.locator("#export-settings").is_hidden()
         page.locator("#export-open-settings").click()
-        # A value the preset supplied is not a value the user overrode, and
-        # "reset" on this screen has to mean "back to the preset" — deleting
-        # it sends the engine to its own default instead, which is a different
-        # PDF from the one the chosen preset describes.
-        style_row = '.option-row[data-option-key="style"]'
-        checks["preset_value_is_not_marked_as_an_override"] = page.evaluate(
-            f"""() => document.querySelector('{style_row}')?.dataset.source === 'preset'"""
+        page.locator("#option-category").select_option("appearance")
+        palette = page.locator('[data-option-key="palette"]')
+        checks["inherits_color_by_default"] = palette.get_attribute("data-source") == "inherited"
+        palette.locator(".swatch").nth(1).click()
+        checks["changing_a_value_marks_it_an_override"] = (
+            palette.get_attribute("data-source") == "override"
         )
-        page.select_option("#adv-style", "academic")
-        page.wait_for_timeout(400)
-        checks["changing_a_value_marks_it_an_override"] = page.evaluate(
-            f"""() => document.querySelector('{style_row}')?.dataset.source === 'override'"""
-        )
-        page.locator(f"{style_row} .option-reset").click()
-        page.wait_for_timeout(400)
-        checks["reset_returns_the_preset_value"] = page.evaluate(
-            """() => document.querySelector('#adv-style')?.value === 'modern'"""
+        palette.locator(".option-reset").click()
+        checks["reset_returns_to_inherited_color"] = (
+            palette.get_attribute("data-source") == "inherited"
         )
 
         # Filtered results are named by the search field, not by a previously
@@ -377,10 +370,10 @@ def run_audit(
         )
         page.locator("#export-open-settings").click()
         page.locator("#option-category").select_option("appearance")
-        page.locator("#adv-style").focus()
-        page.locator("#adv-style").select_option("academic")
-        checks["export_option_keeps_focus_after_update"] = (
-            page.evaluate("document.activeElement?.id") == "adv-style"
+        paper = page.locator("[data-paper=dark]")
+        paper.click()
+        checks["export_option_keeps_focus_after_update"] = paper.evaluate(
+            "button => document.activeElement === button"
         )
         page.locator("#option-category").select_option("contents")
         page.locator('[data-option-key="toc"] .tri-toggle-option').nth(1).click()

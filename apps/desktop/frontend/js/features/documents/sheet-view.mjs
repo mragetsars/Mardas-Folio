@@ -417,8 +417,6 @@ export function createSheetView(
       titleField("sheetTitle", sheet),
       titleField("sheetPageTitle", page, () => {
         navigator.options[pageIndex].textContent = pageLabel(page, pageIndex);
-        paperTitle.textContent = page.title;
-        paperTitle.hidden = !page.title.trim();
       }),
     );
     const plan = node("div", "sheet-grid-plan");
@@ -545,10 +543,7 @@ export function createSheetView(
     // The authoring surface: the logical grid in the application's theme, its tracks kept in
     // proportion and never narrower than a comfortable minimum. Not paper, not to scale.
     const sheetCanvas = node("div", "sheet-canvas");
-    const paperTitle = node("p", "sheet-canvas-title", page.title);
-    paperTitle.dir = "auto";
-    paperTitle.hidden = !page.title?.trim();
-    sheetCanvas.append(paperTitle, canvas);
+    sheetCanvas.append(canvas);
     viewport.append(sheetCanvas);
     canvas.style.gridTemplateRows = comfortableTracks(layout.rows, ROW_COMFORT, true);
     canvas.style.gridTemplateColumns = comfortableTracks(layout.columns, COLUMN_COMFORT);

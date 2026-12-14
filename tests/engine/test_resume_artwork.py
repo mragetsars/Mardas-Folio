@@ -100,10 +100,11 @@ def test_resume_artwork_visibility_does_not_change_source(tmp_path):
         _document(photo={**config, "enabled": False}, watermark={**config, "enabled": False}),
         source_path=tmp_path / "resume.json",
     )
-    for markup in (plain, disabled):
-        assert "<img" not in markup.body_html
-        assert markup.publication_watermark is None
-        assert not markup.source_assets
+    assert "<img" in plain.body_html
+    assert plain.publication_watermark is not None
+    assert "<img" not in disabled.body_html
+    assert disabled.publication_watermark is None
+    assert not disabled.source_assets
     assert parse_resume(active).source["publication"]["photo"] == config
 
 

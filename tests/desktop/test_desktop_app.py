@@ -257,7 +257,8 @@ def test_frontend_is_modular_and_workflow_focused(authored_frontend_sources) -> 
     assert 'id="export-view"' in index
     assert 'id="workspace-view"' in index
     assert 'id="recent-list"' not in index
-    assert 'id="export-preset"' in index
+    assert 'id="export-preset"' not in index
+    assert 'id="export-essentials"' in index
     assert 'id="validate-button"' in index
     for element_id in (
         "document-tabs",

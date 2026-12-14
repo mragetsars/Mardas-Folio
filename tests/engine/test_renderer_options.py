@@ -305,13 +305,13 @@ def test_build_html_uses_resolved_appearance_classes_and_palette_css(tmp_path):
         PdfOptions(
             input_path=input_path,
             output_path=tmp_path / "out.pdf",
-            style="academic",
+            style="modern",
             palette="emerald",
             mode="dark",
         ),
     )
 
-    assert "md2pdf-style-academic" in html
+    assert "md2pdf-style-modern" in html
     assert "md2pdf-palette-emerald" in html
     assert "md2pdf-mode-dark" in html
     # The tokens are the native theme's own colours for this appearance.
@@ -321,7 +321,7 @@ def test_build_html_uses_resolved_appearance_classes_and_palette_css(tmp_path):
     options = PdfOptions(
         input_path=input_path,
         output_path=tmp_path / "out.pdf",
-        style="academic",
+        style="modern",
         palette="emerald",
         mode="dark",
     )
@@ -342,7 +342,7 @@ def test_front_matter_appearance_is_used_when_cli_keeps_defaults(tmp_path):
         render_markdown(md), PdfOptions(input_path=input_path, output_path=tmp_path / "out.pdf")
     )
 
-    assert "md2pdf-style-textbook" in html
+    assert "md2pdf-style-modern" in html
     assert "md2pdf-palette-rose" in html
     assert "md2pdf-mode-dark" in html
 
@@ -354,7 +354,7 @@ def test_cli_lists_appearance_choices_without_input(capsys):
     styles_output = capsys.readouterr().out
     assert "Styles" in styles_output
     assert "modern" in styles_output
-    assert "textbook" in styles_output
+    assert "textbook" not in styles_output
 
     assert main(["--list-palettes"]) == 0
     palettes_output = capsys.readouterr().out
@@ -369,19 +369,11 @@ def test_cli_lists_appearance_choices_without_input(capsys):
     assert "dark" in modes_output
 
 
-def test_dark_appearance_css_uses_style_specific_surfaces():
-    from mardas_folio.appearance import palette_css
+def test_dark_appearance_css_uses_black_paper():
+    from mardas_folio.appearance import PALETTES_ORDER, palette_css
 
-    modern = palette_css("blue", "dark", "modern")
-    github = palette_css("blue", "dark", "github")
-    textbook = palette_css("blue", "dark", "textbook")
-    academic = palette_css("blue", "dark", "academic")
-
-    assert "background: #0b1020 !important" in modern
-    assert "background: #0d1117 !important" in github
-    assert "background: #050505 !important" in textbook
-    assert "background: #111111 !important" in academic
-    assert modern != github != textbook != academic
+    for palette in PALETTES_ORDER:
+        assert "background: #000000 !important" in palette_css(palette, "dark")
 
 
 def test_dark_appearance_css_overrides_full_bleed_cover_background():
@@ -390,7 +382,7 @@ def test_dark_appearance_css_overrides_full_bleed_cover_background():
     css = palette_css("emerald", "dark", "textbook")
 
     assert "body.md2pdf-mode-dark.md2pdf-cover-full-bleed .md2pdf-cover" in css
-    assert "linear-gradient(180deg, #050505 0%, #101010 100%) !important" in css
+    assert "linear-gradient(180deg, #000000 0%, #171717 100%) !important" in css
     assert "var(--accent)" in css
 
 

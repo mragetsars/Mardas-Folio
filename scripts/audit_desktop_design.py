@@ -620,9 +620,9 @@ def _export_reachability(page: Any) -> list[str]:
         )
     page.locator("#export-close-settings").click()
     problems.extend(
-        page.locator("#choose-source, #export-preset, #export-open-settings").evaluate_all(
-            FOCUS_REACHABILITY_JS
-        )
+        page.locator(
+            "#choose-source, #export-essentials :is(input, select, [role=radio]), #export-open-settings"
+        ).evaluate_all(FOCUS_REACHABILITY_JS)
     )
     return problems
 

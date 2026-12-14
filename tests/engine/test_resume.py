@@ -68,7 +68,7 @@ def test_v1_composition_is_semantic_ordered_and_keeps_private_fields_in_source(t
     ]
     assert [tag.get_text() for tag in soup.select("h3")] == ["Engineer", "Researcher", "Paper"]
     assert [tag.get_text() for tag in soup.select("li")] == ["First outcome", "Second outcome"]
-    assert soup.select_one(".folio-resume-professional")
+    assert soup.select_one(".folio-resume-minimal")
     # One canonical design in every format: the web stylesheet transcribes the PDF's layout.
     assert ".folio-resume-entry.folio-resume-timeline {" in result.publication_css
     assert "--rs-indent2: calc(28.2 * var(--rs-k));" in result.publication_css
@@ -112,7 +112,7 @@ def test_legacy_basics_and_json_resume_entries_remain_publishable():
         ('{"basics":{"name":"a","name":"b"}}', "$"),
         (source(sections=[{"id": "x", "kind": "custom"}]), "$.sections[0].title"),
         (source(publication={"hiddenSections": ["missing"]}), "$.publication.hiddenSections"),
-        (source(publication={"template": "fancy"}), "$.publication.template"),
+        (source(publication={"template": 4}), "$.publication.template"),
         (source(publication={"fit": "two-pages"}), "$.publication.fit"),
         (source(publication={"pageNumbers": "sometimes"}), "$.publication.pageNumbers"),
         (source(basics={"url": "file:///C:/Users/private"}), "$.basics.url"),
@@ -323,7 +323,7 @@ def test_structured_lines_take_the_language_direction_and_free_text_its_own():
     assert english.h1["dir"] == "ltr"
 
 
-def test_plain_ats_template_prints_every_link_and_adds_no_footer():
+def test_old_template_names_have_no_effect_on_links_or_page_numbering():
     profile = {
         "basics": {
             "name": "Ava",
@@ -338,14 +338,13 @@ def test_plain_ats_template_prints_every_link_and_adds_no_footer():
         ],
     }
     plain = _compose(**profile, publication={"template": "ats"})
-    text = BeautifulSoup(plain.body_html, "html.parser").get_text()
+    default = _compose(**profile)
+    assert plain.body_html == default.body_html
+    assert plain.page_numbers == default.page_numbers == "auto"
     assert (
-        "GitHub (https://github.com/ava)" in text and "Maintainer (https://example.org/oss)" in text
+        _compose(**profile, publication={"template": "professional"}).body_html == default.body_html
     )
-    assert plain.page_numbers == "never" and not plain.fit_single_page
-    styled = _compose(**profile, publication={"template": "professional"})
-    assert "https://github.com/ava" not in BeautifulSoup(styled.body_html, "html.parser").get_text()
-    assert styled.page_numbers == "auto"
+    assert 'href="https://github.com/ava"' in default.body_html
     explicit = _compose(**profile, publication={"template": "ats", "pageNumbers": "always"})
     assert explicit.page_numbers == "always"
     fitted = _compose(**profile, publication={"fit": "one-page"})
@@ -478,7 +477,7 @@ def test_short_sections_without_summaries_fill_the_page_before_breaking(tmp_path
 
 
 @pytest.mark.parametrize("lang", ["en", "fa"])
-def test_ats_pdf_text_reads_in_order_with_every_link_spelled_out(tmp_path, lang):
+def test_legacy_resume_preserves_reading_order_and_clickable_links(tmp_path, lang):
     """What an applicant-tracking parser extracts from the PDF, not what the page looks like."""
     fa = lang == "fa"
     path = tmp_path / "ats.json"
@@ -515,8 +514,12 @@ def test_ats_pdf_text_reads_in_order_with_every_link_spelled_out(tmp_path, lang)
     reader = PdfReader(pdf)
     assert len(reader.pages) == 1
     text = unicodedata.normalize("NFKC", reader.pages[0].extract_text())
-    for url in ("https://github.com/ava-example", "https://example.com/labs", "ava@example.com"):
-        assert url in text, text
+    links = {
+        str(ref.get_object().get("/A", {}).get("/URI"))
+        for ref in reader.pages[0].get("/Annots", [])
+    }
+    assert {"https://github.com/ava-example", "https://example.com/labs"} <= links
+    assert "GitHub" in text
     # Line by line; within one right-to-left line, extractors differ on the order of its parts.
     order = ["ava@example.com", "Example Labs", "Python"]
     assert [text.index(item) for item in order] == sorted(text.index(item) for item in order)
@@ -673,5 +676,5 @@ def test_template_list_is_one_contract_across_engine_schema_and_form():
     declared = schema["properties"]["publication"]["properties"]["template"]["enum"]
     assert [name for name in declared if name] == list(TEMPLATES)
     form = (ROOT / "apps/desktop/frontend/js/features/library/resume.mjs").read_text("utf-8")
-    listed = re.search(r"RESUME_TEMPLATES = \[(.*?)\]", form, re.S)
-    assert listed and re.findall(r'"(\w+)"', listed.group(1)) == list(TEMPLATES)
+    assert TEMPLATES == ("minimal",)
+    assert "RESUME_TEMPLATES" not in form

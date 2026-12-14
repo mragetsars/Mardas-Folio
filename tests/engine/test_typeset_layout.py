@@ -126,7 +126,7 @@ def test_theme_settings_each_change_the_design() -> None:
     dark = build_theme(SimpleNamespace(), mode="dark")
     assert dark.page is not None and dark.ink != base.ink
     clamped = build_theme(SimpleNamespace(body_size_pt=99, type_scale="9"))
-    assert clamped.size == 18 and clamped.scale == 1.5
+    assert clamped.size == 30 and clamped.scale == 1.5
 
 
 def _layout(markup: str, **theme_options) -> LayoutBuilder:

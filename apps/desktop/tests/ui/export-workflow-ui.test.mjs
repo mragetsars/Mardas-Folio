@@ -32,8 +32,10 @@ test("page preview reports ready only after the paper deck finishes laying out",
   assert.match(main, /await deck\.render\(result,[^\n]+\);[\s\S]*setExportPreviewState\(""\)/);
 });
 
-test("setup starts with a labelled preset and advanced settings collapsed", () => {
-  assert.match(index, /<label for="export-preset"/);
+test("setup starts with one named template and advanced settings collapsed", () => {
+  assert.doesNotMatch(index, /id="export-preset"/);
+  assert.match(index, /id="export-template-name"/);
+  assert.match(index, /id="export-essentials"/);
   assert.match(
     index,
     /id="export-open-settings"[^>]*aria-controls="export-settings"[^>]*aria-expanded="false"/,

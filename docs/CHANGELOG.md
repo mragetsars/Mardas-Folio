@@ -4,6 +4,12 @@ All notable changes to Mardas Folio are tracked here.
 
 Pre-1.0 headings identify development milestones. Dates mark their first contributing commits.
 
+## 1.0.0-beta.14 - 2026-12-15
+
+### Changed
+
+- Unified publication templates, export controls and HTML reading styles.
+
 ## 1.0.0-beta.13 - 2026-12-09
 
 ### Added

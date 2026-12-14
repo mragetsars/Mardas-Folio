@@ -207,19 +207,12 @@
                   </label>
                 </div>
               </fieldset>
-              <div class="export-field">
-                <label for="export-preset" data-i18n="exportPreset">قالب خروجی</label>
-                <div class="export-select">
-                  <select id="export-preset" aria-describedby="export-preset-help"></select>
-                  <svg class="ui-icon" aria-hidden="true"><use href="#icon-chevron-down"></use></svg>
-                </div>
-                <p class="export-field-help" id="export-preset-help"></p>
+              <div class="export-template">
+                <span data-i18n="exportTemplate">قالب</span>
+                <strong id="export-template-name"></strong>
               </div>
-              <section class="studio-design" id="export-document-design" hidden aria-labelledby="export-design-title">
-                <h3 id="export-design-title" data-i18n="studioDesignTitle">طراحی سند</h3>
-                <p class="export-field-help" data-design-help></p>
-                <div class="studio-design-body" data-design-body></div>
-              </section>
+              <div id="export-essentials"></div>
+              <p class="export-field-help" id="export-reader-help" data-i18n="exportReaderHelp" hidden></p>
               <section class="export-settings-shortcuts" aria-labelledby="export-shortcuts-title">
                 <h3 id="export-shortcuts-title" data-i18n="exportCustomizeTitle">تنظیم همین خروجی</h3>
                 <div class="export-shortcut-grid" id="export-shortcut-grid"></div>
@@ -230,9 +223,14 @@
                   <svg class="ui-icon ui-icon-directional export-settings-chevron" aria-hidden="true"><use href="#icon-chevron-right"></use></svg>
                 </button>
               </section>
+              <details class="studio-design" id="export-document-design" hidden aria-labelledby="export-design-title">
+                <summary id="export-design-title" data-i18n="studioDesignTitle">طراحی سند</summary>
+                <p class="export-field-help" data-design-help></p>
+                <div class="studio-design-body" data-design-body></div>
+              </details>
               <details class="export-summary">
                 <summary data-i18n="settingsSummary">خلاصهٔ تنظیمات</summary>
-                <dl class="summary" id="preset-summary"></dl>
+                <dl class="summary" id="export-summary"></dl>
               </details>
             </div>
             <div class="export-inspector-scroll" id="export-settings" hidden>

@@ -34,7 +34,7 @@ timeout "${MARDAS_RELEASE_SMOKE_TIMEOUT:-240}" \
     docs/guides/GUIDE.en.md \
     -o "$tmp_pdf" \
     --toc \
-    --style github \
+    --style modern \
     --palette blue \
     --mode light \
     --timeout-ms "${MARDAS_TIMEOUT_MS:-180000}" \
@@ -335,9 +335,7 @@ assets = resources.files("mardas_folio") / "assets"
 required = [
     "gui.html",
     "style-modern.css",
-    "style-github.css",
-    "style-textbook.css",
-    "style-academic.css",
+    "reader.css",
     "mardas-folio-mark.svg",
     "mathjax/tex-svg-full.js",
 ]

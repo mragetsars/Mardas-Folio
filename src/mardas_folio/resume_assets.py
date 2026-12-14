@@ -255,10 +255,8 @@ def _load_image(path: str, source_path: str | Path) -> ResumeImage | None:
 
 
 def resolve_artwork(
-    photo: ResumePhoto, watermark: ResumeWatermark, source_path: str | Path, *, plain: bool
+    photo: ResumePhoto, watermark: ResumeWatermark, source_path: str | Path
 ) -> tuple[ResumeImage | None, PublishedWatermark | None, tuple[Diagnostic, ...]]:
-    if plain:
-        return None, None, ()
     warnings = []
     portrait = _load_image(photo.path, source_path) if photo.enabled else None
     if photo.enabled and portrait is None:

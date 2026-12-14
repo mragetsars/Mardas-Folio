@@ -279,7 +279,7 @@ def test_dark_footer_template_uses_release_grade_contrast():
     assert "font-weight:800" in template
 
 
-def test_academic_dark_footer_keeps_serif_contract_with_stronger_rule():
+def test_legacy_style_has_the_same_footer_as_modern():
     template = _footer_template(
         FooterContext(
             title="Academic Report",
@@ -291,9 +291,9 @@ def test_academic_dark_footer_keeps_serif_contract_with_stronger_rule():
         "dark",
     )
 
-    assert "Georgia" in template
-    assert "#d1d5db" in template
-    assert "#6b7280" in template
+    assert "Georgia" not in template
+    assert "Vazirmatn" in template
+    assert "Academic Report" in template
 
 
 def test_pdf_page_labels_restart_after_cover_page():

@@ -3,7 +3,6 @@ import {
   APPEARANCE_BOOLEANS,
   APPEARANCE_CHOICES,
   APPEARANCE_NUMBERS,
-  APPEARANCE_PRESETS,
   cellPlacement,
   editableSheet,
   inheritedAppearance,
@@ -173,7 +172,7 @@ export function createSheetDesign(host, { t, measure, continueCell, supports = (
     const inherited = inheritedAppearance(sheet, page, scope);
     const own = subject.appearance || {};
     const styling = group("sheetAppearance", "sheetAppearanceHelp");
-    const presets = node("div", "studio-design-actions");
+    const actions = node("div", "studio-design-actions");
     const fields = node("div", "studio-design-fields");
     let reset;
     function changed() {
@@ -225,17 +224,6 @@ export function createSheetDesign(host, { t, measure, continueCell, supports = (
     for (const [key, values] of Object.entries(APPEARANCE_CHOICES)) choice(key, values);
     for (const key of APPEARANCE_BOOLEANS) choice(key, [true, false]);
     if (view.editable) {
-      for (const name of Object.keys(APPEARANCE_PRESETS)) {
-        const preset = node("button", "button secondary compact", t("sheetPreset_" + name));
-        preset.type = "button";
-        preset.dataset.designAction = "sheetPreset_" + name;
-        preset.addEventListener("click", () => {
-          for (const [key, value] of Object.entries(APPEARANCE_PRESETS[name]))
-            setAppearance(subject, key, value);
-          publish();
-        });
-        presets.append(preset);
-      }
       reset = node("button", "button secondary compact", t("sheetResetAppearance"));
       reset.type = "button";
       reset.dataset.designAction = "sheetResetAppearance";
@@ -244,9 +232,9 @@ export function createSheetDesign(host, { t, measure, continueCell, supports = (
         resetAppearance(subject);
         publish();
       });
-      presets.append(reset);
+      actions.append(reset);
     }
-    styling.append(presets, fields);
+    styling.append(actions, fields);
     host.append(styling);
 
     // Print fit: measured on request, as the PDF will lay the Sheet out.

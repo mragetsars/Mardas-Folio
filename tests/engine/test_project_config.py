@@ -111,7 +111,7 @@ toc_depth = 2
 page_size = "B5"
 cover = false
 [appearance]
-style = "academic"
+style = "modern"
 palette = "rose"
 mode = "dark"
 [security]
@@ -127,11 +127,11 @@ allow_remote_assets = true
 
     monkeypatch.setattr("mardas_folio.cli.convert", fake_convert)
 
-    assert main([str(input_path), "--style", "github", "--no-toc", "--progress", "off"]) == 0
+    assert main([str(input_path), "--palette", "emerald", "--no-toc", "--progress", "off"]) == 0
 
     options = captured[0]
-    assert options.style == "github"
-    assert options.palette == "rose"
+    assert options.style == "modern"
+    assert options.palette == "emerald"
     assert options.mode == "dark"
     assert options.toc is False
     assert options.toc_depth == 2
@@ -205,7 +205,7 @@ def test_explain_config_reports_front_matter_then_project_precedence(
 ) -> None:
     input_path = tmp_path / "report.md"
     input_path.write_text(
-        "---\ntitle: Front title\nappearance:\n  style: academic\n---\n# Report\n",
+        "---\ntitle: Front title\nappearance:\n  palette: violet\n---\n# Report\n",
         encoding="utf-8",
     )
 
@@ -215,17 +215,17 @@ def test_explain_config_reports_front_matter_then_project_precedence(
         "source": "front matter",
         "value": "Front title",
     }
-    assert without_config["effective"]["style"]["value"] == "academic"
+    assert without_config["effective"]["palette"]["value"] == "violet"
 
     (tmp_path / "mardas.toml").write_text(
-        "schema_version = 1\n[project]\ntitle = 'Project title'\n[appearance]\nstyle = 'github'\n",
+        "schema_version = 1\n[project]\ntitle = 'Project title'\n[appearance]\npalette = 'slate'\n",
         encoding="utf-8",
     )
     assert main(["explain-config", str(input_path), "--format", "json"]) == 0
     with_config = json.loads(capsys.readouterr().out)
     assert with_config["effective"]["title"]["value"] == "Project title"
-    assert with_config["effective"]["style"]["value"] == "github"
-    assert with_config["effective"]["style"]["source"].endswith("mardas.toml")
+    assert with_config["effective"]["palette"]["value"] == "slate"
+    assert with_config["effective"]["palette"]["source"].endswith("mardas.toml")
 
 
 def test_doctor_accepts_a_legacy_browser_section(tmp_path: Path, capsys) -> None:
@@ -360,7 +360,7 @@ def test_front_matter_appearance_controls_code_style_when_cli_is_silent(
     monkeypatch.setattr("mardas_folio.markdown.highlight_code", fake_highlight_code)
 
     render_markdown(
-        "---\nappearance:\n  style: academic\n  mode: dark\n---\n```python\nprint('x')\n```\n"
+        "---\nappearance:\n  style: modern\n  mode: dark\n---\n```python\nprint('x')\n```\n"
     )
 
     assert captured and set(captured) == {"bw"}
@@ -392,7 +392,7 @@ def test_partial_project_appearance_combines_with_front_matter_mode(
 
     render_markdown(
         "---\nappearance:\n  mode: dark\n---\n```python\nprint('x')\n```\n",
-        appearance_style="academic",
+        appearance_style="modern",
     )
 
     assert captured and set(captured) == {"bw"}
@@ -404,12 +404,12 @@ def test_resolved_appearance_is_persisted_for_footer_and_pdf_rendering(tmp_path:
     options = PdfOptions(input_path=tmp_path / "in.md", output_path=tmp_path / "out.pdf")
 
     appearance = _apply_resolved_appearance(
-        {"appearance": {"style": "academic", "palette": "rose", "mode": "dark"}},
+        {"appearance": {"style": "modern", "palette": "rose", "mode": "dark"}},
         options,
     )
 
-    assert appearance.style == "academic"
-    assert options.style == "academic"
+    assert appearance.style == "modern"
+    assert options.style == "modern"
     assert options.palette == "rose"
     assert options.mode == "dark"
 

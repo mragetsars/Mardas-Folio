@@ -131,14 +131,18 @@ class LatexDesign:
             "foliosummary": mix(theme.ink, theme.muted, 0.25),
             "foliocoverdecor": mix(theme.accent_soft, theme.accent, 0.18),
             "foliocodehll": mix(theme.code, theme.accent, 0.12),
-            "foliodiffadd": theme.token_style("gi")[0] or (0.1, 0.5, 0.2),
-            "foliodiffdel": theme.token_style("gd")[0] or (0.7, 0.1, 0.1),
+            "foliodiffadd": theme.token_style("gi")[0] or theme.muted,
+            "foliodiffdel": theme.token_style("gd")[0] or theme.ink,
             # Added and removed lines: the PDF's bands, drawn at 14% over the code panel.
             "foliochangeadd": (0.1, 0.7, 0.3),
             "foliochangedel": (0.9, 0.2, 0.2),
         }
         for kind, (light, dark) in _CALLOUTS.items():
-            color = theme.accent if kind == "note" else hex_color(dark if theme.dark else light)
+            color = (
+                theme.accent
+                if kind == "note" or theme.monochrome
+                else hex_color(dark if theme.dark else light)
+            )
             named[f"foliocallout{kind}"] = color
             named[f"foliocallout{kind}fill"] = mix(background, color, 0.12 if theme.dark else 0.055)
             named[f"foliocallout{kind}line"] = mix(background, color, 0.35 if theme.dark else 0.25)

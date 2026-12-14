@@ -113,15 +113,13 @@ export function resumeReview(data, { language = 0, t, measured = null } = {}) {
   for (const [index, item] of contacts.entries())
     checkLink(item?.url, profile(`contact-url-${index}`), { contact: true });
   const settings = data.publication ?? {};
-  if (settings.template !== "ats") {
-    if (settings.photo?.enabled === true && !filled(settings.photo.path))
-      add("missing", "reviewEmptyAsset", publication("photo-path"));
-    if (
-      settings.watermark?.enabled === true &&
-      ![settings.watermark.path, settings.watermark.text].some(filled)
-    )
-      add("missing", "reviewEmptyWatermark", publication("watermark-path"));
-  }
+  if (settings.photo?.enabled === true && !filled(settings.photo.path))
+    add("missing", "reviewEmptyAsset", publication("photo-path"));
+  if (
+    settings.watermark?.enabled === true &&
+    ![settings.watermark.path, settings.watermark.text].some(filled)
+  )
+    add("missing", "reviewEmptyWatermark", publication("watermark-path"));
   const sections = Array.isArray(data.sections) ? data.sections : [];
   if (!sections.length)
     add("missing", "resumeReviewNoSections", { pane: "add-section", focus: "add-kind" });

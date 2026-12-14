@@ -19,7 +19,6 @@ from ..appearance import (
     Appearance,
     appearance_body_classes,
     appearance_from_metadata,
-    footer_kind,
     resolve_appearance,
     style_css_file,
 )
@@ -174,6 +173,23 @@ def _style_css(appearance: Appearance) -> str:
     return _asset_text(style_css_file(appearance.style, appearance.mode))
 
 
+def preview_design(
+    options: PdfOptions, metadata: dict[str, Any], *, web: bool = False
+) -> dict[str, Any]:
+    """Expose the effective shared controls for every preview, including inherited values."""
+    appearance = _resolved_appearance(metadata, options)
+    colors = {"palette": appearance.palette}
+    if not web:
+        colors["mode"] = appearance.mode
+    return {
+        "appearance": colors,
+        "typography": {
+            key: {"value": getattr(options, key), "from_project": key in options.project_typography}
+            for key in BODY_TYPOGRAPHY_FIELDS
+        },
+    }
+
+
 def preview_appearance_payload(result: MarkdownRenderResult, options: PdfOptions) -> dict[str, Any]:
     """The stylesheet, design tokens and body classes the document is published with.
 
@@ -244,10 +260,7 @@ def preview_page_payload(
         "lang": content.lang,
         "direction": content.document_direction,
         "page": page_geometry(options),
-        "typography": {
-            key: {"value": getattr(options, key), "from_project": key in options.project_typography}
-            for key in BODY_TYPOGRAPHY_FIELDS
-        },
+        **preview_design(options, result.metadata),
         "css": {
             "fonts": content.font_faces_css,
             "pygments": content.pygments_css,
@@ -266,7 +279,7 @@ def preview_page_payload(
             "body_classes": f"{cover.appearance_classes} {cover.body_classes}".strip(),
         },
         "footer": {
-            "enabled": not options.no_header_footer,
+            "enabled": result.sheet is None and not options.no_header_footer,
             "html": _footer_template(footer_context, options.style, options.mode),
             "page_label": _footer_page_label(footer_context.lang),
         },
@@ -277,15 +290,26 @@ def preview_page_payload(
     }
 
 
-# The publication stylesheet sets the page at the PDF's measure and margins on a
-# wide screen and gives way on a narrow one; a web page only adds that a wide
-# table or sheet page scrolls inside itself instead of widening the window.
-WEB_READING_CSS = """
-@media screen {
-  main.md2pdf-document img, main.md2pdf-document video { max-width: 100%; height: auto; }
-  .md2pdf-sheet-page, .md2pdf-article > .table-wrap { max-inline-size: 100%; overflow-x: auto; }
-}
-""".strip()
+def _reader_controls(lang: str) -> str:
+    """Native controls keep the standalone file interactive without script permissions."""
+    if lang.lower().split("-")[0] == "fa":
+        width, theme, dark = "عرض متن سند", "پوسته", "حالت تیره"
+        labels = ("باریک", "معمولی", "عریض")
+    else:
+        width, theme, dark = "Document text width", "Theme", "Dark mode"
+        labels = ("Narrow", "Standard", "Wide")
+    choices = "".join(
+        f'<label><input type="radio" name="folio-width" value="{value}"'
+        f"{' checked' if value == 'standard' else ''}><span>{label}</span></label>"
+        for value, label in zip(("narrow", "standard", "wide"), labels, strict=True)
+    )
+    return (
+        '<div class="folio-reader">'
+        f'<div role="radiogroup" aria-label="{width}" title="{width}">{choices}</div>'
+        f'<label title="{theme}" class="folio-theme">'
+        f'<input type="checkbox" role="switch" aria-label="{dark}">'
+        f"<span>{theme}</span></label></div>"
+    )
 
 
 def html_publication_payload(result: MarkdownRenderResult, options: PdfOptions) -> dict[str, Any]:
@@ -306,9 +330,11 @@ def html_publication_payload(result: MarkdownRenderResult, options: PdfOptions) 
         include_watermark=True,
         include_mathjax=False,
         embed_fonts=True,
+        web=True,
     )
     return {
         "format": "html",
+        **preview_design(options, result.metadata, web=True),
         "title": composed.title,
         "lang": composed.lang,
         "direction": composed.document_direction,
@@ -318,7 +344,7 @@ def html_publication_payload(result: MarkdownRenderResult, options: PdfOptions) 
             "style": composed.style_css,
             "palette": composed.palette_css,
             "layout": composed.layout_css,
-            "web": WEB_READING_CSS,
+            "web": composed.web_css,
         },
         "body_classes": f"{composed.appearance_classes} {composed.body_classes}".strip(),
         "watermark_html": composed.watermark_html,
@@ -987,6 +1013,7 @@ class DocumentComposition:
     content_html: str
     watermark_html: str
     mathjax_block: str
+    web_css: str
 
 
 def compose_document(
@@ -999,6 +1026,7 @@ def compose_document(
     cover_full_bleed: bool = False,
     include_mathjax: bool | None = None,
     embed_fonts: bool = False,
+    web: bool = False,
 ) -> DocumentComposition:
     """Assemble every part of the published page for one document."""
 
@@ -1006,6 +1034,8 @@ def compose_document(
         options = replace(options, no_mathjax=not include_mathjax)
     del embed_fonts  # the page's fonts are always embedded, subset to what it shows
     appearance = _resolved_appearance(result.metadata, options)
+    if web:
+        appearance = replace(appearance, mode="light")
     options = replace(
         options, style=appearance.style, palette=appearance.palette, mode=appearance.mode
     )
@@ -1084,7 +1114,10 @@ def compose_document(
             labels=labels,
             branding=branding,
         )
-        if include_cover and options.cover
+        if include_cover
+        and options.cover
+        and result.sheet is None
+        and not web_design.is_resume(result)
         else ""
     )
     content = ""
@@ -1104,6 +1137,14 @@ def compose_document(
         content = web_design.resume_markup(
             content, result, options, direction=document_direction, lang=lang
         )
+    web_css = ""
+    if web:
+        dark_options = replace(options, mode="dark")
+        dark = web_design.design_theme(
+            result, dark_options, direction=document_direction, lang=lang
+        )
+        web_css = web_design.reader_css(dark, dark_options, resume=resume)
+        content = _reader_controls(str(lang)) + f'<div class="folio-reading">{content}</div>'
     shown = cover + content + watermark + str(title)
     font_faces = web_design.font_faces_css(
         theme,
@@ -1131,6 +1172,7 @@ def compose_document(
         content_html=content,
         watermark_html=watermark,
         mathjax_block=_mathjax_block(options),
+        web_css=web_css,
     )
 
 
@@ -1160,6 +1202,7 @@ def build_html(
         cover_full_bleed=cover_full_bleed,
         include_mathjax=include_mathjax,
         embed_fonts=portable,
+        web=web,
     )
     policy = ""
     if portable:
@@ -1190,7 +1233,7 @@ def build_html(
   <style>{composed.style_css}</style>
   <style>{composed.palette_css}</style>
   <style>{composed.layout_css}</style>
-  {f"<style>{WEB_READING_CSS}</style>" if web else ""}
+  {f"<style>{composed.web_css}</style>" if web else ""}
   {composed.mathjax_block}
 </head>
 <body class="{html.escape(composed.appearance_classes)} {html.escape(composed.body_classes)}" dir="{html.escape(composed.document_direction)}">
@@ -1221,7 +1264,6 @@ def _footer_template(
         lang = "en"
         document_direction = "ltr"
 
-    kind = footer_kind(style, mode)
     color = "#64748b"
     rule_color = "#dbe3ef"
     font_family = "Vazirmatn, 'Noto Sans Arabic', Tahoma, Arial, sans-serif"
@@ -1232,23 +1274,6 @@ def _footer_template(
         rule_color = "#475569"
         title_weight = "700"
         page_weight = "800"
-    if kind == "textbook-light":
-        color = "#374151"
-        rule_color = "#d1d5db"
-    elif kind == "textbook-dark":
-        color = "#dbeafe"
-        rule_color = "#64748b"
-    elif kind == "academic":
-        if mode == "dark":
-            color = "#d1d5db"
-            rule_color = "#6b7280"
-        else:
-            color = "#4b5563"
-            rule_color = "#9ca3af"
-        font_family = "Georgia, 'Times New Roman', Vazirmatn, serif"
-        title_weight = "600"
-        page_weight = "650"
-
     safe_title = html.escape(title)
     safe_meta = html.escape(metadata)
     page_label = html.escape(_footer_page_label(lang))

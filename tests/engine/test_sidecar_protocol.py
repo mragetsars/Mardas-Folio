@@ -66,7 +66,7 @@ def test_pdf_options_request_merges_project_config_and_explicit_values(tmp_path:
 toc = true
 cover = false
 [appearance]
-style = "academic"
+style = "modern"
 """,
         encoding="utf-8",
     )
@@ -76,7 +76,7 @@ style = "academic"
     )
     assert options.toc is False
     assert options.cover is False
-    assert options.style == "academic"
+    assert options.style == "modern"
     assert options.palette == "emerald"
 
 

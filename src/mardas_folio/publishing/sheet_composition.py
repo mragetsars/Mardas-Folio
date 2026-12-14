@@ -18,10 +18,6 @@ from ..sheet import (
 )
 
 _MAX_COMPOSITION_CHARS = 48 * 1024 * 1024
-# The page footer's rule sits about 9.9 mm above the paper's bottom edge, whatever
-# the page margin, and the grid ends 0.4 mm inside that margin. Below this
-# bottom margin the footer would be printed over the bottom row of cells.
-SHEET_FOOTER_MIN_MARGIN_MM = 9.5
 _SHEET_CSS = """
 .folio-sheet-page {
   box-sizing: border-box;
@@ -29,8 +25,6 @@ _SHEET_CSS = """
   margin: 0 auto;
   overflow-wrap: anywhere;
 }
-.folio-sheet-page-title { margin: 0 0 3mm; }
-.folio-sheet-page-title a { color: inherit; text-decoration: none; }
 .folio-sheet-grid {
   direction: ltr;
   display: grid;
@@ -39,6 +33,7 @@ _SHEET_CSS = """
   min-inline-size: 0;
   min-block-size: 0;
 }
+.folio-sheet-slot { border: 1px solid var(--folio-line-strong); }
 .folio-sheet-cell {
   box-sizing: border-box;
   min-inline-size: 0;
@@ -81,12 +76,14 @@ body .md2pdf-document .md2pdf-article .folio-sheet-cell :is(h1, h2, h3, h4, h5, 
 }
 .folio-sheet-cell .table-wrap { min-inline-size: 0; max-inline-size: 100%; }
 @media screen {
-  .folio-sheet-page { padding: clamp(8px, 2vw, 20px); }
+  .folio-sheet-page { inline-size: 100%; overflow-x: auto; }
+  .folio-sheet-grid {
+    grid-template-rows: var(--sheet-screen-rows);
+    min-inline-size: min(var(--sheet-min-width), var(--sheet-content-width));
+    aspect-ratio: var(--sheet-ratio);
+  }
+  .folio-sheet-cell { min-block-size: min-content; }
   .folio-sheet-page + .folio-sheet-page { margin-block-start: 1rem; }
-}
-@media screen and (max-width: 42rem) {
-  .folio-sheet-grid { display: block; }
-  .folio-sheet-cell + .folio-sheet-cell { margin-block-start: var(--sheet-gap); }
 }
 @media print {
   .folio-sheet-cell { container-type: size; }
@@ -103,14 +100,14 @@ body .md2pdf-document .md2pdf-article .folio-sheet-cell :is(h1, h2, h3, h4, h5, 
     break-inside: avoid;
   }
   .folio-sheet-page + .folio-sheet-page { break-before: page; }
-  .folio-sheet-page-title { flex: none; }
   .folio-sheet-grid { flex: 1 1 0; grid-template-rows: var(--sheet-rows); }
 }
 """
 
 
-def _tracks(weights: tuple[float, ...]) -> str:
-    return " ".join(f"minmax(0, {weight:g}fr)" for weight in weights)
+def _tracks(weights: tuple[float, ...], *, flexible: bool = False) -> str:
+    minimum = "auto" if flexible else "0"
+    return " ".join(f"minmax({minimum}, {weight:g}fr)" for weight in weights)
 
 
 def _cell_style(appearance: SheetAppearance) -> str:
@@ -127,7 +124,7 @@ def _cell_style(appearance: SheetAppearance) -> str:
     if appearance.vertical_align is not None:
         declarations.append(f"--sheet-vertical-align:{appearance.vertical_align}")
     if appearance.border is not None:
-        border = "1px solid var(--line, currentColor)" if appearance.border else "none"
+        border = "1px solid var(--folio-line-strong, currentColor)" if appearance.border else "none"
         declarations.append(f"--sheet-border:{border}")
     return ";".join(declarations)
 
@@ -152,12 +149,9 @@ def compose_sheet(sheet: Sheet, options: PdfOptions) -> MarkdownRenderResult:
     remaining = _MAX_COMPOSITION_CHARS
     language = options.document_language or sheet.language
     source = Path(options.input_path).expanduser().resolve(strict=False)
-    narrow_pages: list[int] = []
     for page_index, page in enumerate(sheet.pages):
         layout = sheet.layout_for(page)
         width, height = layout.dimensions_mm
-        if layout.margin_mm < SHEET_FOOTER_MIN_MARGIN_MM:
-            narrow_pages.append(page_index + 1)
         page_name = f"folio-sheet-{page_index}"
         rules.append(
             f"@page {page_name} {{ size: {width:g}mm {height:g}mm; margin: {layout.margin_mm:g}mm; }}"
@@ -168,21 +162,17 @@ def compose_sheet(sheet: Sheet, options: PdfOptions) -> MarkdownRenderResult:
         content_height = height - 2 * layout.margin_mm - 0.4
         style = (
             f"page:{page_name};--sheet-content-width:{content_width:g}mm;"
+            f"--sheet-screen-rows:{_tracks(layout.rows, flexible=True)};"
+            f"--sheet-ratio:{content_width:g}/{content_height:g};"
+            f"--sheet-min-width:{len(layout.columns) * 12}rem;"
             f"--sheet-content-height:{content_height:g}mm;--sheet-gap:{layout.gap_mm:g}mm;"
             f"--sheet-rows:{_tracks(layout.rows)};--sheet-columns:{_tracks(layout.columns)};"
             f"--sheet-default-font-size:{options.body_size_pt:g}pt;"
             f"--sheet-default-line-height:{options.body_leading:g};"
             f"--sheet-default-align:{options.paragraph_align}"
         )
-        title_html = ""
-        if page.title.strip():
-            heading_id = f"folio-sheet-page-{page.id}"
-            safe_title = html.escape(page.title)
-            title_html = (
-                f'<h2 id="{heading_id}" class="folio-sheet-page-title" dir="auto">'
-                f'<a href="#{heading_id}">{safe_title}</a></h2>'
-            )
-            entries.append((1, page.title, heading_id, safe_title))
+        page_label = html.escape(page.title.strip(), quote=True)
+        label = f' aria-label="{page_label}"' if page_label else ""
         cell_html: list[str] = []
         for cell_index, cell in enumerate(page.cells):
             if options.cancelled is not None and options.cancelled():
@@ -214,7 +204,7 @@ def compose_sheet(sheet: Sheet, options: PdfOptions) -> MarkdownRenderResult:
             prefix = f"folio-sheet-cell-{len(cell.id)}-{cell.id}-"
             fragment, ids = namespace_fragment_ids(fragments, prefix)
             entries.extend(
-                (min(level + 1, 6), title, ids.get(heading_id, prefix + heading_id), label)
+                (level, title, ids.get(heading_id, prefix + heading_id), label)
                 for level, title, heading_id, label in result.toc_entries
             )
             assets.update(result.source_assets)
@@ -248,30 +238,19 @@ def compose_sheet(sheet: Sheet, options: PdfOptions) -> MarkdownRenderResult:
                 f'dir="{appearance.direction or "auto"}" style="{position}{_cell_style(appearance)}">'
                 f'<div class="folio-sheet-cell-content">{fragment}</div></div>'
             )
+        cell_html.extend(
+            f'<div class="folio-sheet-slot" aria-hidden="true" '
+            f'style="grid-row:{row + 1};grid-column:{column + 1}"></div>'
+            for row, column in sheet.empty_slots(page)
+        )
         page_html.append(
-            f'<section class="folio-sheet-page" data-sheet-page="{page.id}" style="{style}">'
-            f'{title_html}<div class="folio-sheet-grid">{"".join(cell_html)}</div></section>'
+            f'<section class="folio-sheet-page" data-sheet-page="{page.id}"{label} style="{style}">'
+            f'<div class="folio-sheet-grid">{"".join(cell_html)}</div></section>'
         )
     title = _title(sheet, source)
     metadata = {"title": title}
     if language:
         metadata["lang"] = language
-    # The grid is drawn where the author placed it; the page footer gives way instead.
-    page_numbers = ""
-    if narrow_pages and not options.no_header_footer:
-        page_numbers = "never"
-        listed = ", ".join(str(number) for number in narrow_pages)
-        diagnostics.append(
-            Diagnostic(
-                "MARDAS-W620",
-                "warning",
-                f"Page numbers are left out: the page footer needs a bottom margin of at least "
-                f"{SHEET_FOOTER_MIN_MARGIN_MM:g} mm, and Sheet page{'s' if len(narrow_pages) > 1 else ''} "
-                f"{listed} {'have' if len(narrow_pages) > 1 else 'has'} less.",
-                hint=f"Give every page a margin of {SHEET_FOOTER_MIN_MARGIN_MM:g} mm or more "
-                "to print page numbers.",
-            )
-        )
     return MarkdownRenderResult(
         body_html="\n".join(page_html),
         title=title,
@@ -283,5 +262,5 @@ def compose_sheet(sheet: Sheet, options: PdfOptions) -> MarkdownRenderResult:
         bibliography_sources=tuple(sorted(bibliography_sources)),
         publication_css="\n".join(rules),
         sheet=sheet,
-        page_numbers=page_numbers,
+        page_numbers="never",
     )

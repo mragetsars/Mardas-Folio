@@ -1,16 +1,8 @@
-"""The Studio's publication profiles are option bundles; the engine must accept every one of them.
-
-The bundles live in the desktop frontend (``features/export/presets.mjs``), so these tests read them
-with Node. They check the real engine validators, then publish one article in every profile and
-format, so a profile cannot name an option or a value the engine would reject.
-"""
+"""All exports use a single design with explicit options."""
 
 from __future__ import annotations
 
-import json
 import os
-import shutil
-import subprocess
 from pathlib import Path
 
 import pytest
@@ -18,9 +10,6 @@ from bs4 import BeautifulSoup
 from pypdf import PdfReader
 
 from mardas_folio.application import EngineService
-from mardas_folio.render_requests import _validate_option_values
-
-from .._paths import ROOT
 
 SMOKE = os.environ.get("MARDAS_RENDER_SMOKE") == "1"
 ARTICLE = (
@@ -29,51 +18,16 @@ ARTICLE = (
 )
 
 
-def _profiles() -> dict[str, dict[str, object]]:
-    node = shutil.which("node")
-    if not node:
-        pytest.skip("Node is unavailable")
-    script = (
-        "import('./frontend/js/features/export/presets.mjs').then(m => console.log("
-        "JSON.stringify(Object.fromEntries(Object.values(m.PRESETS).map(p => [p.id, p.options])))))"
-    )
-    done = subprocess.run(
-        [node, "-e", script],
-        cwd=ROOT / "apps" / "desktop",
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        timeout=60,
-        check=True,
-    )
-    return json.loads(done.stdout)
-
-
-def test_the_profile_list_is_the_documented_one() -> None:
-    assert list(_profiles()) == [
-        "general",
-        "minimal",
-        "technical",
-        "report",
-        "academic",
-        "research",
-        "editorial",
-        "magazine",
-    ]
-
-
-def test_every_profile_passes_the_engine_option_validators() -> None:
-    for name, options in _profiles().items():
-        assert _validate_option_values(options), name
-
-
 @pytest.mark.parametrize("fmt", ["html", "tex", *(["pdf"] if SMOKE else [])])
-def test_every_profile_publishes_an_article_in_every_format(fmt: str, tmp_path: Path) -> None:
+def test_article_publishes_with_explicit_options_in_every_format(fmt: str, tmp_path: Path) -> None:
     source = tmp_path / "article.md"
     source.write_text(ARTICLE, encoding="utf-8")
     service = EngineService()
     try:
-        for name, options in _profiles().items():
+        for name, options in (
+            ("default", {}),
+            ("styled", {"palette": "emerald", "body_font": "serif"}),
+        ):
             target = tmp_path / f"{name}.{fmt}"
             service.dispatch(
                 "render.document",
@@ -94,16 +48,13 @@ def test_every_profile_publishes_an_article_in_every_format(fmt: str, tmp_path: 
         service.close()
 
 
-def test_plain_and_editorial_profiles_print_no_cover_while_report_does(tmp_path: Path) -> None:
-    profiles = _profiles()
-    assert profiles["minimal"]["cover"] is False and profiles["editorial"]["cover"] is False
-    assert profiles["report"]["cover"] is True and profiles["magazine"]["cover"] is True
+def test_explicit_cover_setting_controls_the_html_cover(tmp_path: Path) -> None:
     source = tmp_path / "article.md"
     source.write_text(ARTICLE, encoding="utf-8")
     service = EngineService()
     try:
         covers = {}
-        for name in ("minimal", "report"):
+        for name in ("without", "with"):
             target = tmp_path / f"{name}.html"
             service.dispatch(
                 "render.document",
@@ -111,11 +62,37 @@ def test_plain_and_editorial_profiles_print_no_cover_while_report_does(tmp_path:
                     "input_path": str(source),
                     "output_path": str(target),
                     "discover_config": False,
-                    "options": profiles[name],
+                    "options": {"cover": name == "with"},
                 },
             )
             soup = BeautifulSoup(target.read_text(encoding="utf-8"), "html.parser")
             covers[name] = soup.find(class_="md2pdf-cover") is not None
     finally:
         service.close()
-    assert covers == {"minimal": False, "report": True}
+    assert covers == {"without": False, "with": True}
+
+
+@pytest.mark.parametrize("fmt", ["html", "latex"])
+def test_preview_shares_inherited_typography_and_explicit_palette(tmp_path: Path, fmt: str) -> None:
+    from mardas_folio.render_requests import pdf_options_from_request
+
+    (tmp_path / "mardas.toml").write_text(
+        'schema_version = 1\n[appearance]\naccent_color = "#ab3322"\nmode = "dark"\n'
+        "body_size_pt = 13\n",
+        encoding="utf-8",
+    )
+    source = tmp_path / "sample.md"
+    source.write_text(ARTICLE, encoding="utf-8")
+    options = {"palette": "neutral"}
+    assert pdf_options_from_request(input_path=source, options=options).accent_color is None
+    service = EngineService()
+    try:
+        result = service.dispatch(
+            "preview.publication",
+            {"input_path": str(source), "content": ARTICLE, "format": fmt, "options": options},
+        )
+    finally:
+        service.close()
+    assert result["appearance"]["palette"] == "neutral"
+    assert result["appearance"].get("mode") == ("dark" if fmt == "latex" else None)
+    assert result["typography"]["body_size_pt"] == {"value": 13, "from_project": True}

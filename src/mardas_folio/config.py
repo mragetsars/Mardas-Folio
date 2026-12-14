@@ -479,7 +479,7 @@ margin_x = "16mm"
 # type_scale = "balanced"
 # accent_color = "#2563eb"
 style = "modern"
-palette = "blue"
+palette = "neutral"
 mode = "light"
 
 [branding]

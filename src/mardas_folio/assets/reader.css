@@ -1,0 +1,157 @@
+/* Screen-only reading preferences. Printing always uses the document's own measure. */
+.folio-reader { display: none; }
+.folio-reading { display: contents; }
+
+@media screen {
+  html { scroll-padding-block-start: 4.5rem; }
+  main.md2pdf-document {
+    --reading-gutter: clamp(16px, 4vw, 48px);
+    max-width: none;
+    padding: 0;
+  }
+  .folio-reading {
+    display: flow-root;
+    box-sizing: content-box;
+    max-inline-size: clamp(42rem, var(--folio-measure), 58rem);
+    margin-inline: auto;
+    padding: clamp(24px, 5vw, 64px) var(--reading-gutter) 12vh;
+  }
+  .folio-reading:has(> .folio-sheet-page) {
+    padding: 0;
+  }
+  .folio-reading > :first-child { margin-block-start: 0; }
+  .folio-reading :is(img, video) { max-inline-size: 100%; height: auto; }
+  .folio-reading > .table-wrap { max-inline-size: 100%; overflow-x: auto; }
+  .folio-reader:has([value="narrow"]:checked) + .folio-reading { max-inline-size: min(34rem, 76%); }
+  .folio-reader:has([value="wide"]:checked) + .folio-reading { max-inline-size: 70rem; padding-inline: clamp(8px, 2vw, 24px); }
+  .folio-reader:has([value="wide"]:checked) + .folio-reading:has(> .folio-sheet-page) { max-inline-size: none; padding: 0; }
+  .folio-reader:has([value="standard"]:checked) + .folio-reading:has(> .folio-sheet-page) { max-inline-size: min(60rem, 92%); }
+  .folio-reader {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(8px, 2vw, 24px);
+    padding: 8px;
+    background: var(--folio-page);
+    color: var(--folio-muted);
+    border-block-end: 1px solid var(--folio-line);
+    font: 500 13px/1.35 system-ui, var(--folio-font);
+  }
+  .folio-reader [role="radiogroup"] {
+    display: flex;
+    border-radius: 9px;
+    padding: 3px;
+    background: var(--folio-soft);
+  }
+  .folio-reader label { position: relative; cursor: pointer; }
+  .folio-reader input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .folio-reader label > span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-block-size: 32px;
+    padding-inline: clamp(7px, 1.4vw, 16px);
+    border-radius: 6px;
+  }
+  .folio-reader label:hover > span { color: var(--folio-heading); }
+  .folio-reader input:checked + span {
+    color: var(--folio-heading);
+    background: var(--folio-page);
+    box-shadow: 0 0 0 1px var(--folio-line), 0 1px 3px #0001;
+  }
+  .folio-reader input:focus-visible + span {
+    outline: 2px solid var(--folio-heading);
+    outline-offset: 2px;
+  }
+  .folio-reader .folio-theme > span::before {
+    content: "";
+    inline-size: 13px;
+    block-size: 13px;
+    border: 1.5px solid currentColor;
+    border-radius: 50%;
+    background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+  }
+  .folio-reader .folio-theme input:checked + span { box-shadow: none; }
+  .folio-reader .folio-theme input:checked + span::before { transform: rotate(180deg); }
+  .md2pdf-cover {
+    --mm: clamp(3.2px, 0.4vw, 4.5px);
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    gap: clamp(24px, 5vh, 68px);
+    align-items: center;
+    margin: 0;
+    padding: clamp(24px, 6vh, 72px) max(var(--reading-gutter), (100% - 64rem) / 2);
+    aspect-ratio: auto;
+    min-block-size: 100vh;
+    min-block-size: 100dvh;
+    overflow-wrap: anywhere;
+  }
+  .md2pdf-cover :is(.md2pdf-cover__top, .md2pdf-cover__content, .md2pdf-cover__details) {
+    position: relative;
+    inset: auto;
+    min-inline-size: 0;
+    margin: 0;
+  }
+  .md2pdf-cover .md2pdf-cover__brand { max-inline-size: 100%; }
+  .md2pdf-cover .md2pdf-cover__decor { inline-size: min(42vw, 52vh); }
+  .md2pdf-cover .md2pdf-cover__decor--one { inset: -12vw -10vw auto auto; }
+  .md2pdf-cover:dir(rtl) .md2pdf-cover__decor--one { inset: -12vw auto auto -10vw; }
+  .md2pdf-cover .md2pdf-cover__decor--two { inline-size: min(16vw, 20vh); inset-block-start: 12%; }
+  .md2pdf-cover .md2pdf-cover__content h1 {
+    font-size: clamp(2rem, min(5vw, 7vh), 4.5rem);
+    text-wrap: balance;
+  }
+  .md2pdf-cover .md2pdf-cover__subtitle { font-size: clamp(1.05rem, 2vw, 1.45rem); }
+  .md2pdf-cover .md2pdf-cover__summary { max-inline-size: 68ch; font-size: 1rem; }
+  .md2pdf-cover .md2pdf-cover__details {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  }
+  .md2pdf-cover .md2pdf-cover__detail > span { font-size: 0.78rem; }
+  .md2pdf-cover .md2pdf-cover__detail > strong { font-size: 0.94rem; }
+  .folio-reading .folio-resume {
+    container-type: inline-size;
+    line-height: max(1.5em, var(--rs-body-lh));
+    overflow-wrap: anywhere;
+  }
+  @container (max-width: 38rem) {
+    .folio-resume .folio-resume-masthead { grid-template-columns: minmax(0, 1fr) 0; column-gap: 0; }
+    .folio-resume .folio-resume-masthead:has(> .folio-resume-photo) {
+      grid-template-columns: minmax(0, 1fr) 0 auto;
+      column-gap: 6px;
+    }
+    .folio-resume .folio-resume-masthead.folio-resume-photo-start:has(> .folio-resume-photo) {
+      grid-template-columns: auto minmax(0, 1fr) 0;
+    }
+    .folio-resume .folio-resume-role {
+      grid-area: apart;
+      justify-self: stretch;
+      font-size: var(--rs-section);
+      line-height: var(--rs-section-lh);
+      margin-block: 0.3em;
+    }
+    .folio-resume-columns { grid-template-columns: minmax(0, 1fr); }
+  }
+  .folio-reading .folio-resume section { margin-block-start: 1.6em; }
+}
+@media screen and (max-width: 420px) {
+  .folio-reader { gap: 4px; font-size: 12px; }
+  .folio-reader label > span { padding-inline: 6px; }
+  .md2pdf-cover { padding-block: 24px; gap: 24px; }
+  .md2pdf-cover .md2pdf-cover__details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .md2pdf-cover__detail:has(.md2pdf-cover__detail-line + .md2pdf-cover__detail-line) { grid-column: 1 / -1; }
+}

@@ -51,7 +51,7 @@ SECTION_TITLES = {
     "conferences": ("Conferences", "همایش‌ها"),
     "interests": ("Interests", "علایق"),
 }
-TEMPLATES = ("minimal", "professional", "classic", "modern", "compact", "academic", "ats")
+TEMPLATES = ("minimal",)
 STRUCTURES = ("entries", "paragraph", "bullets", "skills", "key-value")
 SECTION_LAYOUTS = ("list", "compact", "timeline", "columns", "tags")
 ORDERS = ("manual", "chronological", "reverse")
@@ -123,7 +123,6 @@ class Resume:
     profiles: tuple[tuple[str, str], ...]
     sections: tuple[ResumeSection, ...]
     language: str
-    template: str
     hidden_sections: frozenset[str]
     fit: str
     page_numbers: str
@@ -492,11 +491,8 @@ def parse_resume(text: str) -> Resume:
                 hidden=_boolean(contact, "hidden", path),
             )
         )
-    template = _optional_text(publication, "template", "$.publication") or "minimal"
-    if template not in TEMPLATES:
-        raise ResumeValidationError(
-            "$.publication.template", f"expected one of: {', '.join(TEMPLATES)}."
-        )
+    # Older sources may still carry a template name. It is never a rendering instruction.
+    _optional_text(publication, "template", "$.publication")
     fit = _optional_text(publication, "fit", "$.publication") or "none"
     if fit not in FIT_MODES:
         raise ResumeValidationError(
@@ -519,7 +515,6 @@ def parse_resume(text: str) -> Resume:
         tuple(profiles),
         sections,
         language,
-        template,
         frozenset(hidden),
         fit,
         page_numbers,
@@ -564,13 +559,10 @@ def _line(class_name: str, parts: list[str], separator: str, direction: str) -> 
     return f'<p class="{class_name}" dir="{direction}">{separator.join(items)}</p>'
 
 
-def _link(label: str, url: str, *, expose: bool = False) -> str:
+def _link(label: str, url: str) -> str:
     if not url:
         return escape(label)
     href = escape(url, quote=True)
-    if expose and label and label != url and url.lower().startswith(("http://", "https://")):
-        # A plain-text reader (an applicant-tracking parser) only sees the printed characters.
-        return f'{escape(label)} (<a href="{href}">{escape(url)}</a>)'
     return f'<a href="{href}">{escape(label or url)}</a>'
 
 
@@ -596,8 +588,8 @@ def _render_section(
     )
 
 
-def _contact_markup(field: ResumeField, *, expose: bool) -> str:
-    value = _link(field.value or field.label, field.url, expose=expose)
+def _contact_markup(field: ResumeField) -> str:
+    value = _link(field.value or field.label, field.url)
     if field.label and field.value and field.label != field.value:
         return f"{_isolated(escape(field.label))} {value}"
     return value
@@ -632,7 +624,6 @@ def _render_entry(
     index: int,
     *,
     persian: bool,
-    expose: bool,
     direction: str,
     layout: str,
     structure: str,
@@ -660,7 +651,7 @@ def _render_entry(
         keyword_line = _line(
             "folio-resume-keywords", keywords, "، " if persian else ", ", direction
         )
-    title = _isolated(_link(label, entry.url, expose=expose)) if label or entry.url else ""
+    title = _isolated(_link(label, entry.url)) if label or entry.url else ""
     if title and structure == "key-value" and entry.subtitle:
         title += f" · {_isolated(escape(entry.subtitle))}"
     simple_bullet = (
@@ -685,7 +676,7 @@ def _render_entry(
         *(
             _line(
                 "folio-resume-detail",
-                [_isolated(_contact_markup(field, expose=expose))],
+                [_isolated(_contact_markup(field))],
                 "",
                 direction,
             )
@@ -708,16 +699,13 @@ def _render_entry(
     return f'<{tag} class="{classes}" {attr}>{body}</{tag}>'
 
 
-def _render_entries(
-    section: ResumeSection, *, persian: bool, plain: bool, direction: str
-) -> tuple[str, str]:
-    layout = "list" if plain else section.layout
+def _render_entries(section: ResumeSection, *, persian: bool, direction: str) -> tuple[str, str]:
+    layout = section.layout
     entries = "".join(
         _render_entry(
             entry,
             index,
             persian=persian,
-            expose=plain,
             direction=direction,
             layout=layout,
             structure=section.structure,
@@ -752,14 +740,9 @@ def render_resume(text: str, *, source_path: str | Path) -> MarkdownRenderResult
     persian = primary == "fa"
     if not language:
         persian = bool(re.search(r"[\u0600-\u06ff]", name or person["label"]))
-    # The plain template is for applicant-tracking systems: every link is printed in full and no
-    # running footer is added unless the author asks for one.
-    plain = resume.template == "ats"
     direction = "rtl" if persian or primary in _RTL else "ltr"
     title = name or ("رزومه" if persian else "Résumé")
-    photo, watermark, diagnostics = resolve_artwork(
-        resume.photo, resume.watermark, source_path, plain=plain
-    )
+    photo, watermark, diagnostics = resolve_artwork(resume.photo, resume.watermark, source_path)
     masthead = [
         f'<h1 id="resume-name" dir="{direction}">{_isolated(escape(title))}</h1>',
         _line(
@@ -786,9 +769,9 @@ def render_resume(text: str, *, source_path: str | Path) -> MarkdownRenderResult
         contacts.append(_link(email, url))
     if person["url"]:
         contacts.append(_link("", person["url"]))
-    contacts.extend(_link(label, url, expose=plain) for label, url in resume.profiles)
+    contacts.extend(_link(label, url) for label, url in resume.profiles)
     contacts.extend(
-        _contact_markup(field, expose=plain)
+        _contact_markup(field)
         for field in resume.contacts
         if not field.hidden and (field.label.strip() or field.value.strip() or field.url)
     )
@@ -831,9 +814,7 @@ def render_resume(text: str, *, source_path: str | Path) -> MarkdownRenderResult
         unknown_chronology |= section.order != "manual" and any(
             not entry.hidden and _unsortable_solar_date(entry) for entry in section.entries
         )
-        entries, layout = _render_entries(
-            section, persian=persian, plain=plain, direction=direction
-        )
+        entries, layout = _render_entries(section, persian=persian, direction=direction)
         if not entries:
             continue
         id_ = f"resume-section-{section.id}"
@@ -841,7 +822,7 @@ def render_resume(text: str, *, source_path: str | Path) -> MarkdownRenderResult
         toc_entries.append((2, label, id_, ""))
         parts.append(_render_section(id_, label, entries, direction, layout))
     body = (
-        f'<div class="folio-resume folio-resume-{resume.template}" dir="{direction}">'
+        f'<div class="folio-resume folio-resume-{TEMPLATES[0]}" dir="{direction}">'
         f"{''.join(parts)}</div>"
     )
     if unknown_chronology:
@@ -864,7 +845,7 @@ def render_resume(text: str, *, source_path: str | Path) -> MarkdownRenderResult
         ),
         publication_css=_publication_css(),
         publication_watermark=watermark,
-        layout=f"resume:{resume.template}",
+        layout=f"resume:{TEMPLATES[0]}",
         fit_single_page=resume.fit == "one-page",
-        page_numbers=resume.page_numbers or ("never" if plain else "auto"),
+        page_numbers=resume.page_numbers or "auto",
     )

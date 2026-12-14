@@ -133,7 +133,7 @@ export const OPTION_GROUPS = Object.freeze([
         kind: "select",
         helpKey: "help.style",
         legacy: true,
-        choices: ["modern", "github", "textbook", "academic"],
+        choices: ["modern"],
       },
       {
         key: "palette",
@@ -141,7 +141,7 @@ export const OPTION_GROUPS = Object.freeze([
         widget: "swatches",
         helpKey: "help.palette",
         preview: true,
-        choices: ["blue", "emerald", "violet", "amber", "rose", "slate", "neutral"],
+        choices: ["neutral", "blue", "emerald", "violet", "amber", "rose", "slate"],
       },
       {
         key: "accent_color",
@@ -152,6 +152,7 @@ export const OPTION_GROUPS = Object.freeze([
       },
       {
         key: "mode",
+        widget: "paper",
         kind: "select",
         helpKey: "help.mode",
         preview: true,
@@ -620,23 +621,17 @@ export function fieldIsActive(field, values = {}, defaults = {}) {
   return value !== false;
 }
 
-/** Options whose value differs from what the preset would have used. */
-export function modifiedKeys(values = {}, presetOptions = {}) {
+/** Count only explicit overrides, including an explicit false. */
+export function modifiedKeys(values = {}) {
   return Object.keys(values)
-    .filter((key) => key in OPTION_FIELDS)
-    .filter((key) => {
-      const chosen = values[key];
-      const base = presetOptions[key];
-      if (base === undefined) return true;
-      return String(chosen) !== String(base);
-    })
+    .filter((key) => Object.hasOwn(OPTION_FIELDS, key))
     .sort();
 }
 
 /** Modified-option counts per group, for the category rail's badges. */
-export function modifiedCountsByGroup(values = {}, presetOptions = {}) {
+export function modifiedCountsByGroup(values = {}) {
   const counts = {};
-  for (const key of modifiedKeys(values, presetOptions)) {
+  for (const key of modifiedKeys(values)) {
     const group = OPTION_GROUP_BY_KEY[key];
     if (!group) continue;
     counts[group.id] = (counts[group.id] || 0) + 1;

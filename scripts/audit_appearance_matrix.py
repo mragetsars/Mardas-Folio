@@ -2,7 +2,7 @@
 """Render appearance combinations for visual regression review.
 
 The default matrix covers every registered style, palette, and mode.  For CI or
-fast local checks, pass comma-separated filters such as ``--styles modern,github``
+fast local checks, pass comma-separated filters such as ``--styles modern``
 and ``--palettes blue,slate``.  Long-running audits are resumable: partial
 artifacts and the manifest are updated after every rendered case.
 """
@@ -80,7 +80,7 @@ $$
 ```python title="appearance.py" {2,5} linenos
 def resolve_appearance(style, palette, mode):
     style = style or "modern"
-    palette = palette or "blue"
+    palette = palette or "neutral"
     mode = mode or "light"
     return style, palette, mode
 ```
@@ -103,7 +103,7 @@ flowchart TD
 
 ## Longer paragraph
 
-A screen-first dark output may use deep surfaces, but it should not make every style look identical. A textbook dark style can be almost black, while modern or GitHub can stay slightly tinted if the accent palette still feels intentional.
+Dark pages use pure black paper. Check the contrast of the selected accent against it, especially in headings, code and callouts.
 
 متن فارسی برای بررسی حالت راست‌به‌چپ و ترکیب کلمات English در کنار شناسه‌هایی مثل `md2pdf-mode-dark` استفاده می‌شود تا خوانایی در همه حالت‌ها مشخص شود.[^note]
 

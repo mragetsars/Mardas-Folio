@@ -69,13 +69,14 @@ def test_values_outside_the_design_are_refused(tmp_path: Path, option: str, valu
     assert error.value.code == "MARDAS-INVALID-PARAMS"
 
 
-def test_a_legacy_style_presets_the_typeface_and_scale_unless_they_are_chosen() -> None:
+def test_retired_styles_cannot_change_typeface_scale_or_paper() -> None:
     plain = PdfOptions(Path("a.md"), Path("a.pdf"))
-    assert build_theme(plain, style="modern").family == "IBM Plex Sans"
-    academic = build_theme(plain, style="academic")
-    assert academic.family == "Libertinus Serif"
-    assert academic.scale == pytest.approx(TYPE_SCALES["compact"])
-    assert build_theme(plain, style="textbook").scale == pytest.approx(TYPE_SCALES["expressive"])
+    theme = build_theme(plain)
+    assert theme.family == "IBM Plex Sans" and theme.monochrome
+    assert theme.background == (1, 1, 1)
+    assert build_theme(plain, mode="dark").background == (0, 0, 0)
+    for old in ("academic", "github", "textbook"):
+        assert build_theme(plain, style=old) == theme
     chosen = PdfOptions(Path("a.md"), Path("a.pdf"), body_font="sans", type_scale="expressive")
     theme = build_theme(chosen, style="academic")
     assert theme.family == "IBM Plex Sans"

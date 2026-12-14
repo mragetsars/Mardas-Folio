@@ -248,10 +248,7 @@
     },
     "style": {
       "choices": [
-        "academic",
-        "github",
-        "modern",
-        "textbook"
+        "modern"
       ],
       "nullable": true
     },

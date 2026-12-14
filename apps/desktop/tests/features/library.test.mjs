@@ -41,9 +41,10 @@ test("academic manuscripts travel with type metadata and independent excerpts", 
     const model = {
       kind: "markdown",
       path: "/renamed.md",
-      content: templateContent("academic", locale)
-        .replace('author: ""', 'author: "Amini"')
-        .replace('journal: ""', 'journal: "Journal"'),
+      content: templateContent("blank", locale).replace(
+        'title: ""',
+        'title: "Paper"\nauthor: "Amini"\njournal: "Journal"\ndocument_type: article',
+      ),
     };
     const summary = describe(model);
     assert.equal(summary.type, "article");

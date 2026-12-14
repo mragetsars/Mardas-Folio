@@ -1024,15 +1024,9 @@ ul.resume-doc-entries .resume-doc-block-tools {
   margin: 0;
   padding-inline-start: var(--ui-space-5);
 }
-.resume-templates.resume-layouts {
-  grid-template-columns: repeat(auto-fit, minmax(min(6.5rem, 100%), 1fr));
-}
 .resume-layouts > legend {
   padding-inline: 0;
   margin-block-end: var(--ui-space-1);
-}
-.resume-template.resume-layout-option {
-  min-block-size: auto;
 }
 .resume-layout-sketch {
   grid-column: 1 / -1;
@@ -1043,7 +1037,7 @@ ul.resume-doc-entries .resume-doc-block-tools {
   border: 1px solid var(--ui-border);
   border-radius: var(--ui-radius-sm);
   background: #fff;
-  color: #1d7277;
+  color: var(--ui-text);
 }
 .resume-layout-sketch i {
   position: relative;
@@ -1090,122 +1084,32 @@ ul.resume-doc-entries .resume-doc-block-tools {
 .resume-layout-sketch[data-layout="tags"] i::after {
   display: none;
 }
-.resume-template-sketch[data-template="academic"] .resume-sketch-head {
-  inline-size: 100%;
-  block-size: 2px;
-  background: #1d7277;
-}
-.resume-templates {
+.resume-layouts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(6.5rem, 100%), 1fr));
   gap: var(--ui-space-2);
   padding: 0;
   margin: 0;
   min-inline-size: 0;
   border: 0;
 }
-.resume-template {
+.resume-layout-option {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-content: start;
   align-items: center;
   gap: var(--ui-space-1) var(--ui-space-2);
-  min-block-size: 4.5rem;
+  min-block-size: auto;
   padding: var(--ui-space-2);
   border: 1px solid var(--ui-border);
   border-radius: var(--ui-radius-sm);
   cursor: pointer;
 }
-.resume-template:has(:checked) {
+.resume-layout-option:has(:checked) {
   background: var(--ui-accent-wash);
   border-color: var(--ui-accent);
 }
-.resume-template small {
-  grid-column: 2;
-}
-.resume-template-sketch {
-  --sketch-ink: #2b2b2b;
-  --sketch-muted: #a3a3a3;
-  --sketch-accent: #0064e2;
-  --sketch-gap: 5px;
-  grid-column: 1 / -1;
-  display: grid;
-  align-content: start;
-  gap: 3px;
-  block-size: 5.25rem;
-  margin-block-end: var(--ui-space-1);
-  padding: 10px 12px;
-  overflow: hidden;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius-sm);
-  background: #ffffff;
-}
-.resume-template-sketch > i {
-  display: block;
-  block-size: 3px;
-  inline-size: 100%;
-  border-radius: 1px;
-  background: var(--sketch-muted);
-}
-.resume-template-sketch .resume-sketch-name {
-  block-size: 7px;
-  inline-size: 52%;
-  background: var(--sketch-ink);
-}
-.resume-template-sketch .resume-sketch-role {
-  inline-size: 34%;
-  background: var(--sketch-ink);
-}
-.resume-template-sketch .resume-sketch-contacts {
-  inline-size: 46%;
-}
-.resume-template-sketch .resume-sketch-head {
-  block-size: 4px;
-  inline-size: 30%;
-  margin-block-start: var(--sketch-gap);
-  background: var(--sketch-ink);
-}
-.resume-template-sketch .resume-sketch-short {
-  inline-size: 72%;
-}
-.resume-template-sketch[data-template="professional"] .resume-sketch-head {
-  background: var(--sketch-accent);
-  box-shadow: 0 3px 0 -2px var(--ui-border-strong);
-}
-.resume-template-sketch[data-template="classic"]
-  :is(.resume-sketch-name, .resume-sketch-role, .resume-sketch-contacts) {
-  justify-self: center;
-}
-.resume-template-sketch[data-template="classic"] .resume-sketch-head {
-  inline-size: 100%;
-  block-size: 1px;
-  margin-block-start: calc(var(--sketch-gap) + 4px);
-  background: var(--sketch-ink);
-}
-.resume-template-sketch[data-template="modern"] .resume-sketch-name {
-  block-size: 9px;
-  inline-size: 62%;
-  background: var(--sketch-accent);
-}
-.resume-template-sketch[data-template="modern"] .resume-sketch-head {
-  box-shadow: 0 4px 0 -1px var(--sketch-accent);
-  inline-size: 22%;
-  margin-block-end: 3px;
-}
-.resume-template-sketch[data-template="compact"] {
-  --sketch-gap: 2px;
-  gap: 2px;
-}
-.resume-template-sketch[data-template="compact"] .resume-sketch-name {
-  block-size: 5px;
-}
-.resume-template-sketch[data-template="ats"] {
-  --sketch-muted: #6b6b6b;
-}
-.resume-template-sketch[data-template="ats"] .resume-sketch-name {
-  block-size: 6px;
-}
-.resume-template input,
+.resume-layout-option input,
 .resume-check input {
   inline-size: 16px;
   block-size: 16px;

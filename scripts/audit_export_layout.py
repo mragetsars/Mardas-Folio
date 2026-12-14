@@ -347,7 +347,7 @@ def run_audit(
                             page.locator("#export-close-settings").click()
                             page.locator("#preview-next-page").click()
                             expect(page.locator("#preview-page-count")).to_have_text("2 / 3")
-                            page.locator("#export-preset").select_option("minimal")
+                            page.locator("[data-paper=dark]").click()
                             expect(page.locator("#export-preview-state")).to_be_empty()
                             expect(page.locator("#preview-page-count")).to_have_text("2 / 3")
                             page.locator("#validate-button").click()

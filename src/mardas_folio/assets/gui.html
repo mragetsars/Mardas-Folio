@@ -20,13 +20,13 @@
       --faint:#adadad;
       --border:#373737;
       --border-strong:#606060;
-      --accent:#ffb14a;
-      --accent-2:#ffc46f;
-      --accent-3:#ff9f00;
-      --on-accent:#241600;
-      --accent-fill:#ff9f00;
-      --accent-fill-hover:#ffb14a;
-      --on-accent-fill:#241600;
+      --accent:#ffffff;
+      --accent-2:#ededed;
+      --accent-3:#ededed;
+      --on-accent:#000000;
+      --accent-fill:#ededed;
+      --accent-fill-hover:#ffffff;
+      --on-accent-fill:#000000;
       --ok:#4ade80;
       --danger:#f87171;
       --warning:#fbbf24;
@@ -64,9 +64,12 @@
       --faint:#666666;
       --border:#e1e1e1;
       --border-strong:#b8b8b8;
-      --accent:#9b4d00;
-      --accent-2:#7d3d00;
-      --accent-3:#ff9f00;
+      --accent:#171717;
+      --accent-fill:#171717;
+      --accent-fill-hover:#303030;
+      --on-accent-fill:#ffffff;
+      --accent-2:#000000;
+      --accent-3:#ededed;
       --on-accent:#ffffff;
       --ok:#15803d;
       --danger:#b91c1c;
@@ -519,7 +522,7 @@
     </nav>
     <main class="workspace" id="workspace">
       <aside id="sidebar" class="sidebar" aria-label="Export settings">
-        <div class="sidebar-head"><strong>Export Settings</strong><span id="appearanceName">modern · blue · light</span></div>
+        <div class="sidebar-head"><strong>Export Settings</strong><span id="appearanceName">modern · neutral · light</span></div>
         <div class="sidebar-body">
 
           <section id="projectWorkspaceSection" class="card project-workspace-card" hidden>
@@ -548,26 +551,21 @@
           </div></details>
 
           <details class="card settings-section"><summary><h3><svg class="icon" aria-hidden="true"><use href="#icon-palette"></use></svg><span>Appearance<small>Shape, color, and light/dark output</small></span></h3></summary><div class="settings-body">
-            <p class="section-kicker">Choose one visual shape, then choose a color palette. Style does not decide color; palette does.</p>
+            <p class="section-kicker">Choose a palette and paper colour.</p>
             <div class="hidden-settings" aria-hidden="true">
-              <select id="styleInput"><option value="modern" selected>modern</option><option value="github">github</option><option value="textbook">textbook</option><option value="academic">academic</option></select>
-              <select id="paletteInput"><option value="blue" selected>blue</option><option value="emerald">emerald</option><option value="violet">violet</option><option value="amber">amber</option><option value="rose">rose</option><option value="slate">slate</option><option value="neutral">neutral</option></select>
+              <select id="styleInput"><option value="modern" selected>modern</option></select>
+              <select id="paletteInput"><option value="blue">blue</option><option value="emerald">emerald</option><option value="violet">violet</option><option value="amber">amber</option><option value="rose">rose</option><option value="slate">slate</option><option value="neutral" selected>neutral</option></select>
               <select id="modeInput"><option value="light" selected>light</option><option value="dark">dark</option></select>
             </div>
-            <div class="choice-grid choice-grid--style" data-choice-group="style" aria-label="Style">
-              <button type="button" class="choice-card active" data-choice-value="modern"><span class="choice-title">Modern</span><span class="choice-copy">Rounded cards, spacious layout, polished reports.</span></button>
-              <button type="button" class="choice-card" data-choice-value="github"><span class="choice-title">GitHub</span><span class="choice-copy">Developer-friendly Markdown, code, tables, docs.</span></button>
-              <button type="button" class="choice-card" data-choice-value="textbook"><span class="choice-title">Textbook</span><span class="choice-copy">Long-form lessons, chapters, readable pages.</span></button>
-              <button type="button" class="choice-card" data-choice-value="academic"><span class="choice-title">Academic</span><span class="choice-copy">Formal structure, dense metadata, papers.</span></button>
-            </div>
+            <p class="section-kicker">Template · Modern</p>
             <div class="palette-grid" data-choice-group="palette" aria-label="Palette">
-              <button type="button" class="palette-card active" data-choice-value="blue" title="Blue palette" aria-label="Blue palette" style="--swatch:#2563eb;--swatch2:#7c3aed"><span class="palette-dot"></span><span>Blue</span></button>
+              <button type="button" class="palette-card" data-choice-value="blue" title="Blue palette" aria-label="Blue palette" style="--swatch:#2563eb;--swatch2:#7c3aed"><span class="palette-dot"></span><span>Blue</span></button>
               <button type="button" class="palette-card" data-choice-value="emerald" title="Emerald palette" aria-label="Emerald palette" style="--swatch:#059669;--swatch2:#0ea5e9"><span class="palette-dot"></span><span>Emerald</span></button>
               <button type="button" class="palette-card" data-choice-value="violet" title="Violet palette" aria-label="Violet palette" style="--swatch:#7c3aed;--swatch2:#db2777"><span class="palette-dot"></span><span>Violet</span></button>
               <button type="button" class="palette-card" data-choice-value="amber" title="Amber palette" aria-label="Amber palette" style="--swatch:#d97706;--swatch2:#dc2626"><span class="palette-dot"></span><span>Amber</span></button>
               <button type="button" class="palette-card" data-choice-value="rose" title="Rose palette" aria-label="Rose palette" style="--swatch:#e11d48;--swatch2:#7c3aed"><span class="palette-dot"></span><span>Rose</span></button>
               <button type="button" class="palette-card" data-choice-value="slate" title="Slate palette" aria-label="Slate palette" style="--swatch:#475569;--swatch2:#0f172a"><span class="palette-dot"></span><span>Slate</span></button>
-              <button type="button" class="palette-card" data-choice-value="neutral" title="Neutral palette" aria-label="Neutral palette" style="--swatch:#525252;--swatch2:#171717"><span class="palette-dot"></span><span>Neutral</span></button>
+              <button type="button" class="palette-card active" data-choice-value="neutral" title="Neutral palette" aria-label="Neutral palette" style="--swatch:#525252;--swatch2:#171717"><span class="palette-dot"></span><span>Neutral</span></button>
             </div>
             <div class="segmented-choice" data-choice-group="mode" aria-label="Mode">
               <button type="button" class="mode-card active" data-choice-value="light">Light<small>print-first</small></button>
@@ -735,7 +733,7 @@ date: "2026-05-12"
 lang: fa
 appearance:
   style: modern
-  palette: blue
+  palette: neutral
   mode: light
 ---
 

@@ -105,10 +105,8 @@ def build_sheet_pages(
         content_width = page_width - 2 * layout.margin_mm
         # Leave space for TeX's paragraph baseline without shifting grid tracks.
         content_height = page_height - 2 * layout.margin_mm - 0.4
-        title = element.find("h2", class_="folio-sheet-page-title", recursive=False)
-        title_height = min(14.0, content_height / 3) if isinstance(title, Tag) else 0.0
         columns = _axis(content_width, layout.gap_mm, layout.columns)
-        rows = _axis(content_height - title_height, layout.gap_mm, layout.rows)
+        rows = _axis(content_height, layout.gap_mm, layout.rows)
         lines.extend(
             [
                 f"% Sheet page {index}",
@@ -124,6 +122,11 @@ def build_sheet_pages(
         )
         positions: list[str] = []
         fallback: list[str] = []
+
+        def frame(left: float, top: float, width: float, height: float) -> None:
+            positions.append(
+                rf"\put({_mm(left)},{_mm(-(top + height))}){{\framebox({_mm(width)},{_mm(height)}){{}}}}"
+            )
 
         def place(
             slot: int,
@@ -170,28 +173,12 @@ def build_sheet_pages(
                 rf"\put({_mm(left + padding)},{_mm(-(top + offset))}){{\makebox(0,0)[{alignment}]{{\FolioSheetBox{{{slot}}}}}}}"
             )
 
-        if isinstance(title, Tag):
-            place(
-                0,
-                render_node(title),
-                style="",
-                size=options.body_size_pt,
-                ratio=options.body_leading,
-                floor=None,
-                left=0,
-                top=0,
-                width=content_width,
-                height=title_height,
-                padding=0,
-                vertical="start",
-            )
         grid = element.find("div", class_="folio-sheet-grid", recursive=False)
         assert isinstance(grid, Tag)
         cells = grid.find_all("div", class_="folio-sheet-cell", recursive=False)
         for slot, (cell, cell_tag) in enumerate(zip(page.cells, cells, strict=True), start=1):
             left, width = _position(cell.column, cell.column_span, columns, layout.gap_mm)
             top, height = _position(cell.row, cell.row_span, rows, layout.gap_mm)
-            top += title_height
             appearance = sheet.appearance_for(cell, page)
             lines.append(
                 f"% Cell {cell.id} at row {cell.row}, column {cell.column}, spans {cell.row_span} x {cell.column_span}"
@@ -216,9 +203,11 @@ def build_sheet_pages(
                 vertical=appearance.vertical_align or "start",
             )
             if appearance.border and width > 0 and height > 0:
-                positions.append(
-                    rf"\put({_mm(left)},{_mm(-(top + height))}){{\framebox({_mm(width)},{_mm(height)}){{}}}}"
-                )
+                frame(left, top, width, height)
+        for row, column in sheet.empty_slots(page):
+            left, width = _position(column, 1, columns, layout.gap_mm)
+            top, height = _position(row, 1, rows, layout.gap_mm)
+            frame(left, top, width, height)
         lines.extend(
             [
                 r"\ifFolioSheetFits",

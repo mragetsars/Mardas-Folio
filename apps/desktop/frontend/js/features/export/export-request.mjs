@@ -1,6 +1,5 @@
 import { basename, extension } from "../../core/path-names.mjs";
 export { basename, extension };
-import { mergePresetOptions } from "./presets.mjs";
 export const FORMATS = Object.freeze({ pdf: "pdf", html: "html", latex: "tex" });
 const SOURCE_EXTENSIONS = new Set(["md", "markdown", "txt", "json"]);
 export function defaultOutputPath(path, format = "pdf") {
@@ -32,7 +31,6 @@ export function buildDocumentParams({
   sourcePath,
   outputPath,
   format = "pdf",
-  presetId = "general",
   overrides = {},
   options,
 }) {
@@ -46,6 +44,6 @@ export function buildDocumentParams({
     input_path: sourcePath.trim(),
     output_path: outputPath.trim(),
     discover_config: true,
-    options: options === undefined ? mergePresetOptions(presetId, overrides) : { ...options },
+    options: { ...(options ?? overrides) },
   };
 }

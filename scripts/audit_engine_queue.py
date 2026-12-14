@@ -94,13 +94,12 @@ def run_audit(dist: Path, output: Path) -> dict[str, object]:
         expect(page.locator("#choose-source")).to_be_focused()
         expect(page.locator("#export-button")).to_be_disabled()
         expect(page.locator("#export-source-required")).to_be_visible()
-        preset = page.locator("#export-preset")
-        expect(preset).to_have_value("general")
-        preset.focus()
+        expect(page.locator("#export-template-name")).not_to_be_empty()
+        page.locator("[data-paper=light]").focus()
         page.keyboard.press("ArrowDown")
-        expect(preset).to_have_value("academic")
-        expect(preset).to_be_focused()
-        expect(page.locator("#export-preset-help")).to_contain_text("Strict checks")
+        dark = page.locator("[data-paper=dark]")
+        expect(dark).to_have_attribute("aria-checked", "true")
+        expect(dark).to_be_focused()
         page.locator("#export-back").click()
         expect(page.locator("#editor-empty")).to_be_visible()
         checks.append("PDF setup works in the workspace with no document")
@@ -137,11 +136,13 @@ def run_audit(dist: Path, output: Path) -> dict[str, object]:
         assert not page.evaluate("globalThis.__calls.includes('render.document')")
         page.evaluate("globalThis.__outputExists = false")
         checks.append("existing output is reported before rendering and a new name is requested")
-        preset.select_option("minimal")
         page.locator("#export-open-settings").click()
         page.locator("#reset-advanced").click()
+        page.locator("#option-category").select_option("contents")
+        toggle = page.locator('[data-option-key="toc"] .tri-toggle-option')
+        toggle.nth(1).click()
         page.wait_for_function("""() => globalThis.__requests.some(r =>
-          r.method.startsWith('preview.') && r.params.options?.palette === 'neutral')""")
+          r.method.startsWith('preview.') && r.params.options?.toc === false)""")
         page.locator("#validate-button").click()
         expect(page.locator("#validate-button")).to_be_enabled()
         page.wait_for_function(
@@ -153,18 +154,16 @@ def run_audit(dist: Path, output: Path) -> dict[str, object]:
           r.method === 'validate.document').at(-1).params.options""")
         assert preview_options == validation_options, (preview_options, validation_options)
         assert preview_options["toc"] is False
-        checks.append(
-            "reset keeps the selected preset identical in preview and document validation"
-        )
-        page.locator("#option-category").select_option("contents")
-        toggle = page.locator('[data-option-key="toc"] .tri-toggle-option')
+        checks.append("preview and document validation apply the same contents setting")
         expect(toggle).to_have_count(3)
         expect(toggle.nth(1)).to_have_attribute("aria-checked", "true")
         toggle.nth(1).focus()
         page.keyboard.press("ArrowLeft")
         expect(toggle.nth(0)).to_be_focused()
         expect(toggle.nth(0)).to_have_attribute("aria-checked", "true")
-        expect(page.locator("#preset-summary")).to_contain_text("Inherit")
+        expect(page.locator('[data-option-key="toc"]')).to_have_attribute(
+            "data-source", "inherited"
+        )
         page.wait_for_function("""() => globalThis.__requests.some(r =>
           r.method.startsWith('preview.') && !('toc' in r.params.options))""")
         page.locator("#validate-button").click()
@@ -186,7 +185,7 @@ def run_audit(dist: Path, output: Path) -> dict[str, object]:
         )
         page.evaluate("globalThis.__calls = []")
         checks.append(
-            "inherited preset option stays inherited for preview and validation with keyboard focus"
+            "inherited option stays inherited for preview and validation with keyboard focus"
         )
         for outcome in ("cancelled", "completed"):
             page.evaluate("globalThis.__renderOutcome = true; globalThis.__resolveRender = null")
@@ -208,7 +207,7 @@ def run_audit(dist: Path, output: Path) -> dict[str, object]:
         page.evaluate("globalThis.__holdPreview = true; globalThis.__releasePreview = null")
         # Schedule a new output preview through a real option change.
         page.locator("#export-close-settings").click()
-        preset.select_option("technical")
+        page.locator("[data-paper=dark]").click()
         page.wait_for_function("() => typeof globalThis.__releasePreview === 'function'")
         page.locator("#export-form").evaluate(
             "form => { form.requestSubmit(); form.requestSubmit(); }"
@@ -232,7 +231,7 @@ def run_audit(dist: Path, output: Path) -> dict[str, object]:
         )
 
         page.evaluate("globalThis.__holdPreview = true; globalThis.__releasePreview = null")
-        preset.select_option("general")
+        page.locator("[data-paper=light]").click()
         expect(page.locator("#export-feedback")).to_have_attribute("data-state", "idle")
         expect(page.locator("#export-result")).to_be_hidden()
         page.wait_for_function("() => typeof globalThis.__releasePreview === 'function'")

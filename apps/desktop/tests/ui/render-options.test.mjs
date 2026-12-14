@@ -147,23 +147,19 @@ test("an option that depends on another is reported as inert, not wrong", () => 
   const depth = OPTION_FIELDS.toc_depth;
   assert.equal(fieldIsActive(depth, { toc: true }), true);
   assert.equal(fieldIsActive(depth, { toc: false }), false);
-  // Falling back to the preset matters: the preset is what is in force when
-  // the user has not touched the option themselves.
   assert.equal(fieldIsActive(depth, {}, { toc: true }), true);
   assert.equal(fieldIsActive(depth, {}, { toc: false }), false);
   assert.equal(fieldIsActive(OPTION_FIELDS.style, {}), true);
 });
 
-test("changes away from the preset are counted per category", () => {
-  const preset = { style: "modern", toc: true, page_size: "A4" };
-  assert.deepEqual(modifiedKeys({ style: "modern", toc: true }, preset), []);
-  assert.deepEqual(modifiedKeys({ style: "academic" }, preset), ["style"]);
-  // An option the preset says nothing about is a change by definition.
-  assert.deepEqual(modifiedKeys({ watermark_text: "DRAFT" }, preset), ["watermark_text"]);
-  const counts = modifiedCountsByGroup(
-    { style: "academic", watermark_text: "DRAFT", watermark_opacity: 0.2 },
-    preset,
-  );
+test("explicit changes are counted per category", () => {
+  assert.deepEqual(modifiedKeys({}), []);
+  assert.deepEqual(modifiedKeys({ toc: false, extra: true }), ["toc"]);
+  const counts = modifiedCountsByGroup({
+    palette: "rose",
+    watermark_text: "DRAFT",
+    watermark_opacity: 0.2,
+  });
   assert.equal(counts.appearance, 1);
   assert.equal(counts.watermark, 2);
 });

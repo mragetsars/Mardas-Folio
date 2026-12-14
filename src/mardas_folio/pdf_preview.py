@@ -21,8 +21,9 @@ from uuid import uuid4
 
 from .engine_errors import EngineError
 from .page_geometry import page_geometry
+from .publishing.html_document import preview_design
 from .publishing.quality import _check_cancel
-from .render_contracts import BODY_TYPOGRAPHY_FIELDS, PdfOptions
+from .render_contracts import PdfOptions
 from .renderer import RenderSession, convert
 from .source_documents import document_options
 
@@ -274,13 +275,7 @@ class PdfPreview:
                 "height_mm": height * 25.4 / 72,
                 "orientation": "landscape" if width > height else "portrait",
             },
-            "typography": {
-                key: {
-                    "value": getattr(options, key),
-                    "from_project": key in options.project_typography,
-                }
-                for key in BODY_TYPOGRAPHY_FIELDS
-            },
+            **preview_design(options, {}),
         }
         self._payload = payload
         return payload

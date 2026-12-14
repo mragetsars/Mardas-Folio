@@ -32,8 +32,8 @@ def _project_version() -> str:
 
 
 def test_project_version_metadata_matches() -> None:
-    assert _project_version() == "1.0.0b13"
-    version = "1.0.0-beta.13"
+    assert _project_version() == "1.0.0b14"
+    version = "1.0.0-beta.14"
 
     assert f'__version__ = "{version}"' in _read("src/mardas_folio/__init__.py")
     assert re.search(rf"Version-v{re.escape(version.replace('-', '--'))}-[a-zA-Z0-9]+[?)]", _read("README.md"))
@@ -651,9 +651,7 @@ def test_release_gate_verifies_current_packaged_asset_names() -> None:
 
     for asset in [
         "style-modern.css",
-        "style-github.css",
-        "style-textbook.css",
-        "style-academic.css",
+        "reader.css",
         "mardas-folio-mark.svg",
         "mathjax/tex-svg-full.js",
     ]:

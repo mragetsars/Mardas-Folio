@@ -11,7 +11,6 @@ at any size and fitting a résumé on one page is a search over a single number.
 
 from __future__ import annotations
 
-import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, fields, is_dataclass, replace
@@ -52,10 +51,8 @@ _METRICS = {
     },
 }
 _RTL_GLYPHS = 0.93
-ACCENT = "#2a7b88"
 TEXT = "#404040"
 STRONG = "#262626"
-LINK = "#467886"
 MARGIN_PT = 36.0
 FOOTER_MARGIN_PT = 54.0
 PHOTO_PT = {"small": 40.0, "medium": 48.0, "large": 60.0}
@@ -76,28 +73,14 @@ class Palette:
     muted: Color
 
 
-def resume_palette(theme: Theme, options: Any) -> Palette:
-    """The template's teal, a chosen accent colour, or the accent of a chosen palette.
-
-    The export pipeline fills the palette in with the application default before layout,
-    so only a palette other than that default counts as a choice here; an exact colour is
-    the accent colour option.
-    """
-    from ..appearance import DEFAULT_PALETTE
-
-    custom = str(getattr(options, "accent_color", "") or "").strip()
-    palette = str(getattr(options, "palette", "") or "")
-    if re.fullmatch(r"#?(?:[0-9a-fA-F]{3}){1,2}", custom):
-        accent = hex_color(custom)
-    elif palette and palette != DEFAULT_PALETTE:
-        accent = theme.accent
-    else:
-        accent = hex_color(ACCENT)
+def resume_palette(theme: Theme) -> Palette:
+    """Use the same resolved accent as the article and sheet."""
+    accent = theme.accent
     if theme.dark:
-        accent = mix(accent, (1.0, 1.0, 1.0), 0.3)
         return Palette(theme.ink, theme.heading, accent, mix(accent, theme.ink, 0.3), theme.muted)
-    link = hex_color(LINK) if accent == hex_color(ACCENT) else mix(accent, theme.muted, 0.35)
-    return Palette(hex_color(TEXT), hex_color(STRONG), accent, link, theme.muted)
+    return Palette(
+        hex_color(TEXT), hex_color(STRONG), accent, mix(accent, theme.muted, 0.35), theme.muted
+    )
 
 
 def resume_fonts(options: Any, direction: str) -> tuple[str, str]:
@@ -113,7 +96,7 @@ def size_scale(options: Any) -> float:
         size = float(getattr(options, "body_size_pt", BASE_SIZE_PT) or BASE_SIZE_PT)
     except (TypeError, ValueError):
         size = BASE_SIZE_PT
-    return min(1.6, max(0.7, size / BASE_SIZE_PT))
+    return min(30.0, max(7.0, size)) / BASE_SIZE_PT
 
 
 def _children(node: Tag) -> list[Tag]:
@@ -833,7 +816,7 @@ def web_layout(result: Any, options: Any, *, direction: str, lang: str) -> dict[
     theme = resume_theme(result, options, direction=direction, lang=lang)
     layout = _Resume(
         theme,
-        resume_palette(theme, options),
+        resume_palette(theme),
         size_scale(options),
         Composer(library_for(options)),
         {},
@@ -870,7 +853,7 @@ def plan_resume(result: Any, options: Any, *, direction: str, lang: str) -> Resu
     theme = _template_theme(
         result, options, declared if declared in ("rtl", "ltr") else direction, lang
     )
-    palette = resume_palette(theme, options)
+    palette = resume_palette(theme)
     composer = Composer(library_for(options))
     images: dict[str, Image | SvgDrawing | None] = {}
     scale = size_scale(options)

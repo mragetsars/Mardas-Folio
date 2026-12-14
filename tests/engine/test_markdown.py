@@ -202,7 +202,7 @@ def test_public_appearance_choices_are_separated_by_responsibility():
     )
     mode_action = next(action for action in parser._actions if "--mode" in action.option_strings)
 
-    assert "textbook" in style_action.choices
+    assert list(style_action.choices) == ["modern"]
     assert "textbook-light" not in style_action.choices
     assert "blue" in palette_action.choices
     assert "emerald" in palette_action.choices
@@ -1066,11 +1066,8 @@ def test_dangerous_url_schemes_never_become_links():
         assert 'href="vbscript:' not in html
 
 
-
 def test_inline_highlights_preserve_code_and_equals_runs():
-    result = render_markdown(
-        "==**Selected** متن== and `x == y` and x == y and ===literal===."
-    )
+    result = render_markdown("==**Selected** متن== and `x == y` and x == y and ===literal===.")
     assert "<mark><strong>Selected</strong> متن</mark>" in result.body_html
     assert BeautifulSoup(result.body_html, "html.parser").code.get_text() == "x == y"
     assert "x == y and ===literal===" in result.body_html

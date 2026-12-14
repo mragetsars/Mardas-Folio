@@ -23,7 +23,7 @@ from ..render_contracts import (
     RenderCancelledError,
     begin_publication_commit,
 )
-from .html_document import build_html, html_publication_payload
+from .html_document import build_html, html_publication_payload, preview_design
 from .latex import asset_directory, build_latex
 from .pdf_output import _paths_refer_to_same_file
 
@@ -79,6 +79,7 @@ def publication_preview(
     }
     return {
         "format": "latex",
+        **preview_design(options, result.metadata),
         "source": source,
         "lines": source.count("\n") + 1,
         "size_bytes": len(source.encode("utf-8")),

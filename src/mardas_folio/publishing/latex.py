@@ -237,8 +237,7 @@ def build_latex(
     metadata = result.metadata
     if options.author is not None:
         metadata = {**metadata, "authors": [], "author": options.author}
-    template = result.layout.partition(":")[2]
-    body_size = options.body_size_pt * (latex_resume.size_factor(template) if resume else 1)
+    body_size = options.body_size_pt
     size = min(_CLASS_SIZES, key=lambda candidate: abs(candidate - body_size))
     document_class = (
         rf"\documentclass[{size}pt,openany]{{book}}"
@@ -290,7 +289,7 @@ def build_latex(
         syntax_definitions(theme),
     ]
     if resume or sheet is not None:
-        leading = body_size * (latex_resume.leading(template) if resume else options.body_leading)
+        leading = body_size * (1.4 if resume else options.body_leading)
         setup.append(
             r"\makeatletter"
             rf"\renewcommand\normalsize{{\@setfontsize\normalsize{{{body_size:g}bp}}"
@@ -303,7 +302,7 @@ def build_latex(
     if resume:
         from ..typeset.resume import resume_palette
 
-        setup.append(latex_resume.resume_preamble(template, resume_palette(theme, options)))
+        setup.append(latex_resume.resume_preamble(resume_palette(theme)))
     if photo:
         setup.append(latex_resume.PHOTO_PREAMBLE)
     if columns:

@@ -23,7 +23,7 @@ def test_exported_guides_read_as_web_pages_on_a_phone_and_a_wide_screen(
             page.goto(target.as_uri(), wait_until="load")
             metrics = page.evaluate(
                 """() => {
-                  const main = document.querySelector('main.md2pdf-document');
+                  const main = document.querySelector('main.md2pdf-document .folio-reading');
                   const style = getComputedStyle(main);
                   const box = main.getBoundingClientRect();
                   return {

@@ -32,6 +32,7 @@ def document_options(options: PdfOptions) -> PdfOptions:
     return replace(
         options,
         cover=False,
+        no_header_footer=options.no_header_footer or kind == "sheet",
         toc=False,
         toc_page_break=False,
         h1_page_break=False,

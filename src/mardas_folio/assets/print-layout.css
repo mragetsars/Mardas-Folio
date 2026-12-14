@@ -81,13 +81,13 @@
         z-index: 2 !important;
         mix-blend-mode: multiply;
       }
-      body.md2pdf-style-textbook.md2pdf-mode-dark .md2pdf-watermark {
+      body.md2pdf-mode-dark .md2pdf-watermark {
         mix-blend-mode: screen;
       }
-      body.md2pdf-style-textbook.md2pdf-mode-dark .md2pdf-watermark--text {
+      body.md2pdf-mode-dark .md2pdf-watermark--text {
         color: #f8fafc;
       }
-      body.md2pdf-style-textbook.md2pdf-mode-dark .md2pdf-watermark--image img {
+      body.md2pdf-mode-dark .md2pdf-watermark--image img {
         filter: invert(1) grayscale(1);
       }
       body.md2pdf-dir-ltr .callout { direction: ltr; text-align: left; }

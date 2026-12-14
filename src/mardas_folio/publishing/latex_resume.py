@@ -1,15 +1,8 @@
-"""Résumé layouts for the XeLaTeX publication.
-
-The composed résumé is ordinary semantic HTML (h1 name, h2 sections, h3 entries and a few
-``folio-resume-*`` lines). The LaTeX writer turns those into ``\\section``, ``\\subsection``,
-``\\subsubsection`` and four line macros; this module redefines those macros per template, so the
-``.tex`` file reads as a small résumé class a person can edit, not as generated formatting.
-"""
+"""Résumé macros for the XeLaTeX publication."""
 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
 
 from ..typeset.resume import MIN_TEXT_PT as MIN_FONT_PT
 from ..typeset.resume import Palette
@@ -23,60 +16,6 @@ RESUME_LINES = {
     "folio-resume-keywords": "folioresumekeywords",
     "folio-resume-period": "folioresumekeywords",
     "folio-resume-headline": "folioresumekeywords",
-}
-
-
-@dataclass(frozen=True, slots=True)
-class _Layout:
-    name: str  # size and weight of the name heading
-    section: str  # style of section titles
-    wrap: str = ""  # macro that receives the section title (rule, capitals, bar)
-    entry: str = r"\bfseries"
-    centered: bool = False
-    muted: str = "foliomuted"
-    size: float = 1.0  # relative to the export's body size
-    leading: float = 1.4
-    gap: str = "1em plus 0.2em"  # space above a section title
-
-
-_LAYOUTS = {
-    "minimal": _Layout(name=r"\huge\bfseries", section=r"\large\bfseries"),
-    "professional": _Layout(
-        name=r"\huge\bfseries",
-        section=r"\large\bfseries\color{folioaccent}",
-        wrap=r"\FolioRule",
-    ),
-    "classic": _Layout(
-        name=r"\huge\bfseries",
-        section=r"\normalsize\bfseries",
-        wrap=r"\FolioInkRule",
-        centered=True,
-    ),
-    "modern": _Layout(
-        name=r"\Huge\bfseries\color{folioaccent}",
-        section=r"\large\bfseries",
-        wrap=r"\FolioBar",
-        gap="1.1em plus 0.2em",
-    ),
-    "compact": _Layout(
-        name=r"\LARGE\bfseries",
-        section=r"\normalsize\bfseries",
-        wrap=r"\FolioRule",
-        size=0.9,
-        leading=1.3,
-        gap="0.7em plus 0.1em",
-    ),
-    "academic": _Layout(
-        name=r"\huge\bfseries\color{folioaccent}",
-        section=r"\large\bfseries\color{folioaccent}",
-        leading=1.42,
-        gap="0.85em plus 0.15em",
-    ),
-    "ats": _Layout(
-        name=r"\LARGE\bfseries",
-        section=r"\large\bfseries",
-        muted="black",
-    ),
 }
 
 
@@ -171,19 +110,8 @@ def one_page_fit(body: str, class_size: int) -> tuple[str, str]:
     return preamble, "\\FolioFitOnePage{%\n" + body + "\n}"
 
 
-def size_factor(template: str) -> float:
-    return _LAYOUTS.get(template, _LAYOUTS["minimal"]).size
-
-
-def leading(template: str) -> float:
-    return _LAYOUTS.get(template, _LAYOUTS["minimal"]).leading
-
-
-def resume_preamble(template: str, palette: Palette) -> str:
+def resume_preamble(palette: Palette) -> str:
     """Section and line macros with the colours of the rendered résumé."""
-    layout = _LAYOUTS.get(template, _LAYOUTS["minimal"])
-    center = r"\centering" if layout.centered else ""
-    contacts_rule = r"\hrule height 0.4pt\nobreak\vskip 0.3em" if template == "academic" else ""
     colors = "\n".join(
         rf"\definecolor{{{name}}}{{HTML}}{{{css_hex(color)[1:].upper()}}}"
         for name, color in (
@@ -193,29 +121,25 @@ def resume_preamble(template: str, palette: Palette) -> str:
         )
     )
     return rf"""
-% Résumé layout "{template}": edit these macros to restyle the whole document.
+% Résumé layout "minimal": edit these macros to restyle the whole document.
 \makeatletter
 {colors}
 \hypersetup{{linkcolor=folioresumelink,urlcolor=folioresumelink,citecolor=folioresumelink}}
 \setlength{{\parskip}}{{0.25em plus 0.1em}}
 \setlist{{itemsep=0.1em,topsep=0.15em,parsep=0.1em}}
-\newcommand{{\FolioRule}}[1]{{#1\nobreak\vskip 0.2em{{\color{{black!25}}\hrule height 0.4pt}}}}
-\newcommand{{\FolioInkRule}}[1]{{\FolioRule{{\MakeUppercase{{#1}}}}}}
-\newcommand{{\FolioBar}}[1]{{#1\nobreak\nointerlineskip\vskip 0.2em
-  \noindent{{\color{{folioaccent}}\rule{{2.4em}}{{1.4pt}}}}\par}}
 % Titles stay ragged at their end, as on screen: a justified title with a long address in it
 % could find no break and ran past the margin. bidi's version follows the paragraph direction.
 \newcommand{{\FolioRagged}}{{\ifdefined\bidi@raggedright\bidi@raggedright\else\raggedright\fi}}
-\newcommand{{\folioresumerole}}[1]{{{{{center}{{\bfseries #1}}\par}}}}
-\newcommand{{\folioresumecontacts}}[1]{{{contacts_rule}{{{center}{{\small\color{{{layout.muted}}}#1}}\par}}}}
-\newcommand{{\folioresumedetail}}[1]{{{{\small\color{{{layout.muted}}}#1}}\par\nopagebreak}}
-\newcommand{{\folioresumekeywords}}[1]{{{{\small\color{{{layout.muted}}}#1}}\par}}
+\newcommand{{\folioresumerole}}[1]{{{{{{\bfseries #1}}\par}}}}
+\newcommand{{\folioresumecontacts}}[1]{{{{{{\small\color{{foliomuted}}#1}}\par}}}}
+\newcommand{{\folioresumedetail}}[1]{{{{\small\color{{foliomuted}}#1}}\par\nopagebreak}}
+\newcommand{{\folioresumekeywords}}[1]{{{{\small\color{{foliomuted}}#1}}\par}}
 \renewcommand\section{{\@startsection{{section}}{{1}}{{\z@}}{{0pt}}{{0.15em}}%
-  {{\normalfont{layout.name}{center}}}}}
-\renewcommand\subsection{{\@startsection{{subsection}}{{2}}{{\z@}}{{{layout.gap}}}{{0.3em}}%
-  {{\normalfont\FolioRagged{layout.section}{layout.wrap}}}}}
+  {{\normalfont\huge\bfseries}}}}
+\renewcommand\subsection{{\@startsection{{subsection}}{{2}}{{\z@}}{{1em plus 0.2em}}{{0.3em}}%
+  {{\normalfont\FolioRagged\large\bfseries}}}}
 \renewcommand\subsubsection{{\@startsection{{subsubsection}}{{3}}{{\z@}}{{0.6em plus 0.1em}}{{0.05em}}%
-  {{\normalfont\FolioRagged\normalsize{layout.entry}}}}}
+  {{\normalfont\FolioRagged\normalsize\bfseries}}}}
 \makeatother
 """.strip()
 
