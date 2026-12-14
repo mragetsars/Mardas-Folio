@@ -42,3 +42,11 @@ export function authoringShortcutKey(event) {
   }
   return key;
 }
+
+/** Shared by the main editor and structured surfaces that own their history. */
+export function historyShortcut(event) {
+  if (event.defaultPrevented) return null;
+  const key = authoringShortcutKey(event);
+  if (key === "z") return event.shiftKey ? "redo" : "undo";
+  return key === "y" && !event.shiftKey ? "redo" : null;
+}

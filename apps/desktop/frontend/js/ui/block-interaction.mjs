@@ -77,8 +77,39 @@ export function trackBlockHover({
   };
 }
 
-// Keep the lifted block readable, on screen and on the writing side of the
-// pointer. Both surfaces supply their own content and share all drag geometry.
+let previewSequence = 0;
+
+/** Preserve rendered markup without giving the preview live controls or duplicate SVG IDs. */
+export function copyBlockAppearance(element) {
+  const namespace = "drag-" + ++previewSequence + "-";
+  const copy = element.cloneNode(true);
+  const ids = new Map();
+  for (const item of [copy, ...copy.querySelectorAll("[id]")]) {
+    if (!item.id) continue;
+    const next = namespace + item.id;
+    ids.set(item.id, next);
+    item.id = next;
+  }
+  for (const item of copy.querySelectorAll("*")) {
+    for (const attribute of item.attributes) {
+      if (!attribute.value.includes("#")) continue;
+      const value = attribute.value
+        .replace(/^#(.+)$/, (original, id) => (ids.has(id) ? "#" + ids.get(id) : original))
+        .replace(/url\(#([^)]+)\)/g, (original, id) =>
+          ids.has(id) ? "url(#" + ids.get(id) + ")" : original,
+        );
+      if (value !== attribute.value) attribute.value = value;
+    }
+  }
+  for (const popup of copy.querySelectorAll("[popover]")) popup.remove();
+  const originals = element.querySelectorAll("input, textarea, select");
+  copy.querySelectorAll("input, textarea, select").forEach((control, index) => {
+    control.value = originals[index]?.value ?? "";
+    if (control.type === "checkbox") control.checked = originals[index]?.checked ?? false;
+  });
+  return copy;
+}
+
 export function createBlockGhost() {
   const ghost = document.createElement("div");
   ghost.className = "cm-block-drag-ghost";
@@ -88,25 +119,22 @@ export function createBlockGhost() {
   return ghost;
 }
 
-export function liftBlockGhost(ghost, material, width, offset) {
-  material.style.inlineSize = Math.max(1, width) + "px";
+// A drag is a translation in document pixels. Leave oversized content outside
+// the viewport and keep the original point on the block under the pointer.
+export function liftBlockGhost(ghost, material, rect, start) {
+  for (const element of [ghost, material]) {
+    element.style.boxSizing = "border-box";
+    element.style.inlineSize = rect.width + "px";
+    element.style.blockSize = rect.height + "px";
+  }
   ghost.replaceChildren(material);
   ghost.hidden = false;
-  const scale = Math.min(
-    1,
-    (innerWidth - 36) / Math.max(1, width),
-    (innerHeight * 0.62) / Math.max(1, material.offsetHeight),
-  );
-  material.style.zoom = scale;
-  return Math.max(0, offset * scale);
+  return { x: start.x - rect.left, y: start.y - rect.top };
 }
 
-export function positionBlockGhost(ghost, event, direction, offset) {
-  const width = ghost.offsetWidth;
-  const height = ghost.offsetHeight;
-  const left = direction === "rtl" ? event.clientX - width - 14 : event.clientX + 14;
-  ghost.style.left = Math.max(8, Math.min(left, innerWidth - width - 8)) + "px";
-  ghost.style.top = Math.max(8, Math.min(event.clientY - offset, innerHeight - height - 8)) + "px";
+export function positionBlockGhost(ghost, event, offset) {
+  ghost.style.left = event.clientX - offset.x + "px";
+  ghost.style.top = event.clientY - offset.y + "px";
 }
 
 export function scrollBlockDrag(scroller, point) {

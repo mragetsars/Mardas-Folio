@@ -2,6 +2,8 @@
    surrounding application and the document can evolve independently. */
 :root {
   --editor-prose-size: var(--ui-text-xl);
+  --writing-top: 24px;
+  --writing-inset: clamp(16px, 4cqi, 54px);
   --editor-measure: 70ch;
   --content-scale: 1;
   --writing-line-height: 1.65;
@@ -10,16 +12,20 @@
 }
 
 body[data-view="workspace"]
-  .codemirror-mount
-  .cm-editor[data-editor-mode="live"]
-  :is(.cm-content, .cm-block-drag-copy) {
+  :is(.text-document, .codemirror-mount .cm-editor[data-editor-mode="live"])
+  :is(.cm-content, .cm-block-drag-copy, :where(#markdown-editor)),
+.resume-doc-paper,
+.json-document .field-tree {
   font-family: var(--writing-font-family);
   font-size: calc(var(--editor-prose-size) * var(--document-text-scale, 1));
   line-height: var(--writing-line-height);
 }
-body[data-view="workspace"] .codemirror-mount .cm-editor[data-editor-mode="live"] .cm-content {
-  padding-block-start: 24px;
-  padding-inline: clamp(16px, 4cqi, 54px);
+body[data-view="workspace"]
+  :is(.text-document, .codemirror-mount .cm-editor[data-editor-mode="live"])
+  :is(.cm-content, :where(#markdown-editor)),
+.resume-doc-paper {
+  padding: var(--writing-top) var(--writing-inset) 45vh;
+  margin-inline: auto;
   flex: none;
   inline-size: var(--writing-column, 75%);
   max-inline-size: var(--writing-column, 75%);
@@ -243,17 +249,13 @@ body[data-view="workspace"] .cm-editor .cm-md-highlight {
 .document-content blockquote p:last-child {
   margin-block-end: 0;
 }
-html[data-focus-mode="true"]
-  body[data-view="workspace"]
-  .cm-editor[data-editor-mode="live"]
-  .cm-content {
-  padding-block-start: 70px;
-}
-
 @media (max-width: 640px) {
-  body[data-view="workspace"] .codemirror-mount .cm-editor[data-editor-mode="live"] .cm-content {
-    padding-block-start: 20px;
+  :root {
+    --writing-top: 20px;
   }
+}
+html[data-focus-mode="true"] {
+  --writing-top: 70px;
 }
 .cm-editor-dialog {
   inline-size: min(560px, calc(100vw - 32px));

@@ -270,6 +270,30 @@ def test_resume_document_editing_round_trips_source(
             heading.evaluate("node=>getComputedStyle(node.parentElement,'::after').content")
             == "none"
         )
+        # A lifted section retains its full measured size and pointer offset,
+        # even when most of it lies outside the visible desk.
+        skill = second.locator(".resume-doc-skills [contenteditable]")
+        skill.fill("PostgreSQL " * 460)
+        heading.scroll_into_view_if_needed()
+        heading.hover()
+        grip = handles.locator(".resume-block-grip")
+        grip.hover()
+        original = second.bounding_box()
+        assert original["height"] > page.viewport_size["height"]
+        point = grip.bounding_box()
+        page.mouse.down()
+        page.mouse.move(
+            point["x"] + point["width"] / 2 + 36, point["y"] + point["height"] / 2 + 20, steps=4
+        )
+        ghost = page.locator(".cm-block-drag-ghost:not([hidden])")
+        expect(ghost).to_be_visible()
+        assert ghost.bounding_box() == pytest.approx(
+            {**original, "x": original["x"] + 36, "y": original["y"] + 20}, abs=1
+        )
+        page.keyboard.press("Escape")
+        page.mouse.up()
+        expect(ghost).to_have_count(0)
+        skill.fill("PostgreSQL")
         heading.hover()
         second.locator(".resume-doc-handles .resume-block-grip").drag_to(first.locator("h2"))
         expect(first.locator("h3").first).to_have_text("Tools")

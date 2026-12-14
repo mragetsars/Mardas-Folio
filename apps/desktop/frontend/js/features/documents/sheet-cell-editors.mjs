@@ -17,18 +17,6 @@ export function createSheetEditors({
   const cells = new Map();
   const mounted = new Set();
   let visible;
-  const sizes = new ResizeObserver((entries) => {
-    for (const { target } of entries) {
-      const tile = target.closest(".sheet-cell-tile");
-      if (!tile) continue;
-      const scroll = target.closest(".cm-scroller") || target;
-      const more = scroll.scrollHeight > scroll.clientHeight + 1;
-      tile.dataset.more = String(more);
-      if (more) tile.setAttribute("aria-description", t("sheetCellMoreHelp"));
-      else tile.removeAttribute("aria-description");
-    }
-  });
-
   function mount(record) {
     if (mounted.has(record)) return record;
     const { item, tile, label } = record;
@@ -49,6 +37,7 @@ export function createSheetEditors({
     markdown.setAttribute("aria-label", label);
     field.append(markdown);
     inspector.append(field);
+    tile.style.minBlockSize = "";
     tile.append(inspector);
     function changed() {
       const value = record.adapter?.value ?? markdown.value;
@@ -77,8 +66,6 @@ export function createSheetEditors({
       scroller.scrollTop = caret.scroll;
       scroller.scrollLeft = caret.left;
     }
-    sizes.observe(scroller);
-    sizes.observe(content);
     function enter(event) {
       if (!writable || placing || !field.contains(event.target)) return;
       if (!activate(item)) {
@@ -93,7 +80,7 @@ export function createSheetEditors({
 
   function release(record) {
     if (!mounted.delete(record)) return;
-    const { item, adapter, markdown, inspector, scroller, content } = record;
+    const { item, adapter, markdown, inspector, scroller, tile } = record;
     const active = adapter || markdown;
     carets.set(item.id, {
       from: active.selectionStart,
@@ -101,8 +88,9 @@ export function createSheetEditors({
       scroll: scroller.scrollTop,
       left: scroller.scrollLeft,
     });
-    sizes.unobserve(scroller);
-    sizes.unobserve(content);
+    // Preserve row extent when a virtualized cell leaves the viewport.
+    if (visible && tile.isConnected)
+      tile.style.minBlockSize = tile.getBoundingClientRect().height + "px";
     adapter?.destroy();
     inspector.remove();
     cells.set(record.tile, { item, label: record.label, tile: record.tile });
@@ -141,7 +129,7 @@ export function createSheetEditors({
     },
     destroy() {
       visible?.disconnect();
-      sizes.disconnect();
+      visible = null;
       for (const record of mounted) release(record);
       cells.clear();
     },

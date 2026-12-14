@@ -104,7 +104,8 @@ def test_sheet_workspace_is_an_authoring_canvas(
         count = len(original_sheet.pages[0].cells)
         current = sheet.locator('.sheet-cell-tile[aria-current="true"]')
         editor = current.locator(".sheet-cell-editor .cm-content")
-        expect(editor).to_be_visible()
+        # Initial launch includes loading the editor bundle and the guide's live widgets.
+        expect(editor).to_be_visible(timeout=15000)
         expect(sheet.locator(".sheet-cell-editor .cm-content")).to_have_count(count)
         expect(sheet.locator(".sheet-cell-render, .sheet-cell-caption")).to_have_count(0)
         assert not preview_inputs
@@ -165,9 +166,7 @@ def test_sheet_workspace_is_an_authoring_canvas(
         expect(editor).to_be_focused()
         assert line.evaluate(style) == before_style
         expect(inactive).to_have_css("background-color", "rgba(0, 0, 0, 0)")
-        expect(cells.nth(1).locator(".cm-scroller")).to_have_css(
-            "scrollbar-color", "rgba(0, 0, 0, 0) rgba(0, 0, 0, 0)"
-        )
+        expect(cells.nth(1).locator(".cm-scroller")).to_have_css("overflow-y", "visible")
         assert original_editor.evaluate("node => node === document.activeElement")
         cells.nth(1).locator(".cm-line").first.click()
         expect(cells.nth(1)).to_have_attribute("aria-current", "true")
@@ -254,8 +253,9 @@ def test_sheet_workspace_is_an_authoring_canvas(
         assert not errors, errors
 
 
-def test_large_sheet_restores_live_cells_after_scroll(
-    component_browser, frontend_url, tmp_path, monkeypatch, engine_service
+@pytest.mark.parametrize("resize", [False, True], ids=["virtualized", "eight-edges"])
+def test_sheet_row_growth_and_grid_interaction(
+    resize, component_browser, frontend_url, tmp_path, monkeypatch, engine_service
 ):
     monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "library"))
     source = tmp_path / "Large.sheet.json"
@@ -270,6 +270,8 @@ def test_large_sheet_restores_live_cells_after_scroll(
         }
         for n in range(40)
     ]
+    if resize:
+        cells = [dict(cells[0], row=1, column=1)]
     source.write_text(
         json.dumps(
             {
@@ -277,7 +279,9 @@ def test_large_sheet_restores_live_cells_after_scroll(
                 "version": 1,
                 "id": "large",
                 "title": "Large",
-                "layout": {"rows": [1] * 20, "columns": [1, 1]},
+                "layout": {"rows": [1] * 3, "columns": [1] * 3}
+                if resize
+                else {"rows": [1] * 20, "columns": [1, 1]},
                 "pages": [{"id": "many", "title": "Rows", "cells": cells}],
             }
         ),
@@ -304,7 +308,99 @@ def test_large_sheet_restores_live_cells_after_scroll(
             event:{listen:async()=>()=>{}}};""")
         page.goto(frontend_url)
         tiles = page.locator("#sheet-document .sheet-cell-tile")
+        if resize:
+            expect(tiles).to_have_count(1)
+            tile = tiles.first
+            expect(tile.locator(".sheet-cell-edge")).to_have_count(8)
+
+            def drag(edge, row, column, cancel=False):
+                handle = tile.locator(f'.sheet-cell-edge[data-edge="{edge}"]')
+                expect(handle).to_have_css("cursor", edge + "-resize")
+                slot = page.locator(
+                    f'.sheet-slot[data-row="{row}"][data-column="{column}"]'
+                ).bounding_box()
+                handle.hover()
+                page.mouse.down()
+                page.mouse.move(
+                    slot["x"] + slot["width"] / 2, slot["y"] + slot["height"] / 2, steps=5
+                )
+                expect(page.locator('.sheet-drop-preview[data-valid="true"]')).to_be_visible()
+                if cancel:
+                    page.keyboard.press("Escape")
+                page.mouse.up()
+                expect(page.locator(".sheet-drop-preview")).to_have_count(0)
+
+            def relative_box():
+                return tile.evaluate("""tile => {
+                   const {x,y,width,height}=tile.getBoundingClientRect();
+                   const grid=tile.parentElement.getBoundingClientRect();
+                   return {x:x-grid.x,y:y-grid.y,width,height};
+                }""")
+
+            initial = relative_box()
+            grid_size = page.locator(".sheet-grid-viewport").bounding_box()
+            drag("nw", 0, 0, True)
+            assert relative_box() == initial
+            for edge in ["n", "ne", "e", "se", "s", "sw", "w", "nw"]:
+                drag(edge, 0 if "n" in edge else 2, 0 if "w" in edge else 2)
+                enlarged = tile.bounding_box()
+                assert (enlarged["height"] > initial["height"] + 10) == ("n" in edge or "s" in edge)
+                assert (enlarged["width"] > initial["width"] + 10) == ("e" in edge or "w" in edge)
+                drag(edge, 1, 1)
+                assert relative_box() == pytest.approx(initial, abs=1)
+                assert page.locator(".sheet-grid-viewport").bounding_box() == grid_size
+            assert not errors, errors
+            return
         expect(tiles).to_have_count(40)
+        first = tiles.first.locator(".cm-content")
+        first.click()
+        first.click(button="right")
+        expect(page.locator('[data-context-action="table"]')).to_be_enabled()
+        expect(page.locator('[data-context-action="image"]')).to_be_enabled()
+        page.keyboard.press("Escape")
+        first.press("Control+End")
+        expect(page.locator("#cursor-status")).to_be_visible()
+        # Exercise the shared clipboard path without using the system clipboard.
+        page.evaluate("""Object.defineProperty(navigator,'clipboard',{value:{
+          readText: async () => ' Paste'
+        }})""")
+        first.press("Control+Shift+v")
+        expect(first).to_contain_text("Text 0 Paste")
+        document = json.loads(page.locator("#markdown-editor").input_value())
+        assert document["pages"][0]["cells"][0]["markdown"].endswith("Text 0 Paste")
+        assert document["pages"][0]["cells"][1]["markdown"].endswith("Text 1")
+        start = tiles.first.bounding_box()["height"]
+        page.keyboard.insert_text("\n" + "بلند text " * 500)
+        page.wait_for_function(
+            'document.querySelector(".sheet-cell-tile").offsetHeight>innerHeight'
+        )
+        height = tiles.first.bounding_box()["height"]
+        assert tiles.nth(1).bounding_box()["height"] == height
+        assert tiles.first.locator(".cm-scroller").evaluate(
+            "el=>el.scrollHeight<=el.clientHeight+1"
+        )
+        first.press("Control+a")
+        page.keyboard.insert_text("Short")
+        expect(first).to_have_text("Short")
+        assert tiles.nth(1).bounding_box()["height"] <= start + 1
+        line = first.locator(".cm-line").first
+        line.hover()
+        grip = tiles.first.locator(".cm-block-grip")
+        grip.hover()
+        rect = line.bounding_box()
+        origin = grip.bounding_box()
+        page.mouse.down()
+        page.mouse.move(
+            origin["x"] + origin["width"] / 2 + 30, origin["y"] + origin["height"] / 2 + 40, steps=4
+        )
+        ghost = tiles.first.locator(".cm-block-drag-ghost")
+        expect(ghost).to_be_visible()
+        assert ghost.bounding_box() == pytest.approx(
+            {**rect, "x": rect["x"] + 30, "y": rect["y"] + 40}, abs=1
+        )
+        page.keyboard.press("Escape")
+        page.mouse.up()
+        expect(ghost).to_be_hidden()
         last = tiles.last.locator(".cm-content")
         expect(last).to_have_count(0)
         tiles.last.scroll_into_view_if_needed()

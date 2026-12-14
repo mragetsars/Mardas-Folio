@@ -307,7 +307,7 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
 }
 .sheet-editor {
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
   block-size: 100%;
 }
 .sheet-toolbar,
@@ -667,7 +667,7 @@ dialog.anchored-popover {
   flex-direction: column;
   gap: var(--space-2, 8px);
   box-sizing: border-box;
-  block-size: 100%;
+  min-block-size: 100%;
   min-inline-size: 0;
 }
 .sheet-canvas-title {
@@ -682,11 +682,10 @@ dialog.anchored-popover {
 .sheet-grid-editor {
   position: relative;
   display: grid;
-  flex: 1 1 auto;
+  flex: 1 0 auto;
   gap: var(--space-2, 8px);
 }
 .sheet-cell-tile {
-  --tile-surface: var(--ui-page);
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
@@ -698,60 +697,27 @@ dialog.anchored-popover {
   border: 1px solid var(--ui-border);
   border-radius: var(--ui-radius-sm, 6px);
   color: var(--ui-text);
-  background: var(--tile-surface);
+  background: var(--ui-page);
   font: inherit;
-  font-size: calc(14px * var(--document-text-scale, 1));
+  font-size: calc(var(--editor-prose-size) * var(--document-text-scale, 1));
   font-weight: 400;
-  line-height: 1.55;
+  line-height: var(--writing-line-height);
   text-align: start;
-  overflow: hidden;
-  cursor: grab;
+  overflow: visible;
+  cursor: default;
   touch-action: pan-x pan-y;
   user-select: none;
 }
 .sheet-cell-tile:not(:disabled):hover {
   border-color: var(--ui-border-strong);
 }
-/* The selected cell is framed in the selection colour with a handle at each corner, so it
-   reads as the object being arranged. The handles sit inside the corners. */
 .sheet-cell-tile[aria-current="true"],
-.sheet-cell-tile[aria-current="true"]:not(:disabled):hover {
-  --sheet-selection: var(--ui-info);
-  --tile-surface: color-mix(in srgb, var(--sheet-selection) 8%, var(--ui-page));
-  border: 1px solid var(--sheet-selection);
-  box-shadow: inset 0 0 0 1px var(--sheet-selection);
-}
-.sheet-cell-tile[aria-current="true"]::after {
-  --handle: 7px;
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background:
-    linear-gradient(var(--ui-page), var(--ui-page)) 1px 1px / calc(var(--handle) - 2px)
-      calc(var(--handle) - 2px) no-repeat,
-    linear-gradient(var(--ui-page), var(--ui-page)) calc(100% - 1px) 1px / calc(var(--handle) - 2px)
-      calc(var(--handle) - 2px) no-repeat,
-    linear-gradient(var(--ui-page), var(--ui-page)) 1px calc(100% - 1px) / calc(var(--handle) - 2px)
-      calc(var(--handle) - 2px) no-repeat,
-    linear-gradient(var(--ui-page), var(--ui-page)) calc(100% - 1px) calc(100% - 1px) /
-      calc(var(--handle) - 2px) calc(var(--handle) - 2px) no-repeat,
-    linear-gradient(var(--sheet-selection), var(--sheet-selection)) 0 0 / var(--handle)
-      var(--handle) no-repeat,
-    linear-gradient(var(--sheet-selection), var(--sheet-selection)) 100% 0 / var(--handle)
-      var(--handle) no-repeat,
-    linear-gradient(var(--sheet-selection), var(--sheet-selection)) 0 100% / var(--handle)
-      var(--handle) no-repeat,
-    linear-gradient(var(--sheet-selection), var(--sheet-selection)) 100% 100% / var(--handle)
-      var(--handle) no-repeat;
+.sheet-cell-tile[aria-current="true"]:hover {
+  border-color: var(--ui-info);
 }
 @media (forced-colors: active) {
   .sheet-cell-tile[aria-current="true"] {
-    --sheet-selection: Highlight;
-  }
-  .sheet-cell-tile[aria-current="true"]::after {
-    display: none;
+    border-color: Highlight;
   }
 }
 
@@ -775,7 +741,8 @@ dialog.anchored-popover {
   padding: 16px;
   overflow: auto;
   resize: none;
-  font: calc(15px * var(--document-text-scale, 1)) / 1.65 var(--app-font);
+  font: calc(var(--editor-prose-size) * var(--document-text-scale, 1)) / var(--writing-line-height)
+    var(--writing-font-family);
 }
 .sheet-cell-editor-rich .codemirror-mount:focus-within {
   outline: var(--ui-focus-ring);
@@ -796,21 +763,6 @@ dialog.anchored-popover {
   max-inline-size: min(100%, 83ch);
   margin-inline: auto;
   padding: 14px clamp(12px, 2cqi, 24px) 28px;
-  font-size: calc(15px * var(--document-text-scale, 1));
-  line-height: 1.65;
-}
-#sheet-document .sheet-cell-editor-rich :is(.cm-md-prose, .cm-md-prose-continuation) {
-  text-align: start;
-  text-align-last: start;
-}
-#sheet-document .sheet-cell-editor-rich .cm-md-heading {
-  line-height: 1.35;
-}
-#sheet-document .sheet-cell-editor-rich .cm-md-h1 span.cm-heading-1 {
-  font-size: 1.55em;
-}
-#sheet-document .sheet-cell-editor-rich .cm-md-h2 span.cm-heading-2 {
-  font-size: 1.28em;
 }
 #sheet-document .sheet-cell-editor-rich .cm-md-list-line {
   --list-indent: calc(1.65em + var(--list-depth, 0) * 1.15em);
@@ -901,23 +853,51 @@ button.sheet-slot:is(:hover, :focus-visible) {
   border-color: var(--ui-danger);
   background: color-mix(in srgb, var(--ui-danger) 12%, transparent);
 }
-.sheet-resize-handle {
-  z-index: 1;
-  justify-self: end;
-  align-self: end;
-  inline-size: 18px;
-  block-size: 18px;
-  margin: var(--space-1, 4px);
-  background: linear-gradient(
-    135deg,
-    transparent 52%,
-    var(--ui-accent) 52% 57%,
-    transparent 57% 72%,
-    var(--ui-accent) 72% 77%,
-    transparent 77%
-  );
-  cursor: nwse-resize;
+/* The edges are hit areas only. Keep the content and selection ring intact. */
+.sheet-cell-edge {
+  position: absolute;
+  z-index: 2;
   touch-action: none;
+  cursor: var(--resize-cursor);
+}
+.sheet-cell-edge:is([data-edge="n"], [data-edge="s"]) {
+  inset-inline: 10px;
+  height: 9px;
+}
+.sheet-cell-edge:is([data-edge="e"], [data-edge="w"]) {
+  inset-block: 10px;
+  width: 9px;
+}
+.sheet-cell-edge[data-edge^="n"] {
+  top: -2px;
+}
+.sheet-cell-edge[data-edge^="s"] {
+  bottom: -2px;
+}
+.sheet-cell-edge[data-edge$="w"] {
+  left: -2px;
+}
+.sheet-cell-edge[data-edge$="e"] {
+  right: -2px;
+}
+.sheet-cell-edge:is([data-edge="nw"], [data-edge="ne"], [data-edge="sw"], [data-edge="se"]) {
+  height: 12px;
+  width: 12px;
+}
+.sheet-cell-grip {
+  position: absolute;
+  z-index: 3;
+  inset-block-start: 11px;
+  inset-inline-end: 8px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .sheet-cell-tile:not(:hover, :focus-within) .sheet-cell-grip:not(:focus-visible) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+.sheet-grid-editor[data-dragging="resize"] {
+  cursor: var(--resize-cursor);
 }
 .sheet-disclosure > summary {
   display: flex;
@@ -1012,14 +992,11 @@ button.sheet-slot:is(:hover, :focus-visible) {
 .sheet-table-work th input {
   font-weight: 600;
 }
-.sheet-editor-status {
-  grid-row: 2;
-  margin: 0;
-  padding: var(--space-2, 8px) var(--space-3, 12px);
-  border-inline-start: 2px solid var(--ui-accent);
-  background: var(--ui-panel-soft);
-  color: var(--ui-text);
-  font-size: var(--ui-text-sm);
+#sheet-feedback {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .sheet-cell-tile,
 .sheet-drop-preview,
@@ -1036,7 +1013,7 @@ button.sheet-slot:is(:hover, :focus-visible) {
   }
 }
 
-.sheet-editor-status:empty {
+#sheet-feedback:empty {
   display: none;
 }
 .sheet-pagination-preview:not(:empty) {
@@ -1047,21 +1024,11 @@ button.sheet-slot:is(:hover, :focus-visible) {
   background: var(--ui-panel-soft);
   border-radius: var(--ui-radius-sm, 6px);
 }
-.json-document > :is(input, .field-tree, p, small) {
+.json-document > :is(.field-tree, p, small) {
   display: block;
-  width: min(100%, 74ch);
+  inline-size: var(--writing-column, 75%);
+  max-inline-size: 100%;
   margin: 0 auto 12px;
-}
-.json-document input,
-.json-field {
-  font: inherit;
-}
-.json-document input {
-  border: 1px solid var(--ui-border);
-  background: var(--ui-page);
-  color: var(--ui-text);
-  border-radius: 6px;
-  padding: 7px 10px;
 }
 .json-document summary {
   padding: 7px 4px;
@@ -1081,7 +1048,7 @@ button.sheet-slot:is(:hover, :focus-visible) {
   display: grid;
   align-items: start;
   width: 100%;
-  grid-template-columns: minmax(6ch, 1fr) minmax(0, 2fr) 16px;
+  grid-template-columns: minmax(6ch, 1fr) minmax(0, 2fr);
   gap: 8px;
   padding: 8px 4px;
   text-align: start;
@@ -1095,11 +1062,40 @@ button.sheet-slot:is(:hover, :focus-visible) {
   white-space: pre-wrap;
   unicode-bidi: plaintext;
 }
-.json-field span:nth-child(2) {
+.json-field > span:first-child {
   color: var(--ui-muted);
 }
-button.json-field:hover {
-  background: var(--ui-panel-soft);
+.json-field :is(input, textarea, button) {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+}
+.json-field textarea {
+  field-sizing: content;
+  resize: none;
+  min-height: 1lh;
+  overflow-wrap: anywhere;
+}
+.json-field button {
+  justify-self: start;
+  cursor: pointer;
+  font-family: var(--app-mono);
+  color: var(--ui-info);
+}
+.json-field :is(input, textarea, button):focus-visible {
+  outline: var(--ui-focus-ring);
+  outline-offset: 2px;
+}
+.json-field [role="alert"] {
+  grid-column: 2;
+  color: var(--ui-danger);
+}
+.json-field[data-match] {
+  background: var(--ui-accent-wash);
 }
 .library-form textarea {
   width: 100%;
@@ -1111,15 +1107,14 @@ button.json-field:hover {
 }
 .text-document :is(.cm-content, #markdown-editor),
 .text-document .cm-line {
-  font-family: var(--prose-font, var(--app-font)) !important;
+  font-family: var(--writing-font-family) !important;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   unicode-bidi: plaintext;
   text-align: start;
 }
-.text-document .cm-content {
-  max-inline-size: var(--writing-width, 74ch);
-  margin-inline: auto;
+.text-document .cm-line {
+  padding-inline: 0;
 }
 .export-settings-entry + .export-settings-entry {
   margin-block-start: 6px;

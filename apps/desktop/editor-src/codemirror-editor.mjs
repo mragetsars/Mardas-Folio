@@ -44,6 +44,7 @@ import {
 } from "./authoring-tools.mjs";
 import { codePickState, codeWrapState } from "./code-block-tools.mjs";
 import { mardasEditorAppearance } from "./editor-theme.mjs";
+import { blockDragExtension } from "./block-drag.mjs";
 import { editorModeExtension, normalizeEditorMode } from "./live-preview.mjs";
 import { exitEmptyBlock, markdownCommandKeymap, runMarkdownCommand } from "./markdown-commands.mjs";
 import { mathAndFootnotes } from "./markdown-extras.mjs";
@@ -355,9 +356,11 @@ export function createCodeMirrorEditorAdapter(
   const selectionTools = new Compartment();
   const documentLanguage = new Compartment();
   const textPresentation = new Compartment();
+  let plainBlocks = false;
   let wrapText = true;
   let emptyPrompt = "";
   const textExtensions = () => [
+    !markdownDocument && plainBlocks ? blockDragExtension : [],
     wrapText ? EditorView.lineWrapping : [],
     emptyPrompt ? placeholder(emptyPrompt) : [],
   ];
@@ -802,9 +805,10 @@ export function createCodeMirrorEditorAdapter(
       textarea.setAttribute("aria-label", String(value || "Markdown editor"));
       view.contentDOM.setAttribute("aria-label", String(value || "Markdown editor"));
     },
-    setTextPresentation({ wrap, prompt }) {
+    setTextPresentation({ wrap, prompt, blocks = false }) {
       const wrapping = wrap !== false;
-      if (emptyPrompt !== prompt || wrapText !== wrapping) {
+      if (emptyPrompt !== prompt || wrapText !== wrapping || blocks !== plainBlocks) {
+        plainBlocks = blocks;
         emptyPrompt = prompt;
         wrapText = wrapping;
         view.dispatch({ effects: textPresentation.reconfigure(textExtensions()) });

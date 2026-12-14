@@ -12,6 +12,7 @@ import {
   neighbourCell,
   pageDimensionsMm,
   resetAppearance,
+  resizeToSlot,
   resizedPlacement,
   serializeSheet,
   setAppearance,
@@ -215,4 +216,30 @@ test("sheet cell captions show content, not Markdown syntax", () => {
   assert.equal(sheetCellCaption("x".repeat(300)).length, 100);
   assert.equal(sheetCellCaption("   \n\n"), "");
   assert.equal(sheetCellCaption(null), "");
+});
+
+test("resizing pins the opposite edges and keeps a minimum span of one", () => {
+  const center = cell("a", 1, 1);
+  for (const edge of ["n", "ne", "e", "se", "s", "sw", "w", "nw"]) {
+    const row = edge.includes("n") ? 0 : 1;
+    const column = edge.includes("w") ? 0 : 1;
+    const slot = { row: edge.includes("n") ? 0 : 2, column: edge.includes("w") ? 0 : 2 };
+    const expanded = resizeToSlot(center, edge, slot);
+    assert.deepEqual(expanded, {
+      row,
+      column,
+      row_span: edge === "w" || edge === "e" ? 1 : 2,
+      column_span: edge === "n" || edge === "s" ? 1 : 2,
+    });
+    assert.deepEqual(resizeToSlot(expanded, edge, { row: 1, column: 1 }), {
+      row: 1,
+      column: 1,
+      row_span: 1,
+      column_span: 1,
+    });
+  }
+  assert.deepEqual(
+    resizeToSlot(center, "nw", { row: 2, column: 2 }),
+    resizeToSlot(center, "se", { row: 0, column: 0 }),
+  );
 });

@@ -84,15 +84,7 @@
    editor's own surface, sized and set by View settings (width, font, spacing,
    text size). Paper, page size and print design belong to the Studio. */
 .resume-doc-paper {
-  box-sizing: border-box;
-  inline-size: 100%;
-  max-inline-size: var(--writing-column, 100%);
-  margin-inline: auto;
-  padding: 32px clamp(16px, 4vw, 54px) 45vh;
   color: var(--ui-text);
-  font-family: var(--writing-font-family, var(--app-font));
-  font-size: calc(var(--ui-text-lg) * var(--document-text-scale, 1));
-  line-height: var(--writing-line-height, 1.65);
   overflow-wrap: anywhere;
 }
 

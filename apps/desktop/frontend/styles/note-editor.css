@@ -58,19 +58,6 @@
   color: var(--ui-muted);
 }
 
-#workspace-view.note-mode .text-document :is(.cm-content, #markdown-editor) {
-  inline-size: 100%;
-  max-inline-size: var(--writing-column, 100%);
-  margin-inline: auto;
-  padding: clamp(18px, 3vw, 36px) clamp(12px, 4vw, 48px) 80px;
-  font-size: calc(var(--ui-text-lg) * var(--document-text-scale, 1));
-  line-height: var(--writing-line-height, 1.65);
-}
-
-#workspace-view.note-mode .text-document :is(.cm-content, .cm-line, #markdown-editor) {
-  font-family: var(--writing-font-family) !important;
-}
-
 #workspace-view.note-mode[data-note-wrap="false"]
   .text-document
   :is(.cm-content, .cm-line, #markdown-editor) {

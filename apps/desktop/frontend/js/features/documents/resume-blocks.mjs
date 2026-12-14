@@ -2,6 +2,7 @@ import {
   columnTarget,
   trackBlockHover,
   createBlockGhost,
+  copyBlockAppearance,
   liftBlockGhost,
   positionBlockGhost,
   scrollBlockDrag,
@@ -110,8 +111,7 @@ export function bindBlockGrip({ grip, block, desk, selector, move, open }) {
       index,
       target: index,
       id: event.pointerId,
-      start: event.clientY,
-      startX: event.clientX,
+      start: { x: event.clientX, y: event.clientY },
       y: event.clientY,
     };
     grip.setPointerCapture(event.pointerId);
@@ -121,7 +121,7 @@ export function bindBlockGrip({ grip, block, desk, selector, move, open }) {
     if (gesture?.id !== event.pointerId) return;
     gesture.y = event.clientY;
     if (!gesture.active) {
-      if (Math.hypot(event.clientX - gesture.startX, gesture.y - gesture.start) < 5) return;
+      if (Math.hypot(event.clientX - gesture.start.x, gesture.y - gesture.start.y) < 5) return;
       gesture.active = true;
       gesture.direction = getComputedStyle(block).direction;
       const rect = block.getBoundingClientRect();
@@ -129,12 +129,11 @@ export function bindBlockGrip({ grip, block, desk, selector, move, open }) {
       material.className = "resume-doc-paper";
       material.dir = gesture.direction;
       material.lang = block.closest("[lang]")?.lang || "";
-      const copy = block.cloneNode(true);
+      const copy = copyBlockAppearance(block);
       for (const tool of copy.querySelectorAll(
         ".resume-doc-handles,.resume-doc-block-tools,.resume-doc-add-line,.icon-only",
       ))
         tool.remove();
-      for (const element of copy.querySelectorAll("[id]")) element.removeAttribute("id");
       material.append(copy);
       gesture.ghost = createBlockGhost();
       gesture.indicator = document.createElement("div");
@@ -143,17 +142,12 @@ export function bindBlockGrip({ grip, block, desk, selector, move, open }) {
       gesture.indicator.dir = gesture.direction;
       gesture.indicator.setAttribute("aria-hidden", "true");
       document.body.append(gesture.ghost, gesture.indicator);
-      gesture.offset = liftBlockGhost(
-        gesture.ghost,
-        material,
-        rect.width,
-        gesture.start - rect.top,
-      );
+      gesture.offset = liftBlockGhost(gesture.ghost, material, rect, gesture.start);
       block.classList.add("cm-block-drag-origin");
       frame = requestAnimationFrame(scroll);
     }
     gesture.point = event;
-    positionBlockGhost(gesture.ghost, event, gesture.direction, gesture.offset);
+    positionBlockGhost(gesture.ghost, event, gesture.offset);
     highlight();
   });
   grip.addEventListener("pointerup", (event) => {

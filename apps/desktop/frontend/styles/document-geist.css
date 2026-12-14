@@ -322,60 +322,9 @@
 }
 
 .codemirror-mount .cm-md-task:focus-visible,
-.json-radio-group input:focus-visible,
 :is(.document-content, .cm-document-disclosure) summary:focus-visible {
   outline: var(--ui-focus-ring);
   outline-offset: 2px;
-}
-
-.json-radio-group {
-  display: grid;
-  gap: 10px;
-  min-inline-size: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  color: var(--ui-text);
-}
-
-.json-radio-group legend {
-  margin-block-end: 8px;
-  padding: 0;
-  font-weight: 600;
-}
-
-.library-form .json-radio-group label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-}
-
-.library-form .json-radio-group input[type="radio"] {
-  appearance: none;
-  display: inline-grid;
-  place-items: center;
-  inline-size: 16px;
-  block-size: 16px;
-  min-block-size: 0;
-  margin: 0;
-  padding: 0;
-  border: 1px solid var(--ui-border-strong);
-  border-radius: 50%;
-  background: var(--ui-page);
-  cursor: pointer;
-}
-
-.library-form .json-radio-group input[type="radio"]:checked {
-  border-color: var(--ui-text);
-}
-
-.json-radio-group input:checked::after {
-  content: "";
-  inline-size: 8px;
-  block-size: 8px;
-  border-radius: 50%;
-  background: var(--ui-text);
 }
 
 :is(.document-content, .cm-document-disclosure) details,

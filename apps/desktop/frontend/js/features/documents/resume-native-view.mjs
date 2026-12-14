@@ -1,3 +1,4 @@
+import { historyShortcut } from "../../core/keyboard-shortcuts.mjs";
 import { anchorPopover } from "../../ui/anchored-popover.mjs";
 import { spriteIcon } from "../../ui/icons.mjs";
 import {
@@ -299,20 +300,12 @@ export function createResumeDocumentView(
     if (mounted && key) mounted.state.field = key;
   });
   host.addEventListener("keydown", (event) => {
-    if (
-      !paper.contains(event.target) ||
-      !event.target.isContentEditable ||
-      event.defaultPrevented ||
-      event.isComposing ||
-      event.altKey ||
-      !(event.ctrlKey || event.metaKey)
-    )
-      return;
-    const key = event.key.toLowerCase();
-    if (key !== "z" && key !== "y") return;
+    if (!paper.contains(event.target) || !event.target.isContentEditable) return;
+    const command = historyShortcut(event);
+    if (!command) return;
     event.preventDefault();
     event.stopPropagation();
-    changeHistory(key === "y" || event.shiftKey ? "redo" : "undo");
+    changeHistory(command);
   });
 
   function render(model, locale, { force = false, key, offset = null, scroll = false } = {}) {

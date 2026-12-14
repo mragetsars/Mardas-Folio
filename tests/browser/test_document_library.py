@@ -809,7 +809,7 @@ def test_sheet_cells_move_resize_and_style_by_keyboard_and_pointer(
         action("sheetCellLayout").click()
         tiles.first.focus()
         page.keyboard.press("Alt+ArrowRight")  # slot (0, 1) is taken by the second cell
-        expect(editor.get_by_role("status")).to_be_visible()
+        expect(page.locator("#workspace-status #sheet-feedback")).to_be_visible()
         assert action("column").input_value() == "1"
         page.keyboard.press("Alt+ArrowDown")
         expect(action("row")).to_have_value("2")
@@ -821,23 +821,40 @@ def test_sheet_cells_move_resize_and_style_by_keyboard_and_pointer(
         expect(tiles.nth(1)).to_be_focused()
         action("sheetCellActions").click()
 
+        # Growing down would intersect the first tile, so the preview rejects the drop.
+        tiles.nth(1).locator('.sheet-cell-edge[data-edge="s"]').hover()
+        page.mouse.down()
+        blocked = editor.locator('.sheet-slot[data-row="1"][data-column="1"]').bounding_box()
+        page.mouse.move(
+            blocked["x"] + blocked["width"] / 2, blocked["y"] + blocked["height"] / 2, steps=6
+        )
+        expect(editor.locator(".sheet-drop-preview[data-valid='false']")).to_be_visible()
+        page.mouse.up()
+        expect(action("row_span")).to_have_value("1")
         # A drag that leaves the canvas after finding free space must leave the cell in place.
         slot = editor.locator('.sheet-slot[data-row="0"][data-column="2"]').bounding_box()
         tile = tiles.nth(1).bounding_box()
         assert slot and tile
-        page.mouse.move(tile["x"] + 10, tile["y"] + 10)
+        tiles.nth(1).hover()
+        tiles.nth(1).locator(".sheet-cell-grip").hover()
         page.mouse.down()
         page.mouse.move(slot["x"] + slot["width"] / 2, slot["y"] + slot["height"] / 2, steps=8)
         expect(editor.locator(".sheet-drop-preview[data-valid='true']")).to_be_visible()
+        lifted = editor.locator(":scope > .cm-block-drag-ghost")
+        expect(lifted).to_be_visible()
+        for dimension in ("width", "height"):
+            assert lifted.bounding_box()[dimension] == pytest.approx(tile[dimension], abs=1)
         page.mouse.move(5, 5, steps=5)
         page.mouse.up()
+        expect(lifted).to_have_count(0)
         expect(action("column")).to_have_value("2")
 
         # Pointer: dragging the selected cell onto an empty slot moves it there.
         slot = editor.locator('.sheet-slot[data-row="0"][data-column="2"]').bounding_box()
         tile = tiles.nth(1).bounding_box()
         assert slot and tile
-        page.mouse.move(tile["x"] + 10, tile["y"] + 10)
+        tiles.nth(1).hover()
+        tiles.nth(1).locator(".sheet-cell-grip").hover()
         page.mouse.down()
         page.mouse.move(slot["x"] + slot["width"] / 2, slot["y"] + slot["height"] / 2, steps=8)
         expect(editor.locator(".sheet-drop-preview[data-valid='true']")).to_have_count(1)
@@ -993,7 +1010,14 @@ def test_sheet_canvas_checks_print_fit_continues_and_copies_cells(
             page.keyboard.insert_text(long_text)
             tile = tiles.first
             action("sheetFocusGrid").click()
-            expect(tile).to_have_attribute("data-more", "true")
+            expect(tile).not_to_have_attribute("data-more", "true")
+            assert tile.bounding_box()["height"] > page.viewport_size["height"]
+            assert tile.locator(".cm-scroller").evaluate(
+                "el => el.scrollHeight <= el.clientHeight+1"
+            )
+            assert editor.locator(".sheet-grid-viewport").evaluate(
+                "el => el.scrollHeight > el.clientHeight"
+            )
             expect(tile).not_to_have_attribute("data-fit", "overflow")
             assert not sheet_calls
 

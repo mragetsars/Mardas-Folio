@@ -17,6 +17,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Changed
 
 - Packaged the typesetter and its licensed fonts without a browser runtime.
+- Preserved dragged dimensions and expanded Sheet rows during editing.
 - PDF export no longer uses Chromium or Playwright, and the sidecar runtime ships no browser: the Windows engine runtime is 46.2 MiB in 129 files instead of 347 MiB in 722. Playwright is now a development dependency for the interface tests only. `--chromium-path`, `--chromium-sandbox`, `--timeout-ms` and the `[browser]` table are still accepted, have no effect, and are no longer offered by `folio --help`, new project files or the Studio.
 - `--no-mathjax` prints each formula as the TeX its author wrote, in the code face, instead of typesetting it; the HTML export leaves MathJax out as before.
 

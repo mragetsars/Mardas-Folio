@@ -305,11 +305,8 @@ body:has(.cm-block-drag-ghost:not([hidden])) .cm-selection-toolbar,
 .cm-block-drag-copy {
   overflow: hidden;
 }
-.cm-block-drag-copy .cm-md-table {
-  padding-block: 0;
-}
 .cm-block-drag-copy :is(.cm-table-actions, .cm-table-extend, .cm-table-selection-handle) {
-  display: none;
+  visibility: hidden;
 }
 .cm-block-drag-copy .cm-line {
   white-space: pre-wrap;

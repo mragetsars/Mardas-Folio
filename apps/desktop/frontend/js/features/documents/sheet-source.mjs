@@ -353,6 +353,19 @@ export function shiftedPlacement(cell, cells, layout, rows, columns) {
   return canPlaceCell({ ...cell, ...next }, cells, layout) ? next : null;
 }
 
+/** Drag one or two physical edges. The opposite edges stay anchored. */
+export function resizeToSlot(cell, edge, slot) {
+  const { top, left, bottom, right } = rectangle(cell);
+  const row = edge.includes("n") ? Math.min(slot.row, bottom - 1) : top;
+  const column = edge.includes("w") ? Math.min(slot.column, right - 1) : left;
+  return {
+    row,
+    column,
+    row_span: edge.includes("s") ? Math.max(1, slot.row + 1 - row) : bottom - row,
+    column_span: edge.includes("e") ? Math.max(1, slot.column + 1 - column) : right - column,
+  };
+}
+
 /** The cell's spans changed by a step, or null when that no longer fits. */
 export function resizedPlacement(cell, cells, layout, rows, columns) {
   const place = cellPlacement(cell);

@@ -2002,7 +2002,7 @@ Object.assign(en, {
     "This grid is full. Increase the rows or columns and apply the grid, or use another page.",
   sheetCellLimit: "This sheet has reached the cell limit. Merge cells to make room.",
   sheetBoardHelp:
-    "Click text or press Enter to write. Select the cell edge to arrange it. Click an empty slot to add a cell.",
+    "Click text or press Enter to write. Drag the grip to move a cell, or any edge or corner to resize it. Click an empty slot to add a cell.",
   sheetReadOnlyHelp: "Select a cell to read its content.",
   sheetPreviousPage: "Previous page",
   sheetNextPage: "Next page",
@@ -2488,7 +2488,7 @@ Object.assign(fa, {
   sheetCellLimit:
     "تعداد خانه‌های این برگه به سقف مجاز رسیده است. برای ایجاد جا، خانه‌ها را ادغام کنید.",
   sheetBoardHelp:
-    "برای نوشتن روی متن کلیک کنید یا Enter بزنید. برای جابه‌جایی، لبهٔ خانه را انتخاب کنید. برای افزودن خانه، یک جای خالی را انتخاب کنید.",
+    "برای نوشتن روی متن کلیک کنید یا Enter بزنید. برای جابه‌جایی دستگیره و برای تغییر اندازه هر لبه یا گوشهٔ خانه را بکشید. برای افزودن خانه، یک جای خالی را انتخاب کنید.",
   sheetReadOnlyHelp: "برای خواندن محتوا، یک خانه را انتخاب کنید.",
   sheetPreviousPage: "صفحهٔ قبلی",
   sheetNextPage: "صفحهٔ بعدی",
@@ -3003,7 +3003,6 @@ Object.assign(en, {
   documentDetailsShort: "Details",
   followDocumentLink: "Open document link",
   writingFullWidth: "Full width",
-  sheetCellMoreHelp: "Scroll inside the cell to read more.",
   articlePrompt: "Start writing, or type / to insert a block",
   replaceInDocument: "Replace in document",
   showDocumentOutline: "Open document outline",
@@ -3086,7 +3085,6 @@ Object.assign(fa, {
   documentDetailsShort: "مشخصات",
   followDocumentLink: "باز کردن پیوند سند",
   writingFullWidth: "تمام عرض",
-  sheetCellMoreHelp: "برای خواندن ادامهٔ متن در خانه پیمایش کنید.",
   articlePrompt: "بنویسید یا با / یک بلوک درج کنید",
   replaceInDocument: "جایگزینی در سند",
   showDocumentOutline: "باز کردن ساختار سند",

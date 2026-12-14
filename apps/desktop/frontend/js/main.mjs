@@ -89,7 +89,7 @@ import {
 import { createSaveCoordinator } from "./core/save-coordinator.mjs";
 import { createOutlineNavigator } from "./ui/outline-navigator.mjs";
 import { createDocumentMetrics, structuredText } from "./core/document-metrics.mjs";
-import { authoringShortcutKey } from "./core/keyboard-shortcuts.mjs";
+import { authoringShortcutKey, historyShortcut } from "./core/keyboard-shortcuts.mjs";
 import { positionHeaderPopup } from "./features/workspace/header-popup.mjs";
 import { createConfirmationQueue } from "./core/confirmation-queue.mjs";
 import { createSingleFlight } from "./core/single-flight.mjs";
@@ -211,20 +211,17 @@ const askConfirmation = createConfirmationQueue(presentConfirmation);
 const translator = createTranslator(state.locale);
 const t = (key) => translator.t(key);
 
-const jsonView = createJsonView($("#json-document"), {
-  t,
-  current: activeDocument,
-  editable: documentEditable,
-  apply: applyEditorContent,
-  sourceMode: () => setViewMode("source"),
-});
-const resumeView = createResumeDocumentView($("#resume-document"), {
+const structuredOptions = {
   t,
   current: activeDocument,
   editable: documentEditable,
   apply: applyStructuredContent,
   undo: (command) => currentEditor().runCommand?.(command),
   sourceMode: () => setViewMode("source"),
+};
+const jsonView = createJsonView($("#json-document"), structuredOptions);
+const resumeView = createResumeDocumentView($("#resume-document"), {
+  ...structuredOptions,
   importReference: importReferenceResumeDraft,
   pickAsset: importResumeAsset,
   confirm: (title, message) =>
@@ -237,12 +234,7 @@ const resumeView = createResumeDocumentView($("#resume-document"), {
   toolbar: $("#resume-tools"),
 });
 const sheetView = createSheetView($("#sheet-document"), {
-  t,
-  current: activeDocument,
-  editable: documentEditable,
-  apply: applyStructuredContent,
-  undo: (command) => currentEditor().runCommand?.(command),
-  sourceMode: () => setViewMode("source"),
+  ...structuredOptions,
   confirm: (key) =>
     askConfirmation({
       title: t(key),
@@ -255,6 +247,7 @@ const sheetView = createSheetView($("#sheet-document"), {
   importImage: importSheetImage,
   copyText: (text) => copyToClipboard(text),
   toolbar: $("#sheet-tools"),
+  status: $("#sheet-feedback"),
 });
 // Set once the editor bundle has loaded: the factory and the options every editor shares.
 let markdownEditorFactory = null;
@@ -266,15 +259,19 @@ let visibleStructuredModel = null;
 /** Sheet cells use the document Markdown editor for both reading and writing. */
 function sheetCellEditor(textarea, { onChange, label, placeholder }) {
   if (!markdownEditorFactory || !sharedEditorOptions) return null;
-  const adapter = markdownEditorFactory(textarea, {
+  let adapter;
+  adapter = markdownEditorFactory(textarea, {
     ...sharedEditorOptions,
     locale: state.locale,
     strings: editorStrings(),
     theme: document.documentElement.dataset.theme,
     mode: "live",
     typewriter: false,
-    onSelectionChange: updateFormattingState,
-    onLineInsert: (button) => toggleInsertMenu(true, button),
+    onSelectionChange: () => {
+      if (activeCellWriter()?.editor !== adapter) return;
+      updateCellCursor();
+      updateFormattingState();
+    },
     // Escape, then Tab, leaves the cell editor in the Sheet's own focus order.
     onLeaveEditor: (backwards) => moveFocusOutOfEditor(backwards, textarea.parentElement),
     onChange,
@@ -789,9 +786,7 @@ function applyViewMode() {
   const model = activeDocument();
   const markdown = Boolean(model && isMarkdownModel(model));
   editorAdapter?.setMode?.(markdown ? editorModeForView(mode) : "source");
-  editorAdapter?.setReadOnly?.(
-    !model || model.readOnly || state.updateInstalling || Boolean(state.bookPreparing),
-  );
+  editorAdapter?.setReadOnly?.(!documentEditable());
 
   for (const button of $$("button[data-view-mode]")) {
     const selected = button.dataset.viewMode === mode;
@@ -818,6 +813,7 @@ function applyViewMode() {
   if (document.body.dataset.view === "workspace") {
     if (sheet) documentView = sheetView;
     else if (resume) documentView = resumeView;
+    else if (structured) documentView = jsonView;
   }
   if (visibleStructuredView !== documentView || visibleStructuredModel !== model) {
     releaseStructuredView();
@@ -827,7 +823,6 @@ function applyViewMode() {
     }
   }
   if (documentView) documentView.render(model, state.locale);
-  else if (structured && !sheet && !resume) jsonView.render(model, state.locale);
   $(".editor-surface").inert = !model;
   $(".editor-surface").classList.toggle("structured-buffer", structured);
   $(".editor-surface").classList.toggle(
@@ -1028,7 +1023,7 @@ function onboardingBack() {
 function commandDefinitions() {
   const hasDocument = document.body.dataset.view === "workspace" && Boolean(activeDocument());
   const canRender = hasDocument && isMarkdownModel(activeDocument());
-  const canEdit = hasDocument && documentEditable() && isMarkdownModel(activeDocument());
+  const canEdit = hasDocument && canFormatText();
   const history = editorAdapter?.getHistoryAvailability?.();
   return [
     ...[
@@ -1079,7 +1074,7 @@ function commandDefinitions() {
       keywords: "image photo تصویر عکس",
       priority: 45,
       enabled: canEdit,
-      run: () => importAsset(),
+      run: insertEditorImage,
     },
     {
       id: "quick-open",
@@ -1106,11 +1101,8 @@ function commandDefinitions() {
       label: t("showDocumentOutline"),
       keywords: "document outline contents ساختار سند فهرست عناوین",
       priority: 68,
-      enabled: canRender,
-      run: () => {
-        activateNavigator("outline");
-        $("#navigator-tab-outline").focus({ preventScroll: true });
-      },
+      enabled: canRender || visibleStructuredView === resumeView,
+      run: () => $("#workspace-show-outline").click(),
     },
     {
       id: "show-metadata",
@@ -2589,6 +2581,25 @@ function scheduleStructuredMetrics() {
   metricsTimer = setTimeout(updateEditorMetrics, 140);
 }
 
+function positionText(position, number = new Intl.NumberFormat(state.locale)) {
+  return (
+    t("lineShort") +
+    " " +
+    number.format(position.line) +
+    ", " +
+    t("columnShort") +
+    " " +
+    number.format(position.column)
+  );
+}
+
+function updateCellCursor() {
+  const position = activeCellWriter()?.editor?.lineAtOffset?.();
+  const cursor = $("#cursor-status");
+  cursor.hidden = !position;
+  if (position) cursor.textContent = positionText(position);
+}
+
 function updateEditorMetrics() {
   clearTimeout(metricsTimer);
   const model = activeDocument();
@@ -2600,7 +2611,7 @@ function updateEditorMetrics() {
   const metrics = documentMetrics(model, position, structured ? structuredText : null);
   const cursor = $("#cursor-status");
   const number = new Intl.NumberFormat(state.locale);
-  const positionLabel = `${t("lineShort")} ${number.format(metrics.line)}, ${t("columnShort")} ${number.format(metrics.column)}`;
+  const positionLabel = positionText(metrics, number);
   const heading =
     model && !structured && effectiveViewMode() === "write"
       ? currentOutline.findLast((item) => item.line <= metrics.line)
@@ -2611,6 +2622,7 @@ function updateEditorMetrics() {
   section.title = positionLabel;
   cursor.hidden = structured || Boolean(heading);
   cursor.textContent = positionLabel;
+  if (visibleStructuredView === sheetView) updateCellCursor();
   $("#word-status").textContent =
     `${number.format(metrics.words)} ${t("wordsLabel")} · ${number.format(metrics.characters)} ${t("charactersLabel")}`;
   outlineNavigator?.setActiveLine(metrics.line, { scroll: true });
@@ -2926,10 +2938,24 @@ function activeCellWriter() {
   return visibleStructuredView === sheetView ? sheetView.activeWriter() : null;
 }
 
+// Source transactions always use currentEditor(). Text commands belong to
+// the visible surface and must never target a structured document's JSON.
+function textCommandTarget() {
+  return visibleStructuredView ? activeCellWriter()?.editor : currentEditor();
+}
+
+function canFormatText() {
+  return documentEditable() && (isMarkdownModel(activeDocument()) || Boolean(activeCellWriter()));
+}
+
+function insertEditorImage() {
+  return activeCellWriter() ? editorCommand("image") : importAsset();
+}
+
 function syncEditingTools() {
   const writer = activeCellWriter();
-  const editable = documentEditable();
-  const canFormat = editable && (isMarkdownModel(activeDocument()) || Boolean(writer));
+  const canFormat = canFormatText();
+  if (visibleStructuredView === sheetView) updateCellCursor();
   $("#workspace-view").toggleAttribute("data-cell-editing", Boolean(writer));
   for (const button of $$(
     "[data-editor-command], #workspace-import-asset, #heading-menu-button, #insert-menu-button",
@@ -2952,8 +2978,7 @@ function updateAuthoringMode(model) {
     t(note ? "noteEditor" : markdown ? "markdownEditor" : "textResourceEditor"),
   );
   updateNotePresentation(note ? model : null);
-  const editable =
-    hasDocument && !model.readOnly && !state.updateInstalling && !state.bookPreparing;
+  const editable = documentEditable();
   $("#workspace-save").disabled = !hasDocument || model.readOnly || model.saveState === "saving";
   $("#workspace-save-as").disabled = !hasDocument;
   updateWorkspaceExportLabel(model);
@@ -2972,9 +2997,7 @@ function updateAuthoringMode(model) {
   $("#workspace-show-outline").hidden = !(markdown || visibleStructuredView === resumeView);
   $("#toolbar-customize").hidden = !hasDocument;
   syncEditingTools();
-  editorAdapter?.setReadOnly?.(
-    !model || model.readOnly || state.updateInstalling || Boolean(state.bookPreparing),
-  );
+  editorAdapter?.setReadOnly?.(!editable);
 }
 
 function updateNotePresentation(note) {
@@ -2990,6 +3013,7 @@ function updateNotePresentation(note) {
   $("#note-wrap").setAttribute("aria-pressed", String(wrap !== false));
   editorAdapter?.setTextPresentation?.({
     wrap,
+    blocks: $(".editor-surface").classList.contains("text-document"),
     prompt:
       note && !note.readOnly
         ? t("notePrompt")
@@ -3044,16 +3068,7 @@ function bindEditorHistoryShortcuts(adapter) {
   adapter.element.addEventListener(
     "keydown",
     (event) => {
-      if (event.defaultPrevented || event.altKey || !(event.ctrlKey || event.metaKey)) return;
-      const key = event.key.toLowerCase();
-      const command =
-        key === "z"
-          ? event.shiftKey
-            ? "redo"
-            : "undo"
-          : key === "y" && !event.shiftKey
-            ? "redo"
-            : null;
+      const command = historyShortcut(event);
       const succeeded = command ? adapter.runCommand(command) : false;
       if (succeeded) {
         event.preventDefault();
@@ -3852,9 +3867,16 @@ async function jumpToDocumentAnchor(model, fragment, sequence) {
   else toast(t("linkedHeadingMissing"), "warning");
 }
 
+function canFollowLink(href) {
+  return (
+    isDocumentLink(href) &&
+    (isMarkdownModel(activeDocument()) || (Boolean(activeCellWriter()) && !href.startsWith("#")))
+  );
+}
+
 async function followMarkdownLink(href, { fromBook = false } = {}) {
   const model = activeDocument();
-  if (!model || !isMarkdownModel(model) || !isDocumentLink(href)) return;
+  if (!model || !canFollowLink(href)) return;
   const sequence = ++markdownLinkSequence;
   try {
     if (href.startsWith("#")) {
@@ -4688,8 +4710,7 @@ function moveFocusOutOfEditor(backwards = false, surface = $(".editor-surface"))
 }
 
 /** Plain text of the current selection, or the whole document. */
-function selectionOrDocument() {
-  const editor = currentEditor();
+function selectionOrDocument(editor) {
   const selected = editor.value.slice(editor.selectionStart, editor.selectionEnd);
   return selected || editor.value;
 }
@@ -4716,18 +4737,20 @@ async function copyToClipboard(text, { html = null } = {}) {
 /** Copy the rendered document as HTML, for pasting into a word processor. */
 async function copyAsHtml() {
   const model = activeDocument();
-  if (!model || !isMarkdownModel(model) || !model.content.trim()) {
+  const cell = activeCellWriter();
+  const content = cell ? cell.editor.value : model?.content;
+  if (!model || (!isMarkdownModel(model) && !cell) || !content?.trim()) {
     toast(t("previewEmpty"));
     return;
   }
   const context = requestContext(model);
   try {
     const result = await previewDocumentText({
-      path: model.path,
-      content: model.content,
+      path: cell ? undefined : model.path,
+      content,
       options: previewOptions(),
     });
-    if (!contextIsCurrent(context)) {
+    if (!contextIsCurrent(context) || cell !== activeCellWriter()) {
       toast(t("copyDocumentChanged"));
       return;
     }
@@ -4742,7 +4765,7 @@ async function copyAsHtml() {
       isCurrent: () => contextIsCurrent(context),
       errorLabel: t("previewMathFailed"),
     });
-    if (!contextIsCurrent(context)) return;
+    if (!contextIsCurrent(context) || cell !== activeCellWriter()) return;
     if (await copyToClipboard(article.textContent || "", { html: article.innerHTML }))
       toast(t("copied"), "success");
   } catch (error) {
@@ -4755,7 +4778,8 @@ async function pasteAsPlainText() {
   if (!documentEditable()) return;
   const context = requestContext(model);
   const intent = state.documentActivationSequence;
-  const editor = currentEditor();
+  const editor = textCommandTarget();
+  if (!editor) return;
   const start = editor.selectionStart;
   const end = editor.selectionEnd;
   try {
@@ -4764,11 +4788,12 @@ async function pasteAsPlainText() {
       !contextIsCurrent(context) ||
       intent !== state.documentActivationSequence ||
       !documentEditable() ||
+      editor !== textCommandTarget() ||
       editor.selectionStart !== start ||
       editor.selectionEnd !== end
     )
       return;
-    if (text) applyEditorResult(replaceSelection(editor.value, start, end, text));
+    if (text) editor.replaceRange(start, end, text, undefined, undefined, { isolate: true });
   } catch {
     toast(t("clipboardUnavailable"), "error");
   }
@@ -4782,69 +4807,77 @@ async function pasteAsPlainText() {
  * "Reload" and "View source". Secondary and file-level actions live here so the
  * toolbar can stay short.
  */
-function openEditorContextMenu(event, href) {
-  closeEditorContextMenu();
+function editorContextActions(href) {
   const model = activeDocument();
   const note = isNoteModel(model);
-  const editable = documentEditable() && isMarkdownModel(model);
-  const hasSelection = currentEditor().selectionStart !== currentEditor().selectionEnd;
+  const editor = textCommandTarget();
+  if (!editor) return [];
+  const markdown = isMarkdownModel(model) || Boolean(activeCellWriter());
+  const editable = canFormatText();
+  const hasSelection = editor.selectionStart !== editor.selectionEnd;
 
-  const items = [
+  return [
     {
       key: "followLink",
       label: t("followDocumentLink"),
       enabled: true,
-      hidden: !isDocumentLink(href),
+      hidden: !canFollowLink(href),
       run: () => followMarkdownLink(href),
     },
     {
       key: "copy",
       label: t("copy"),
       enabled: hasSelection,
-      run: () => copyToClipboard(selectionOrDocument()),
+      run: () => copyToClipboard(selectionOrDocument(editor)),
     },
     {
       key: "copyHtml",
       label: t("copyAsHtml"),
-      enabled: isMarkdownModel(model) && Boolean(model?.content.trim()),
+      enabled: markdown && Boolean(editor.value.trim()),
       run: copyAsHtml,
-      hidden: note,
+      hidden: !markdown,
     },
     {
       key: "copyPlain",
       label: t(note ? "noteCopyAll" : "copyAsPlainText"),
       enabled: true,
-      run: () => copyToClipboard(note ? currentEditor().value : selectionOrDocument()),
+      run: () => copyToClipboard(note ? editor.value : selectionOrDocument(editor)),
     },
     {
       key: "paste",
       label: t("pasteAsPlainText"),
-      enabled: note ? documentEditable() : editable,
+      enabled: documentEditable(),
       run: pasteAsPlainText,
     },
     { separator: true },
-    { key: "image", label: t("insertImage"), enabled: editable, run: importAsset, hidden: note },
+    {
+      key: "image",
+      label: t("insertImage"),
+      enabled: editable,
+      run: insertEditorImage,
+      hidden: !markdown,
+    },
     {
       key: "citation",
       label: t("insertCitation"),
       enabled: editable,
       run: () => editorCommand("citation"),
-      hidden: note,
+      hidden: !markdown,
     },
     {
       key: "table",
       label: t("insertTable"),
       enabled: editable,
       run: () => editorCommand("table"),
-      hidden: note,
+      hidden: !markdown,
     },
-    { separator: true, hidden: note },
+    { separator: true, hidden: !markdown },
     {
       key: "validate",
       label: t("checkDocument"),
       enabled: isMarkdownModel(model),
       run: validateActiveDocument,
-      hidden: note,
+      hidden: !isMarkdownModel(model),
     },
     { key: "export", label: t("commandExport"), enabled: Boolean(model), run: openWorkspaceExport },
     {
@@ -4854,7 +4887,12 @@ function openEditorContextMenu(event, href) {
       run: () => invoke("reveal_path", { path: model.path }).catch(() => {}),
     },
   ];
+}
 
+function openEditorContextMenu(event, href) {
+  closeEditorContextMenu();
+  const items = editorContextActions(href);
+  if (!items.length) return;
   const icons = {
     followLink: "link",
     copy: "duplicate",
@@ -5493,8 +5531,8 @@ function bindEvents() {
           : (from + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
     items[to]?.focus();
   });
-  const insertImage = () => (activeCellWriter() ? editorCommand("image") : void importAsset());
-  $("#workspace-import-asset").addEventListener("click", insertImage);
+
+  $("#workspace-import-asset").addEventListener("click", insertEditorImage);
   $("#workspace-toggle-sidebar").addEventListener("click", () => {
     toggleWorkspacePane("sidebar", { keepFocus: true });
     if (workspacePaneOpen("sidebar")) {
@@ -5648,7 +5686,7 @@ function bindEvents() {
   });
   $("#insert-image").addEventListener("click", () => {
     toggleInsertMenu(false);
-    insertImage();
+    insertEditorImage();
   });
   $("#format-overflow-button").addEventListener("click", (event) => {
     event.stopPropagation();
@@ -5836,8 +5874,8 @@ function bindEvents() {
     if (modalManager.hasOpenModal()) return;
     const formControl =
       event.target instanceof Element &&
-      event.target.matches("input,textarea,select,[contenteditable='true']") &&
-      !event.target.closest(".editor-surface");
+      event.target.matches("input,textarea,select,[contenteditable]") &&
+      !event.target.closest(".editor-surface,.sheet-cell-editor .cm-content,.resume-doc-live");
     const tableEditorShortcut =
       event.target.closest?.(".cm-table-cell-editor, .cm-table-cell-input") &&
       ["s", "f", "h", "p", "o", "n", "\\", "+", "=", "-", "0"].includes(key);
@@ -5858,7 +5896,8 @@ function bindEvents() {
       navigationPicker.open("files");
     } else if (key === "o" && event.shiftKey) {
       event.preventDefault();
-      navigationPicker.open("headings");
+      if (visibleStructuredView === resumeView) $("#workspace-show-outline").click();
+      else if (isMarkdownModel(activeDocument())) navigationPicker.open("headings");
     } else if (key === "\\") {
       event.preventDefault();
       toggleWorkspacePane("files");
@@ -5871,7 +5910,7 @@ function bindEvents() {
     } else if (key === "s") {
       event.preventDefault();
       saveActiveDocument({ saveAs: event.shiftKey });
-    } else if (key === "v" && event.shiftKey) {
+    } else if (key === "v" && event.shiftKey && textCommandTarget()) {
       // Markdown is plain text; a paste that carries formatting from a browser
       // or a word processor arrives as markup nobody asked for.
       event.preventDefault();
@@ -5891,7 +5930,8 @@ function bindEvents() {
       // Inside the editor these are the editor's own bindings. Handling them
       // here as well ran the command twice against a selection CodeMirror had
       // already changed.
-      !(event.target instanceof Element && event.target.closest(".editor-surface"))
+      !(event.target instanceof Element && event.target.closest(".editor-surface, .cm-editor")) &&
+      canFormatText()
     ) {
       event.preventDefault();
       editorCommand(key === "b" ? "bold" : key === "i" ? "italic" : "link");
@@ -6195,20 +6235,14 @@ async function boot() {
     );
     return prepareEditorDiagram(fragment.querySelector(".md2pdf-mermaid-svg"));
   }
-  const editorOptions = {
-    locale: state.locale,
-    strings: editorStrings(),
-    theme: document.documentElement.dataset.theme,
-    mode: editorModeForView(state.preferences.viewMode),
-    typewriter: state.preferences.typewriter,
+  sharedEditorOptions = {
     onContextMenu: openEditorContextMenu,
     onLineInsert: (button) => toggleInsertMenu(true, button),
     onFollowLink: (href) => {
-      if (!isDocumentLink(href)) return false;
+      if (!canFollowLink(href)) return false;
       void followMarkdownLink(href);
       return true;
     },
-    onLeaveEditor: moveFocusOutOfEditor,
     resolveAsset: resolveEditorAsset,
     requestOnlineImage: (origin, source) => onlineImageOptions().onRequest(origin, source),
     renderDiagram: renderEditorDiagram,
@@ -6216,6 +6250,15 @@ async function boot() {
       typesetPreviewMath(container, { isCurrent, errorLabel: t("previewMathFailed") }),
     getCompletions: () =>
       activeDocument()?.projectPath === state.project?.path ? state.bibliographyEntries : [],
+  };
+  const editorOptions = {
+    ...sharedEditorOptions,
+    locale: state.locale,
+    strings: editorStrings(),
+    theme: document.documentElement.dataset.theme,
+    mode: editorModeForView(state.preferences.viewMode),
+    typewriter: state.preferences.typewriter,
+    onLeaveEditor: moveFocusOutOfEditor,
     onChange: onEditorInput,
     onSelectionChange: () => {
       if (visibleStructuredView) return;
@@ -6229,12 +6272,6 @@ async function boot() {
     const { createCodeMirrorEditorAdapter } = await import("./vendor/codemirror-editor.bundle.mjs");
     editorAdapter = createCodeMirrorEditorAdapter(textarea, editorOptions);
     markdownEditorFactory = createCodeMirrorEditorAdapter;
-    sharedEditorOptions = {
-      resolveAsset: resolveEditorAsset,
-      requestOnlineImage: editorOptions.requestOnlineImage,
-      renderDiagram: renderEditorDiagram,
-      renderMath: editorOptions.renderMath,
-    };
     bindEditorHistoryShortcuts(editorAdapter);
     textarea.closest(".editor-surface")?.classList.add("professional-editor");
     textarea.closest(".editor-surface")?.setAttribute("data-editor", "codemirror");

@@ -72,7 +72,9 @@ def test_geist_document_controls(
     (tmp_path / bibliography.name).write_bytes(bibliography.read_bytes())
     markdown_output = tmp_path / "report-copy.md"
     json_source = tmp_path / "settings.json"
-    json_source.write_text('{"nested": {"enabled": true}}', encoding="utf-8")
+    json_source.write_text(
+        '{"nested": {"label":"alpha", "enabled": true, "count":23}}', encoding="utf-8"
+    )
     errors = []
     selections = iter([[str(source)], [str(json_source)]])
 
@@ -902,6 +904,7 @@ def test_geist_document_controls(
         expect(grip).to_be_visible()
 
         box = grip.bounding_box()
+        original_box = paragraph.bounding_box()
         target = nested.bounding_box()
         assert box and target
         page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
@@ -911,6 +914,8 @@ def test_geist_document_controls(
         )
         ghost = editor.locator(".cm-block-drag-ghost")
         marker = editor.locator(".cm-block-drop")
+        for dimension in ("width", "height"):
+            assert ghost.bounding_box()[dimension] == pytest.approx(original_box[dimension], abs=1)
         expect(ghost.locator(".cm-md-prose")).to_have_text("Paragraph under other topic.")
         expect(ghost.locator(".cm-md-prose")).to_have_css("text-align", "start")
         expect(editor.locator(".cm-block-drag-ghost")).to_have_css(
@@ -1029,12 +1034,29 @@ def test_geist_document_controls(
         import_files.click()
         json_document = page.locator("#json-document")
         json_document.locator("summary", has_text="nested").click()
-        json_document.locator(".json-field", has_text="enabled").click()
-        form = page.locator("dialog[open] form")
-        expect(form.locator('input[value="true"]')).to_be_checked()
-        form.locator('input[value="false"]').check()
-        form.locator('button[type="submit"]').click()
-        expect(json_document.locator(".json-field", has_text="enabled")).to_contain_text("false")
+        switch = json_document.get_by_role("switch", name="enabled")
+        expect(switch).to_be_checked()
+        text_field = json_document.get_by_role("textbox", name="label")
+        text_field.fill("عنوان جدید")
+        switch.click()
+        expect(switch).not_to_be_checked()
+        expect(page.locator("dialog[open]")).to_have_count(0)
+        expect(mirror).to_have_value(
+            '{"nested": {"label":"عنوان جدید", "enabled": false, "count":23}}'
+        )
+        switch.press("Control+z")
+        expect(switch).to_be_checked()
+        number = json_document.get_by_role("textbox", name="count")
+        number.fill("-")
+        expect(number).to_have_attribute("aria-invalid", "true")
+        number.press("Escape")
+        expect(number).to_have_value("23")
+        number.press("Control+f")
+        page.locator("#find-query").fill("جدید")
+        page.keyboard.press("Enter")
+        expect(json_document.locator(".json-field[data-match] textarea")).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(text_field).to_be_focused()
         assert not errors, errors
 
 
@@ -1076,6 +1098,30 @@ def test_document_block_controls_keep_working_at_edges(
         page.goto(frontend_url)
         editor = page.locator('.cm-editor[data-editor-mode="live"]')
         mirror = page.locator("#markdown-editor")
+        expect(mirror).to_have_value(content)
+
+        # The heading owns the entire section, including 260 virtualized lines.
+        heading = editor.locator(".cm-line", has_text="Edges").last
+        heading.hover()
+        grip = editor.locator(".cm-block-grip")
+        grip.hover()
+        original = heading.bounding_box()
+        start = grip.bounding_box()
+        page.mouse.down()
+        page.mouse.move(
+            start["x"] + start["width"] / 2 + 64, start["y"] + start["height"] / 2 + 30, steps=6
+        )
+        ghost = editor.locator(".cm-block-drag-ghost")
+        expect(ghost).to_be_visible()
+        lifted = ghost.bounding_box()
+        assert lifted["height"] > page.viewport_size["height"] * 4
+        assert lifted["width"] == pytest.approx(original["width"], abs=1)
+        assert lifted["x"] == pytest.approx(original["x"] + 64, abs=1)
+        assert lifted["y"] == pytest.approx(original["y"] + 30, abs=1)
+        expect(ghost.locator(".cm-block-drag-copy")).to_have_css("zoom", "1")
+        page.keyboard.press("Escape")
+        page.mouse.up()
+        expect(ghost).to_be_hidden()
         expect(mirror).to_have_value(content)
 
         positions = [

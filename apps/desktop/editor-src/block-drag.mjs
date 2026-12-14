@@ -1,4 +1,4 @@
-import { syntaxTree } from "@codemirror/language";
+import { language, syntaxTree } from "@codemirror/language";
 import { EditorSelection, Transaction } from "@codemirror/state";
 import { ViewPlugin } from "@codemirror/view";
 import { isolateHistory } from "@codemirror/commands";
@@ -8,6 +8,7 @@ import {
   columnTarget,
   trackBlockHover,
   createBlockGhost,
+  copyBlockAppearance,
   liftBlockGhost,
   positionBlockGhost,
   scrollBlockDrag,
@@ -19,6 +20,12 @@ const blockWidgets =
 const headingLevel = (node) => Number(/^(?:ATX|Setext)Heading([1-6])$/.exec(node.name)?.[1]);
 
 export function movableBlock(state, position, listItem = true, includeSection = true) {
+  // Literal notes have no syntax tree. A logical line (including its soft
+  // wraps) is a movable unit, with the same hit testing and history as prose.
+  if (!state.facet(language)) {
+    const { from, to, text } = state.doc.lineAt(position);
+    return text.trim() ? { from, to, scope: "text", item: false, section: false } : null;
+  }
   const tree = syntaxTree(state);
   let node = tree.resolveInner(position, 1);
   if (node.name === "Document") node = tree.resolveInner(position, -1);
@@ -55,38 +62,6 @@ function dropBoundary(view, target, after) {
   if (bottom == null) return top;
   if (top == null) return bottom;
   return (bottom + top) / 2;
-}
-
-let previewSequence = 0;
-
-/** Preserve rendered markup without giving the preview live controls or duplicate SVG IDs. */
-function copyBlockAppearance(element, namespace) {
-  const copy = element.cloneNode(true);
-  const ids = new Map();
-  for (const item of [copy, ...copy.querySelectorAll("[id]")]) {
-    if (!item.id) continue;
-    const next = namespace + item.id;
-    ids.set(item.id, next);
-    item.id = next;
-  }
-  for (const item of copy.querySelectorAll("*")) {
-    for (const attribute of item.attributes) {
-      if (!attribute.value.includes("#")) continue;
-      const value = attribute.value
-        .replace(/^#(.+)$/, (original, id) => (ids.has(id) ? "#" + ids.get(id) : original))
-        .replace(/url\(#([^)]+)\)/g, (original, id) =>
-          ids.has(id) ? "url(#" + ids.get(id) + ")" : original,
-        );
-      if (value !== attribute.value) attribute.value = value;
-    }
-  }
-  for (const popup of copy.querySelectorAll("[popover]")) popup.remove();
-  const originals = element.querySelectorAll("input, textarea, select");
-  copy.querySelectorAll("input, textarea, select").forEach((control, index) => {
-    control.value = originals[index]?.value ?? "";
-    if (control.type === "checkbox") control.checked = originals[index]?.checked ?? false;
-  });
-  return copy;
 }
 
 /** Swap whole source lines and retain all intervening Markdown and whitespace. */
@@ -168,6 +143,10 @@ export const blockDragExtension = ViewPlugin.fromClass(
         this.hoverBlock = block;
         block?.classList.add("cm-block-hover");
       };
+      const scrollParent = () =>
+        view.dom
+          .closest('.sheet-cell-writer[data-placement="inline"]')
+          ?.closest(".sheet-grid-viewport") || view.scrollDOM;
       const find = (event) => {
         const { clientX: x, clientY: y } = event;
         let target = event.target;
@@ -271,7 +250,7 @@ export const blockDragExtension = ViewPlugin.fromClass(
       };
       this.hover = trackBlockHover({
         root: view.dom,
-        scroller: view.scrollDOM,
+        scroller: scrollParent(),
         find,
         controls: ".cm-block-grip, .cm-table-actions",
         dragging: () => Boolean(this.grab),
@@ -295,7 +274,7 @@ export const blockDragExtension = ViewPlugin.fromClass(
           if (!this.grab) return;
           const point = this.point;
           if (point) {
-            const y = scrollBlockDrag(view.scrollDOM, point);
+            const y = scrollBlockDrag(scrollParent(), point);
             if (y !== false)
               find({
                 clientX: point.clientX,
@@ -314,7 +293,7 @@ export const blockDragExtension = ViewPlugin.fromClass(
             if (distance < 5) return;
             this.liftBlock();
           }
-          positionBlockGhost(this.ghost, event, this.grip.dir, this.dragOffsetY);
+          positionBlockGhost(this.ghost, event, this.dragOffset);
           this.point = event;
           find({
             clientX: event.clientX,
@@ -419,24 +398,42 @@ export const blockDragExtension = ViewPlugin.fromClass(
       const { view } = this;
       const material = document.createElement("div");
       material.className = "cm-block-drag-copy";
-      const namespace = "drag-" + ++previewSequence + "-";
       for (const element of view.contentDOM.children) {
         if (element.classList.contains("cm-gap")) continue;
         const position = view.posAtDOM(element);
         if (position < this.grab.from || position > this.grab.to) continue;
-        material.append(copyBlockAppearance(element, namespace));
+        material.append(copyBlockAppearance(element));
         element.classList.add("cm-block-drag-origin");
         this.origin.add(element);
       }
       const style = getComputedStyle(view.contentDOM);
 
       material.dir = style.direction;
-      const width =
-        view.contentDOM.clientWidth -
-        parseFloat(style.paddingLeft) -
-        parseFloat(style.paddingRight);
-      const originTop = [...this.origin][0]?.getBoundingClientRect().top ?? this.start.y;
-      this.dragOffsetY = liftBlockGhost(this.ghost, material, width, this.start.y - originTop);
+      const column = view.contentDOM.getBoundingClientRect();
+      const mounted = [...this.origin];
+      const first = mounted[0]?.getBoundingClientRect();
+      const last = mounted.at(-1)?.getBoundingClientRect();
+      const top =
+        first && this.grab.from >= view.viewport.from
+          ? first.top
+          : view.documentTop + view.lineBlockAt(this.grab.from).top;
+      if (first && first.top > top) material.style.paddingTop = first.top - top + "px";
+      // A section may extend past CodeMirror's mounted lines. Its measured
+      // document extent still belongs to the drag, even offscreen.
+      const bottom =
+        this.grab.to > view.viewport.to || !last
+          ? view.documentTop + view.lineBlockAt(this.grab.to).bottom
+          : last.bottom;
+      const rect = {
+        left: column.left + parseFloat(style.paddingLeft),
+        top,
+        width: column.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+        height: bottom - top,
+      };
+      material.style.fontSize = style.fontSize;
+      material.style.lineHeight = style.lineHeight;
+      material.style.fontFamily = style.fontFamily;
+      this.dragOffset = liftBlockGhost(this.ghost, material, rect, this.start);
       const scrollable = ".cm-table-scroll, .cm-code-nowrap";
       const scrolls = [...this.origin].flatMap((element) => [
         ...(element.matches(scrollable) ? [element] : []),

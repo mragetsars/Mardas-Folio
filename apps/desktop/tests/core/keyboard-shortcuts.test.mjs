@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { authoringShortcutKey } from "../../frontend/js/core/keyboard-shortcuts.mjs";
+import {
+  authoringShortcutKey,
+  historyShortcut,
+} from "../../frontend/js/core/keyboard-shortcuts.mjs";
 
 test("app shortcuts work with Persian, Arabic and Cyrillic input layouts", () => {
   for (const [key, code, expected] of [
@@ -82,4 +85,13 @@ test("typing, AltGraph and IME composition cannot invoke app commands", () => {
     { key: "Unidentified" },
   ])
     assert.equal(authoringShortcutKey({ key: "س", code: "KeyS", ctrlKey: true, ...extra }), null);
+});
+
+test("history shortcuts work in Persian and respect composition and handled keys", () => {
+  const undo = { key: "ظ", code: "KeyZ", ctrlKey: true };
+  assert.equal(historyShortcut(undo), "undo");
+  assert.equal(historyShortcut({ ...undo, shiftKey: true }), "redo");
+  assert.equal(historyShortcut({ key: "غ", code: "KeyY", metaKey: true }), "redo");
+  for (const flag of ["defaultPrevented", "isComposing", "altKey"])
+    assert.equal(historyShortcut({ ...undo, [flag]: true }), null);
 });
