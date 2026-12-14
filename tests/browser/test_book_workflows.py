@@ -124,6 +124,12 @@ def test_book_creation_and_review_preserve_editor_focus_and_publication_scope(bo
         page.locator("#workspace-toggle-sidebar").click()
         page.keyboard.press("Escape")
     page.locator('[data-sidebar="book"]').click()
+    expect(page.locator("#workspace-export")).to_have_text(
+        "خروجی PDF فصل" if locale == "fa" else "Export chapter as PDF"
+    )
+    expect(page.locator("#book-export")).to_have_text(
+        "خروجی کل کتاب" if locale == "fa" else "Export whole book"
+    )
     page.locator("#book-preview").click()
     review = page.locator("#book-review-document")
     expect(page.locator("#book-review-modal")).to_be_visible()

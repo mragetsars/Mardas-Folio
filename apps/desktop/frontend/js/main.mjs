@@ -2953,6 +2953,28 @@ function renderAssets(items = []) {
   }
 }
 
+function updateWorkspaceExportLabel(model) {
+  const relativePath = model?.projectRelativePath;
+  const chapter =
+    relativePath &&
+    pathKey(model.projectPath) === pathKey(activeProjectPath()) &&
+    state.project?.book?.chapters?.some(({ path }) => pathKey(path) === pathKey(relativePath));
+  const key = chapter ? "exportChapterPdf" : "exportAsPdf";
+  const button = $("#workspace-export");
+  button.dataset.i18nTitle = key;
+  button.dataset.i18nAriaLabel = key;
+  button.title = t(key);
+  button.setAttribute("aria-label", t(key));
+  for (const selector of [
+    "#workspace-export span",
+    "#workspace-export-menu [data-export-format=pdf] span",
+  ]) {
+    const label = $(selector);
+    label.dataset.i18n = key;
+    label.textContent = t(key);
+  }
+}
+
 function updateAuthoringMode(model) {
   const hasDocument = Boolean(model);
   $("#workspace-view").dataset.empty = String(!hasDocument);
@@ -2972,6 +2994,7 @@ function updateAuthoringMode(model) {
     effectiveViewMode() !== "read";
   $("#workspace-save").disabled = !hasDocument || model.readOnly || model.saveState === "saving";
   $("#workspace-save-as").disabled = !hasDocument;
+  updateWorkspaceExportLabel(model);
   for (const element of $$(
     "[data-editor-command], #workspace-import-asset, #import-asset, #refresh-assets",
   )) {
