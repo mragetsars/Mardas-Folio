@@ -1089,6 +1089,11 @@ class FrontMatterWidget extends WidgetType {
       branding: ["Branding", "برند"],
       keywords: ["Keywords", "کلیدواژه‌ها"],
       dir: ["Direction", "جهت"],
+      institution: ["Institution", "مؤسسه"],
+      course: ["Course", "درس"],
+      status: ["Status", "وضعیت"],
+      cover_label: ["Cover label", "برچسب جلد"],
+      bibliography: ["Bibliography", "کتاب‌نامه"],
     };
     const labelFor = (key) =>
       Object.hasOwn(labels, key)

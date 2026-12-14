@@ -1037,7 +1037,10 @@ export function createSheetView(
     function markOverflow(item) {
       const tile = tiles.get(item.id);
       if (!tile?.isConnected) return;
-      tile.dataset.more = String(tile.scrollHeight > tile.clientHeight + 1);
+      const more = tile.scrollHeight > tile.clientHeight + 1;
+      tile.dataset.more = String(more);
+      if (more) tile.setAttribute("aria-description", t("sheetCellMoreHelp"));
+      else tile.removeAttribute("aria-description");
     }
     for (const item of page.cells) {
       const { row, column, row_span, column_span } = cellPlacement(item);

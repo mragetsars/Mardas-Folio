@@ -93,7 +93,6 @@ import { createOutlineNavigator } from "./ui/outline-navigator.mjs";
 import { createDocumentMetrics, structuredText } from "./core/document-metrics.mjs";
 import { authoringShortcutKey } from "./core/keyboard-shortcuts.mjs";
 import { positionHeaderPopup } from "./features/workspace/header-popup.mjs";
-import { createWorkspaceToolbar } from "./features/workspace/workspace-toolbar.mjs";
 import { createConfirmationQueue } from "./core/confirmation-queue.mjs";
 import { createSingleFlight } from "./core/single-flight.mjs";
 import { diagnosticLines, inlineDiagnosticsForDocument } from "./core/diagnostics.mjs";
@@ -143,7 +142,6 @@ import {
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
-const compactSidePanes = matchMedia("(max-width: 1100px)");
 const state = {
   locale: readLocalePreference(undefined, "en"),
   presetId: "automatic",
@@ -321,16 +319,21 @@ const { openSettings, closeSettings, submitSettings, resetSettings } = createSet
   t,
   toast,
 });
-const { renderCommandPalette, openCommandPalette, commandKeydown, resetCommandSelection } =
-  createCommandPalette({
-    query: $,
-    queryAll: $$,
-    getModalManager: () => modalManager,
-    commandDefinitions,
-    t,
-    toast,
-    errorText,
-  });
+const {
+  renderCommandPalette,
+  openCommandPalette,
+  closeCommandPalette,
+  commandKeydown,
+  resetCommandSelection,
+} = createCommandPalette({
+  query: $,
+  queryAll: $$,
+  getModalManager: () => modalManager,
+  commandDefinitions,
+  t,
+  toast,
+  errorText,
+});
 const {
   applyWorkspaceLayout,
   applyNavigatorContext,
@@ -347,7 +350,6 @@ const {
   state,
   query: $,
   queryAll: $$,
-  compactSidePanes,
   activeDocument,
   isMarkdownModel,
   focusDocument,
@@ -388,7 +390,8 @@ const {
 } = createDocumentPersistence({
   state,
   query: $,
-  commitDrafts: commitAuthoringDrafts,
+  commitDrafts: (model = activeDocument()) =>
+    (model !== activeDocument() || commitAuthoringDrafts()) && commitMetadataDraft(model),
   activeDocument,
   isMarkdownModel,
   saveCoordinator,
@@ -1070,12 +1073,13 @@ function commandDefinitions() {
   const hasDocument = document.body.dataset.view === "workspace" && Boolean(activeDocument());
   const canRender = hasDocument && isMarkdownModel(activeDocument());
   const canEdit = hasDocument && documentEditable() && isMarkdownModel(activeDocument());
+  const history = editorAdapter?.getHistoryAvailability?.();
   return [
     ...[
       ["bold", "bold", "format-bold"],
       ["italic", "italic", "format-italic"],
       ["strike", "strikethrough", "format-strike"],
-      ["link", "link", "link"],
+      ["link", "insertLinkAction", "link"],
       ["code", "code", "format-code"],
       ["highlight", "insertHighlight", "highlight"],
       ["bullet-list", "bulletList", "contents"],
@@ -1083,6 +1087,7 @@ function commandDefinitions() {
       ["task-list", "taskList", "list-task"],
       ["quote", "blockQuote", "quote"],
       ["table", "insertTable", "table"],
+      ["citation", "insertCitation", "quote"],
       ["code-block", "codeBlock", "source"],
       ["callout", "insertCallout", "callout"],
       ["rule", "horizontalRule", "rule"],
@@ -1090,7 +1095,14 @@ function commandDefinitions() {
       id: `format-${command}`,
       symbol,
       label: t(label),
-      keywords: `${command} markdown format قالب بندی`,
+      keywords: `${command} markdown insert درج قالب بندی ${
+        {
+          link: "لینک پیوند",
+          table: "جدول insert table درج جدول",
+          citation: "ارجاع استناد منبع citation reference",
+          highlight: "برجسته مشخص کردن رنگی",
+        }[command] || ""
+      }`,
       priority: 45,
       enabled: canEdit,
       run: () => editorCommand(command),
@@ -1133,6 +1145,50 @@ function commandDefinitions() {
       run: () => navigationPicker.open("headings"),
     },
     {
+      id: "show-outline",
+      symbol: "outline",
+      label: t("showDocumentOutline"),
+      keywords: "document outline contents ساختار سند فهرست عناوین",
+      priority: 68,
+      enabled: canRender,
+      run: () => {
+        activateNavigator("outline");
+        $("#navigator-tab-outline").focus({ preventScroll: true });
+      },
+    },
+    {
+      id: "show-metadata",
+      symbol: "file",
+      label: t("showDocumentMetadata"),
+      keywords: "metadata properties مشخصات فراداده عنوان نویسنده",
+      priority: 60,
+      enabled: canRender,
+      run: () => {
+        activateSidebar("frontmatter");
+        $("#frontmatter-form input[name=title]").focus();
+      },
+    },
+    {
+      id: "replace",
+      symbol: "search",
+      label: t("replaceInDocument"),
+      keywords: "find replace search substitution جایگزینی جایگزین جستجو",
+      shortcut: "Ctrl H",
+      priority: 62,
+      enabled: hasDocument,
+      run: () => openFind({ replace: true }),
+    },
+    ...["undo", "redo"].map((command) => ({
+      id: command,
+      symbol: command,
+      label: t(command),
+      keywords: command === "undo" ? "undo واگرد بازگشت" : "redo ازنو انجام دوباره",
+      shortcut: command === "undo" ? "Ctrl Z" : "Ctrl Shift Z",
+      priority: 62,
+      enabled: hasDocument && documentEditable() && Boolean(history?.[command]),
+      run: () => editorCommand(command),
+    })),
+    {
       id: "files-pane",
       symbol: "panel-left",
       label: t("toggleFiles"),
@@ -1144,7 +1200,7 @@ function commandDefinitions() {
       id: "inspector-pane",
       symbol: "outline",
       label: t("toggleSidebar"),
-      keywords: "outline inspector properties ساختار مشخصات",
+      keywords: "inspector properties tools ابزارها",
       priority: 38,
       run: () => toggleWorkspacePane("sidebar"),
     },
@@ -1242,7 +1298,7 @@ function commandDefinitions() {
       id: "export",
       symbol: "export",
       label: t("commandExport"),
-      keywords: "pdf html word docx publish render خروجی",
+      keywords: "pdf publish render خروجی",
       priority: 85,
       enabled: document.body.dataset.view !== "export",
       run: openWorkspaceExport,
@@ -1260,7 +1316,7 @@ function commandDefinitions() {
       id: "find",
       symbol: "search",
       label: t("commandFind"),
-      keywords: "find replace search",
+      keywords: "find search جستجو پیدا کردن",
       shortcut: "Ctrl F",
       priority: 60,
       enabled: hasDocument,
@@ -1353,7 +1409,7 @@ function commandDefinitions() {
       id: "view-split",
       symbol: "panel-right",
       label: t("sidePreview"),
-      keywords: "split preview compare دوستونه پیش نمایش",
+      keywords: "split preview compare دوستونه پیش نمایش پیش‌نمایش",
       priority: 40,
       enabled: canRender && effectiveViewMode() !== "read",
       run: toggleSidePreview,
@@ -2322,7 +2378,7 @@ function openFileExport() {
 const workspaceExports = new Set();
 
 async function openWorkspaceExport(format = "pdf") {
-  if (!commitAuthoringDrafts()) return;
+  if (!commitAuthoringDrafts() || !commitMetadataDraft(activeDocument())) return;
   const model = activeDocument();
   const intent = state.documentActivationSequence;
   const current = () =>
@@ -2532,6 +2588,10 @@ function setSaveState(kind) {
     kind
   ];
   element.textContent = t(key);
+  const indicator = $("#document-file-status");
+  indicator.hidden = kind === "saved" || !activeDocument() || isNoteModel(activeDocument());
+  indicator.textContent = t(key);
+  indicator.dataset.state = kind;
   const model = activeDocument();
   if (isNoteModel(model)) {
     const status = $("#note-save-status");
@@ -2568,6 +2628,7 @@ function updateLineGutter() {
 }
 
 let metricsTimer;
+let currentOutline = [];
 function scheduleStructuredMetrics() {
   clearTimeout(metricsTimer);
   metricsTimer = setTimeout(updateEditorMetrics, 140);
@@ -2583,10 +2644,20 @@ function updateEditorMetrics() {
     textMetrics(model?.content || "", currentEditor().selectionStart);
   const metrics = documentMetrics(model, position, structured ? structuredText : null);
   const cursor = $("#cursor-status");
-  cursor.hidden = structured;
-  cursor.textContent = `${t("lineShort")} ${metrics.line}, ${t("columnShort")} ${metrics.column}`;
+  const number = new Intl.NumberFormat(state.locale);
+  const positionLabel = `${t("lineShort")} ${number.format(metrics.line)}, ${t("columnShort")} ${number.format(metrics.column)}`;
+  const heading =
+    model && !structured && effectiveViewMode() === "write"
+      ? currentOutline.findLast((item) => item.line <= metrics.line)
+      : null;
+  const section = $("#editor-section-status");
+  section.hidden = !heading;
+  section.textContent = heading?.title || "";
+  section.title = positionLabel;
+  cursor.hidden = structured || Boolean(heading);
+  cursor.textContent = positionLabel;
   $("#word-status").textContent =
-    `${metrics.words} ${t("wordsLabel")} · ${metrics.characters} ${t("charactersLabel")}`;
+    `${number.format(metrics.words)} ${t("wordsLabel")} · ${number.format(metrics.characters)} ${t("charactersLabel")}`;
   outlineNavigator?.setActiveLine(metrics.line, { scroll: true });
   updateFormattingState();
 }
@@ -2594,6 +2665,13 @@ function updateEditorMetrics() {
 function updateFormattingState() {
   const flags = editorAdapter?.getFormattingState?.() || {};
   const history = editorAdapter?.getHistoryAvailability?.();
+  const headingButton = $("#heading-menu-button");
+  const heading = flags.heading
+    ? `${t("heading")} ${new Intl.NumberFormat(state.locale).format(flags.heading)}`
+    : t("paragraphText");
+  headingButton.setAttribute("aria-label", heading);
+  headingButton.title = heading;
+  headingButton.querySelector(".paragraph-style-label").textContent = heading;
   for (const button of $$("[data-editor-command]")) {
     const command = button.dataset.editorCommand;
     if ((command === "undo" || command === "redo") && history) {
@@ -2614,7 +2692,8 @@ function updateFormattingState() {
 
 function renderOutline(model) {
   const outline = extractOutline(model?.content || "");
-  $("#outline-count").textContent = String(outline.length);
+  currentOutline = outline;
+  $("#outline-count").textContent = new Intl.NumberFormat(state.locale).format(outline.length);
   if (!outlineNavigator)
     outlineNavigator = createOutlineNavigator({
       container: $("#outline-list"),
@@ -2634,45 +2713,114 @@ function renderOutline(model) {
   applyNavigatorContext();
 }
 
-const frontMatterFormBaseline = new Map();
+const metadataDrafts = new WeakMap();
+const metadataKeys = ["title", "subtitle", "author", "lang", "dir", "toc"];
+
+function metadataFields(content) {
+  const { fields, rawLines } = parseFrontMatter(content);
+  const hasKey = (name) =>
+    rawLines.some((line) => new RegExp(`^(?:${name}|"${name}"|'${name}'):`).test(line));
+  return Object.fromEntries(
+    metadataKeys.map((key) => {
+      const field = fields[key];
+      const automatic = key === "lang" || key === "dir";
+      const choices = key === "lang" ? ["fa", "en", "auto"] : ["rtl", "ltr", "auto"];
+      const available =
+        !(key === "author" && hasKey("authors")) &&
+        (!hasKey(key) ||
+          (key === "toc"
+            ? typeof field === "boolean"
+            : typeof field === "string" &&
+              !/[\r\n]/.test(field) &&
+              (!automatic || choices.includes(field))));
+      const value =
+        key === "toc" ? field === true : available ? (field ?? (automatic ? "auto" : "")) : "";
+      return [key, { available, value }];
+    }),
+  );
+}
+
+function syncMetadataDraftStatus(model) {
+  const hasDraft = Boolean(model && metadataDrafts.get(model)?.size);
+  $("#metadata-draft-status").hidden = !hasDraft;
+  $("#metadata-cancel").hidden = !hasDraft;
+  $("#metadata-apply").disabled = !hasDraft || !documentEditable();
+}
 
 function loadFrontMatterForm(model) {
   const form = $("#frontmatter-form");
-  const { fields, rawLines } = parseFrontMatter(model?.content || "");
-  frontMatterFormBaseline.clear();
-  let hasStructuredFields = false;
-  for (const name of ["title", "subtitle", "author", "lang", "dir"]) {
-    const input = form.elements.namedItem(name);
-    if (!input) continue;
-    const value = fields[name];
-    const present = rawLines.some((line) =>
-      new RegExp(`^(?:${name}|"${name}"|'${name}'):`).test(line),
-    );
-    const structured =
-      present &&
-      (value === undefined ||
-        (value !== null && typeof value === "object") ||
-        /[\r\n]/.test(String(value ?? "")) ||
-        (input instanceof HTMLSelectElement &&
-          value !== undefined &&
-          ![...input.options].some((option) => option.value === String(value))));
-    input.value = structured ? "" : (value ?? (name === "lang" || name === "dir" ? "auto" : ""));
-    input.disabled = !documentEditable() || structured;
-    input.title = structured ? t("structuredMetadataHelp") : "";
-    frontMatterFormBaseline.set(name, input.value);
-    hasStructuredFields ||= structured;
+  const fields = metadataFields(model?.content || "");
+  const draft = model && metadataDrafts.get(model);
+  let structured = false;
+  for (const key of metadataKeys) {
+    const input = form.elements.namedItem(key);
+    const { available, value } = fields[key];
+    const pending = draft?.get(key)?.value ?? value;
+    if (key === "toc") input.checked = pending === true;
+    else input.value = pending;
+    input.disabled = !documentEditable() || !available;
+    structured ||= !available;
   }
-  const toc = form.elements.namedItem("toc");
-  const tocPresent = rawLines.some((line) => /^(?:toc|"toc"|'toc'):/.test(line));
-  const tocStructured = tocPresent && typeof fields.toc !== "boolean";
-  toc.checked = fields.toc === true;
-  toc.disabled = !documentEditable() || tocStructured;
-  toc.title = tocStructured ? t("structuredMetadataHelp") : "";
-  frontMatterFormBaseline.set("toc", toc.checked);
-  $("#structured-metadata-note")?.classList.toggle(
-    "hidden",
-    !(hasStructuredFields || tocStructured),
-  );
+  $("#structured-metadata-note").hidden = !structured;
+  $("#metadata-advanced").hidden = !parseFrontMatter(model?.content || "").present;
+  syncMetadataDraftStatus(model);
+}
+
+function captureMetadataDraft(event) {
+  const model = activeDocument();
+  const input = event.target;
+  const key = input.name;
+  if (!model || input.disabled || !metadataKeys.includes(key)) return;
+  const { value: current } = metadataFields(model.content)[key];
+  const draft = metadataDrafts.get(model) ?? new Map();
+  const baseline = draft.get(key)?.baseline ?? current;
+  const value = key === "toc" ? input.checked : input.value;
+  if (value === current) draft.delete(key);
+  else draft.set(key, { baseline, value });
+  metadataDrafts.set(model, draft);
+  syncMetadataDraftStatus(model);
+}
+
+function commitMetadataDraft(model) {
+  const draft = model && metadataDrafts.get(model);
+  if (!draft?.size) return true;
+  const fields = metadataFields(model.content);
+  let content = model.content;
+  for (const [key, { baseline, value }] of draft) {
+    if (!fields[key].available || (fields[key].value !== baseline && fields[key].value !== value)) {
+      toast(t("metadataConflict"), "warning");
+      if (model === activeDocument()) activateSidebar("frontmatter");
+      return false;
+    }
+    if (fields[key].value !== value) content = upsertFrontMatter(content, key, value);
+  }
+  if (model === activeDocument()) {
+    if (!applyStructuredContent(content, true)) return false;
+  } else {
+    updateDocumentContent(model, content);
+  }
+  metadataDrafts.delete(model);
+  if (model === activeDocument()) loadFrontMatterForm(model);
+  return true;
+}
+
+function openAdvancedMetadata() {
+  if (!commitMetadataDraft(activeDocument())) return;
+  if (effectiveViewMode() === "source") setViewMode("write");
+  const summary = $(".cm-md-frontmatter");
+  if (effectiveViewMode() === "write" && summary && !summary.disabled) {
+    if (summary.getAttribute("aria-expanded") !== "true") summary.click();
+    else summary.focus();
+    return;
+  }
+  goToLine(1);
+  requestAnimationFrame(() => {
+    if (effectiveViewMode() === "write") $(".cm-scroller")?.scrollTo({ top: 0 });
+  });
+  requestAnimationFrame(() => {
+    const control = $(".cm-md-frontmatter");
+    if (effectiveViewMode() === "write" && control && !control.disabled) control.click();
+  });
 }
 
 function renderCitations(model) {
@@ -2732,7 +2880,11 @@ function renderProblems(model) {
   });
   const diagnostics = distinct.map(({ item }) => item);
   editorAdapter?.setDiagnostics?.(inlineDiagnosticsForDocument(diagnostics, model));
-  $("#problem-count").textContent = String(diagnostics.length);
+  const count = new Intl.NumberFormat(state.locale).format(diagnostics.length);
+  $("#problem-count").textContent = count;
+  const status = $("#editor-problem-status");
+  status.hidden = !model || !diagnostics.length;
+  status.textContent = `${t("problems")} · ${count}`;
   const problemBadge = $("#sidebar-problem-badge");
   if (problemBadge) {
     problemBadge.textContent = diagnostics.length > 99 ? "99+" : String(diagnostics.length);
@@ -2839,14 +2991,12 @@ function updateAuthoringMode(model) {
     if (button) button.disabled = !hasDocument || !markdown;
   }
   applySidebarContext();
-  $("#frontmatter-form")
-    ?.querySelectorAll("input,select,button")
-    .forEach((element) => {
-      element.disabled = !editable || !markdown;
-    });
+  if (markdown) loadFrontMatterForm(activeDocument());
   $("#workspace-view")?.classList.toggle("plain-text-mode", hasDocument && !markdown);
   $("#insert-menu-button").disabled = !editable || !markdown;
-  $("#workspace-toggle-formatting")?.toggleAttribute("disabled", !editable || !markdown);
+  $("#editor-preview-toggle").hidden = !markdown;
+  $("#workspace-show-outline").hidden = !markdown;
+  $("#workspace-toggle-formatting").hidden = !editable || !markdown;
   editorAdapter?.setReadOnly?.(
     !model ||
       model.readOnly ||
@@ -2869,7 +3019,12 @@ function updateNotePresentation(note) {
   $("#note-wrap").setAttribute("aria-pressed", String(wrap !== false));
   editorAdapter?.setTextPresentation?.({
     wrap,
-    prompt: note && !note.readOnly ? t("notePrompt") : "",
+    prompt:
+      note && !note.readOnly
+        ? t("notePrompt")
+        : isMarkdownModel(activeDocument()) && documentEditable()
+          ? t("articlePrompt")
+          : "",
   });
 }
 
@@ -3928,7 +4083,7 @@ function renderPreview(model) {
   if (!contentViewVisible()) return;
   const container = $("#preview-document");
   if (!model?.preview) {
-    renderPreviewMessage(t("previewEmpty"));
+    renderPreviewMessage(t(model?.content.trim() ? "renderingPreview" : "previewEmpty"));
     return;
   }
   const payload = model.preview;
@@ -4316,8 +4471,15 @@ function updateFindMatches(options = {}) {
   const current = matches[index];
   const protectedMatch = current && !replaceableFindRange(current);
   $("#replace-one").disabled = !current || protectedMatch || !documentEditable();
-  $("#replace-all").disabled = !matches.length || !documentEditable();
-  $("#find-scope").textContent = t(protectedMatch ? "findProtectedHelp" : "findSourceHelp");
+  const protectedCount =
+    $("#toggle-replace").getAttribute("aria-expanded") === "true"
+      ? matches.filter((match) => !replaceableFindRange(match)).length
+      : 0;
+  $("#replace-all").disabled = !matches.length || Boolean(protectedCount) || !documentEditable();
+  $("#find-scope").textContent = protectedCount
+    ? t("findProtectedCount").replace("%s", number.format(protectedCount))
+    : t(protectedMatch ? "findProtectedHelp" : "findSourceHelp");
+  $("#find-open-source").hidden = !protectedCount;
   editorAdapter?.setSearchMatches?.(matches, index);
   return matches;
 }
@@ -4645,9 +4807,57 @@ function togglePopoverMenu(menuSelector, buttonSelector, force) {
       $("[aria-controls='" + selector.slice(1) + "']")?.setAttribute("aria-expanded", "false");
     }
   }
-  const anchor = button.getClientRects().length ? button : $("#workspace-view-menu-button");
+  const anchor = button.getClientRects().length ? button : $("#format-overflow-button");
   positionToolbarPopover(menu, anchor);
   menu.querySelector("button:not(:disabled)")?.focus({ preventScroll: true });
+}
+
+function bindEditorMenuKeys(menu, trigger, close) {
+  let search = "";
+  let lastKey = 0;
+  menu.addEventListener("keydown", (event) => {
+    if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      close(false);
+      focusToolbarControl(trigger);
+      return;
+    }
+    const items = [...menu.querySelectorAll("button:enabled")];
+    const current = items.indexOf(document.activeElement);
+    if (!items.length || current < 0) return;
+    const movement = {
+      Home: 0,
+      End: items.length - 1,
+      ArrowDown: (current + 1) % items.length,
+      ArrowUp: (current + items.length - 1) % items.length,
+    }[event.key];
+    if (typeof movement === "number") {
+      event.preventDefault();
+      items[movement].focus();
+    } else if (event.key.length === 1 && event.key.trim()) {
+      event.preventDefault();
+      const now = performance.now();
+      search = (now - lastKey < 600 ? search : "") + event.key.toLocaleLowerCase();
+      lastKey = now;
+      const ordered = [...items.slice(current + 1), ...items.slice(0, current + 1)];
+      ordered
+        .find((item) =>
+          (item.getAttribute("aria-label") || item.textContent)
+            .trim()
+            .toLocaleLowerCase()
+            .startsWith(search),
+        )
+        ?.focus();
+    }
+  });
+  menu.addEventListener("focusout", ({ relatedTarget }) => {
+    if (!relatedTarget || menu.contains(relatedTarget)) return;
+    queueMicrotask(() => {
+      if (!menu.contains(document.activeElement)) close(false);
+    });
+  });
 }
 
 function positionToolbarPopover(menu, anchor) {
@@ -4673,7 +4883,7 @@ function toggleWritingAppearance(force) {
 
 function focusToolbarControl(selector) {
   const button = $(selector);
-  (button?.getClientRects().length ? button : $("#workspace-view-menu-button"))?.focus({
+  (button?.getClientRects().length ? button : $("#format-overflow-button"))?.focus({
     preventScroll: true,
   });
 }
@@ -4741,7 +4951,7 @@ function syncFormatBarOverflow() {
       const previous = node.previousElementSibling;
       const divider = previous?.classList.contains("formatting-divider") ? previous : null;
       parts.menu.prepend(node);
-      if (divider) parts.menu.insertBefore(divider, node);
+      if (divider?.hasAttribute("data-format-movable")) parts.menu.insertBefore(divider, node);
     },
   });
   if (!parked.length) toggleFormatOverflowMenu(false);
@@ -5023,24 +5233,7 @@ function closeEditorContextMenu() {
 
 function applyFrontMatter(event) {
   event.preventDefault();
-  const model = activeDocument();
-  if (!documentEditable() || !isMarkdownModel(model)) return;
-  const form = event.currentTarget;
-  let content = model.content;
-  for (const key of ["title", "subtitle", "author", "lang", "dir"]) {
-    const input = form.elements.namedItem(key);
-    if (!input.disabled && input.value !== frontMatterFormBaseline.get(key)) {
-      content = upsertFrontMatter(content, key, input.value);
-    }
-  }
-  const toc = form.elements.namedItem("toc");
-  if (!toc.disabled && toc.checked !== frontMatterFormBaseline.get("toc")) {
-    content = upsertFrontMatter(content, "toc", toc.checked);
-  }
-  if (content === model.content) return;
-  applyEditorContent(content);
-  loadFrontMatterForm(model);
-  schedulePreview(80);
+  commitMetadataDraft(activeDocument());
 }
 
 async function readyDocumentForExport(model, current) {
@@ -5466,9 +5659,28 @@ function bindEvents() {
   $("#document-zoom-out")?.addEventListener("click", () => changeDocumentZoom(-1));
   $("#document-zoom-in")?.addEventListener("click", () => changeDocumentZoom(1));
   $("#document-zoom-reset")?.addEventListener("click", () => changeDocumentZoom(0));
+  $("#writing-readable").addEventListener("click", () =>
+    updateDocumentView({ writingWidth: DEFAULT_PREFERENCES.writingWidth }),
+  );
+  $("#writing-full").addEventListener("click", () => updateDocumentView({ writingWidth: 100 }));
   $("#writing-width")?.addEventListener("input", (event) =>
     updateDocumentView({ writingWidth: Number(event.target.value) }),
   );
+  $("#editor-commands").addEventListener("click", () => openCommandPalette());
+  $("#editor-preview-toggle").addEventListener("click", () =>
+    toggleSidePreview({ keepFocus: true }),
+  );
+  $("#editor-problem-status").addEventListener("click", () => {
+    activateSidebar("problems");
+    $("#sidebar-tab-problems").focus({ preventScroll: true });
+  });
+  const revealOutline = () => {
+    toggleWorkspaceLayoutMenu(false);
+    activateNavigator("outline");
+    $("#navigator-tab-outline").focus({ preventScroll: true });
+  };
+  $("#workspace-show-outline").addEventListener("click", revealOutline);
+  $("#editor-section-status").addEventListener("click", revealOutline);
   $("#workspace-quick-open")?.addEventListener("click", () => navigationPicker.open("files"));
   $("#navigator-new")?.addEventListener("click", createUntitledDocument);
   bindDocumentTabs();
@@ -5507,10 +5719,19 @@ function bindEvents() {
     if (!event.target.closest("#document-actions-menu"))
       $("#document-actions-menu")?.removeAttribute("open");
   });
-  let compactWorkspace = compactSidePanes.matches;
+  let compactWorkspace = isCompactDrawer("files");
   window.addEventListener("resize", () => {
-    const next = compactSidePanes.matches;
-    if (next !== compactWorkspace) state.compactDrawer = null;
+    const next = isCompactDrawer("files");
+    if (next !== compactWorkspace) {
+      const current = document.activeElement;
+      state.compactDrawer = next
+        ? $("#author-sidebar").contains(current)
+          ? "sidebar"
+          : $("#file-navigator").contains(current)
+            ? "files"
+            : null
+        : null;
+    }
     compactWorkspace = next;
     applyWorkspaceLayout();
     requestAnimationFrame(() => revealActiveTab(true));
@@ -5655,6 +5876,15 @@ function bindEvents() {
       else schedulePreview();
     });
   $("#frontmatter-form").addEventListener("submit", applyFrontMatter);
+  $("#frontmatter-form").addEventListener("input", captureMetadataDraft);
+  $("#metadata-cancel").addEventListener("click", () => {
+    const model = activeDocument();
+    if (!model) return;
+    metadataDrafts.delete(model);
+    loadFrontMatterForm(model);
+    $("#frontmatter-form input[name=title]").focus();
+  });
+  $("#metadata-advanced").addEventListener("click", openAdvancedMetadata);
   $("#find-query").addEventListener("input", (event) => {
     if (!event.isComposing && updateFindMatches({ reset: true }).length) selectFindMatch(0);
   });
@@ -5697,10 +5927,17 @@ function bindEvents() {
   $("#replace-one").addEventListener("click", replaceCurrentMatch);
   $("#replace-all").addEventListener("click", replaceAllMatches);
   $("#close-find").addEventListener("click", closeFind);
+  $("#find-open-source").addEventListener("click", () => {
+    setViewMode("source");
+    showFindReplacement(true);
+    updateFindMatches();
+    $("#find-query").focus();
+  });
   $$("[data-editor-command]").forEach((button) =>
     button.addEventListener("click", () => {
       if (button.closest("#heading-menu")) toggleHeadingMenu(false);
       if (button.closest("#insert-menu")) toggleInsertMenu(false);
+      if (button.closest("#format-overflow-menu")) toggleFormatOverflowMenu(false);
       editorCommand(button.dataset.editorCommand);
     }),
   );
@@ -5716,49 +5953,9 @@ function bindEvents() {
     toggleInsertMenu(false);
     void importAsset();
   });
-  $("#insert-menu").addEventListener("keydown", (event) => {
-    const items = [...$("#insert-menu").querySelectorAll("button:enabled")];
-    const index = items.indexOf(document.activeElement);
-    if (event.key === "Escape") {
-      event.preventDefault();
-      toggleInsertMenu(false);
-      focusToolbarControl("#insert-menu-button");
-      return;
-    }
-    if (!["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key) || index < 0) return;
-    event.preventDefault();
-    const next = {
-      Home: 0,
-      End: items.length - 1,
-      ArrowDown: (index + 1) % items.length,
-      ArrowUp: (index - 1 + items.length) % items.length,
-    }[event.key];
-    items[next].focus();
-  });
   $("#format-overflow-button").addEventListener("click", (event) => {
     event.stopPropagation();
     toggleFormatOverflowMenu();
-  });
-  $("#format-overflow-menu").addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      toggleFormatOverflowMenu(false);
-      $("#format-overflow-button").focus();
-      return;
-    }
-    const items = [...event.currentTarget.querySelectorAll("button:enabled")];
-    const index = items.indexOf(document.activeElement);
-    if (index < 0 || !["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
-    event.preventDefault();
-    items[
-      {
-        Home: 0,
-        End: items.length - 1,
-        ArrowDown: (index + 1) % items.length,
-        ArrowUp: (index - 1 + items.length) % items.length,
-      }[event.key]
-    ].focus();
   });
   $("#editor-context-menu").addEventListener("keydown", (event) => {
     if (event.key === "Escape" || event.key === "Tab") {
@@ -5778,12 +5975,6 @@ function bindEvents() {
           ? items.length - 1
           : (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
     items[next]?.focus();
-  });
-  // A command run from the menu has done what the user opened it for.
-  $("#format-overflow-menu").addEventListener("click", (event) => {
-    if (event.target instanceof Element && event.target.closest("button")) {
-      toggleFormatOverflowMenu(false);
-    }
   });
   const toggleFind = () => {
     if ($("#find-bar").classList.contains("hidden")) openFind({ replace: false });
@@ -5808,23 +5999,13 @@ function bindEvents() {
         currentEditor().focus();
     });
   }
-  $("#heading-menu").addEventListener("keydown", (event) => {
-    const items = [...$("#heading-menu").querySelectorAll("button")];
-    const index = items.indexOf(document.activeElement);
-    if (event.key === "Escape") {
-      event.preventDefault();
-      toggleHeadingMenu(false);
-      focusToolbarControl("#heading-menu-button");
-      return;
-    }
-    if (!["ArrowUp", "ArrowDown"].includes(event.key) || index < 0) return;
-    event.preventDefault();
-    const next =
-      event.key === "ArrowDown"
-        ? (index + 1) % items.length
-        : (index - 1 + items.length) % items.length;
-    items[next].focus();
-  });
+  for (const [selector, trigger, close] of [
+    ["#heading-menu", "#heading-menu-button", toggleHeadingMenu],
+    ["#insert-menu", "#insert-menu-button", toggleInsertMenu],
+    ["#format-overflow-menu", "#format-overflow-button", toggleFormatOverflowMenu],
+  ]) {
+    bindEditorMenuKeys($(selector), trigger, close);
+  }
   document.addEventListener("pointerdown", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target?.closest("#workspace-layout-menu, #workspace-layout-button"))
@@ -5886,6 +6067,14 @@ function bindEvents() {
       setOnboardingStep(1);
     }),
   );
+  for (const button of $$("[data-command-scope]")) {
+    if (button.dataset.commandScope === "commands") continue;
+    button.addEventListener("click", () => {
+      const query = $("#command-query").value;
+      closeCommandPalette();
+      navigationPicker.open(button.dataset.commandScope, query);
+    });
+  }
   $("#command-query").addEventListener("input", () => {
     resetCommandSelection();
     renderCommandPalette();
@@ -5911,7 +6100,7 @@ function bindEvents() {
       if (state.preferences.focusMode && !modalManager.hasOpenModal()) {
         updatePreference({ focusMode: false });
         focusDocument();
-      } else if (!modalManager.hasOpenModal() && compactSidePanes.matches && state.compactDrawer) {
+      } else if (!modalManager.hasOpenModal() && isCompactDrawer("files") && state.compactDrawer) {
         closeCompactDrawer();
         focusDocument();
       }
@@ -6016,7 +6205,7 @@ function bindEvents() {
       if (event.target.closest?.(".cm-editor-dialog")) return;
       const compactDrawer =
         event.target.closest?.(".editor-surface") &&
-        compactSidePanes.matches &&
+        isCompactDrawer("files") &&
         state.compactDrawer;
       if (!state.preferences.focusMode && !compactDrawer) return;
       const completion = $(".cm-tooltip-autocomplete");
@@ -6028,7 +6217,6 @@ function bindEvents() {
           "#insert-menu",
           "#heading-menu",
           "#format-overflow-menu",
-          "#workspace-view-menu",
           "#workspace-layout-menu",
         ].some((selector) => !$(selector)?.classList.contains("hidden"))
       )
@@ -6044,7 +6232,7 @@ function bindEvents() {
 
   window.addEventListener("beforeunload", (event) => {
     // Flush contextual edits before serializing recovery, even without blur.
-    if (!commitAuthoringDrafts()) {
+    if (!commitAuthoringDrafts() || !state.documents.every(commitMetadataDraft)) {
       event.preventDefault();
       event.returnValue = "";
     }
@@ -6053,6 +6241,14 @@ function bindEvents() {
 
   // Every way the format bar can change width — the window, a pane toggle, a
   // resize drag, the view mode, focus mode — arrives here as one signal.
+  for (const button of $$("#format-bar [data-format-movable] button")) {
+    const label = document.createElement("span");
+    label.className = "format-menu-label";
+    label.setAttribute("aria-hidden", "true");
+    label.dataset.i18n = button.dataset.i18nAriaLabel;
+    label.textContent = t(label.dataset.i18n);
+    button.append(label);
+  }
   const formatBar = document.querySelector(".format-bar");
   formatBar?.addEventListener("focusin", ({ target }) => syncToolbarTabStop(formatBar, target));
   formatBar?.addEventListener("keydown", (event) => {
@@ -6081,12 +6277,6 @@ function bindEvents() {
     buttons[next].focus({ preventScroll: true });
   });
   bindExportResizer($("#export-content"), $("#export-resizer"));
-  createWorkspaceToolbar({
-    toolbar: $(".document-toolbar"),
-    menu: $("#workspace-view-menu"),
-    trigger: $("#workspace-view-menu-button"),
-    onLayout: syncFormatBarOverflow,
-  });
   if (formatBar && typeof ResizeObserver === "function") {
     let pending = 0;
     new ResizeObserver(() => {
@@ -6251,6 +6441,7 @@ async function boot() {
   navigationPicker = createNavigationPicker({
     manager: modalManager,
     t,
+    openCommands: openCommandPalette,
     getEntries: (scope) =>
       scope === "headings"
         ? extractOutline(activeDocument()?.content || "").map((item) => ({
@@ -6403,6 +6594,7 @@ async function boot() {
     const launchFiles = await invoke("take_launch_files");
     if (launchFiles?.length) {
       await openAuthoringPaths(launchFiles);
+      if (activeDocument() && !modalManager.hasOpenModal()) focusDocument();
     } else {
       const session = readSession();
       if (session.projectPath) {

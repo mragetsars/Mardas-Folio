@@ -929,7 +929,7 @@ def test_geist_document_controls(
         ghost = editor.locator(".cm-block-drag-ghost")
         marker = editor.locator(".cm-block-drop")
         expect(ghost.locator(".cm-md-prose")).to_have_text("Paragraph under other topic.")
-        expect(ghost.locator(".cm-md-prose")).to_have_css("text-align", "justify")
+        expect(ghost.locator(".cm-md-prose")).to_have_css("text-align", "start")
         expect(editor.locator(".cm-block-drag-ghost")).to_have_css(
             "background-color", "rgba(0, 0, 0, 0)"
         )
@@ -972,7 +972,7 @@ def test_geist_document_controls(
         trigger = page.locator("#workspace-export-formats")
         menu = page.locator("#workspace-export-menu")
         main_export = page.locator("#workspace-export")
-        expect(main_export).to_have_text("خروجی" if locale == "fa" else "Export")
+        expect(main_export).to_have_text("خروجی PDF" if locale == "fa" else "Export as PDF")
         expect(main_export).to_have_css("height", "32px")
         expect(trigger).to_have_css("height", "32px")
         expect(main_export).to_have_css("border-top-width", "1px")

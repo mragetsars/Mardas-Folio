@@ -164,6 +164,23 @@ const blockMath = {
   },
 };
 
+const highlightDelimiter = { resolve: "Highlight", mark: "HighlightMark" };
+const highlight = {
+  name: "Highlight",
+  parse(cx, next, pos) {
+    if (
+      next !== 61 ||
+      cx.char(pos + 1) !== 61 ||
+      cx.char(pos - 1) === 61 ||
+      cx.char(pos + 2) === 61
+    )
+      return -1;
+    const canOpen = pos + 2 < cx.end && !isSpace(cx.char(pos + 2));
+    const canClose = pos > cx.offset && !isSpace(cx.char(pos - 1));
+    return cx.addDelimiter(highlightDelimiter, pos, pos + 2, canOpen, canClose);
+  },
+};
+
 /**
  * A `MarkdownConfig` adding the engine's math and footnote spellings.
  */
@@ -176,15 +193,18 @@ export const mathAndFootnotes = {
     "FootnoteReference",
     "FootnoteMark",
     "FootnoteLabel",
+    "Highlight",
+    "HighlightMark",
   ],
   parseBlock: [blockMath],
-  parseInline: [inlineMath, footnoteReference],
+  parseInline: [inlineMath, footnoteReference, highlight],
   props: [
     styleTags({
       MathMark: tags.processingInstruction,
       MathText: tags.special(tags.variableName),
       FootnoteMark: tags.processingInstruction,
       FootnoteLabel: tags.labelName,
+      HighlightMark: tags.processingInstruction,
     }),
   ],
 };

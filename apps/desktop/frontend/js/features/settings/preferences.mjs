@@ -155,6 +155,10 @@ export function applyPreferences(documentElement, value, matchMedia = globalThis
   documentElement.dataset.accent = normalized.accent;
   documentElement.dataset.contentScale = normalized.contentScale;
   documentElement.style?.setProperty("--writing-column", `${normalized.writingWidth}%`);
+  documentElement.style?.setProperty(
+    "--writing-measure",
+    normalized.writingWidth === 100 ? "100%" : "max(70ch, min(100%, 42rem))",
+  );
   documentElement.dataset.documentZoom = String(normalized.documentZoom);
   documentElement.style?.setProperty(
     "--document-text-scale",

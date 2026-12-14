@@ -200,7 +200,7 @@ export function slashBlockOptions(query = "", locale = "en") {
     normalizedQuery(`${block.en} ${block.fa} ${block.aliases}`).includes(wanted),
   ).map((block) => ({
     label: locale === "fa" ? block.fa : block.en,
-    detail: locale === "fa" ? "درج بلوک" : "Insert block",
+
     type: "keyword",
     blockId: block.id,
     apply(view, completion) {
@@ -376,6 +376,15 @@ function toolbarDOM(view, locale) {
   };
 }
 
+function preferToolbarAbove(state) {
+  const { from, to } = state.selection.main;
+  const first = state.doc.lineAt(from).number;
+  const last = state.doc.lineAt(to).number;
+  const emptyAbove = first > 1 && !state.doc.line(first - 1).text.trim();
+  const emptyBelow = last < state.doc.lines && !state.doc.line(last + 1).text.trim();
+  return emptyAbove || (!emptyBelow && first > 1);
+}
+
 /** Reconfigured with the presentation; document, history and selection stay put. */
 export function selectionToolbarExtension(locale = "en", enabled = true) {
   if (!enabled) return [];
@@ -384,7 +393,7 @@ export function selectionToolbarExtension(locale = "en", enabled = true) {
       ? {
           pos: state.selection.main.from,
           end: state.selection.main.to,
-          above: true,
+          above: preferToolbarAbove(state),
           create: (view) => toolbarDOM(view, locale),
         }
       : null;

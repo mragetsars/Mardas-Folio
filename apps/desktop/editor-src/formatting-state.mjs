@@ -6,6 +6,7 @@ const INLINE_NODES = Object.freeze({
   Emphasis: "italic",
   Strikethrough: "strike",
   InlineCode: "code",
+  Highlight: "highlight",
   Link: "link",
 });
 
@@ -15,6 +16,7 @@ function rangeFormatting(state, range) {
     italic: false,
     strike: false,
     code: false,
+    highlight: false,
     link: false,
     heading: 0,
     "bullet-list": false,

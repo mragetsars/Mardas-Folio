@@ -171,3 +171,15 @@
   max-inline-size: min(24ch, 35vw);
   text-overflow: ellipsis;
 }
+
+.sheet-cell-tile[data-more="true"]::after {
+  content: "…";
+  position: absolute;
+  inset-inline-end: 6px;
+  inset-block-end: 3px;
+  color: var(--ui-text);
+  background: var(--ui-page);
+  padding-inline: 5px;
+  border-radius: var(--ui-radius-xs);
+  pointer-events: none;
+}

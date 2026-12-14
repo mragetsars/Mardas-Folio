@@ -19,6 +19,8 @@ body[data-view="workspace"]
 }
 body[data-view="workspace"] .codemirror-mount .cm-editor[data-editor-mode="live"] .cm-content {
   padding-block-start: 24px;
+  padding-inline: clamp(16px, 4cqi, 54px);
+  max-inline-size: min(var(--writing-column, 100%), var(--writing-measure, 100%));
 }
 .codemirror-mount .cm-editor[data-editor-mode="live"] .cm-scroller {
   /* CodeMirror maintains the position as its virtual document reflows. */
@@ -46,11 +48,34 @@ body[data-view="workspace"] .codemirror-mount .cm-editor[data-editor-mode="live"
   padding-block: 0;
 }
 .codemirror-mount .cm-editor[data-editor-mode="live"] .cm-md-prose {
-  text-align: justify;
-  text-align-last: start;
+  text-align: start;
 }
-.codemirror-mount .cm-editor[data-editor-mode="live"] .cm-md-prose-continuation {
-  text-align-last: justify;
+@container editor-pane (max-width: 44rem) {
+  body[data-view="workspace"] .codemirror-mount .cm-editor[data-editor-mode="live"] .cm-content {
+    width: 100%;
+    max-width: 100%;
+    max-inline-size: 100%;
+  }
+  .cm-metadata-header .cm-md-frontmatter {
+    min-inline-size: 0;
+  }
+  .cm-metadata-header .cm-md-frontmatter-label {
+    overflow-wrap: normal;
+    white-space: normal;
+  }
+  .cm-metadata-header .cm-md-frontmatter-value:not(:nth-child(2)) {
+    display: none;
+  }
+}
+body[data-view="workspace"] .cm-editor .cm-md-highlight,
+#preview-document mark {
+  color: var(--ui-text);
+  background: color-mix(in srgb, var(--ui-warning) 32%, var(--ui-page));
+  border-radius: 2px;
+}
+.cm-tooltip-autocomplete .cm-completionDetail {
+  margin-inline-start: 8px;
+  color: var(--ui-muted);
 }
 .codemirror-mount .cm-editor[data-editor-mode="live"] .cm-quote-line {
   font-style: normal;

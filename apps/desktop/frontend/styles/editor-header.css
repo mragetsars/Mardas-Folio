@@ -303,12 +303,11 @@ body[data-view="workspace"] .author-toolbar .toolbar-publish-actions {
   #heading-menu,
   #insert-menu,
   #format-overflow-menu,
-  #workspace-view-menu,
   #writing-appearance,
   .editor-header .document-actions-popover
 ) {
   border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius);
+  border-radius: var(--ui-radius-lg);
   background: var(--ui-surface-floating);
   box-shadow: var(--ui-shadow);
 }
@@ -607,4 +606,236 @@ body[data-view="workspace"] .editor-pane > :is(.editor-surface, .reading-surface
     min-inline-size: 0;
     font-size: 11px;
   }
+}
+
+/* The format collection can give all remaining space back to the fixed actions. */
+body[data-view="workspace"] .editor-pane {
+  container: editor-pane / inline-size;
+}
+body[data-view="workspace"] .document-toolbar #format-bar {
+  flex: 1 1 480px;
+  min-inline-size: 30px;
+}
+.document-toolbar .document-history {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+#workspace-view.plain-text-mode .document-toolbar .document-history {
+  display: none;
+}
+.document-history button,
+.document-toolbar #editor-preview-toggle,
+.workspace-navigation #editor-commands {
+  align-items: center;
+  gap: 6px;
+  block-size: var(--control-h-sm);
+}
+.document-toolbar #editor-preview-toggle:not([hidden]),
+.workspace-navigation #editor-commands:not([hidden]) {
+  display: inline-flex;
+  flex: none;
+  inline-size: max-content;
+  padding-inline: 8px;
+}
+.document-toolbar #editor-preview-toggle[aria-pressed="true"] {
+  background: var(--ui-selected-bg);
+  color: var(--ui-selected-text);
+}
+.document-toolbar #insert-menu-button .toolbar-action-label {
+  display: inline;
+}
+:is(
+  #workspace-save,
+  #workspace-export,
+  #editor-commands,
+  #editor-preview-toggle,
+  .document-toolbar #insert-menu-button,
+  .insert-menu .insert-choice
+) {
+  font-size: var(--ui-text-md);
+}
+.editor-header .workspace-navigation {
+  gap: 6px;
+}
+#format-bar .format-menu-label {
+  display: none;
+}
+#format-overflow-menu {
+  inline-size: 225px;
+  padding: var(--ui-space-2);
+}
+#format-overflow-menu .format-group {
+  display: grid;
+  padding: 0;
+  gap: 2px;
+}
+#format-overflow-menu button {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 8px;
+  inline-size: 100%;
+  min-block-size: var(--control-h);
+  padding-inline: 8px;
+  text-align: start;
+  border-radius: var(--ui-radius-sm);
+  font-size: var(--ui-text-md);
+}
+#format-overflow-menu .formatting-divider {
+  margin-block: 4px;
+}
+#document-file-status {
+  color: var(--ui-text);
+}
+#document-file-status[data-state="error"] {
+  color: var(--ui-danger);
+}
+#workspace-status {
+  font-size: var(--ui-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+#find-open-source {
+  grid-column: 1 / -1;
+  justify-self: start;
+  color: var(--ui-accent);
+}
+#frontmatter-form .property-grid-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#metadata-draft-status {
+  flex: 1 0 100%;
+  margin: 0 0 4px;
+  color: var(--ui-warning);
+}
+.command-scopes {
+  display: flex;
+  gap: 6px;
+  padding: 6px 12px;
+}
+.command-scopes [aria-pressed="true"] {
+  background: var(--ui-selected-bg);
+  color: var(--ui-selected-text);
+}
+@container editor-pane (max-width: 46rem) {
+  .document-toolbar #editor-preview-toggle > span,
+  .document-toolbar #writing-appearance-button > :is(span, .disclosure-icon) {
+    display: none;
+  }
+}
+@container editor-pane (max-width: 32rem) {
+  body[data-view="workspace"] .document-toolbar {
+    gap: 2px;
+    padding-inline: 5px;
+  }
+  body[data-view="workspace"] .document-toolbar .view-modes {
+    padding-inline: 0;
+    border: 0;
+    gap: 2px;
+  }
+  body[data-view="workspace"] .document-toolbar .view-mode {
+    min-inline-size: 0;
+    inline-size: 66px;
+    padding-inline: 4px;
+  }
+  .document-toolbar .document-history button {
+    inline-size: 25px;
+    min-inline-size: 25px;
+    padding-inline: 2px;
+  }
+  .document-toolbar .document-edit-controls {
+    margin-inline-start: 0;
+  }
+  body[data-view="workspace"] .document-toolbar #insert-menu-button {
+    gap: 4px;
+    padding-inline: 4px;
+    min-inline-size: 0;
+  }
+  body[data-view="workspace"] .document-toolbar #insert-menu-button > .ui-icon {
+    inline-size: 12px;
+  }
+  body[data-view="workspace"] .document-toolbar .document-toolbar-actions {
+    gap: 0;
+  }
+  body[data-view="workspace"] .document-toolbar .document-view-controls {
+    padding-inline: 0;
+  }
+  body[data-view="workspace"]
+    .document-toolbar
+    :is(#editor-preview-toggle, #writing-appearance-button) {
+    inline-size: 28px;
+    min-inline-size: 28px;
+    padding-inline: 4px;
+    justify-content: center;
+  }
+}
+@media (max-width: 1120px) {
+  #editor-commands > span {
+    display: none;
+  }
+}
+
+@container document-tools (min-width: 34rem) {
+  body[data-view="workspace"] #resume-tools .resume-add-section > span {
+    position: static;
+    inline-size: auto;
+    block-size: auto;
+    clip-path: none;
+  }
+}
+
+#editor-section-status {
+  min-inline-size: 0;
+  max-inline-size: 28vw;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#editor-problem-status:not([hidden]) {
+  color: var(--ui-warning);
+}
+
+.paragraph-style-label {
+  display: none;
+}
+#format-overflow-menu .format-menu-button .format-menu-label {
+  display: none;
+}
+#format-overflow-menu .paragraph-style-label {
+  display: inline;
+}
+@container editor-pane (min-width: 62rem) {
+  body[data-view="workspace"] .document-toolbar #format-bar .format-menu-button {
+    inline-size: auto;
+    padding-inline: 5px;
+  }
+  #format-bar .paragraph-style-label {
+    display: inline;
+    padding-inline: 4px;
+    white-space: nowrap;
+  }
+}
+.writing-width-presets {
+  display: flex;
+  gap: var(--ui-space-2);
+}
+
+.document-toolbar .document-history button {
+  border: 0;
+  background: transparent;
+  color: var(--ui-text-soft);
+  border-radius: var(--ui-radius-sm);
+}
+.document-toolbar .document-history button:hover:not(:disabled) {
+  background: var(--ui-control-hover);
+  color: var(--ui-text);
+}
+.document-toolbar .document-history button:focus-visible {
+  outline: var(--ui-focus-ring);
+  outline-offset: -2px;
+}
+.document-toolbar .document-history button:disabled {
+  opacity: 0.45;
 }

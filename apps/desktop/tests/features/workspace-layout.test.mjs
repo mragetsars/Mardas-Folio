@@ -70,5 +70,5 @@ test("four panes fit the viewport without destroying preferred widths", () => {
   }
   assert.equal(preferred.previewWidth, 760);
   assert.deepEqual(fitWorkspaceWidths(preferred, 2200), preferred);
-  assert.equal(fitWorkspaceWidths(preferred, 768).previewWidth, 447);
+  assert.equal(fitWorkspaceWidths({ previewOpen: true }, 768).previewWidth, 383);
 });

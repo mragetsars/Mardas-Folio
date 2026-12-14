@@ -86,6 +86,7 @@ const HIDDEN_MARKS = new Set([
   "HeaderMark",
   "EmphasisMark",
   "StrikethroughMark",
+  "HighlightMark",
   "LinkMark",
   "URL",
   "LinkTitle",
@@ -102,6 +103,7 @@ export const LINKS_WITH_TEXT = new Set(["Link", "Image"]);
 const hidden = Decoration.replace({ mardasAtomic: true });
 /* A formula is set in the maths face, not in the prose face. */
 const mathText = Decoration.mark({ class: "cm-md-math" });
+const inlineHighlight = Decoration.mark({ class: "cm-md-highlight" });
 const inlineCode = Decoration.mark({ class: "cm-md-inline-code", bidiIsolate: Direction.LTR });
 /* A reference is a superscript marker; the label is what identifies it. */
 const footnoteLabel = Decoration.mark({ class: "cm-md-footnote" });
@@ -314,13 +316,14 @@ class SectionFoldWidget extends WidgetType {
 const FOOTNOTE_DEF = /^(\[\^[^\]]+\]:)/;
 
 class CalloutBadge extends WidgetType {
-  constructor(kind) {
+  constructor(kind, locale) {
     super();
     this.kind = kind;
+    this.locale = locale;
   }
 
   eq(other) {
-    return this.kind === other.kind;
+    return this.kind === other.kind && this.locale === other.locale;
   }
 
   toDOM() {
@@ -336,7 +339,20 @@ class CalloutBadge extends WidgetType {
         danger: "close",
         failure: "close",
       }[this.kind] || "callout";
-    label.append(spriteIcon(icon), this.kind.toUpperCase());
+    const translations = {
+      note: "نکته",
+      tip: "راهنما",
+      important: "مهم",
+      warning: "هشدار",
+      caution: "احتیاط",
+      success: "موفقیت",
+      question: "پرسش",
+      danger: "خطر",
+      failure: "ناموفق",
+      info: "اطلاعات",
+    };
+    const title = this.locale === "fa" ? translations[this.kind] : null;
+    label.append(spriteIcon(icon), title || this.kind.toUpperCase());
     return label;
   }
 }
@@ -370,6 +386,7 @@ function activeLines(state) {
 
 function buildDecorations(view) {
   const { state } = view;
+  const locale = view.dom.ownerDocument.documentElement.lang.startsWith("fa") ? "fa" : "en";
   const active = activeLines(state);
   const marks = [];
   const widgets = [];
@@ -398,10 +415,6 @@ function buildDecorations(view) {
             // complete container prefixes here, including closing-fence rows.
             // Reuse Copy's prefix rules to retain indentation that is code.
             marks.push(...codeBodyPrefixRanges(state, fence));
-            const locale =
-              typeof document !== "undefined" && document.documentElement.lang.startsWith("fa")
-                ? "fa"
-                : "en";
             widgets.push({
               from: fence.openerTo,
               to: fence.openerTo,
@@ -432,7 +445,7 @@ function buildDecorations(view) {
           marks.push([
             from,
             from + marker[2].length + (marker[0].endsWith(" ") ? 1 : 0),
-            Decoration.replace({ widget: new CalloutBadge(kind) }),
+            Decoration.replace({ widget: new CalloutBadge(kind, locale) }),
           ]);
           return;
         }
@@ -584,6 +597,10 @@ function buildDecorations(view) {
         // `code` is a chip in every rendered Markdown, and the backticks that
         // make it one are already hidden — without a mark of its own the span
         // was distinguishable from prose only by colour.
+        if (node.name === "Highlight" && node.to - node.from > 4) {
+          marks.push([node.from + 2, node.to - 2, inlineHighlight]);
+          return;
+        }
         if (node.name === "InlineCode") {
           // The chip covers the text between the backticks, not the whole
           // span: a mark starting at the same offset as the hidden opening

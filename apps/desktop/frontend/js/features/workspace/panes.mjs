@@ -1,5 +1,6 @@
 import {
   DEFAULT_WORKSPACE_LAYOUT,
+  INLINE_PANE_WIDTH,
   clampWorkspaceWidth,
   fitWorkspaceWidths,
   writeWorkspaceLayout,
@@ -9,11 +10,14 @@ export function createWorkspacePanes({
   state,
   query: $,
   queryAll: $$,
-  compactSidePanes,
   activeDocument,
   isMarkdownModel,
   focusDocument,
 }) {
+  function usesDrawers() {
+    return ($(".authoring-grid")?.clientWidth || innerWidth) < INLINE_PANE_WIDTH;
+  }
+
   function applyWorkspaceLayout({ persist = false } = {}) {
     const grid = $(".authoring-grid");
     const workspace = $("#workspace-view");
@@ -24,7 +28,16 @@ export function createWorkspacePanes({
       filesOpen: workspacePaneOpen("files"),
       sidebarOpen: workspacePaneOpen("sidebar"),
     };
-    const fitted = fitWorkspaceWidths(layout, grid.clientWidth || innerWidth);
+    const drawers = usesDrawers();
+    const fitted = fitWorkspaceWidths(
+      {
+        ...layout,
+        filesOpen: !drawers && layout.filesOpen,
+        sidebarOpen: !drawers && layout.sidebarOpen,
+      },
+      grid.clientWidth || innerWidth,
+    );
+    grid.dataset.sideDrawers = String(drawers);
     for (const element of [workspace, grid]) {
       element.dataset.filesOpen = String(layout.filesOpen);
       element.dataset.formattingOpen = String(layout.formattingOpen);
@@ -34,6 +47,8 @@ export function createWorkspacePanes({
       element.style.setProperty("--files-width", `${fitted.filesWidth}px`);
       element.style.setProperty("--preview-width", `${fitted.previewWidth}px`);
     }
+    const previewToggle = $("#editor-preview-toggle");
+    previewToggle?.setAttribute("aria-pressed", String(layout.previewOpen));
     const sidebarButton = $("#workspace-toggle-sidebar");
     const sidebarResizer = $("#sidebar-resizer");
     const previewResizer = $("#preview-resizer");
@@ -87,7 +102,7 @@ export function createWorkspacePanes({
   }
 
   function isCompactDrawer(name) {
-    return compactSidePanes.matches && (name === "files" || name === "sidebar");
+    return usesDrawers() && (name === "files" || name === "sidebar");
   }
 
   function workspacePaneOpen(name) {

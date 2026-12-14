@@ -242,7 +242,7 @@ def run_behavior(page: Any, output: Path, locale: str, theme: str, checks: list[
     click_workspace_layout_control(page, "#workspace-toggle-sidebar")
     expect(page.locator("#author-sidebar")).to_be_visible()
     if page.locator("#workspace-toggle-formatting").get_attribute("aria-pressed") != "true":
-        page.locator("#workspace-toggle-formatting").click()
+        click_workspace_layout_control(page, "#workspace-toggle-formatting")
     expect(page.locator(".format-bar")).to_be_visible()
     layout_before = {
         "files": page.locator("#file-navigator").is_visible(),

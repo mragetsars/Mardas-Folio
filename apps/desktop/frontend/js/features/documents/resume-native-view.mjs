@@ -1347,6 +1347,7 @@ export function createResumeDocumentView(
       button(toolbar, "resume-outline", local("outline"), "contents", outline);
       if (versioned && writable) {
         const add = button(toolbar, "pane-add-section", local("addSection"), "plus", addSection);
+        add.classList.add("resume-add-section");
         add.disabled = sections.length >= 100;
       }
       if (writable) {

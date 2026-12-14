@@ -168,7 +168,7 @@ test("a callout is drawn as the card the engine will publish", () => {
   for (const kind of ["note", "tip", "important", "warning", "caution"]) {
     assert.ok(layout.includes(`"${kind}"`), `${kind} is not a recognised callout`);
   }
-  assert.match(source, /Decoration\.replace\(\{ widget: new CalloutBadge\(kind\)/);
+  assert.match(source, /Decoration\.replace\(\{ widget: new CalloutBadge\(kind, locale\)/);
 });
 
 test("front matter uses a visual summary and native field controls", () => {

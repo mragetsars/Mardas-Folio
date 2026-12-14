@@ -56,6 +56,7 @@ export function createCommandPalette({
       button.dataset.commandId = command.id;
       button.id = `command-option-${command.id}`;
       button.setAttribute("role", "option");
+      button.tabIndex = -1;
       button.setAttribute("aria-selected", String(index === state.commandIndex));
       button.innerHTML = "<i></i><span><strong></strong></span><kbd></kbd>";
       button.querySelector("i").replaceChildren(spriteIcon(command.symbol || "file"));
@@ -72,10 +73,10 @@ export function createCommandPalette({
     if (active) $("#command-query").setAttribute("aria-activedescendant", active.id);
   }
 
-  function openCommandPalette() {
+  function openCommandPalette(initialQuery = "") {
     if (getModalManager().hasOpenModal()) return;
     state.commandIndex = 0;
-    $("#command-query").value = "";
+    $("#command-query").value = initialQuery;
     renderCommandPalette();
     $("#command-query").setAttribute("aria-expanded", "true");
     getModalManager().open($("#command-modal"), {
@@ -104,6 +105,7 @@ export function createCommandPalette({
   }
 
   function commandKeydown(event) {
+    if (event.isComposing) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       const direction = event.key === "ArrowDown" ? 1 : -1;

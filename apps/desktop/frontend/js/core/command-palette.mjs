@@ -19,13 +19,17 @@ export function filterCommands(commands, query, limit = 12) {
       scored.push({ command, score: Number(command.priority) || 0 });
       continue;
     }
+    const words = needle.split(/\s+/);
+    const searchable = `${label} ${keywords}`;
+    if (!words.every((word) => searchable.includes(word))) continue;
     const labelIndex = label.indexOf(needle);
     const keywordIndex = keywords.indexOf(needle);
-    if (labelIndex < 0 && keywordIndex < 0) continue;
     let score = Number(command.priority) || 0;
-    if (labelIndex === 0) score += 100;
+    if (label === needle) score += 170;
+    else if (labelIndex === 0) score += 100;
     else if (labelIndex > 0) score += 60 - Math.min(labelIndex, 40);
-    if (keywordIndex >= 0) score += 20 - Math.min(keywordIndex, 15);
+    if (keywordIndex >= 0) score += 36 - Math.min(keywordIndex, 24);
+    if (words.every((word) => label.includes(word))) score += 22;
     scored.push({ command, score });
   }
   return scored

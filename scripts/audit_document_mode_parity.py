@@ -124,12 +124,14 @@ def _activity(page: Any, activity: str) -> None:
 
 
 def _click_control(page: Any, selector: str) -> None:
-    """Reach the same control when measured toolbar overflow parks it."""
-    page.wait_for_timeout(80)  # Allow ResizeObserver and its animation frame.
+    """Reach the workspace help and formatting controls in their layout menu."""
     control = page.locator(selector)
-    if not control.is_visible():
-        page.locator("#workspace-view-menu-button").click()
-    control.click()
+    if selector == "#workspace-toggle-formatting":
+        click_workspace_layout_control(page, selector)
+    else:
+        if selector == "#document-mode-help":
+            page.locator("#workspace-layout-button").click()
+        control.click()
     page.wait_for_timeout(80)
 
 

@@ -865,9 +865,22 @@ class CellEditor {
     this.panel.hidden = !visible;
     if (!visible) return;
     const panel = this.panel.getBoundingClientRect();
-    const above = this.selection.kind === "cell" && rect.top - panel.height - 6 >= viewport.top;
-    const x = rect.left + (rect.width - panel.width) / 2;
-    const y = above ? rect.top - panel.height - 6 : rect.bottom + 6;
+    const bounds = grid.getBoundingClientRect();
+    const cell = this.selection.kind === "cell";
+    const above = (cell ? bounds.top : rect.top) - panel.height - 6;
+    const below = (cell ? bounds.bottom : rect.bottom) + 6;
+    const canFitAbove = above >= Math.max(8, viewport.top);
+    const canFitBelow = below + panel.height <= Math.min(innerHeight - 8, viewport.bottom);
+    const inlineSpace = [bounds.left - panel.width - 6, bounds.right + 6];
+    const side =
+      cell && !canFitAbove && !canFitBelow
+        ? inlineSpace.find(
+            (left) => left >= viewport.left + 8 && left + panel.width <= viewport.right - 8,
+          )
+        : undefined;
+    const x = side ?? rect.left + (rect.width - panel.width) / 2;
+    const y =
+      side !== undefined ? rect.top : canFitAbove ? above : canFitBelow ? below : rect.bottom + 6;
     this.panel.style.left = Math.max(8, Math.min(x, innerWidth - panel.width - 8)) + "px";
     this.panel.style.top = Math.max(8, Math.min(y, innerHeight - panel.height - 8)) + "px";
   }

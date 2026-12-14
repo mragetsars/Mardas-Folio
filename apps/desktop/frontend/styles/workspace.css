@@ -4670,33 +4670,6 @@ html[data-focus-mode="true"]
   .toolbar-action-label {
     display: none;
   }
-  body[data-view="workspace"] .authoring-grid {
-    --files-track: 0px;
-    --files-divider: 0px;
-    --sidebar-track: 0px;
-    --sidebar-divider: 0px;
-  }
-  body[data-view="workspace"] .authoring-grid .file-resizer,
-  body[data-view="workspace"] .authoring-grid .sidebar-resizer {
-    display: none;
-  }
-  body[data-view="workspace"] .authoring-grid .file-navigator,
-  body[data-view="workspace"] .authoring-grid .author-sidebar {
-    position: absolute;
-    grid-column: auto;
-    grid-row: auto;
-    inset-block: 0;
-    z-index: 60;
-    box-shadow: var(--ui-shadow-float);
-  }
-  body[data-view="workspace"] .authoring-grid .file-navigator {
-    inset-inline-start: 0;
-    width: min(var(--files-width, 248px), calc(100% - 32px));
-  }
-  body[data-view="workspace"] .authoring-grid .author-sidebar {
-    inset-inline-end: 0;
-    width: min(var(--sidebar-width, 296px), calc(100% - 32px));
-  }
   body[data-view="workspace"] .document-toolbar {
     padding-inline: 10px;
   }
@@ -5437,4 +5410,32 @@ html[data-focus-mode="true"]
   body[data-view="workspace"] :is(.reading-document, .preview-document) {
     padding-inline: 30px;
   }
+}
+
+body[data-view="workspace"] .authoring-grid[data-side-drawers="true"] {
+  --files-track: 0px;
+  --files-divider: 0px;
+  --sidebar-track: 0px;
+  --sidebar-divider: 0px;
+}
+body[data-view="workspace"] .authoring-grid[data-side-drawers="true"] .file-resizer,
+body[data-view="workspace"] .authoring-grid[data-side-drawers="true"] .sidebar-resizer {
+  display: none;
+}
+body[data-view="workspace"] .authoring-grid[data-side-drawers="true"] .file-navigator,
+body[data-view="workspace"] .authoring-grid[data-side-drawers="true"] .author-sidebar {
+  position: absolute;
+  grid-column: auto;
+  grid-row: auto;
+  inset-block: var(--ui-bar-pane) 0;
+  z-index: 60;
+  box-shadow: var(--ui-shadow-float);
+}
+body[data-view="workspace"] .authoring-grid[data-side-drawers="true"] .file-navigator {
+  inset-inline-start: 0;
+  width: min(var(--files-width, 248px), calc(100% - 32px));
+}
+body[data-view="workspace"] .authoring-grid[data-side-drawers="true"] .author-sidebar {
+  inset-inline-end: 0;
+  width: min(var(--sidebar-width, 296px), calc(100% - 32px));
 }

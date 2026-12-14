@@ -98,7 +98,8 @@ def test_document_header(component_browser, frontend_url, tmp_path: Path, monkey
         expect(page.locator("#replace-one")).to_be_disabled()
         original = mirror.input_value()
         page.locator("#replace-query").fill("different")
-        page.locator("#replace-all").click()
+        expect(page.locator("#replace-all")).to_be_disabled()
+        expect(page.locator("#find-open-source")).to_be_visible()
         expect(mirror).to_have_value(original)
         search.fill("needle")
         page.locator("#replace-query").fill("pin")
@@ -414,3 +415,81 @@ def test_header_formatting_and_insert(component_browser, frontend_url, tmp_path,
         page.locator("#insert-image").click()
         expect(mirror).to_have_value(re.compile(r"!\[folio\.png\]\([^\n]*folio\.png\)"))
         assert source.read_text(encoding="utf-8") == "Alpha"
+
+
+
+@pytest.mark.parametrize("locale", ["en", "fa"])
+def test_editor_retains_actions_when_panels_compete_for_space(
+    component_browser, frontend_url, engine_service, tmp_path, monkeypatch, locale
+):
+    monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "library"))
+    source = tmp_path / "notes.md"
+    source.write_text('---\ntitle: "Existing"\nauthors:\n  - name: Ada\n---\n\n# Heading\n\n==Highlight== `x == y`.\n', encoding="utf-8")
+
+    def native(command, args):
+        if command == "take_launch_files":
+            return [str(source)]
+        if command == "sidecar_request":
+            return engine_service.dispatch(args["method"], args.get("params", {}))
+        return None
+
+    with component_browser.new_context(viewport={"width": 1920, "height": 820}) as context:
+        page = context.new_page()
+        page.expose_function("nativeInvoke", native)
+        page.add_init_script(
+            f"localStorage.setItem('mardas.desktop.locale', '{locale}');"
+            """localStorage.setItem('mardas.desktop.preferences.v1', JSON.stringify({
+              onboardingComplete:true, autoPreview:true, viewMode:'write'}));
+            globalThis.__TAURI__={core:{invoke:(c,a={})=>nativeInvoke(c,a)},
+              event:{listen:async()=>()=>{}}};"""
+        )
+        page.goto(frontend_url)
+        expect(page.locator(".cm-md-highlight")).to_have_text("Highlight")
+        menu = page.locator("#workspace-layout-button")
+        menu.click()
+        page.locator("#workspace-toggle-files").click()
+        page.locator("#workspace-toggle-sidebar").click()
+        page.keyboard.press("Escape")
+        page.locator("#editor-preview-toggle").click()
+        expect(page.locator("#preview-document mark")).to_have_text("Highlight")
+
+        title = page.locator("#frontmatter-form input[name=title]")
+        expect(page.locator("#frontmatter-form input[name=author]")).to_be_disabled()
+        title.fill("Pending عنوان")
+        page.locator("#sidebar-tab-assets").click()
+        page.locator("#sidebar-tab-frontmatter").click()
+        expect(title).to_have_value("Pending عنوان")
+        expect(page.locator("#metadata-draft-status")).to_be_visible()
+        page.locator("#metadata-apply").click()
+        expect(page.locator("#markdown-editor")).to_have_value(re.compile('title: "Pending عنوان"'))
+        page.locator(".cm-content").press("Control+z")
+        expect(page.locator("#markdown-editor")).to_have_value(re.compile('title: "Existing"'))
+
+        for width in (1600, 1440, 1280, 1240, 1153, 1152, 1101, 1100, 840):
+            page.set_viewport_size({"width": width, "height": 820})
+            page.wait_for_function(
+                """() => {
+                  const tool = document.querySelector('.document-toolbar');
+                  const pane = document.querySelector('#document-tab-panel');
+                  const b = tool.getBoundingClientRect();
+                  const line = document.querySelector('.cm-line').getBoundingClientRect();
+                  return pane.clientWidth >= 380 && line.width >= 320 &&
+                    ['#insert-menu-button', '#format-find', '#editor-preview-toggle'].every(id => {
+                      const control = document.querySelector(id);
+                      const c = control.getBoundingClientRect();
+                      const hit = document.elementFromPoint(c.x + c.width / 2, c.y + c.height / 2);
+                      return c.width > 0 && c.left >= b.left && c.right <= b.right && control.contains(hit);
+                    });
+                }"""
+            )
+        page.locator("#editor-commands").click()
+        page.locator("#command-query").fill("درج جدول" if locale == "fa" else "insert table")
+        expect(page.locator("#command-list .command-item").first).to_have_attribute(
+            "data-command-id", "format-table"
+        )
+        page.locator("#command-query").fill("Heading")
+        page.locator('[data-command-scope="headings"]').click()
+        expect(page.locator("#navigation-query")).to_have_value("Heading")
+        expect(page.locator("#navigation-list .navigation-item")).to_contain_text("Heading")
+        page.locator('#navigation-scopes [data-scope="commands"]').click()
+        expect(page.locator("#command-query")).to_have_value("Heading")

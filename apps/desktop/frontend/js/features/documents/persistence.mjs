@@ -211,6 +211,7 @@ export function createDocumentPersistence({
     try {
       const versions = new Map();
       for (const model of models) {
+        if (model !== activeDocument() && !commitDrafts(model)) return false;
         if (saveCoordinator.isSaving(model.id)) {
           const saved = await saveCoordinator.save(model, () => persistDocumentModel(model));
           if (!saved) return false;
