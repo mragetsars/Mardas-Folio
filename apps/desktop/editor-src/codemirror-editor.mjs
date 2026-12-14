@@ -715,7 +715,9 @@ export function createCodeMirrorEditorAdapter(
       return readerMode;
     },
     focus(options) {
-      view.contentDOM.focus(options);
+      // CodeMirror restores the saved selection when a virtualized cell regains focus.
+      if (options?.preventScroll) view.focus();
+      else view.contentDOM.focus(options);
     },
     placeCaretAt(point) {
       const offset = view.posAtCoords(point);
