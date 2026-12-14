@@ -23,7 +23,7 @@ lang: en
 dir: ltr
 appearance:
   style: modern
-  palette: emerald
+  palette: neutral
   mode: light
 branding:
   mode: full
@@ -48,7 +48,9 @@ citations:
 
 Mardas Folio is a local authoring and publishing workspace for Persian, English, and mixed-language documents. The Library offers five document types. Use Article for Markdown reports, research papers, and technical guides, Note for literal plain text, Sheet for page-based Markdown grids, Résumé for structured career information, and Book for a multi-chapter project.
 
-Open existing Markdown files as Articles. Creating a blank Article leaves publication metadata optional. Use the professional report or academic paper template when you want a ready-made structure.
+Open a Markdown file as an Article or start with a blank Article. Front matter, a cover and a table of contents are optional.
+
+A new Sheet fills the entire page with a grid, including empty cells. Page titles help you navigate in the editor. They take up no space in the grid, and the published page has no running header or footer. Existing margins, gaps and border choices are preserved.
 
 Each cell in a Sheet displays live Markdown. Click any line and start typing. Moving to another cell leaves the text in place. Enter relative row and column weights separated by spaces. For example, column weights `1 2` make the second column wider than the first. Merging adjacent cells joins their Markdown in reading order with a blank line. Splitting a cell keeps its Markdown at the top left. **Source** opens the versioned `.sheet.json` file for direct editing. **Save As** uses the compound extension.
 
@@ -101,7 +103,7 @@ Mardas Folio focuses on the features that matter most for polished technical PDF
 | Local images | Markdown and safe HTML images can be embedded as data URIs. |
 | Safe HTML | Raw HTML is sanitized by default. |
 | Footnotes | Multiline Markdown footnotes are supported. |
-| Appearance system | Separate `style`, `palette`, and `mode` choices for layout shape, color, and light/dark output. |
+| Appearance | One template per document type with shared palette, font and size controls. |
 | Automation | CLI workflow suitable for local scripts and CI jobs. |
 | GUI | Local browser-based editor, preview, option selector, and exporter. |
 
@@ -229,7 +231,7 @@ Chapter changes use the current project-configuration revision. If `mardas.toml`
 
 On first launch, Mardas Folio presents a short onboarding flow instead of dropping a new user directly into technical controls. The flow explains document and Book Project choices, offline operation, recovery safety, and the main keyboard shortcuts. It can be skipped and restarted later from **Settings**.
 
-The Start Center includes local templates for a blank document, report, academic document, and technical document. Choosing a template creates editable Markdown locally; no template is downloaded at runtime. **Settings** provides searchable controls for system/light/dark appearance, content scale, reduced motion, automatic preview, and interface language. **Help** explains the main document, book, export, recovery, and privacy workflows, while `Ctrl/Cmd+Shift+P` opens the command palette and `F1` opens Help.
+Start with a blank document. Use the publishing controls to adjust its appearance.
 
 Keyboard accessibility is part of the desktop contract: a skip link reaches the main content, icon-only controls have accessible names, dialogs trap focus while open and restore the previous focus when closed, safe dialogs respond to `Escape`, toast feedback uses an ARIA live region, and visible focus remains available for keyboard users. CI performs a structural accessibility audit on every desktop contract build and runs a browser-backed UX smoke for onboarding, templates, preferences, command navigation, and RTL locale behavior.
 
@@ -241,7 +243,7 @@ Create a simple PDF:
 folio input.md -o output.pdf
 ```
 
-Create a PDF with a table of contents and the project's recommended Mardas appearance:
+To include a table of contents and green accents, run the following command.
 
 ```bash
 folio input.md -o output.pdf --toc --style modern --palette emerald --mode light
@@ -255,7 +257,7 @@ folio input.md -o output.pdf \
   --toc-depth 4 \
   --toc-page-break \
   --h1-page-break \
-  --style textbook \
+  --style modern \
   --palette slate \
   --mode light
 ```
@@ -509,10 +511,10 @@ Callouts use GitHub-style markers and are translated according to the document l
 
 # GitHub-style Markdown Compatibility
 
-Version 1.0.0-beta.14 replaces the older parallel visual controls with one appearance model: `style` controls shape and layout, `palette` controls accent colors, and `mode` controls light or dark output. Use the GitHub style when the source document is similar to a README, project guide, API note, or engineering document:
+GitHub-style alerts work in the standard Article template. The palette controls their accent colors.
 
 ```bash
-folio README.md -o README.pdf --style github --palette blue --mode light --toc
+folio README.md -o README.pdf --style modern --palette blue --mode light --toc
 ```
 
 ## Alerts
@@ -903,30 +905,25 @@ The English and Persian guides explicitly use `branding.mode: full` because they
 
 # Appearance
 
-Mardas Folio uses one appearance system instead of parallel visual presets. Choose a `style` for document shape, a `palette` for accent colors, and a `mode` for light or dark output.
+Each document type has one template. Publishing Studio shows its name under the output format. Start with **Neutral** for a black-and-white document or select a palette. Set the body font and size alongside the palette. Drag **Font scale** or use its arrow keys for fine adjustments. The size field and slider stay in sync. At 100%, the body size is 11 pt.
 
-| Style | Best for |
-| :--- | :--- |
-| `modern` | General documentation, proposals, software reports, and product-style guides. |
-| `github` | README-like project documentation and GitHub-style Markdown output. |
-| `textbook` | Long educational documents, course notes, Persian/English learning material. |
-| `academic` | Formal reports, university documents, thesis-like drafts, and structured papers. |
+**PDF** uses pure white paper in Light mode and pure black paper in Dark mode. Use the settings below the font controls for page size, margins and the options available for your document.
 
 | Palette | Accent feel |
 | :--- | :--- |
-| `blue` | Default professional blue. |
+| `blue` | Blue. |
 | `emerald` | Calm green. |
 | `violet` | Creative purple. |
 | `amber` | Warm teaching/review accent. |
 | `rose` | Editorial red-pink accent. |
 | `slate` | Cool understated neutral. |
-| `neutral` | Minimal grayscale. |
+| `neutral` | Black and white with gray details (default). |
 
 Choose appearance from the CLI:
 
 ```bash
-folio input.md -o output.pdf --style modern --palette emerald --mode light
-folio input.md -o output.pdf --style academic --palette emerald --mode dark
+folio input.md -o output.pdf --palette neutral --mode light
+folio input.md -o output.pdf --palette emerald --mode dark
 ```
 
 Or store it in front matter:
@@ -940,7 +937,7 @@ appearance:
 
 Discover choices with `--list-styles`, `--list-palettes`, and `--list-modes`.
 
-Dark mode is style-aware. `modern` uses a deep navy surface, `github` follows a GitHub-like dark surface, `textbook` keeps the nearly black screen/cover look, and `academic` uses a warm charcoal surface. Palettes still control accent colors in both light and dark modes, including cover decorations and callouts.
+**HTML** opens in light mode. If an Article has a cover, it fills the first screen. Scroll past it to reach the reading bar. Switch the theme and select Narrow, Standard or Wide. The bar stays in view while you read. These choices affect only the open page.
 
 # Publication Quality Profiles
 
@@ -1013,7 +1010,7 @@ margin_bottom = "20mm"
 margin_x = "16mm"
 
 [appearance]
-style = "academic"
+style = "modern"
 palette = "emerald"
 mode = "light"
 
@@ -1385,22 +1382,11 @@ xelatex -no-shell-escape document.tex
 xelatex -no-shell-escape document.tex
 ```
 
-## Article publication profiles
+## Publishing an Article
 
-An Article is plain Markdown with optional front matter, cover and contents. In Publishing Studio, **Automatic** uses the document and project settings with the engine defaults. Each named preset applies its own values. Explicit choices stay when you switch presets. **Inherit** uses the document and project settings for that option, while **Reset** returns to the selected preset.
+In Publishing Studio, select PDF, HTML or XeLaTeX. The Article uses the `modern` template. Set the cover and table of contents independently. Reset a setting to use the value from the document or project again.
 
-| Profile | What it chooses |
-|---|---|
-| General document | Modern style, blue accent and a contents page. |
-| Plain | No cover and no contents, in a quiet neutral style. |
-| Technical report | Emerald accent, contents and strict publication checks, for code, tables and diagrams. |
-| Report | A cover, contents on its own page and a new page for every chapter. |
-| Academic paper | Academic style, references and citations, strict publication checks. |
-| Research paper | Academic style with a cover, numbered references, lists of figures, tables and equations, numbering per chapter, a serif body and strict checks. |
-| Editorial | Textbook style, a 11.5 pt serif body, wide margins, no cover and no contents. |
-| Magazine | Rose accent, a sans body, tight margins and a cover, with no contents page. |
-
-## Résumé templates and page fit
+## Résumé design and page fit
 
 Open the native résumé guide to work through a fictional CV. The résumé is written like a Markdown document, in a text column on the editor surface with no paper around it; **View** sets its width, font, spacing and text size. Click the text to edit it. Press **Enter** in a single-line block to move to the next one. Use **Up** at the start or **Down** at the end of a block to move between blocks. Untitled sections take their default titles in the résumé's own language, whatever the interface language. A new résumé starts with two lines for your full name and professional title. Choose **Add contact** to insert an email, phone, location, website, named link or other detail, then type on the page.
 
@@ -1408,7 +1394,7 @@ Open the native résumé guide to work through a fictional CV. The résumé is w
 - Move the pointer level with a heading or entry, even in the page margin, to reveal its tools. Drag the six-dot grip to move a section or an entry within its section. Click the grip for actions or focus it and use **Up/Down** to move the block. The plus beside a section adds another entry. The plus beside an entry adds a description, link, highlight or other detail.
 - Click a date or **Add dates**. Select a calendar, choose the start and end dates, then **Apply**. Use **Use year** or **Use month** for partial dates. **Ongoing** clears the end date on apply. **Esc** discards the calendar draft. Switching calendars lets you choose replacement dates without converting the old values.
 
-**Export** opens Publishing Studio. Choose the template, publication language, photo or watermark in **Document design**. The Studio previews the saved document and exports PDF, HTML or editable LaTeX. [Native English résumé guide](./GUIDE.en.resume.json)
+Choose **Export**. The résumé uses the `minimal` template. Choose a palette, font and scale as you would for an Article. **Document design** saves the publication language, photo and watermark with the résumé. In HTML, readers adjust the theme and width on the page.
 
 The same choices are kept in the native source:
 
@@ -1419,29 +1405,20 @@ The same choices are kept in the native source:
   "lang": "en",
   "basics": { "name": "Ava Pro", "label": "Software Engineer" },
   "sections": [],
-  "publication": { "template": "modern", "fit": "one-page", "pageNumbers": "auto" }
+  "publication": { "template": "minimal", "fit": "one-page", "pageNumbers": "auto" }
 }
 ```
 
-| Template | Look |
-|---|---|
-| `minimal` | Plain headings, no decoration. The default. |
-| `professional` | Accent-colored section titles over a thin rule. |
-| `classic` | Serif type, a centered masthead and ruled capital section titles. |
-| `modern` | An accent-colored name and a short accent bar under each section title. |
-| `compact` | Dense type and spacing for long histories. |
-| `academic` | A ruled masthead with a restrained teal accent. |
-| `ats` | One plain column of black text for applicant-tracking systems. Every link is printed in full, for example `GitHub (https://github.com/ava)`, and no footer is added. |
 
 Use the section's layout to show education or work as a timeline and arrange skills in columns or as tags. Editable LaTeX supports timelines and columns and shows skill tags as lists. Compile the exported XeLaTeX twice to place the timeline connectors. Short strokes mark a continuation across a page break. Manual order follows the source. Date order compares Gregorian and Solar Hijri dates at the precision you supplied. Overlapping year or month ranges keep source order where chronology is uncertain. Undated entries and Solar Hijri dates outside 1178–1501 keep their positions. Use `ats` for a single column with full link destinations.
 
 - **`fit`** is `none` (the default) or `one-page`. The latter tries to fit the PDF onto one page by shrinking type and spacing together. The smallest printed text stays at 8 pt or above. When content needs more room at that size, it flows onto additional pages and the quality log reports their count in a `resume-fit` warning. HTML uses the template’s normal size. LaTeX reports its one-page measurement in the compilation log.
-- **`pageNumbers`** is `auto` (the default), `always` or `never`. `auto` shows the footer only when the output has several pages; the `ats` template defaults to `never`. The export option that turns every footer off still wins.
+- **`pageNumbers`** accepts `auto` (default), `always` or `never`. With `auto` the PDF shows a footer only when it has multiple pages.
 - **Direction.** Name, role, contacts, section titles, dates and keyword lists follow the résumé's language, set by `publication.lang`, `lang` or by the script of the name, so a Persian résumé lines up on one edge while an e-mail address keeps its own order. Summaries and bullets decide their own direction.
 - **Hidden sections.** `publication.hiddenSections` keeps a section in the file and leaves it out of every output.
 - **Text extraction.** PDF text extracted from Persian pages contains shaped letters; normalize it with Unicode NFKC to recover the base letters. The reading order is logical.
 
-`docs/guides/GUIDE.en.resume.json` is a complete, clearly fictional résumé. It uses every section kind and a custom section, and has both a hidden section and a hidden entry. Open it to try the résumé editor, or switch its template to compare the six layouts on the same facts.
+Open `docs/guides/GUIDE.en.resume.json` to try the editor with a fictional résumé. It includes a custom section, a hidden section and a hidden entry.
 
 # CLI Reference
 
@@ -1459,7 +1436,7 @@ Use the section's layout to show education or work as a timeline and arrange ski
 | `--citation-style` | Select the built-in `author-date` or `numeric` style. |
 | `--bibliography-title`, `--include-uncited`, `--cited-only` | Customize the bibliography heading and whether uncited entries are included. |
 | `--toc-page-break`, `--h1-page-break` | Control printed page flow. |
-| `--style` | Choose `modern`, `github`, `textbook`, or `academic`. |
+| `--style` | The Article template is `modern`. You can omit this flag. |
 | `--palette` | Choose `blue`, `emerald`, `violet`, `amber`, `rose`, `slate`, or `neutral`. |
 | `--mode` | Choose `light` or `dark`. |
 | `--list-styles`, `--list-palettes`, `--list-modes` | Print available appearance choices and exit. |

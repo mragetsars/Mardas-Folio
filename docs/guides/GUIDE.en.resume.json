@@ -439,7 +439,7 @@
     }
   ],
   "publication": {
-    "template": "professional",
+    "template": "minimal",
     "fit": "none",
     "pageNumbers": "auto",
     "hiddenSections": [
