@@ -128,7 +128,6 @@
   font-weight: 630;
 }
 
-.resume-doc-identity,
 .resume-doc-section-header,
 .resume-doc-entry {
   display: grid;
@@ -143,6 +142,7 @@
 }
 
 .resume-doc-section-header {
+  position: relative;
   align-items: center;
   min-block-size: 32px;
   margin-block-end: var(--ui-space-1);
@@ -248,7 +248,9 @@ ul.resume-doc-entries > .resume-doc-entry::before {
   position: relative;
 }
 .resume-doc-paper
-  :is([data-resume-block], .resume-doc-profile-summary):has(.resume-doc-live:focus)::after {
+  :is(.resume-doc-entry, .resume-doc-identity, .resume-doc-section-header):has(
+    .resume-doc-live:focus
+  )::after {
   content: "";
   position: absolute;
   inset-inline-start: -10px;
@@ -277,7 +279,7 @@ ul.resume-doc-entries > .resume-doc-entry::before {
       :hover,
       :focus-within
     )
-    :is(.resume-doc-role, .resume-doc-entry-meta, .resume-doc-copy)
+    :is(.resume-doc-entry-meta, .resume-doc-copy)
     .resume-doc-live:empty::before {
     content: "";
   }
@@ -379,6 +381,291 @@ ul.resume-doc-entries > .resume-doc-entry::before {
   display: none;
 }
 
+.resume-doc-handles {
+  display: flex;
+  position: absolute;
+  inset-inline-end: calc(100% + 6px);
+  align-items: center;
+  color: var(--ui-muted);
+}
+.resume-doc-paper .resume-doc-handles .button.icon-only,
+.resume-doc-paper .resume-doc-block-tools .button.icon-only {
+  min-inline-size: 26px;
+  inline-size: 26px;
+  min-block-size: 28px;
+  color: var(--ui-muted);
+}
+.resume-doc-paper .resume-block-grip {
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+.resume-block-grip .ui-icon {
+  inline-size: 17px;
+  block-size: 17px;
+}
+.resume-doc-paper [data-dragging] {
+  opacity: 0.6;
+  cursor: grabbing;
+}
+.resume-doc-paper [data-drop="before"] {
+  box-shadow: 0 -2px var(--ui-info);
+}
+.resume-doc-paper [data-drop="after"] {
+  box-shadow: 0 2px var(--ui-info);
+}
+.resume-doc-paper .resume-inline-group {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  max-inline-size: 100%;
+  gap: 2px 6px;
+}
+.resume-doc-paper .resume-inline-group > * {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.resume-doc-paper .resume-inline-group .icon-only {
+  min-inline-size: 24px;
+  inline-size: 24px;
+  min-block-size: 24px;
+  padding: 0;
+  color: var(--ui-muted);
+  align-self: center;
+}
+.resume-doc-paper .resume-inline-group .ui-icon {
+  inline-size: 14px;
+  block-size: 14px;
+  align-self: center;
+}
+.resume-doc-paper .resume-inline-group .resume-doc-live:empty,
+.resume-doc-paper .resume-doc-entry-meta .resume-doc-live:empty {
+  display: inline-block;
+}
+.resume-doc-profile-summary {
+  margin-block-start: var(--ui-space-3);
+  flex-wrap: nowrap;
+}
+.resume-doc-paper .resume-doc-profile-summary .resume-doc-copy {
+  flex: 1;
+}
+.resume-doc-paper .resume-inline-url,
+.resume-doc-paper .resume-date-button {
+  unicode-bidi: isolate;
+}
+.resume-doc-paper .resume-inline-url .resume-doc-live {
+  overflow-wrap: anywhere;
+}
+.resume-doc-paper .resume-date-button .ui-icon {
+  inline-size: 14px;
+  block-size: 14px;
+}
+.resume-doc-paper .button.resume-doc-add-contact {
+  padding: 0 3px;
+  color: var(--ui-muted);
+  min-block-size: 26px;
+}
+.resume-doc-paper .resume-doc-block-tools.is-empty {
+  opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .resume-doc-handles {
+    opacity: 0.45;
+  }
+  .resume-doc-section:is(:hover, :focus-within) > .resume-doc-section-header .resume-doc-handles {
+    opacity: 1;
+  }
+  .resume-inline-group:not(:hover, :focus-within) .icon-only {
+    opacity: 0;
+  }
+  .resume-doc-contacts:has(.resume-inline-group):not(:hover, :focus-within)
+    .resume-doc-add-contact {
+    opacity: 0.6;
+  }
+}
+.resume-doc-section:not(:last-of-type) {
+  scroll-margin-block: 12px;
+}
+.resume-doc-section-header h2,
+.resume-doc-entry-main {
+  min-inline-size: 0;
+}
+.resume-doc-dialog[data-kind="dates"] {
+  inline-size: min(23rem, calc(100vw - 16px));
+  scrollbar-gutter: auto;
+}
+.resume-doc-dialog[data-kind="dates"] .resume-doc-dialog-body {
+  display: grid;
+  gap: 10px;
+  font-size: var(--ui-text-sm);
+}
+.resume-date-header,
+.resume-date-range,
+.resume-date-navigation,
+.resume-date-precision,
+.resume-date-flags,
+.resume-date-footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.resume-date-precision > .button,
+.resume-date-range > .button,
+.resume-date-select {
+  flex: 1;
+  min-inline-size: 0;
+}
+.resume-date-range > .resume-date-tab {
+  display: grid;
+  justify-items: start;
+  justify-content: stretch;
+  gap: 3px;
+  min-height: 52px;
+  font-size: var(--ui-text-xs);
+  color: var(--ui-muted);
+  padding: 6px 10px;
+}
+.resume-date-tab strong {
+  font-size: var(--ui-text-sm);
+  color: var(--ui-text);
+}
+.resume-date-tab[aria-pressed="true"] {
+  border-color: var(--ui-text);
+  background: var(--ui-panel-soft);
+}
+.resume-date-navigation > .button {
+  padding: 4px;
+  min-inline-size: 30px;
+}
+.resume-date-select {
+  padding: 4px 6px;
+  min-height: 30px;
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-panel);
+  border: 1px solid var(--ui-border);
+  color: var(--ui-text);
+  font: inherit;
+}
+.resume-date-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.resume-date-days > span {
+  color: var(--ui-muted);
+  font-size: var(--ui-text-xs);
+}
+.resume-date-days > button {
+  color: var(--ui-text);
+  font: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+  min-height: 29px;
+  padding: 0;
+  border-radius: var(--ui-radius-sm);
+  cursor: pointer;
+}
+.resume-date-days > button[data-between] {
+  background: var(--ui-panel-soft);
+}
+.resume-date-days > button:hover {
+  background: var(--ui-control-hover);
+  border-color: var(--ui-border-strong);
+}
+.resume-date-days > button[aria-pressed="true"] {
+  color: var(--ui-page);
+  background: var(--ui-text);
+}
+.resume-date-days > button:focus-visible {
+  outline: var(--ui-focus-ring);
+  outline-offset: -2px;
+}
+.resume-date-flags {
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.resume-date-flags label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+.resume-date-flags input[type="checkbox"] {
+  flex: none;
+  min-inline-size: 0;
+  min-block-size: 0;
+  inline-size: 16px;
+  block-size: 16px;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--ui-text);
+}
+.resume-date-flags label {
+  white-space: nowrap;
+  font-size: var(--ui-text-sm);
+  min-height: 24px;
+}
+.resume-date-flags label:has(input:disabled) {
+  color: var(--ui-muted);
+}
+.resume-date-flags {
+  column-gap: var(--ui-space-3);
+}
+.resume-doc-paper .resume-inline-url:not(:focus-within) .resume-doc-live:not(:empty) {
+  display: inline-block;
+  max-inline-size: min(32ch, 100%);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+.resume-doc-identity + .resume-doc-insert {
+  border-block-start: none;
+  margin-block-start: 8px;
+}
+.resume-doc-identity + .resume-doc-insert .button {
+  padding-inline-start: 0;
+}
+.resume-doc-paper .resume-doc-entry-meta .resume-date-button {
+  font-weight: 500;
+}
+.resume-doc-paper .resume-inline-group .button.icon-only:hover {
+  opacity: 1;
+}
+.resume-doc-section-header:has(.resume-doc-handles) .resume-doc-handles {
+  z-index: 1;
+}
+.resume-doc-paper:has(.resume-doc-insert) {
+  padding-inline-start: 64px;
+}
+@container resume-document (max-width:32rem) {
+  .resume-doc-paper:has(.resume-doc-insert) {
+    padding-inline-start: var(--ui-space-3);
+  }
+}
+.resume-date-footer {
+  justify-content: flex-end;
+  border-block-start: 1px solid var(--ui-border);
+  padding-block-start: 10px;
+}
+.resume-date-hint {
+  font-size: var(--ui-text-xs);
+  color: var(--ui-muted);
+  margin: 0;
+}
+.resume-date-hint:empty {
+  display: none;
+}
+.resume-date-hint[data-error] {
+  color: var(--ui-danger);
+}
+.resume-doc-dialog[data-kind="menu"] .resume-doc-commands button {
+  white-space: normal;
+  min-height: 32px;
+  height: auto;
+}
 /* Menus, the outline and detail forms open beside their control (ui/anchored-popover.mjs). */
 .resume-doc-dialog {
   box-sizing: border-box;
@@ -553,6 +840,19 @@ ul.resume-doc-entries > .resume-doc-entry::before {
 @container resume-document (max-width: 32rem) {
   .resume-doc-paper {
     padding-inline: var(--ui-space-3);
+  }
+  .resume-doc-section-header {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .resume-doc-section-header > .resume-doc-block-tools {
+    grid-column: 3;
+  }
+  .resume-doc-section-header .resume-doc-handles {
+    position: static;
+  }
+  .resume-doc-section-header .resume-doc-handles .button.icon-only {
+    inline-size: 24px;
+    min-inline-size: 24px;
   }
 }
 

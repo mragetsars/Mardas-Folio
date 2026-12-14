@@ -7,12 +7,16 @@ import {
   resumeSectionPresets,
   sectionLabels,
 } from "../library/resume.mjs";
+import { bindBlockGrip } from "./resume-blocks.mjs";
+import { dateLabel, openResumeCalendar } from "./resume-calendar.mjs";
 import { createResumeInspector } from "./resume-view.mjs";
 import {
   editResumeItems,
   isResumeLink,
   isVersionedResume,
   resumeData,
+  patchResumeFields,
+  removeResumeField,
   setResumeField,
 } from "./resume-source.mjs";
 
@@ -22,12 +26,26 @@ const words = {
   chooseSection: ["Find a section to add", "یافتن بخش برای افزودن"],
   chooseHeading: ["Find a heading or entry", "یافتن عنوان یا سابقه"],
   documentMenu: ["Document actions", "کارهای سند"],
-  profileDetails: ["Identity and contacts", "هویت و راه‌های تماس"],
+  profileDetails: ["Add contact or detail", "افزودن راه تماس یا مشخصات"],
+  addContactLine: ["Add contact", "افزودن راه تماس"],
+  contactOther: ["Custom contact", "راه تماس دلخواه"],
+  entryField: ["Add detail", "افزودن جزئیات"],
+  editKind: ["Edit section type", "ویرایش نوع بخش"],
+  moveSection: ["Drag section or open actions", "جابه‌جایی بخش یا نمایش گزینه‌ها"],
+  moveEntry: ["Drag entry or open actions", "جابه‌جایی مورد یا نمایش گزینه‌ها"],
+  removeValue: ["Remove", "حذف"],
+  addDates: ["Add dates", "افزودن تاریخ"],
+  addKeywords: ["Add keyword", "افزودن کلیدواژه"],
+  linkAddress: ["Link address", "نشانی پیوند"],
+  originalName: ["Full name", "نام و نام خانوادگی"],
+  customPeriod: ["Custom period", "متن دلخواه بازه"],
+  shown: ["Show in publication", "نمایش در خروجی"],
+  hideContact: ["Hide in publication", "پنهان کردن در خروجی"],
+  moved: ["Moved to position", "منتقل شد به جایگاه"],
+  present: ["Present", "اکنون"],
   sectionDetails: ["Section settings", "تنظیمات بخش"],
-  entryDetails: ["Dates, links and fields", "تاریخ‌ها، پیوندها و فیلدها"],
   sectionMenu: ["Section actions", "کارهای بخش"],
   entryMenu: ["Entry actions", "کارهای سابقه"],
-  draftName: ["Your name", "نام شما"],
   draftRole: ["Professional title", "عنوان حرفه‌ای"],
   draftText: ["Write here", "اینجا بنویسید"],
   draftEntry: ["New entry", "سابقهٔ تازه"],
@@ -40,10 +58,6 @@ const words = {
   writeDescription: ["Write a description", "نوشتن شرح"],
   hidden: ["Hidden in publication", "پنهان در انتشار"],
   invalid: ["Open Source to repair the résumé JSON.", "برای اصلاح JSON رزومه، منبع را باز کنید."],
-  addFirstSection: [
-    "Choose a section to start building your résumé.",
-    "برای ساخت رزومه یک بخش انتخاب کنید.",
-  ],
 };
 
 const isObject = (value) => value && typeof value === "object" && !Array.isArray(value);
@@ -63,7 +77,7 @@ function action(label, icon, run, variant = "") {
   button.title = label;
   if (icon) button.append(spriteIcon(icon));
   button.append(node("span", variant.includes("icon-only") ? "sr-only" : "", label));
-  button.addEventListener("click", run);
+  if (run) button.addEventListener("click", run);
   return button;
 }
 
@@ -225,6 +239,9 @@ export function createResumeDocumentView(
     // Read before the body is replaced: a menu item that opens a form keeps the menu's place.
     const anchor = trigger?.isConnected ? trigger : toolbar;
     dialog.dataset.kind = kind;
+    if (kind === "dates") dialog.dataset.placement = "beside";
+    else delete dialog.dataset.placement;
+    dialog.scrollTop = 0;
     dialogTitle.textContent = title;
     dialogHeader.replaceChildren(
       dialogTitle,
@@ -233,6 +250,7 @@ export function createResumeDocumentView(
     dialogBody.replaceChildren();
     const reposition = anchorPopover(dialog, anchor);
     build(dialogBody);
+    dialog.scrollTop = 0;
     reposition();
   }
 
@@ -309,13 +327,12 @@ export function createResumeDocumentView(
       mounted.writable === writable
     )
       return;
-    if (!same) closeDialog({ restore: false });
+    if (!same || mounted.content !== model.content) closeDialog({ restore: false });
     const previousScroll = same ? desk.scrollTop : 0;
     const state = stateFor.get(model) || {
       field: "",
       scroll: 0,
       composing: false,
-      description: "",
     };
     stateFor.set(model, state);
     if (!same && mounted) mounted.state.scroll = desk.scrollTop;
@@ -395,9 +412,16 @@ export function createResumeDocumentView(
       const sync = () => {
         const draft = element.innerText.replace(/\r\n?/gu, "\n");
         const next = multiline ? draft : draft.replace(/\n+/gu, " ");
-        if (next === accepted) return true;
+        if (next === accepted) {
+          if (element.hasAttribute("aria-invalid")) {
+            element.removeAttribute("aria-invalid");
+            announce("");
+          }
+          return true;
+        }
         if (patch(next) === false) return false;
         accepted = next;
+        if (element.hasAttribute("aria-invalid")) announce("");
         element.removeAttribute("aria-invalid");
         return true;
       };
@@ -465,23 +489,34 @@ export function createResumeDocumentView(
             sourceMode();
           },
           apply: (next, isolate) => commit(next, isolate, true),
-          confirm,
           pickAsset,
           context: {
             ...route,
             navigate: (target) => {
               closeDialog({ restore: false });
-              const destination =
-                target.sectionIndex === undefined
-                  ? target.focus || "name"
-                  : target.entryIndex === undefined
-                    ? sectionKey(sections[target.sectionIndex], target.sectionIndex)
-                    : entryKey(
-                        sections[target.sectionIndex],
-                        target.sectionIndex,
-                        target.entryIndex,
-                      );
-              redraw(destination, true);
+              const section = sections[target.sectionIndex];
+              let destination = target.focus || "name";
+              if (target.pane === "add-section") destination = "paper-add-section";
+              if (section) {
+                const key = sectionKey(section, target.sectionIndex);
+                if (target.focus === "add-entry") destination = key + "-add";
+                else if (target.entryIndex === undefined) destination = key;
+                else {
+                  const base = entryKey(section, target.sectionIndex, target.entryIndex);
+                  const suffix = ["startDate", "endDate", "current"].includes(target.focus)
+                    ? "dates"
+                    : target.focus === "entry-url"
+                      ? "url"
+                      : target.focus?.replace("record-field-url-", "field-");
+                  destination = target.focus?.startsWith("record-field-url-")
+                    ? base + "-" + suffix + "-url"
+                    : ["dates", "url"].includes(suffix)
+                      ? base + "-" + suffix
+                      : base;
+                }
+              }
+              if (!focus(destination, { scroll: true }))
+                focus(target.pane === "profile" ? "pane-profile" : "name", { scroll: true });
             },
           },
         });
@@ -491,7 +526,7 @@ export function createResumeDocumentView(
 
     function button(parent, id, label, icon, run, variant = "secondary") {
       const control = focusKey(
-        action(label, icon, (event) => run(event.currentTarget), variant),
+        action(label, icon, run && ((event) => run(event.currentTarget)), variant),
         id,
       );
       parent.append(control);
@@ -581,6 +616,9 @@ export function createResumeDocumentView(
       );
     }
 
+    function blankEntry(section) {
+      return ["paragraph", "bullets"].includes(section.structure) ? { summary: "" } : { title: "" };
+    }
     function addSection(trigger) {
       const group = (label, presets) => ({
         label,
@@ -597,10 +635,11 @@ export function createResumeDocumentView(
             if (layout) section.layout = layout;
             if (kind === "custom" || preset.customTitle)
               section.title = preset.title[contentLanguage];
+            if (recordCount < 1000) section.entries.push(blankEntry(section));
             changeItems(
               ["sections"],
               (items) => [...items, JSON.stringify(section)],
-              `${sectionKey(section)}-add`,
+              section.entries.length ? entryKey(section, sections.length, 0) : sectionKey(section),
             );
           },
         })),
@@ -688,15 +727,38 @@ export function createResumeDocumentView(
     }
 
     function reorder(path, index, amount, nextFocus) {
-      changeItems(
-        path,
-        (items) => {
-          const [item] = items.splice(index, 1);
-          items.splice(index + amount, 0, item);
-          return items;
-        },
-        nextFocus,
+      if (
+        changeItems(
+          path,
+          (items) => {
+            if (index + amount < 0 || index + amount >= items.length) return null;
+            const [item] = items.splice(index, 1);
+            items.splice(index + amount, 0, item);
+            return items;
+          },
+          nextFocus,
+        )
+      )
+        announce(local("moved") + " " + new Intl.NumberFormat(locale).format(index + amount + 1));
+    }
+
+    function grip(parent, block, key, section, open, move) {
+      const handle = button(
+        parent,
+        key + "-grip",
+        local(section ? "moveSection" : "moveEntry"),
+        "grip",
+        null,
+        "secondary icon-only",
       );
+      bindBlockGrip({
+        grip: handle,
+        block,
+        desk,
+        selector: section ? ".resume-doc-section[data-resume-block]" : ".resume-doc-entry",
+        move,
+        open: () => open(handle),
+      });
     }
 
     async function remove(path, index, title, nextFocus, hiddenId) {
@@ -729,14 +791,8 @@ export function createResumeDocumentView(
         {
           id: "section-details",
           label: local("sectionDetails"),
-          icon: "appearance",
-          run: () =>
-            inspect(
-              trigger,
-              local("sectionDetails"),
-              { pane: "section", sectionIndex: index },
-              "section-title",
-            ),
+          icon: "pencil",
+          run: () => sectionSettings(index, trigger),
         },
         {
           id: "section-earlier",
@@ -810,54 +866,144 @@ export function createResumeDocumentView(
       ]);
     }
 
+    function complete(next, key) {
+      if (!commit(next, true)) return;
+      closeDialog({ restore: false });
+      redraw(key, true);
+    }
+
+    function showDates(origin, path, key) {
+      // Read from the live source: editing a period or title does not rebuild the block.
+      const entry = path.reduce((value, part) => value?.[part], resumeData(mounted.content));
+      if (!entry) return;
+      const active = mounted;
+      openDialog(
+        t("resumeDates"),
+        origin,
+        (root) =>
+          openResumeCalendar(root, {
+            entry,
+            locale,
+            local,
+            t,
+            defaultCalendar: contentLanguage ? "persian" : "gregorian",
+            close: () => closeDialog(),
+            apply: (values) => {
+              if (mounted !== active || active.model.content !== active.content) return;
+              if (!values.startDate && !values.endDate && !entry.calendar) delete values.calendar;
+              const changed = Object.fromEntries(
+                Object.entries(values).filter(
+                  ([field, value]) =>
+                    value !==
+                    (entry[field] ??
+                      (field === "calendar"
+                        ? "gregorian"
+                        : typeof value === "boolean"
+                          ? false
+                          : "")),
+                ),
+              );
+              if (!Object.keys(changed).length) {
+                closeDialog();
+                return;
+              }
+              complete(patchResumeFields(active.content, path, changed), key + "-dates");
+            },
+          }),
+        "dates",
+      );
+    }
+
+    function addEntryField(section, sectionIndex, index, trigger) {
+      const path = ["sections", sectionIndex, "entries", index];
+      const key = entryKey(section, sectionIndex, index);
+      const entry = path.reduce((v, k) => v[k], resumeData(mounted.content));
+      const vocabulary = resumeEntryLabels[section.kind];
+      const options = [
+        {
+          id: "entry-add-dates",
+          icon: "calendar",
+          label: t("resumeDates"),
+          run: () => showDates(trigger, path, key),
+        },
+      ];
+      for (const field of ["organization", "subtitle", "location", "url", "summary", "period"]) {
+        const targetKey = key + "-" + field;
+        const record = target(targetKey);
+        if (record && text(entry[field])) continue;
+        if (
+          field === "summary" &&
+          ["paragraph", "bullets"].includes(section.structure) &&
+          !entry.title
+        )
+          continue;
+        const label =
+          vocabulary?.[field]?.[language] ||
+          local({ summary: "addDescription", period: "customPeriod" }[field] || field);
+        options.push({
+          id: "entry-add-" + (field === "summary" ? "description" : field),
+          label,
+          icon: field === "url" ? "link" : "plus",
+          run: () => {
+            if (record) {
+              closeDialog({ restore: false });
+              focus(targetKey, { scroll: true });
+            } else
+              complete(
+                setResumeField(mounted.content, [...path, field], entry[field] ?? ""),
+                targetKey,
+              );
+          },
+        });
+      }
+      for (const [field, line, label] of [
+        ["highlights", "highlight", "addHighlight"],
+        ["keywords", "skill", "addKeywords"],
+      ]) {
+        const n = list(entry[field]).length;
+        options.push({
+          id: "entry-add-" + line,
+          label: local(label),
+          icon: "plus",
+          disabled: n >= 1000,
+          run: () =>
+            changeItems([...path, field], (items) => [...items, '""'], key + "-" + line + "-" + n),
+        });
+      }
+      const n = list(entry.fields).length;
+      options.push({
+        id: "entry-add-field",
+        label: local("addRecordField"),
+        icon: "plus",
+        disabled: n >= 64,
+        run: () =>
+          changeItems(
+            [...path, "fields"],
+            (items) => [...items, '{"label":"","value":""}'],
+            key + "-field-" + n + "-label",
+          ),
+      });
+      actions(local("entryField"), trigger, options);
+    }
+
     function entryActions(section, sectionIndex, entry, index, trigger) {
       const path = ["sections", sectionIndex, "entries"];
       const key = entryKey(section, sectionIndex, index);
       const count = list(section.entries).length;
       const choose = (next) => entryKey(section, sectionIndex, next);
-      const prose = ["paragraph", "bullets"].includes(section.structure);
       actions(local("entryMenu"), trigger, [
         {
           id: "entry-details",
-          label: local("entryDetails"),
-          icon: "metadata",
-          run: () =>
-            inspect(
-              trigger,
-              local("entryDetails"),
-              { pane: "entry", sectionIndex, entryIndex: index },
-              "entry-title",
-            ),
+          label: local("entryField"),
+          icon: "plus",
+          run: () => addEntryField(section, sectionIndex, index, trigger),
         },
-        ...(!prose && !text(entry.summary)
-          ? [
-              {
-                id: "entry-add-description",
-                label: local("addDescription"),
-                icon: "format-text",
-                run: () => {
-                  state.description = key;
-                  closeDialog({ restore: false });
-                  redraw(`${key}-summary`, true);
-                },
-              },
-            ]
-          : []),
-        ...(!list(entry.highlights).length && !prose
-          ? [
-              {
-                id: "entry-add-highlight",
-                label: local("addHighlight"),
-                icon: "plus",
-                run: () =>
-                  changeItems(
-                    [...path, index, "highlights"],
-                    (items) => [...items, '""'],
-                    `${key}-highlight-0`,
-                  ),
-              },
-            ]
-          : []),
+        {
+          id: "entry-dates",
+          label: t("resumeDates"),
+          icon: "calendar",
+          run: () => showDates(trigger, [...path, index], key),
+        },
         {
           id: "entry-earlier",
           label: local("up"),
@@ -916,6 +1062,14 @@ export function createResumeDocumentView(
       ]);
     }
 
+    function sectionSettings(index, trigger) {
+      inspect(
+        trigger,
+        local("sectionDetails"),
+        { pane: "section", sectionIndex: index },
+        "section-kind",
+      );
+    }
     function sectionContent(section, index) {
       const key = sectionKey(section, index);
       const path = ["sections", index];
@@ -941,6 +1095,27 @@ export function createResumeDocumentView(
       const tools = node("div", "resume-doc-block-tools");
       const entries = list(section.entries);
       if (writable) {
+        const handles = node("div", "resume-doc-handles");
+        grip(
+          handles,
+          body,
+          key,
+          true,
+          (origin) => sectionActions(section, index, origin),
+          (amount) => {
+            if (index + amount >= 0 && index + amount < sections.length)
+              reorder(["sections"], index, amount, key + "-grip");
+          },
+        );
+        button(
+          handles,
+          key + "-edit",
+          local("editKind"),
+          "pencil",
+          (origin) => sectionSettings(index, origin),
+          "secondary icon-only",
+        );
+        header.prepend(handles);
         const vocabulary = resumeEntryLabels[section.kind];
         const addName =
           vocabulary?.add?.[language] ||
@@ -958,9 +1133,7 @@ export function createResumeDocumentView(
           addName,
           "plus",
           () => {
-            const blank = ["paragraph", "bullets"].includes(section.structure)
-              ? '{"summary":""}'
-              : '{"title":""}';
+            const blank = JSON.stringify(blankEntry(section));
             changeItems(
               [...path, "entries"],
               (items) => [...items, blank],
@@ -970,14 +1143,7 @@ export function createResumeDocumentView(
           "secondary icon-only",
         );
         add.disabled = recordCount >= 1000;
-        button(
-          tools,
-          `${key}-actions`,
-          local("sectionMenu"),
-          "more",
-          (origin) => sectionActions(section, index, origin),
-          "secondary icon-only",
-        );
+        if (!entries.length) tools.classList.add("is-empty");
       }
       header.append(tools);
       body.append(header);
@@ -1066,12 +1232,16 @@ export function createResumeDocumentView(
           entry.title,
           vocabulary?.title?.[language] ||
             local(skills ? "skillGroup" : pair ? "pairLabel" : "title"),
-          { placeholder: local("draftEntry") },
+          {
+            placeholder:
+              vocabulary?.title?.[language] ||
+              local(skills ? "skillGroup" : pair ? "pairLabel" : "draftEntry"),
+          },
         );
       const details = node("div", "resume-doc-entry-meta");
       if (
-        text(entry.organization) ||
-        (!prose && !skills && !pair && ["work", "education"].includes(kind))
+        typeof entry.organization === "string" ||
+        (!prose && !skills && !pair && vocabulary?.organization)
       )
         direct(
           details,
@@ -1082,7 +1252,7 @@ export function createResumeDocumentView(
           entry.organization,
           vocabulary?.organization?.[language] || local("organization"),
         );
-      if (pair || text(entry.subtitle))
+      if (pair || typeof entry.subtitle === "string" || (!prose && vocabulary?.subtitle))
         direct(
           details,
           "span",
@@ -1092,7 +1262,7 @@ export function createResumeDocumentView(
           entry.subtitle,
           vocabulary?.subtitle?.[language] || local(pair ? "pairValue" : "subtitle"),
         );
-      if (text(entry.location))
+      if (typeof entry.location === "string")
         direct(
           details,
           "span",
@@ -1102,52 +1272,52 @@ export function createResumeDocumentView(
           entry.location,
           local("location"),
         );
-      const date =
-        text(entry.period) ||
-        [
-          text(entry.startDate),
-          entry.current === true ? (language ? "اکنون" : "Present") : text(entry.endDate),
-        ]
+      if (typeof entry.period === "string") {
+        const period = direct(
+          details,
+          "span",
+          "",
+          key + "-period",
+          [...path, "period"],
+          entry.period,
+          local("customPeriod"),
+        );
+        period.title = local("periodHelp");
+      }
+      const calendar =
+        entry.calendar ||
+        (entry.startDate || entry.endDate || !contentLanguage ? "gregorian" : "persian");
+      const dateLocale = contentLanguage ? "fa" : "en";
+      const date = [
+        dateLabel(entry.startDate, calendar, dateLocale),
+        entry.current === true
+          ? words.present[contentLanguage]
+          : dateLabel(entry.endDate, calendar, dateLocale),
+      ]
+        .filter(Boolean)
+        .join(" – ");
+      if (date || entry.expected || (!prose && !skills && !pair && writable)) {
+        const label = [date || local("addDates"), entry.expected ? local("expected") : ""]
           .filter(Boolean)
-          .join(" – ");
-      if (date) {
-        if (writable)
-          button(
+          .join(" · ");
+        if (writable) {
+          const trigger = button(
             details,
-            `${key}-dates`,
-            date,
-            null,
-            (origin) =>
-              inspect(
-                origin,
-                t("resumeDates"),
-                { pane: "entry", sectionIndex, entryIndex: index },
-                text(entry.period) ? "entry-period" : "startDate",
-              ),
-            "secondary resume-doc-inline-control",
+            key + "-dates",
+            label,
+            "calendar",
+            (origin) => showDates(origin, path, key),
+            "secondary resume-doc-inline-control resume-date-button",
           );
-        else details.append(node("bdi", "", date));
+          trigger.setAttribute("aria-haspopup", "dialog");
+          trigger.title = t("resumeDates");
+          if (!date) trigger.dataset.empty = "";
+        } else if (date) details.append(node("bdi", "", label));
       }
-      if (text(entry.url)) {
-        if (writable)
-          button(
-            details,
-            `${key}-url`,
-            entry.url,
-            "link",
-            (origin) =>
-              inspect(
-                origin,
-                local("url"),
-                { pane: "entry", sectionIndex, entryIndex: index },
-                "entry-url",
-              ),
-            "secondary resume-doc-inline-control",
-          );
-        else details.append(node("bdi", "", entry.url));
-      }
+      if (typeof entry.url === "string")
+        inlineUrl(details, key + "-url", [...path, "url"], entry.url);
       if (details.children.length) main.append(details);
-      if (prose || text(entry.summary) || state.description === key) {
+      if (prose || typeof entry.summary === "string") {
         const id = prose && !text(entry.title) ? key : `${key}-summary`;
         direct(
           main,
@@ -1192,30 +1362,152 @@ export function createResumeDocumentView(
             value.label,
             local("pairLabel"),
           );
+          const cell = node("dd", "resume-inline-group");
           direct(
-            facts,
-            "dd",
+            cell,
+            "span",
             "",
-            `${key}-field-${fieldIndex}-value`,
+            key + "-field-" + fieldIndex + "-value",
             [...fieldPath, "value"],
-            value.value || value.url,
+            value.value,
             local("pairValue"),
           );
+          const urlKey = key + "-field-" + fieldIndex + "-url";
+          if (typeof value.url === "string")
+            inlineUrl(cell, urlKey, [...fieldPath, "url"], value.url);
+          else if (writable)
+            button(
+              cell,
+              urlKey + "-add",
+              t("resumeAddLink"),
+              "link",
+              () => complete(setResumeField(mounted.content, [...fieldPath, "url"], ""), urlKey),
+              "secondary icon-only",
+            );
+          if (writable)
+            button(
+              cell,
+              key + "-field-" + fieldIndex + "-remove",
+              local("removeRecordField"),
+              "close",
+              () => remove([...path, "fields"], fieldIndex, local("removeRecordField"), key),
+              "secondary icon-only",
+            );
+          facts.append(cell);
         }
         main.append(facts);
       }
       if (entry.hidden === true) main.append(node("small", "resume-doc-excluded", local("hidden")));
-      if (writable)
+      if (writable) {
+        const path = ["sections", sectionIndex, "entries"];
         button(
           tools,
-          `${key}-actions`,
-          local("entryMenu"),
-          "more",
-          (origin) => entryActions(section, sectionIndex, entry, index, origin),
+          key + "-add",
+          local("entryField"),
+          "plus",
+          (origin) => addEntryField(section, sectionIndex, index, origin),
           "secondary icon-only",
         );
+        grip(
+          tools,
+          block,
+          key,
+          false,
+          (origin) => entryActions(section, sectionIndex, entry, index, origin),
+          (amount) => {
+            if (index + amount >= 0 && index + amount < list(section.entries).length)
+              reorder(
+                path,
+                index,
+                amount,
+                entryKey(section, sectionIndex, index + amount) + "-grip",
+              );
+          },
+        );
+      }
       block.append(main, tools);
       return block;
+    }
+
+    function inlineUrl(parent, key, path, value, contact = false) {
+      const url = direct(
+        parent,
+        "span",
+        "resume-inline-url",
+        key,
+        path,
+        value,
+        local("linkAddress"),
+        {
+          placeholder: contact ? local("linkAddress") : "https://…",
+          valid: (next) => isResumeLink(next, { contact }),
+          error: contact ? local("contactLinkInvalid") : t("resumeUrlInvalid"),
+        },
+      );
+      url.dir = "ltr";
+      url.addEventListener("focus", () => (url.parentElement.title = ""));
+      url.addEventListener("blur", () => (url.parentElement.title = url.innerText));
+      url.parentElement.title = url.innerText;
+      url.setAttribute("inputmode", "url");
+      url.spellcheck = false;
+      return url;
+    }
+
+    function addContact(origin) {
+      const basics = resumeData(mounted.content).basics;
+      const options = [];
+      for (const field of [
+        "email",
+        "phone",
+        "location",
+        "url",
+        "headline",
+        "displayName",
+        "summary",
+      ]) {
+        if (!versioned && ["headline", "displayName"].includes(field)) continue;
+        if (field === "location" && isObject(basics.location)) continue;
+        if (text(basics[field])) continue;
+        const caption =
+          field === "email"
+            ? t("resumeemail")
+            : local(field === "summary" ? "profileSummary" : field);
+        options.push({
+          id: "profile-add-" + field,
+          label: caption,
+          icon: field === "url" ? "link" : "plus",
+          run: () => complete(setResumeField(mounted.content, ["basics", field], ""), field),
+        });
+      }
+      if (!versioned && isObject(basics.location)) {
+        for (const field of ["city", "region", "countryCode"]) {
+          if (text(basics.location[field])) continue;
+          options.push({
+            id: "profile-add-" + field,
+            label: t("resumeLocation_" + field),
+            icon: "plus",
+            run: () =>
+              complete(setResumeField(mounted.content, ["basics", "location", field], ""), field),
+          });
+        }
+      }
+      for (const type of versioned ? ["profiles", "contacts"] : ["profiles"]) {
+        const link = type === "profiles";
+        const n = list(basics[type]).length;
+        options.push({
+          id: "profile-add-" + type,
+          label: link ? t("resumeAddLink") : local("contactOther"),
+          icon: link ? "link" : "plus",
+          disabled: n >= (link ? 1000 : 100),
+          run: () =>
+            changeItems(
+              ["basics", type],
+              (items) => [...items, link ? '{"label":"","url":""}' : '{"label":"","value":""}'],
+              (link ? "link-" : "contact-label-") + n,
+            ),
+        });
+      }
+      actions(local("profileDetails"), origin, options);
     }
 
     function profile() {
@@ -1223,10 +1515,7 @@ export function createResumeDocumentView(
       const profile = node("header", "resume-doc-identity");
       profile.dataset.resumeBlock = "";
       const main = node("div", "resume-doc-identity-main");
-      const nameKey = text(basics.displayName) ? "displayName" : "name";
-      direct(main, "h1", "", "name", ["basics", nameKey], basics[nameKey], t("resumename"), {
-        placeholder: local("draftName"),
-      });
+      direct(main, "h1", "", "name", ["basics", "name"], basics.name, local("originalName"));
       direct(
         main,
         "p",
@@ -1237,95 +1526,152 @@ export function createResumeDocumentView(
         t("resumelabel"),
         { placeholder: local("draftRole") },
       );
-      if (text(basics.headline))
-        direct(
-          main,
-          "p",
-          "resume-doc-headline",
-          "headline",
-          ["basics", "headline"],
-          basics.headline,
-          local("headline"),
-        );
-      const contacts = node("div", "resume-doc-contacts");
-      for (const contact of ["email", "phone", "location", "url"]) {
-        const value = basics[contact];
-        if (text(value))
-          direct(
-            contacts,
-            "span",
-            "",
-            contact,
-            ["basics", contact],
-            value,
-            contact === "email" ? t("resumeemail") : local(contact),
-            contact === "url" ? { valid: isResumeLink, error: t("resumeUrlInvalid") } : undefined,
+      for (const key of ["displayName", "headline"]) {
+        if (!versioned || typeof basics[key] !== "string") continue;
+        const row = node("div", "resume-inline-group");
+        if (key === "displayName") row.append(node("small", "resume-doc-muted", local(key)));
+        direct(row, "p", "resume-doc-headline", key, ["basics", key], basics[key], local(key));
+        clearBasic(row, key, ["basics", key]);
+        main.append(row);
+      }
+      function clearBasic(row, key, path) {
+        if (writable)
+          button(
+            row,
+            key + "-remove",
+            local("removeValue") +
+              " · " +
+              (row.querySelector("[aria-label]")?.getAttribute("aria-label") ||
+                local("contactMethod")),
+            "close",
+            () => complete(removeResumeField(mounted.content, path), "pane-profile"),
+            "secondary icon-only",
           );
       }
-      for (const [type, fields] of [
-        ["profiles", basics.profiles],
-        ["contacts", basics.contacts],
-      ]) {
-        for (const [index, item] of list(fields).entries()) {
-          if (!isObject(item) || ![item.label, item.value, item.url].some(text)) continue;
-          const label = text(item.value) || text(item.label) || text(item.url);
-          if (writable)
-            button(
-              contacts,
-              `profile-${type}-${index}`,
-              label,
-              text(item.url) ? "link" : null,
-              (origin) =>
-                inspect(
-                  origin,
-                  local("profileDetails"),
-                  { pane: "profile" },
-                  type === "contacts" ? `contact-label-${index}` : `link-${index}`,
-                ),
-              "secondary resume-doc-inline-control",
-            );
-          else contacts.append(node("bdi", "", label));
-          if (item.hidden === true) {
-            const contact = contacts.lastElementChild;
-            contact.dataset.excluded = "true";
-            contact.append(node("small", "resume-doc-excluded", local("hidden")));
+      const contacts = node("div", "resume-doc-contacts");
+      for (const field of ["email", "phone", "location", "url"]) {
+        const legacyPlace = field === "location" && !versioned && isObject(basics.location);
+        const object = legacyPlace ? basics.location : basics;
+        for (const key of legacyPlace ? ["city", "region", "countryCode"] : [field]) {
+          if (typeof object[key] !== "string" || (!object[key] && !writable)) continue;
+          const path = legacyPlace ? ["basics", "location", key] : ["basics", key];
+          const row = node("span", "resume-inline-group");
+          if (key === "url") inlineUrl(row, key, path, object[key]);
+          else {
+            const label = legacyPlace
+              ? t("resumeLocation_" + key)
+              : key === "email"
+                ? t("resumeemail")
+                : local(key);
+            const field = direct(row, "span", "", key, path, object[key], label);
+            if (["phone", "email"].includes(key)) {
+              field.dir = "ltr";
+              field.spellcheck = false;
+              field.setAttribute("inputmode", key === "phone" ? "tel" : "email");
+            }
           }
+          clearBasic(row, key, path);
+          contacts.append(row);
         }
       }
-      if (contacts.children.length) main.append(contacts);
-      const tools = node("div", "resume-doc-block-tools");
+      for (const type of ["profiles", "contacts"]) {
+        const link = type === "profiles";
+        for (const [index, item] of list(basics[type]).entries()) {
+          if (!isObject(item)) continue;
+          const path = ["basics", type, index];
+          const row = node("span", "resume-inline-group resume-contact");
+          const labelKey = link ? "link-" + index : "contact-label-" + index;
+          const urlKey = link ? "url-" + index : "contact-url-" + index;
+          const nameKey = !versioned && !item.label && item.network ? "network" : "label";
+          if (link) row.append(spriteIcon("link"));
+          direct(
+            row,
+            "span",
+            "",
+            labelKey,
+            [...path, nameKey],
+            item[nameKey],
+            link ? t("resumeLinkName") : local("pairLabel"),
+          );
+          if (!link)
+            direct(
+              row,
+              "span",
+              "",
+              "contact-value-" + index,
+              [...path, "value"],
+              item.value,
+              local("pairValue"),
+            );
+          if (link || typeof item.url === "string")
+            inlineUrl(row, urlKey, [...path, "url"], item.url, !link);
+          else if (writable)
+            button(
+              row,
+              urlKey + "-add",
+              t("resumeAddLink"),
+              "link",
+              () => complete(setResumeField(mounted.content, [...path, "url"], ""), urlKey),
+              "secondary icon-only",
+            );
+          if (!link) {
+            row.dataset.excluded = String(item.hidden === true);
+            if (item.hidden) row.append(node("small", "resume-doc-excluded", local("hidden")));
+            if (writable)
+              button(
+                row,
+                "contact-visibility-" + index,
+                local(item.hidden ? "shown" : "hideContact"),
+                "preview",
+                () =>
+                  complete(
+                    setResumeField(mounted.content, [...path, "hidden"], !item.hidden),
+                    labelKey,
+                  ),
+                "secondary icon-only",
+              );
+          }
+          if (writable) {
+            const label = link ? t("resumeRemoveLink") : local("removeContact");
+            button(
+              row,
+              "profile-" + type + "-" + index + "-remove",
+              label,
+              "close",
+              () => remove(["basics", type], index, label, "pane-profile"),
+              "secondary icon-only",
+            );
+          }
+          contacts.append(row);
+        }
+      }
       if (writable)
         button(
-          tools,
+          contacts,
           "pane-profile",
-          local("profileDetails"),
-          "metadata",
-          (origin) =>
-            inspect(
-              origin,
-              local("profileDetails"),
-              { pane: "profile" },
-              contacts.children.length ? "panel" : "email",
-            ),
-          "secondary icon-only",
+          local("addContactLine"),
+          "plus",
+          addContact,
+          "secondary resume-doc-add-contact",
         );
-      profile.append(main, tools);
-      paper.append(profile);
-      if (text(basics.summary) || !sections.some((section) => section?.kind === "summary")) {
-        const summary = node("section", "resume-doc-section resume-doc-profile-summary");
-        summary.append(node("h2", "", local("profileSummary")));
+      if (contacts.children.length) main.append(contacts);
+      if (typeof basics.summary === "string" && (basics.summary || writable)) {
+        const intro = node("div", "resume-inline-group resume-doc-profile-summary");
         direct(
-          summary,
+          intro,
           "p",
           "resume-doc-copy",
           "summary",
           ["basics", "summary"],
           basics.summary,
           local("profileSummary"),
-          { multiline: true, placeholder: local("draftText") },
+          { multiline: true, placeholder: local("profileSummary") },
         );
-        paper.append(summary);
+        clearBasic(intro, "summary", ["basics", "summary"]);
+        main.append(intro);
       }
+      profile.append(main);
+      paper.append(profile);
     }
 
     function legacySections() {
@@ -1379,7 +1725,16 @@ export function createResumeDocumentView(
             "startDate",
             "endDate",
           ]) {
-            if (fact !== main && text(entry[fact])) facts.append(node("bdi", "", entry[fact]));
+            if (fact !== main && text(entry[fact]))
+              direct(
+                facts,
+                "span",
+                "",
+                key + "-" + index + "-" + fact,
+                [...path, fact],
+                entry[fact],
+                local(fact),
+              );
           }
           if (facts.children.length) item.append(facts);
           if (text(entry.summary))
@@ -1473,8 +1828,6 @@ export function createResumeDocumentView(
         if (isObject(section)) paper.append(sectionContent(section, index));
       if (versioned && writable) {
         const insert = node("footer", "resume-doc-insert");
-        if (!sections.length)
-          insert.append(node("p", "resume-doc-muted", local("addFirstSection")));
         const add = button(insert, "paper-add-section", local("addSection"), "plus", addSection);
         add.disabled = sections.length >= 100;
         paper.append(insert);

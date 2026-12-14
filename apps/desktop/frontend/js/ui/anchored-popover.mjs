@@ -32,7 +32,28 @@ function place(dialog, trigger) {
   const below = height - rect.bottom - GAP - MARGIN;
   const above = rect.top - GAP - MARGIN;
   const natural = dialog.scrollHeight;
-  const downward = below >= Math.min(natural, 260) || below >= above;
+  // A calendar needs its whole month and its confirmation controls together.
+  // Prefer a free side when neither vertical gap is tall enough.
+  if (dialog.dataset.placement === "beside" && natural > Math.max(above, below)) {
+    style.maxBlockSize = height - 2 * MARGIN + "px";
+    const box = dialog.getBoundingClientRect();
+    const onLeft = rect.left - GAP - box.width;
+    const onRight = rect.right + GAP;
+    const left =
+      onRight + box.width <= width - MARGIN
+        ? onRight
+        : onLeft >= start + MARGIN
+          ? onLeft
+          : Math.max(start + MARGIN, Math.min(rect.left, width - box.width - MARGIN));
+    const top = Math.max(MARGIN, Math.min(rect.top - box.height / 2, height - box.height - MARGIN));
+    style.left = Math.round(left - origin.left) + "px";
+    style.top = Math.round(top - origin.top) + "px";
+    return;
+  }
+  const downward =
+    dialog.dataset.placement === "beside"
+      ? below >= natural
+      : below >= Math.min(natural, 260) || below >= above;
   const room = Math.max(140, Math.floor(downward ? below : above));
   style.maxBlockSize = `${room}px`;
   const box = dialog.getBoundingClientRect();

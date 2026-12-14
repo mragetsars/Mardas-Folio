@@ -1,30 +1,18 @@
 import {
   labels,
   RESUME_TEMPLATES,
+  resumeSectionPresets,
   resumeContentLabels,
-  resumeEntryLabels,
   resumeLayoutLabels,
   sectionLabels,
 } from "../library/resume.mjs";
 import { spriteIcon } from "../../ui/icons.mjs";
 import { createJsonView } from "./json-view.mjs";
 import { resumeReview } from "./resume-review.mjs";
-import {
-  editResumeItems,
-  isResumeDate,
-  isResumeLink,
-  isVersionedResume,
-  resumeData,
-  setResumeField,
-} from "./resume-source.mjs";
+import { resumeData, setResumeField } from "./resume-source.mjs";
 
 const isObject = (value) => value && typeof value === "object" && !Array.isArray(value);
 const languagePattern = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/;
-const basicKeys = ["name", "label", "summary", "email"];
-const dates = {
-  startDate: ["Start date", "تاریخ شروع"],
-  endDate: ["End date", "تاریخ پایان"],
-};
 function node(tag, className = "", text) {
   const element = document.createElement(tag);
   element.className = className;
@@ -91,7 +79,7 @@ function digits(value) {
 /** Temporary structured controls for metadata that benefits from labelled fields. */
 export function createResumeInspector(
   column,
-  { t, current, editable, apply, sourceMode, confirm, pickAsset, context },
+  { t, current, editable, apply, sourceMode, pickAsset, context },
 ) {
   const viewStates = new WeakMap();
   let mounted;
@@ -108,10 +96,8 @@ export function createResumeInspector(
     )
       return;
     const state = viewStates.get(model) || {
-      pane: context?.pane || "profile",
+      pane: context.pane,
       sectionIndex: context?.sectionIndex ?? 0,
-      entryIndex: context?.entryIndex ?? 0,
-      level: "section",
       disclosures: new Map(),
     };
     viewStates.set(model, state);
@@ -120,13 +106,16 @@ export function createResumeInspector(
     mounted = { model, source: model.content, writable, locale };
     const view = mounted;
     const data = resumeData(view.source);
-    const versioned = isVersionedResume(data);
     const language = Number(locale === "fa");
     const local = (key) => labels[key][language];
     const number = new Intl.NumberFormat(locale);
     const count = (amount) => number.format(amount);
     const sectionName = (section) =>
-      section.title?.trim?.() || sectionLabels[section.kind]?.[language] || local("section");
+      section.title?.trim?.() ||
+      sectionLabels[section.kind]?.[
+        data?.lang ? Number(/^fa(?:-|$)/iu.test(data.lang)) : language
+      ] ||
+      local("section");
     const newFocus = (element, id) => {
       element.dataset.resumeFocus = id;
       return element;
@@ -325,243 +314,6 @@ export function createResumeInspector(
       );
     }
 
-    function personalDetails() {
-      if (Array.isArray(model.resumeImportIssues) && model.resumeImportIssues.length) {
-        const notice = card(t("resumeImportIssues"));
-        const list = node("ul", "resume-import-notes");
-        for (const issue of model.resumeImportIssues) list.append(node("li", "resume-help", issue));
-        notice.append(list);
-        panel.append(notice);
-      }
-      const profile = card(local("personal"), t("resumePersonalHelp"));
-      panel.append(profile);
-      const identity = fields(profile);
-      identity.classList.add("resume-identity-fields");
-      for (const key of ["name", "label", "summary"]) {
-        field(
-          identity,
-          t("resume" + key),
-          data.basics[key],
-          (value) => edit(["basics", key], value),
-          {
-            long: key === "summary",
-            placeholder: key === "summary" ? t("resumeSummaryExample") : undefined,
-            id: key,
-          },
-        );
-      }
-      if (versioned) {
-        const names = disclosure(
-          local("displayName"),
-          "publication-name",
-          Boolean(data.basics.displayName || data.basics.headline),
-        );
-        profile.append(names);
-        const additional = fields(names);
-        for (const key of ["displayName", "headline"])
-          field(additional, local(key), data.basics[key], (value) => edit(["basics", key], value), {
-            id: key,
-          });
-      }
-      const contact = card(t("resumeContact"));
-      panel.append(contact);
-      const details = fields(contact);
-      const location = data.basics.location;
-      for (const key of ["email", "phone", "location", "url"]) {
-        const path = ["basics", key];
-        if (key === "location" && !versioned && isObject(location)) {
-          for (const part of ["city", "region", "countryCode"]) {
-            field(
-              details,
-              t(`resumeLocation_${part}`),
-              location[part],
-              (value) => edit([...path, part], value),
-              { id: part },
-            );
-          }
-          continue;
-        }
-        field(
-          details,
-          basicKeys.includes(key) ? t("resume" + key) : local(key),
-          data.basics[key],
-          (value) => edit(path, value),
-          {
-            id: key,
-            type: { email: "email", phone: "tel", url: "url" }[key],
-            validate:
-              key === "url" && versioned
-                ? (value) => (isResumeLink(value) ? "" : t("resumeUrlInvalid"))
-                : undefined,
-            placeholder: key === "url" ? "https://example.com" : undefined,
-          },
-        );
-      }
-      if (versioned) {
-        profileLinks(contact);
-        labeledValues(contact, ["basics", "contacts"], data.basics.contacts, { contact: true });
-      }
-    }
-
-    function labeledValues(parent, path, value, { contact = false } = {}) {
-      const items = value ?? [];
-      const prefix = contact ? "contact" : "record-field";
-      const group = disclosure(
-        local(contact ? "contacts" : "entryFullDetails"),
-        contact ? "contacts" : `fields-${sections[state.sectionIndex]?.id}`,
-        Boolean(items.length),
-      );
-      parent.append(group);
-      if (!Array.isArray(items) || items.some((item) => !isObject(item))) {
-        error(group);
-        return;
-      }
-      const itemName = local(contact ? "contactMethod" : "customField");
-      const removeLabel = local(contact ? "removeContact" : "removeRecordField");
-      for (const [index, item] of items.entries()) {
-        const row = node("fieldset", "resume-value-record");
-        row.append(node("legend", "sr-only", `${itemName} ${count(index + 1)}`));
-        group.append(row);
-        const inner = fields(row);
-        for (const key of ["label", "value", "url"]) {
-          field(
-            inner,
-            local({ label: "pairLabel", value: "pairValue", url: "url" }[key]),
-            item[key],
-            (next) => edit([...path, index, key], next),
-            {
-              id: `${prefix}-${key}-${index}`,
-              type: key === "url" ? "url" : undefined,
-              validate:
-                key === "url"
-                  ? (url) =>
-                      isResumeLink(url, { contact })
-                        ? ""
-                        : contact
-                          ? local("contactLinkInvalid")
-                          : t("resumeUrlInvalid")
-                  : undefined,
-            },
-          );
-        }
-        const options = buttons(row);
-        if (contact)
-          options.append(
-            checkbox(local("publishContact"), item.hidden !== true, (input) => {
-              if (!edit([...path, index, "hidden"], !input.checked, true))
-                input.checked = !input.checked;
-            }),
-          );
-        if (writable)
-          options.append(
-            action(
-              removeLabel,
-              "trash",
-              async () => {
-                if (!(await confirm(removeLabel, t("resumeRemoveConfirm"))) || !isCurrent()) return;
-                const next = editResumeItems(view.source, path, (values) =>
-                  values.filter((_, n) => n !== index),
-                );
-                if (commit(next, true)) redraw(`add-${prefix}`);
-              },
-              { danger: true },
-            ),
-          );
-      }
-      if (writable)
-        buttons(group).append(
-          newFocus(
-            action(
-              local(contact ? "addContact" : "addRecordField"),
-              "plus",
-              () => {
-                const next = editResumeItems(view.source, path, (values) => [
-                  ...values,
-                  '{"label":"","value":""}',
-                ]);
-                if (commit(next, true)) redraw(`${prefix}-label-${items.length}`);
-              },
-              { disabled: items.length >= (contact ? 100 : 64) },
-            ),
-            `add-${prefix}`,
-          ),
-        );
-    }
-
-    function profileLinks(parent) {
-      const links = data.basics.profiles ?? [];
-      if (!Array.isArray(links) || links.some((item) => !isObject(item))) {
-        error(parent);
-        return;
-      }
-      const group = disclosure(t("resumeLinks"), "profiles", Boolean(links.length));
-      parent.append(group);
-      const path = ["basics", "profiles"];
-      for (const [index, item] of links.entries()) {
-        const row = fields(group);
-        field(
-          row,
-          t("resumeLinkName"),
-          item.label,
-          (value) => edit([...path, index, "label"], value),
-          { id: `link-${index}` },
-        );
-        field(row, local("url"), item.url, (value) => edit([...path, index, "url"], value), {
-          id: `url-${index}`,
-          type: "url",
-          validate: (value) => (isResumeLink(value) ? "" : t("resumeUrlInvalid")),
-        });
-        if (writable)
-          buttons(group).append(
-            action(
-              t("resumeRemoveLink"),
-              "trash",
-              async () => {
-                if (
-                  !(await confirm(t("resumeRemoveLink"), t("resumeRemoveLinkConfirm"))) ||
-                  !isCurrent()
-                )
-                  return;
-                if (
-                  commit(
-                    editResumeItems(view.source, path, (items) =>
-                      items.filter((_, n) => n !== index),
-                    ),
-                    true,
-                  )
-                )
-                  redraw("add-link");
-              },
-              { danger: true },
-            ),
-          );
-      }
-      if (writable) {
-        buttons(group).append(
-          newFocus(
-            action(
-              t("resumeAddLink"),
-              "plus",
-              () => {
-                if (
-                  commit(
-                    editResumeItems(view.source, path, (items) => [
-                      ...items,
-                      '{"label":"","url":""}',
-                    ]),
-                    true,
-                  )
-                )
-                  redraw(`link-${links.length}`);
-              },
-              { disabled: links.length >= 1000 },
-            ),
-            "add-link",
-          ),
-        );
-      }
-    }
-
     const sections =
       Array.isArray(data?.sections) && data.sections.every(isObject)
         ? data.sections
@@ -594,17 +346,7 @@ export function createResumeInspector(
       editor.append(headline);
       panel.append(editor);
       const path = ["sections", sectionIndex];
-      if (context.pane === "entry") {
-        entryBuilder(editor, section, path, sectionIndex);
-        return;
-      }
-      const sectionSettings = disclosure(
-        local("sectionInformation"),
-        `section-${section.id}`,
-        Boolean(context),
-      );
-      editor.append(sectionSettings);
-      const sectionFields = fields(sectionSettings);
+      const sectionFields = fields(editor);
       choice(
         sectionFields,
         t("resumeSectionType"),
@@ -612,27 +354,25 @@ export function createResumeInspector(
         section.kind,
         (kind) => {
           let next = setResumeField(view.source, [...path, "kind"], kind);
+          const from = resumeSectionPresets.find((item) => item.kind === section.kind);
+          const to = resumeSectionPresets.find((item) => item.kind === kind);
+          // Keep explicit structure/layout overrides. Only defaults follow the type.
+          if (from && to) {
+            for (const [field, fallback] of [
+              ["structure", "entries"],
+              ["layout", "list"],
+            ]) {
+              const old = section[field] || fallback;
+              const value = to[field] || fallback;
+              if (next && old === (from[field] || fallback) && old !== value)
+                next = setResumeField(next, [...path, field], value);
+            }
+          }
           if (next && kind === "custom" && !latest().sections[sectionIndex].title?.trim?.())
             next = setResumeField(next, [...path, "title"], local("sectionTitle"));
-          if (commit(next, true)) redraw(`section-${sectionIndex}`);
+          if (commit(next, true)) redraw("section-kind");
         },
         "section-kind",
-      );
-      field(
-        sectionFields,
-        local("sectionTitle"),
-        section.title,
-        (value) => {
-          if (!edit([...path, "title"], value)) return false;
-          const changed = latest().sections[sectionIndex];
-          activeHeading.textContent = sectionName(changed);
-          return true;
-        },
-        {
-          id: "section-title",
-          validate: (name) =>
-            section.kind === "custom" && !name.trim() ? t("resumeCustomTitle") : "",
-        },
       );
       choice(
         sectionFields,
@@ -645,11 +385,7 @@ export function createResumeInspector(
         },
         "section-structure",
       );
-      const sectionLayout = disclosure(
-        local("sectionLayout"),
-        `layout-${section.id}`,
-        Boolean(context),
-      );
+      const sectionLayout = disclosure(local("sectionLayout"), `layout-${section.id}`, false);
       const layoutLabel = newFocus(sectionLayout.firstElementChild, "section-layout");
       const layoutName = resumeLayoutLabels[section.layout || "list"]?.[language];
       if (layoutName) layoutLabel.append(node("span", "resume-disclosure-detail", layoutName));
@@ -695,189 +431,6 @@ export function createResumeInspector(
         label.append(layoutSketch(layout), radio, node("span", "resume-label", names[language]));
         layouts.append(label);
       }
-    }
-
-    function entryBuilder(editor, section, path, sectionIndex) {
-      const entries = section.entries ?? [];
-      if (!Array.isArray(entries) || entries.some((entry) => !isObject(entry))) {
-        error(editor);
-        return;
-      }
-      if (state.entryIndex >= entries.length) state.entryIndex = Math.max(0, entries.length - 1);
-      const entryIndex = state.entryIndex;
-      const entriesPath = [...path, "entries"];
-      const vocabulary = resumeEntryLabels[section.kind];
-      const { structure } = section;
-      const plain = structure === "paragraph" || structure === "bullets";
-      const pairs = structure === "key-value";
-      const skillGroups = structure === "skills" || section.kind === "skills";
-      const entry = entries[entryIndex];
-      if (!entry) return;
-
-      const group = node("section", "resume-entry");
-      const specific = plain
-        ? local(structure === "paragraph" ? "paragraphText" : "bulletText")
-        : pairs && section.kind !== "languages"
-          ? local("pairLabel")
-          : skillGroups
-            ? local("skillGroup")
-            : vocabulary?.title?.[language] || local("title");
-      const entryHeading = node("header", "resume-entry-heading");
-      if (entry.hidden === true)
-        entryHeading.append(node("p", "resume-help", t("resumeEntryHiddenHelp")));
-      group.append(entryHeading);
-      group.dataset.hidden = String(entry.hidden === true);
-      editor.append(group);
-      const entryPath = [...entriesPath, entryIndex];
-      const entryFields = fields(group);
-      const latestEntry = () => latest()?.sections?.[sectionIndex]?.entries?.[entryIndex];
-      const set = (key) => (value) => edit([...entryPath, key], value);
-      const lead = plain ? "summary" : "title";
-      field(entryFields, specific, entry[lead], set(lead), {
-        id: "entry-title",
-        long: plain,
-      });
-      const specialized =
-        plain || skillGroups || pairs || ["skills", "languages"].includes(section.kind);
-      const useDates =
-        !specialized ||
-        Boolean(
-          entry.startDate ||
-          entry.endDate ||
-          entry.current ||
-          entry.period ||
-          entry.expected ||
-          entry.calendar,
-        );
-      if (!specialized || entry.organization)
-        field(
-          entryFields,
-          vocabulary?.organization?.[language] || local("organization"),
-          entry.organization,
-          set("organization"),
-          { id: "entry-organization" },
-        );
-      const relatedFields = [
-        "subtitle",
-        "location",
-        "url",
-        "period",
-        "summary",
-        "highlights",
-        "keywords",
-      ];
-      const primary = new Set(relatedFields.filter((key) => Boolean(entry[key]?.length)));
-      if (pairs || skillGroups || section.kind === "languages" || vocabulary?.subtitle)
-        primary.add("subtitle");
-      if (skillGroups || section.kind === "projects") primary.add("keywords");
-      if (["publications", "projects", "certificates"].includes(section.kind)) primary.add("url");
-      if (!specialized) primary.add("summary");
-      const captions = {
-        subtitle:
-          pairs && section.kind !== "languages"
-            ? local("pairValue")
-            : vocabulary?.subtitle?.[language],
-        keywords: skillGroups
-          ? local("skillGroupItems")
-          : section.kind === "projects"
-            ? local("projectKeywords")
-            : "",
-      };
-      function recordField(parent, key) {
-        field(parent, captions[key] || local(key), entry[key], set(key), {
-          id: key === "title" ? "entry-original-title" : `entry-${key}`,
-          long: key === "summary",
-          lines: key === "highlights" || key === "keywords",
-          hint: key === "period" ? local("periodHelp") : undefined,
-          type: key === "url" ? "url" : undefined,
-          validate:
-            key === "url" ? (url) => (isResumeLink(url) ? "" : t("resumeUrlInvalid")) : undefined,
-        });
-      }
-      for (const key of relatedFields)
-        if (primary.has(key) && !(plain && key === "summary")) recordField(entryFields, key);
-      if (useDates) {
-        const details = disclosure(
-          t("resumeDates"),
-          `dates-${section.id}`,
-          ["work", "education"].includes(section.kind) ||
-            Boolean(entry.startDate || entry.endDate || entry.current),
-        );
-        group.append(details);
-        const calendar = fields(details);
-        const calendarType = entry.calendar || "gregorian";
-        const hints = calendarType === "persian" ? local("persianDateHint") : t("resumeDateHint");
-        choice(
-          calendar,
-          local("calendar"),
-          [
-            ["gregorian", local("gregorian")],
-            ["persian", local("persian")],
-          ],
-          calendarType,
-          (value) => {
-            const record = latestEntry();
-            if ([record.startDate, record.endDate].some((date) => !isResumeDate(date, value))) {
-              const selector = calendar.querySelector("select");
-              selector.value = calendarType;
-              announce(value === "persian" ? local("persianDateInvalid") : t("resumeDateInvalid"));
-              return;
-            }
-            if (commit(setResumeField(view.source, [...entryPath, "calendar"], value), true))
-              redraw("date-calendar");
-          },
-          "date-calendar",
-        );
-        const validateDate = (key) => (value) => {
-          if (!isResumeDate(value, calendarType))
-            return calendarType === "persian"
-              ? local("persianDateInvalid")
-              : t("resumeDateInvalid");
-          const now = latestEntry();
-          const start = key === "startDate" ? value : now.startDate || "";
-          const end = key === "endDate" ? value : now.endDate || "";
-          return end && end < start.slice(0, end.length) ? t("resumeDateOrder") : "";
-        };
-        for (const key of ["startDate", "endDate"]) {
-          field(calendar, dates[key][language], entry[key], set(key), {
-            id: key,
-            inputMode: "numeric",
-            validate: validateDate(key),
-            hint: hints,
-            fixed: key === "endDate" && entry.current === true,
-          });
-        }
-        const ongoing = checkbox(local("current"), entry.current === true, async (input) => {
-          const requested = input.checked;
-          const previous = latestEntry()?.current === true;
-          if (requested && latestEntry()?.endDate) {
-            input.checked = previous;
-            if (!(await confirm(local("current"), t("resumeClearEndDate"))) || !isCurrent()) return;
-          }
-          let next = setResumeField(view.source, [...entryPath, "current"], requested);
-          if (requested && next && latestEntry()?.endDate)
-            next = setResumeField(next, [...entryPath, "endDate"], "");
-          if (requested && next && latestEntry()?.expected)
-            next = setResumeField(next, [...entryPath, "expected"], false);
-          if (commit(next, true)) redraw("current");
-          else input.checked = previous;
-        });
-        newFocus(ongoing.querySelector("input"), "current");
-        const expected = checkbox(local("expected"), entry.expected === true, (input) => {
-          if (!edit([...entryPath, "expected"], input.checked, true))
-            input.checked = !input.checked;
-        });
-        expected.querySelector("input").disabled ||= entry.current === true;
-        newFocus(expected.querySelector("input"), "expected");
-        details.append(ongoing, expected);
-      }
-      const extra = disclosure(t("resumeMoreEntryFields"), `entry-fields-${section.id}`);
-      group.append(extra);
-      const optional = fields(extra);
-      if (plain && entry.title !== undefined) recordField(optional, "title");
-      for (const key of relatedFields)
-        if (!primary.has(key) && !(plain && key === "summary")) recordField(optional, key);
-      labeledValues(group, [...entryPath, "fields"], entry.fields);
     }
 
     function publicationDetails() {
@@ -1146,11 +699,9 @@ export function createResumeInspector(
       }).render(model, locale);
     } else {
       const pan = {
-        profile: personalDetails,
         publication: publicationDetails,
         review: reviewPane,
         section: sectionEditor,
-        entry: sectionEditor,
       }[state.pane];
       pan?.();
     }

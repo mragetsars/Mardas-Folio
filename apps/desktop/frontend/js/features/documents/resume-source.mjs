@@ -5,19 +5,25 @@ const existingFields = ["name", "label", "summary", "email"];
 const isObject = (value) => value && typeof value === "object" && !Array.isArray(value);
 export const isVersionedResume = (data) => data?.kind === marker && data.version === 1;
 
+// Match the publishing engine (resume_dates.py), including partial dates and
+// its compatibility rule for Esfand outside the verified range.
+export function monthLength(year, month, calendar) {
+  if (calendar === "persian") {
+    if (month <= 6) return 31;
+    if (month < 12 || year < 1178 || year > 1501) return 30;
+    return [1, 5, 9, 13, 17, 22, 26, 30].includes(year % 33) ? 30 : 29;
+  }
+  const date = new Date(0);
+  date.setUTCFullYear(year, month, 0);
+  return date.getUTCDate();
+}
+
 export function isResumeDate(value, calendar) {
   if (!value) return true;
   if (typeof value !== "string" || !/^\d{4}(?:-\d{2}(?:-\d{2})?)?$/.test(value)) return false;
   const [year, month = 1, day = 1] = value.split("-").map(Number);
-  if (calendar === "persian")
-    return year > 0 && month >= 1 && month <= 12 && day >= 1 && day <= (month <= 6 ? 31 : 30);
-  const date = new Date(0);
-  date.setUTCFullYear(year, month - 1, day);
   return (
-    year > 0 &&
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day
+    year > 0 && month >= 1 && month <= 12 && day > 0 && day <= monthLength(year, month, calendar)
   );
 }
 
@@ -38,7 +44,7 @@ export function isResumeLink(value, { contact = false } = {}) {
 export function newResumeSource() {
   return (
     JSON.stringify(
-      { kind: marker, version: 1, basics: { name: "", label: "", summary: "" }, sections: [] },
+      { kind: marker, version: 1, basics: { name: "", label: "" }, sections: [] },
       null,
       2,
     ) + "\n"
@@ -116,4 +122,32 @@ export function editResumeItems(source, path, edit) {
     const result = edit(items);
     return result ? "[" + result.join(", ") + "]" : null;
   });
+}
+
+// Remove just one optional field, without round-tripping unrelated JSON values.
+export function removeResumeField(source, path) {
+  const bom = source.startsWith("\uFEFF") ? "\uFEFF" : "";
+  const text = source.slice(bom.length);
+  try {
+    const parent = path.slice(0, -1).reduce(member, jsonTree(text));
+    if (parent?.type !== "object") return null;
+    const index = parent.children.findLastIndex((child) => child.key === path.at(-1));
+    if (index < 0) return source;
+    const from = index ? parent.children[index - 1].node.to : parent.from + 1;
+    const end = parent.children[index].node.to;
+    const to = index || parent.children.length === 1 ? end : text.indexOf(",", end) + 1;
+    return bom + text.slice(0, from) + text.slice(to);
+  } catch {
+    return null;
+  }
+}
+
+// Multi-field actions (a date range, for example) are one undoable edit.
+export function patchResumeFields(source, path, changes) {
+  let next = source;
+  for (const [key, value] of Object.entries(changes)) {
+    next = setResumeField(next, [...path, key], value);
+    if (!next) return null;
+  }
+  return next;
 }
