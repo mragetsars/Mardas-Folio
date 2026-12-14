@@ -121,6 +121,9 @@ def test_sheet_workspace_is_an_authoring_canvas(
             expect(toolbar.locator(f'[data-sheet-action="{action}"]')).to_have_count(1)
         # The Studio is opened from Export, like every other document.
         expect(page.locator('[data-sheet-action="designInStudio"]')).to_have_count(0)
+        expect(sheet.locator(".sheet-cell-render ol").first).to_have_css(
+            "direction", "rtl" if locale == "fa" else "ltr"
+        )
         assert selected.evaluate(CONTRAST) >= 7
         if theme == "dark":
             assert selected.evaluate(
@@ -137,7 +140,15 @@ def test_sheet_workspace_is_an_authoring_canvas(
         scroller.evaluate("node => node.scrollTop = 300")
         assert toolbar.bounding_box()["y"] == pytest.approx(y)
         scroller.evaluate("node => node.scrollTop = 0")
-        # The writer opens on the cell, at least as large as the cell, in the app's theme.
+        add = toolbar.locator('[data-sheet-action="sheetAddCell"]')
+        expect(add).to_have_attribute("aria-haspopup", "dialog")
+        add.click()
+        expect(sheet.locator(".sheet-space-notice")).to_be_visible()
+        expect(sheet.locator('[data-sheet-action="add-page-for-cell"]')).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(add).to_be_focused()
+        # Opening the writer never covers adjacent cells or shifts the grid.
+        before = selected.bounding_box()
         selected.focus()
         selected.press("Enter")
         editor = sheet.locator(".sheet-cell-editor .cm-content")
@@ -145,9 +156,11 @@ def test_sheet_workspace_is_an_authoring_canvas(
         expect(editor).to_be_focused()
         expect(toolbar.locator('[data-sheet-action="sheetWritingView"]')).to_be_hidden()
         assert editor.evaluate(CONTRAST) >= 7
+        assert writer.bounding_box() == pytest.approx(before, abs=1)
+        expect(toolbar.locator(".sheet-writing-tools")).to_be_visible()
         if locale == "en":
             expect(writer).to_have_attribute("data-placement", "inline")
-            expect(sheet.locator('[data-sheet-action="sheetInlineWriter"]')).to_be_hidden()
+            expect(toolbar.locator('[data-sheet-action="sheetInlineWriter"]')).to_be_hidden()
             assert writer.evaluate(
                 "node => node.parentElement.classList.contains('sheet-grid-editor')"
             )
@@ -158,11 +171,11 @@ def test_sheet_workspace_is_an_authoring_canvas(
             assert writer_box["width"] >= tile_box["width"] - 1
             assert writer_box["height"] >= tile_box["height"] - 1
             mount = editor.element_handle()
-            sheet.locator('[data-sheet-action="sheetExpandWriter"]').click()
+            toolbar.locator('[data-sheet-action="sheetExpandWriter"]').click()
             expect(writer).to_have_attribute("data-placement", "expanded")
-            expect(sheet.locator('[data-sheet-action="sheetExpandWriter"]')).to_be_hidden()
+            expect(toolbar.locator('[data-sheet-action="sheetExpandWriter"]')).to_be_hidden()
             assert mount.evaluate("node => node === document.activeElement")
-            sheet.locator('[data-sheet-action="sheetInlineWriter"]').click()
+            toolbar.locator('[data-sheet-action="sheetInlineWriter"]').click()
             expect(writer).to_have_attribute("data-placement", "inline")
             assert mount.evaluate("node => node === document.activeElement")
         assert editor.evaluate(
@@ -202,6 +215,26 @@ def test_sheet_workspace_is_an_authoring_canvas(
         panel.press("Escape")
         expect(panel).to_be_hidden()
         expect(setup).to_be_focused()
+        selected.click(position={"x": 4, "y": 4})
+        expect(writer).to_have_count(0)
+        selected.click(position={"x": int(before["width"] / 2), "y": 17})
+        expect(editor).to_be_focused()
+        expect(markdown).to_have_value(edited)
+        editor.press("Escape")
+        expect(selected).to_be_focused()
+        page.keyboard.press("Control+h")
+        query = page.locator("#find-query")
+        query.fill("JSON")
+        expect(query).to_be_focused()
+        expect(page.locator("#replace-all")).to_be_disabled()
+        expect(markdown).to_have_value(original_sheet.pages[0].cells[2].markdown)
+        other_page = original_sheet.pages[1]
+        query.fill(other_page.cells[0].markdown.splitlines()[0])
+        expect(query).to_be_focused()
+        expect(toolbar.locator('[data-sheet-action="page-picker"]')).to_have_value(other_page.id)
+        expect(markdown).to_have_value(other_page.cells[0].markdown)
+        query.press("Escape")
+        expect(editor).to_be_focused()
         assert not print_calls, print_calls
         assert source.read_text(encoding="utf-8") == original
         assert not errors, errors

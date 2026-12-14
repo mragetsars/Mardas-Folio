@@ -272,7 +272,7 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
 }
 .sheet-editor {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
   block-size: 100%;
 }
 .sheet-toolbar,
@@ -342,7 +342,7 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
   order: 1;
 }
 .sheet-workbench {
-  grid-row: 2;
+  grid-row: 1;
   display: grid;
   min-block-size: 0;
   min-inline-size: 0;
@@ -415,9 +415,12 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active 
 .sheet-board-help,
 .sheet-placement-help {
   padding: var(--space-2, 8px) var(--space-3, 12px);
+}
+.sheet-board-help {
   border-block-end: 1px solid var(--ui-border);
 }
 .sheet-placement-help {
+  border-block-start: 1px solid var(--ui-border);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -783,7 +786,17 @@ dialog.anchored-popover {
   text-align: start;
 }
 .sheet-cell-render :is(ul, ol) {
-  padding-inline-start: 1.4em;
+  padding-inline-start: 1.7em;
+}
+/* List markers follow each item's script, independently of the grid direction. */
+.sheet-cell-render :is(ul, ol):has(> li:first-child[dir="rtl"]) {
+  direction: rtl;
+}
+.sheet-cell-render :is(ul, ol):has(> li:first-child[dir="ltr"]) {
+  direction: ltr;
+}
+.sheet-cell-render :is(ul, ol):has(> li[dir="rtl"]):has(> li[dir="ltr"]) {
+  padding-inline-end: 1.7em;
 }
 .sheet-cell-render blockquote {
   margin-inline: 0;
@@ -1075,7 +1088,7 @@ button.sheet-slot:is(:hover, :focus-visible) {
   font-weight: 600;
 }
 .sheet-editor-status {
-  grid-row: 1;
+  grid-row: 2;
   margin: 0;
   padding: var(--space-2, 8px) var(--space-3, 12px);
   border-inline-start: 2px solid var(--ui-accent);

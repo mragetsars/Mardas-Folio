@@ -22,16 +22,20 @@ export function createSettingsController({
   const widthOutput = $("#setting-writing-width-value");
   width.min = WRITING_WIDTH_MIN;
   width.max = WRITING_WIDTH_MAX;
+  let autoWidth = false;
   const showWidth = () => {
     const value = width.valueAsNumber;
-    widthOutput.value = value + "%";
+    widthOutput.value = autoWidth ? t("writingAuto") : value + "%";
     width.setAttribute("aria-valuetext", widthOutput.value);
     width.style.setProperty(
       "--range-progress",
       ((value - WRITING_WIDTH_MIN) / (WRITING_WIDTH_MAX - WRITING_WIDTH_MIN)) * 100 + "%",
     );
   };
-  width.addEventListener("input", showWidth);
+  width.addEventListener("input", () => {
+    autoWidth = false;
+    showWidth();
+  });
   const settingsPanel = createSettingsPanel(form);
   let resetPending = false;
   function fillSettingsForm(preferences = state.preferences) {
@@ -41,6 +45,7 @@ export function createSettingsController({
     if (zoomSetting) zoomSetting.value = String(preferences.documentZoom);
     $("#setting-motion").value = preferences.reducedMotion;
     $("#setting-typewriter").checked = preferences.typewriter;
+    autoWidth = preferences.autoWidth;
     width.value = String(preferences.writingWidth);
     showWidth();
     $("#setting-locale").value = state.locale;
@@ -66,6 +71,7 @@ export function createSettingsController({
       accent: accent.value,
       documentZoom: Number($("#setting-document-zoom").value),
       writingWidth: width.valueAsNumber,
+      autoWidth,
       reducedMotion: $("#setting-motion").value,
       typewriter: $("#setting-typewriter").checked,
     });

@@ -70,14 +70,66 @@
   background: var(--ui-panel);
   box-shadow: var(--ui-shadow-float);
 }
-/* On the cell, and never smaller than a comfortable writing area: a small cell's writer grows
-   over its neighbours while it is open. */
+/* Keep the grid stable. Only an explicit expansion or a table form needs more space. */
 .sheet-cell-writer[data-placement="inline"] {
-  flex: none;
-  align-self: start;
-  min-inline-size: min(26rem, calc(100cqi - 32px));
-  min-block-size: max(100%, 16rem);
-  max-block-size: max(100%, 60vh);
+  align-self: stretch;
+  justify-self: stretch;
+  overflow: hidden;
+  padding: 0;
+  box-shadow: inset 0 0 0 1px var(--ui-info);
+}
+.sheet-cell-writer[data-placement="inline"] .sheet-cell-editor .codemirror-mount {
+  border: 0;
+}
+.sheet-toolbar[data-writing]
+  > :is(.sheet-control, .sheet-pager, [data-sheet-action="sheetAddPage"]),
+.sheet-toolbar[data-writing] .sheet-cell-group > [data-sheet-action="sheetAddCell"] {
+  display: none;
+}
+.sheet-writing-tools,
+.sheet-writing-tools .sheet-content-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  min-inline-size: 0;
+  gap: 2px;
+}
+.sheet-writing-tools h2 {
+  margin: 0 6px;
+  color: var(--ui-info);
+  font-size: var(--ui-text-sm);
+  white-space: nowrap;
+}
+.sheet-space-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space-2);
+  background: var(--ui-panel-soft);
+  border-inline-start: 2px solid var(--ui-info);
+  padding: var(--ui-space-2);
+}
+.sheet-space-notice p {
+  margin: 0;
+  flex: 1 1 15rem;
+  font-size: var(--ui-text-sm);
+}
+.sheet-toolbar [data-full] .ui-icon {
+  color: var(--ui-info);
+}
+.sheet-cell-tile:not(:disabled, [aria-pressed="true"]):hover {
+  border-color: var(--ui-info);
+}
+.sheet-canvas {
+  margin-inline: auto;
+  max-inline-size: max(min(100%, 36rem), var(--sheet-column, 100%));
+}
+.sheet-cell-content {
+  inline-size: 100%;
+  max-inline-size: 86ch;
+  margin-inline: auto;
+  font-family: var(--writing-font-family);
+  line-height: var(--writing-line-height);
 }
 .sheet-cell-writer[data-placement="expanded"] {
   position: absolute;
@@ -87,13 +139,6 @@
   block-size: min(35rem, 78%, calc(100% - 24px));
   z-index: 4;
   padding: var(--space-3, 12px);
-}
-.sheet-cell-writer .sheet-inspector-heading {
-  flex-wrap: nowrap;
-}
-.sheet-cell-writer .sheet-inspector-heading h2 {
-  margin-inline-end: auto;
-  font-size: var(--ui-text-sm);
 }
 .sheet-cell-writer .sheet-cell-editor {
   flex: 1 1 0;
@@ -106,21 +151,20 @@
   border-color: var(--ui-border-strong);
 }
 #sheet-document .sheet-cell-writer[data-placement="inline"] .sheet-cell-editor-rich .cm-content {
-  padding: 8px 12px 18px;
-}
-.sheet-cell-writer .sheet-content-tools {
-  min-block-size: 32px;
-  flex-shrink: 0;
+  padding: 10px 12px 18px;
+  max-inline-size: min(100%, calc(86ch + 24px));
+  font-size: calc(14px * var(--document-text-scale, 1));
+  line-height: var(--writing-line-height);
 }
 .sheet-cell-writer .sheet-table-builder {
   flex-shrink: 0;
   max-block-size: 50%;
   overflow: auto;
 }
-.sheet-cell-writer .sheet-block-menu {
+.sheet-writing-tools .sheet-block-menu {
   position: relative;
 }
-.sheet-cell-writer .sheet-block-choices {
+.sheet-writing-tools .sheet-block-choices {
   position: absolute;
   inset-block-start: calc(100% + 4px);
   inset-inline-end: 0;
@@ -137,17 +181,47 @@
   background: var(--ui-panel);
   box-shadow: var(--ui-shadow-float);
 }
-.sheet-cell-writer .sheet-block-choices .button {
+.sheet-writing-tools .sheet-block-choices .button {
   justify-content: flex-start;
 }
 .sheet-workbench[data-writer="inline"] .sheet-cell-tile[data-writing] {
   visibility: hidden;
 }
-@container (max-width: 39rem) {
-  .sheet-cell-writer .sheet-block-choices {
-    inset-inline-end: auto;
-    inset-inline-start: 0;
+@container document-tools (max-width: 64rem) {
+  .sheet-toolbar[data-writing] :is(.button, summary) > span {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
+}
+@container document-tools (max-width: 32rem) {
+  .sheet-writing-tools h2 {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .sheet-toolbar .sheet-pager {
+    display: none;
+  }
+}
+@container document-tools (max-width: 24rem) {
+  .sheet-toolbar {
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .sheet-writing-tools,
+  .sheet-writing-tools .sheet-content-tools {
+    flex: none;
+  }
+}
+.sheet-writing-tools .sheet-block-choices .button > span,
+.sheet-cell-actions .sheet-arrange-body .button > span {
+  position: static;
+  inline-size: auto;
+  block-size: auto;
+  clip-path: none;
+  white-space: normal;
 }
 
 /* Keep the writing surface quiet while the selected cell still has a clear edge. */

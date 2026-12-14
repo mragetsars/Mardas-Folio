@@ -31,6 +31,29 @@ body[data-view="workspace"] .codemirror-mount .cm-editor[data-editor-mode="live"
   overflow-anchor: none;
 }
 
+.cm-line-insert:not([hidden]) {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+  padding: 0;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-sm);
+  color: var(--ui-muted);
+  background: var(--ui-page);
+  cursor: pointer;
+}
+.cm-line-insert:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: var(--ui-selected-bg);
+  color: var(--ui-selected-text);
+}
+.cm-line-insert .ui-icon {
+  inline-size: 15px;
+  block-size: 15px;
+}
+
 /* Blank Markdown rows remain DOM lines, with a caret, selection and a real
    height. They are never display:none or replaced by decorative widgets. */
 .codemirror-mount .cm-editor[data-editor-mode="live"] .cm-md-prose-spacer {

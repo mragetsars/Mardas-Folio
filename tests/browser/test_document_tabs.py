@@ -57,7 +57,7 @@ def test_attached_tabs_preserve_names_and_header_geometry(
                 """() => {
                   const row=document.querySelector('.editor-header');
                   const active=row.querySelector('.document-tab.active');
-                  const bar=document.querySelector('.active-document-bar');
+                  const bar=document.querySelector('.document-toolbar');
                   return {
                     seam:[row,active,bar].map((node,index)=>{
                       const bounds=node.getBoundingClientRect();

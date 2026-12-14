@@ -209,6 +209,14 @@ def test_resume_document_editing_round_trips_source(
         dialog.locator("input").fill("PostgreSQL")
         dialog.get_by_role("button", name="Tools").click()
         expect(skills.locator("h3 [contenteditable]")).to_be_focused()
+        page.keyboard.press("Control+h")
+        query = page.locator("#find-query")
+        query.fill("PostgreSQL")
+        expect(query).to_be_focused()
+        expect(page.locator("#replace-all")).to_be_disabled()
+        query.press("Escape")
+        expect(skills.locator(".resume-doc-skills [contenteditable]")).to_be_focused()
+        assert page.evaluate("getSelection().toString()") == "PostgreSQL"
         control("resume-document-actions").click()
         control("resume-source").click()
         expect(page.locator(".editor-surface .cm-content:visible").first).to_contain_text(

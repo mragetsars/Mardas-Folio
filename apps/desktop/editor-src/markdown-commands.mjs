@@ -434,7 +434,8 @@ export function runMarkdownCommand(view, name) {
   }
   const transaction = command(view.state);
   if (!transaction) return false;
-  view.dispatch(transaction);
+  // A toolbar or shortcut action is a separate undo step, even right after typing.
+  view.dispatch({ ...transaction, annotations: isolateHistory.of("full") });
   view.focus();
   return true;
 }

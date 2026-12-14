@@ -5327,7 +5327,7 @@ body[data-view="workspace"] .authoring-grid[data-side-drawers="true"] .author-si
   position: absolute;
   grid-column: auto;
   grid-row: auto;
-  inset-block: calc(var(--ui-bar-pane) + var(--document-actions-height, 40px)) 0;
+  inset-block: var(--ui-bar-pane) 0;
   z-index: 60;
   box-shadow: var(--ui-shadow-float);
 }

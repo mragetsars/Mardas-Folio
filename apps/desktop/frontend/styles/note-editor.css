@@ -98,27 +98,9 @@
   color: var(--ui-danger);
 }
 
-@container writer (max-width: 39rem) {
-  .note-editor-kind span {
+@container editor-pane (max-width: 42rem) {
+  .note-editor-kind span,
+  .note-actions .button > span {
     display: none;
-  }
-}
-
-@container writer (max-width: 32rem) {
-  #workspace-view.note-mode .editor-pane {
-    grid-template-rows: auto auto minmax(0, 1fr);
-  }
-
-  #workspace-view.note-mode .document-toolbar {
-    height: auto;
-    max-height: none;
-    flex-wrap: wrap;
-  }
-
-  #workspace-view.note-mode .document-toolbar .document-activity-controls,
-  .note-editor-controls,
-  .note-actions {
-    flex-wrap: wrap;
-    flex-shrink: 1;
   }
 }

@@ -76,6 +76,28 @@ def test_document_header(component_browser, frontend_url, tmp_path: Path, monkey
         expect(tabs.last).to_have_attribute("aria-selected", "true")
         expect(tabs.first).to_have_attribute("aria-description", str(first))
         expect(tabs.last).to_have_attribute("aria-description", str(second))
+        for width in (840, 1440):
+            page.set_viewport_size({"width": width, "height": 640})
+            assert page.evaluate("""() => {
+                const [tabs, tools, surface] = ['.editor-header', '.document-toolbar', '.editor-surface']
+                    .map(s => document.querySelector(s).getBoundingClientRect());
+                return tabs.top === 0 && tabs.bottom === tools.top && tools.bottom === surface.top
+                    && tools.height === 40 && document.querySelector('#workspace-save')
+                        .getBoundingClientRect().bottom <= tabs.bottom;
+            }""")
+            insert = page.locator("#insert-menu-button")
+            insert.press("ArrowDown")
+            expect(page.locator("#insert-menu button").first).to_be_focused()
+            assert page.locator("#insert-menu .insert-choice").evaluate_all("""items => items.every(item => {
+                const label = item.querySelector("span");
+                const hint = item.querySelector("kbd,code");
+                const a = label.getBoundingClientRect(), b = hint.getBoundingClientRect();
+                return label.scrollWidth <= label.clientWidth + 1 && a.width >= 90 &&
+                    (!b.width || a.right <= b.left || b.right <= a.left);
+            })""")
+            page.keyboard.press("Escape")
+            expect(insert).to_be_focused()
+        page.set_viewport_size({"width": 1280, "height": 800})
         source_mode = page.locator('.view-mode[data-view-mode="source"]')
         source_mode.click()
         expect(source_mode).to_have_attribute("aria-checked", "true")
@@ -110,8 +132,11 @@ def test_document_header(component_browser, frontend_url, tmp_path: Path, monkey
         expect(mirror).to_have_value(SOURCE)
 
         before = mirror.input_value()
+        page.keyboard.press("Control+f")
+        expect(search).to_be_focused()
         view = page.locator("#writing-appearance-button")
         view.click()
+        expect(search).to_be_hidden()
         width = page.locator("#writing-width")
         width.fill("80")
         expect(page.locator("#document-width-label")).to_have_text("80%")
@@ -119,6 +144,8 @@ def test_document_header(component_browser, frontend_url, tmp_path: Path, monkey
         assert page.locator("#writing-zoom").input_value() != "100"
         page.locator("#writing-appearance-reset").click()
         expect(width).to_have_value("75")
+        expect(page.locator("#writing-readable")).to_have_attribute("aria-pressed", "true")
+        expect(page.locator("#document-width-label")).to_have_text(tr("Auto", "خودکار"))
         expect(page.locator("#writing-zoom")).to_have_value("100")
         page.keyboard.press("Escape")
         expect(view).to_be_focused()
@@ -397,6 +424,13 @@ def test_header_formatting_and_insert(component_browser, frontend_url, tmp_path,
         expect(format_bar.get_by_role("button", name="Highlight")).to_be_visible()
         expect(page.locator('#insert-menu [data-editor-command="highlight"]')).to_have_count(0)
         insert = page.locator("#insert-menu-button")
+        editor.press("Control+a")
+        insert.click()
+        page.locator('#insert-menu [data-editor-command="link"]').click()
+        expect(mirror).to_have_value("[Alpha](https://)")
+        expect(editor).to_be_focused()
+        editor.press("Control+z")
+        expect(mirror).to_have_value("Alpha")
         for command, pattern in (("table", r"\|.+\|.+\|"), ("footnote", r"\[\^1\]:")):
             editor.press("Control+End")
             insert.click()
@@ -406,6 +440,22 @@ def test_header_formatting_and_insert(component_browser, frontend_url, tmp_path,
             editor.press("Control+z")
             expect(mirror).to_have_value("Alpha")
 
+        editor.press("Control+End")
+        page.keyboard.insert_text("\n\n")
+        line_insert = page.locator(".cm-line-insert")
+        line_insert.click()
+        expect(page.locator("#insert-menu")).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(editor).to_be_focused()
+        expect(mirror).to_have_value("Alpha\n\n")
+        line_insert.click()
+        page.locator('#insert-menu [data-editor-command="table"]').click()
+        expect(mirror).to_have_value(re.compile(r"Alpha\n\n\|.+\|"))
+        editor.press("Control+z")
+        expect(mirror).to_have_value("Alpha\n\n")
+        editor.press("Control+z")
+        expect(mirror).to_have_value("Alpha")
+        expect(line_insert).to_be_hidden()
         insert.click()
         page.locator("#insert-image").click()
         page.wait_for_function("window.assetPickerReturned === true")
@@ -417,14 +467,16 @@ def test_header_formatting_and_insert(component_browser, frontend_url, tmp_path,
         assert source.read_text(encoding="utf-8") == "Alpha"
 
 
-
 @pytest.mark.parametrize("locale", ["en", "fa"])
 def test_editor_retains_actions_when_panels_compete_for_space(
     component_browser, frontend_url, engine_service, tmp_path, monkeypatch, locale
 ):
     monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "library"))
     source = tmp_path / "notes.md"
-    source.write_text('---\ntitle: "Existing"\nauthors:\n  - name: Ada\n---\n\n# Heading\n\n==Highlight== `x == y`.\n\n[Read the section](#second-section)\n\n## Second section\n', encoding="utf-8")
+    source.write_text(
+        '---\ntitle: "Existing"\nauthors:\n  - name: Ada\n---\n\n# Heading\n\n==Highlight== `x == y`.\n\n[Read the section](#second-section)\n\n## Second section\n',
+        encoding="utf-8",
+    )
 
     def native(command, args):
         if command == "take_launch_files":
@@ -465,9 +517,14 @@ def test_editor_retains_actions_when_panels_compete_for_space(
         page.keyboard.press("Escape")
         page.locator("#workspace-toggle-sidebar").click()
         expect(page.locator("#preview-pane, #editor-preview-toggle")).to_have_count(0)
-        for action in ("#workspace-save", "#workspace-export", "#workspace-toggle-sidebar", "#workspace-show-outline"):
-            expect(page.locator(f".active-document-bar {action}")).to_have_count(1)
-            expect(page.locator(f".editor-header {action}")).to_have_count(0)
+        for action in (
+            "#workspace-save",
+            "#workspace-export",
+            "#workspace-toggle-sidebar",
+            "#workspace-show-outline",
+        ):
+            expect(page.locator(f".editor-header {action}")).to_be_visible()
+            expect(page.locator(f".document-toolbar {action}")).to_have_count(0)
 
         title = page.locator("#frontmatter-form input[name=title]")
         expect(page.locator("#frontmatter-form input[name=author]")).to_be_disabled()

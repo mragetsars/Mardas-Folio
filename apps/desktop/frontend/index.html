@@ -378,7 +378,39 @@
           <button class="toolbar-icon-button layout-toggle" id="workspace-layout-button" type="button" aria-controls="workspace-layout-menu" aria-expanded="false" data-i18n-title="workspaceLayout" data-i18n-aria-label="workspaceLayout" aria-label="چیدمان"><svg class="ui-icon" aria-hidden="true"><use href="#icon-layout"></use></svg><span data-i18n="workspaceLayout">چیدمان</span></button>
           <button type="button" id="writing-appearance-button" class="toolbar-icon-button view-settings-button" aria-expanded="false" aria-controls="writing-appearance" data-i18n-title="editorViewSettings" data-i18n-aria-label="editorViewSettings"><svg class="ui-icon" aria-hidden="true"><use href="#icon-settings"></use></svg><span data-i18n="editorAppearanceShort">ظاهر متن</span><svg class="ui-icon disclosure-icon" aria-hidden="true"><use href="#icon-chevron-down"></use></svg></button>
         </div>
-
+        <div class="active-document-actions" role="group" data-i18n-aria-label="documentActions" aria-label="عملیات سند">
+          <span id="save-state" class="sr-only" role="status" data-state="saved" data-i18n="saved">ذخیره‌شده</span>
+          <div class="toolbar-group toolbar-publish-actions">
+            <button class="toolbar-icon-button" id="workspace-show-outline" aria-controls="sidebar-panel-outline" type="button" data-i18n-title="documentOutline" data-i18n-aria-label="documentOutline"><svg class="ui-icon" aria-hidden="true"><use href="#icon-outline"></use></svg></button>
+            <button type="button" class="toolbar-icon-button" id="workspace-toggle-sidebar" aria-pressed="false" aria-expanded="false" aria-controls="author-sidebar" data-i18n-title="toggleDocumentTools" data-i18n-aria-label="documentTools"><svg class="ui-icon" aria-hidden="true"><use href="#icon-panel-right"></use></svg><span data-i18n="documentDetailsShort">Details</span></button>
+            <button class="toolbar-icon-button library-membership" id="workspace-library" type="button" aria-haspopup="dialog" data-member="false" data-i18n-title="libraryAdd" data-i18n-aria-label="libraryAdd" title="Add to library…" aria-label="Add to library…"><svg class="ui-icon" aria-hidden="true"><use href="#icon-bookmark"></use></svg></button>
+            <button class="button secondary compact document-save-button" id="workspace-save" type="button" aria-describedby="save-state" data-i18n-aria-label="save" aria-label="ذخیره"><svg class="ui-icon" aria-hidden="true"><use href="#icon-save"></use></svg><span data-i18n="save">ذخیره</span></button>
+            <div class="export-split" role="group" data-i18n-aria-label="commandExport" aria-label="Export">
+              <button class="button secondary document-export-button" id="workspace-export" type="button" data-i18n-title="exportAsPdf" data-i18n-aria-label="exportAsPdf" aria-label="Export as PDF"><svg class="ui-icon" aria-hidden="true"><use href="#icon-export"></use></svg><span data-i18n="exportAsPdf">خروجی PDF</span></button>
+              <button class="button secondary export-split-trigger" id="workspace-export-formats" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="workspace-export-menu" data-i18n-title="exportFormats" data-i18n-aria-label="exportFormats" aria-label="More export formats"><svg class="ui-icon" aria-hidden="true"><use href="#icon-chevron-down"></use></svg></button>
+            </div>
+            <details class="document-actions" id="document-actions-menu">
+              <summary class="toolbar-icon-button" data-i18n-title="documentActions" title="عملیات سند" data-i18n-aria-label="documentActions" aria-label="عملیات سند"><svg class="ui-icon" aria-hidden="true"><use href="#icon-more"></use></svg></summary>
+              <div class="document-actions-popover">
+                <div class="document-identity"><strong id="editor-title" dir="auto" data-i18n="untitled">بدون عنوان</strong><small id="editor-path" dir="auto"></small></div>
+                <div class="popover-group" role="group" aria-labelledby="document-actions-file">
+                  <span class="popover-label" id="document-actions-file" data-i18n="documentFileGroup">File</span>
+                  <button id="workspace-save-as" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#icon-save-as"></use></svg><span data-i18n="saveAs">ذخیره با نام</span><kbd>Ctrl Shift S</kbd></button>
+                </div>
+                <div class="popover-group" role="group" aria-labelledby="document-actions-library">
+                  <span class="popover-label" id="document-actions-library" data-i18n="documentLibraryGroup">Library</span>
+                  <button id="workspace-library-manage" type="button" aria-haspopup="dialog"><svg class="ui-icon" aria-hidden="true"><use href="#icon-bookmark"></use></svg><span data-i18n="libraryAdd">Add to library…</span></button>
+                  <button id="workspace-library-remove" type="button" hidden><svg class="ui-icon" aria-hidden="true"><use href="#icon-trash"></use></svg><span data-i18n="shelfRemove">Remove from library</span></button>
+                </div>
+                <div class="popover-group" role="group" aria-labelledby="document-actions-document">
+                  <span class="popover-label" id="document-actions-document" data-i18n="documentGroup">Document</span>
+                  <button id="shelf-resume-fields" type="button" hidden><svg class="ui-icon" aria-hidden="true"><use href="#icon-metadata"></use></svg><span data-i18n="shelfResumeFields">Résumé details</span></button>
+                  <button id="workspace-validate" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#icon-quality"></use></svg><span data-i18n="checkDocument">بررسی سند</span></button>
+                </div>
+              </div>
+            </details>
+          </div>
+        </div>
       </div>
         <section class="popover-menu writing-appearance hidden" id="writing-appearance" role="group" data-i18n-aria-label="editorViewSettings" aria-label="ظاهر متن">
           <header><strong data-i18n="editorViewSettings">تنظیمات نمایش</strong><button id="writing-appearance-close" type="button" class="toolbar-icon-button" data-i18n-aria-label="close" aria-label="بستن"><svg class="ui-icon" aria-hidden="true"><use href="#icon-close"></use></svg></button></header>
@@ -439,38 +471,6 @@
         </aside>
         <div class="pane-resizer file-resizer" id="file-resizer" role="separator" aria-orientation="vertical" aria-controls="file-navigator" aria-valuemin="208" aria-valuemax="360" aria-valuenow="248" data-i18n-aria-label="resizeFiles" aria-label="عرض فایل‌ها" tabindex="0"></div>
         <section class="editor-pane" id="document-tab-panel" role="tabpanel">
-        <header class="active-document-bar" data-i18n-aria-label="documentActions" aria-label="عملیات سند">
-          <div class="document-identity"><strong id="editor-title" data-i18n="untitled">بدون عنوان</strong><small id="editor-path" dir="auto"></small></div><span id="save-state" class="sr-only" role="status" data-state="saved" data-i18n="saved">ذخیره‌شده</span>
-          <div class="toolbar-group toolbar-publish-actions">
-            <button class="toolbar-icon-button" id="workspace-show-outline" aria-controls="sidebar-panel-outline" type="button" data-i18n-title="documentOutline" data-i18n-aria-label="documentOutline"><svg class="ui-icon" aria-hidden="true"><use href="#icon-outline"></use></svg></button>
-            <button type="button" class="toolbar-icon-button" id="workspace-toggle-sidebar" aria-pressed="false" aria-expanded="false" aria-controls="author-sidebar" data-i18n-title="toggleDocumentTools" data-i18n-aria-label="documentTools"><svg class="ui-icon" aria-hidden="true"><use href="#icon-panel-right"></use></svg><span data-i18n="documentDetailsShort">Details</span></button>
-            <button class="toolbar-icon-button library-membership" id="workspace-library" type="button" aria-haspopup="dialog" data-member="false" data-i18n-title="libraryAdd" data-i18n-aria-label="libraryAdd" title="Add to library…" aria-label="Add to library…"><svg class="ui-icon" aria-hidden="true"><use href="#icon-bookmark"></use></svg></button>
-            <button class="button secondary compact document-save-button" id="workspace-save" type="button" aria-describedby="save-state" data-i18n-aria-label="save" aria-label="ذخیره"><svg class="ui-icon" aria-hidden="true"><use href="#icon-save"></use></svg><span data-i18n="save">ذخیره</span></button>
-            <div class="export-split" role="group" data-i18n-aria-label="commandExport" aria-label="Export">
-              <button class="button secondary document-export-button" id="workspace-export" type="button" data-i18n-title="exportAsPdf" data-i18n-aria-label="exportAsPdf" aria-label="Export as PDF"><svg class="ui-icon" aria-hidden="true"><use href="#icon-export"></use></svg><span data-i18n="exportAsPdf">خروجی PDF</span></button>
-              <button class="button secondary export-split-trigger" id="workspace-export-formats" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="workspace-export-menu" data-i18n-title="exportFormats" data-i18n-aria-label="exportFormats" aria-label="More export formats"><svg class="ui-icon" aria-hidden="true"><use href="#icon-chevron-down"></use></svg></button>
-            </div>
-            <details class="document-actions" id="document-actions-menu">
-              <summary class="toolbar-icon-button" data-i18n-title="documentActions" title="عملیات سند" data-i18n-aria-label="documentActions" aria-label="عملیات سند"><svg class="ui-icon" aria-hidden="true"><use href="#icon-more"></use></svg></summary>
-              <div class="document-actions-popover">
-                <div class="popover-group" role="group" aria-labelledby="document-actions-file">
-                  <span class="popover-label" id="document-actions-file" data-i18n="documentFileGroup">File</span>
-                  <button id="workspace-save-as" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#icon-save-as"></use></svg><span data-i18n="saveAs">ذخیره با نام</span><kbd>Ctrl Shift S</kbd></button>
-                </div>
-                <div class="popover-group" role="group" aria-labelledby="document-actions-library">
-                  <span class="popover-label" id="document-actions-library" data-i18n="documentLibraryGroup">Library</span>
-                  <button id="workspace-library-manage" type="button" aria-haspopup="dialog"><svg class="ui-icon" aria-hidden="true"><use href="#icon-bookmark"></use></svg><span data-i18n="libraryAdd">Add to library…</span></button>
-                  <button id="workspace-library-remove" type="button" hidden><svg class="ui-icon" aria-hidden="true"><use href="#icon-trash"></use></svg><span data-i18n="shelfRemove">Remove from library</span></button>
-                </div>
-                <div class="popover-group" role="group" aria-labelledby="document-actions-document">
-                  <span class="popover-label" id="document-actions-document" data-i18n="documentGroup">Document</span>
-                  <button id="shelf-resume-fields" type="button" hidden><svg class="ui-icon" aria-hidden="true"><use href="#icon-metadata"></use></svg><span data-i18n="shelfResumeFields">Résumé details</span></button>
-                  <button id="workspace-validate" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#icon-quality"></use></svg><span data-i18n="checkDocument">بررسی سند</span></button>
-                </div>
-              </div>
-            </details>
-          </div>
-        </header>
         <div class="document-toolbar">
           <div class="document-activity-controls">
           <div class="note-editor-controls" id="note-editor-controls" hidden>
@@ -568,8 +568,8 @@
           </div>
           <div class="insert-section" role="group" aria-labelledby="insert-group-1">
             <span class="insert-section-label" id="insert-group-1" data-i18n="insertMediaReferences">رسانه و ارجاع</span>
-          <button type="button" role="menuitem" data-editor-command="link" class="insert-choice"><span data-i18n="insertLinkAction">Insert link</span><kbd dir="ltr">Ctrl K</kbd></button>
-          <button type="button" role="menuitem" data-editor-command="citation" class="insert-choice"><span data-i18n="insertCitation">Insert citation</span><code>[@key]</code></button>
+          <button type="button" role="menuitem" data-editor-command="link" class="insert-choice"><svg class="ui-icon" aria-hidden="true"><use href="#icon-link"></use></svg><span data-i18n="insertLinkAction">Insert link</span><kbd dir="ltr">Ctrl K</kbd></button>
+          <button type="button" role="menuitem" data-editor-command="citation" class="insert-choice"><svg class="ui-icon" aria-hidden="true"><use href="#icon-citation"></use></svg><span data-i18n="insertCitation">Insert citation</span><code>[@key]</code></button>
           <button type="button" role="menuitem" id="insert-image" class="insert-choice"><svg class="ui-icon" aria-hidden="true"><use href="#icon-image"></use></svg><span data-i18n="insertImage">تصویر</span><code>![]()</code></button>
           <button type="button" role="menuitem" data-editor-command="footnote" class="insert-choice"><svg class="ui-icon" aria-hidden="true"><use href="#icon-footnote"></use></svg><span data-i18n="insertFootnote">پانویس</span><code>[^1]</code></button>
           </div>

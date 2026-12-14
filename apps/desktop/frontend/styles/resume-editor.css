@@ -95,10 +95,10 @@
   inline-size: 100%;
   max-inline-size: var(--writing-column, 100%);
   margin-inline: auto;
-  padding: 44px clamp(16px, 4vw, 54px) 45vh;
+  padding: 32px clamp(16px, 4vw, 54px) 45vh;
   color: var(--ui-text);
   font-family: var(--writing-font-family, var(--app-font));
-  font-size: calc(var(--ui-text-md) * var(--document-text-scale, 1));
+  font-size: calc(var(--ui-text-lg) * var(--document-text-scale, 1));
   line-height: var(--writing-line-height, 1.65);
   overflow-wrap: anywhere;
 }
@@ -387,6 +387,26 @@ ul.resume-doc-entries > .resume-doc-entry::before {
   text-align: start;
 }
 
+.resume-doc-results .button[data-outline-level] > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  unicode-bidi: plaintext;
+}
+.resume-doc-results .button[data-outline-level] {
+  min-inline-size: 0;
+}
+.resume-doc-results .resume-doc-result-items {
+  grid-template-columns: minmax(0, 1fr);
+}
+.resume-doc-contacts .resume-doc-excluded {
+  display: inline-block;
+  margin-inline-start: var(--ui-space-1);
+  border: 1px dashed var(--ui-border-strong);
+  border-radius: var(--ui-radius-xs);
+  padding-inline: var(--ui-space-1);
+  font-size: var(--ui-text-xs);
+}
 .resume-doc-results .button[data-outline-level="1"] {
   font-weight: 620;
 }

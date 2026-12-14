@@ -537,6 +537,7 @@ function commitAuthoringDrafts() {
 }
 
 function releaseStructuredView() {
+  clearStructuredHit();
   visibleStructuredView?.deactivate?.();
   visibleStructuredView = null;
   visibleStructuredModel = null;
@@ -669,6 +670,7 @@ function setLocale(value) {
 
 let exportReturnArea = "library";
 function showView(name) {
+  dismissFind();
   closeTabPopup();
   toggleWorkspaceLayoutMenu(false);
   toggleWorkspaceExportMenu(false);
@@ -903,7 +905,15 @@ function renderDocumentViewControls() {
   const width = $("#writing-width");
   if (width) {
     width.value = String(state.preferences.writingWidth);
-    $("#document-width-label").textContent = state.preferences.writingWidth + "%";
+    const auto = state.preferences.autoWidth;
+    const label = auto ? t("writingAuto") : state.preferences.writingWidth + "%";
+    width.setAttribute("aria-valuetext", label);
+    $("#document-width-label").textContent = label;
+    $("#writing-readable").setAttribute("aria-pressed", String(auto));
+    $("#writing-full").setAttribute(
+      "aria-pressed",
+      String(!auto && state.preferences.writingWidth === 100),
+    );
   }
 }
 
@@ -1190,7 +1200,7 @@ function commandDefinitions() {
       id: "open",
       symbol: "file",
       label: t("commandOpenDocument"),
-      keywords: "open file markdown",
+      keywords: "open file markdown text note sheet resume json",
       shortcut: "Ctrl O",
       priority: 95,
       run: () => chooseAuthoringFiles(),
@@ -3944,8 +3954,11 @@ async function importAsset() {
   try {
     const source = await invoke("pick_document_asset");
     if (!documentEditable()) return;
-    if (!source) return;
     if (!contextIsCurrent(context, { requireContent: false })) return;
+    if (!source) {
+      focusDocument();
+      return;
+    }
     const asset = await importDocumentAsset(model.path, source);
     if (!contextIsCurrent(context, { requireContent: false })) return;
     await allowDocumentImages(model);
@@ -4077,10 +4090,21 @@ function goToLine(line, column = 1) {
   updateEditorMetrics();
 }
 
+let structuredHit = null;
+
+function clearStructuredHit() {
+  structuredHit?.clear();
+  structuredHit = null;
+}
+
 function findSnapshot() {
+  // A single-line search cannot cross a field boundary. Offsets in this
+  // projection must never be applied to the backing JSON.
+  const fields = visibleStructuredView?.findFields?.();
   return {
     documentId: activeDocument()?.id,
-    text: currentEditor().value,
+    fields,
+    text: fields ? fields.map((field) => field.text).join("\n") : currentEditor().value,
     query: $("#find-query").value,
   };
 }
@@ -4099,6 +4123,14 @@ function updateFindMatches(options = {}) {
   $("#find-bar").dataset.noResults = String(Boolean(query) && !matches.length);
   $("#find-previous").disabled = $("#find-next").disabled = !matches.length;
   const current = matches[index];
+  if (visibleStructuredView) {
+    $("#replace-one").disabled = $("#replace-all").disabled = true;
+    $("#find-scope").textContent = t("findStructuredHelp");
+    $("#find-open-source").hidden = false;
+    $("#find-open-source").textContent = t("viewSource");
+    return matches;
+  }
+  $("#find-open-source").textContent = t("findOpenSource");
   const protectedMatch = current && !replaceableFindRange(current);
   $("#replace-one").disabled = !current || protectedMatch || !documentEditable();
   const protectedCount =
@@ -4108,7 +4140,9 @@ function updateFindMatches(options = {}) {
   $("#replace-all").disabled = !matches.length || Boolean(protectedCount) || !documentEditable();
   $("#find-scope").textContent = protectedCount
     ? t("findProtectedCount").replace("%s", number.format(protectedCount))
-    : t(protectedMatch ? "findProtectedHelp" : "findSourceHelp");
+    : !isMarkdownModel(activeDocument())
+      ? t("findInDocument")
+      : t(protectedMatch ? "findProtectedHelp" : "findSourceHelp");
   $("#find-open-source").hidden = !protectedCount;
   editorAdapter?.setSearchMatches?.(matches, index);
   return matches;
@@ -4121,6 +4155,24 @@ function selectFindMatch(index, { direction = null } = {}) {
       ? findSession.select(snapshot, index)
       : findSession.move(snapshot, direction);
   if (!match) return;
+  if (snapshot.fields) {
+    clearStructuredHit();
+    let offset = 0;
+    for (const field of snapshot.fields) {
+      if (match.start < offset + field.text.length) {
+        structuredHit = visibleStructuredView.revealMatch(
+          field,
+          match.start - offset,
+          match.end - offset,
+        );
+        break;
+      }
+      offset += field.text.length + 1;
+    }
+    updateFindMatches();
+    avoidFindOverlap();
+    return;
+  }
   const editor = currentEditor();
   // Keep typing and Enter/Shift+Enter in the search field. Drawing a result
   // must not steal focus after the first matching character of the query.
@@ -4139,6 +4191,28 @@ function selectFindMatch(index, { direction = null } = {}) {
   }
   updateFindMatches();
   updateEditorMetrics();
+  avoidFindOverlap();
+}
+
+function avoidFindOverlap() {
+  requestAnimationFrame(() => {
+    const bar = $("#find-bar");
+    if (bar.classList.contains("hidden")) return;
+    const target =
+      structuredHit?.element.querySelector(".cm-findMatch-current") ||
+      structuredHit?.element ||
+      $(".editor-surface .cm-findMatch-current");
+    if (!target) return;
+    const hit = target.getBoundingClientRect();
+    const box = bar.getBoundingClientRect();
+    if (
+      hit.top < box.bottom &&
+      hit.bottom > box.top &&
+      hit.left < box.right &&
+      hit.right > box.left
+    )
+      bar.toggleAttribute("data-bottom", hit.top + hit.bottom < window.innerHeight);
+  });
 }
 
 function showFindReplacement(replace) {
@@ -4147,18 +4221,31 @@ function showFindReplacement(replace) {
 }
 
 function openFind({ replace = false } = {}) {
-  if (!activeDocument()) return;
-  // Search and replacement both use the same Markdown buffer.
+  if (!activeDocument() || !commitAuthoringDrafts()) return;
+  toggleWritingAppearance(false);
+  toggleWorkspaceLayoutMenu(false);
+  toggleHeadingMenu(false);
+  toggleInsertMenu(false);
+  toggleFormatOverflowMenu(false);
+  toggleWorkspaceExportMenu(false);
+  closeTabPopup();
+  $("#document-actions-menu").open = false;
   $("#find-bar").classList.remove("hidden");
   $("#format-find").setAttribute("aria-expanded", "true");
   $("#note-find").setAttribute("aria-expanded", "true");
   showFindReplacement(replace);
   const editor = currentEditor();
-  const selected = editor.value.slice(editor.selectionStart, editor.selectionEnd);
+  const selected = visibleStructuredView
+    ? ""
+    : editor.value.slice(editor.selectionStart, editor.selectionEnd);
   if (selected && !selected.includes("\n")) $("#find-query").value = selected;
-  updateFindMatches({ reset: true });
+  if (updateFindMatches({ reset: true }).length && visibleStructuredView) selectFindMatch(0);
   $("#find-query").focus();
   $("#find-query").select();
+}
+
+function dismissFind() {
+  if (!$("#find-bar").classList.contains("hidden")) closeFind({ restoreFocus: false });
 }
 
 function closeFind({ restoreFocus = true } = {}) {
@@ -4167,7 +4254,10 @@ function closeFind({ restoreFocus = true } = {}) {
   $("#note-find").setAttribute("aria-expanded", "false");
   findSession.clear();
   editorAdapter?.setSearchMatches?.();
-  if (restoreFocus) focusDocument();
+  $("#find-bar").removeAttribute("data-bottom");
+  if (restoreFocus && structuredHit?.element.isConnected) structuredHit.focus();
+  else if (restoreFocus) focusDocument();
+  clearStructuredHit();
 }
 
 function moveFind(direction) {
@@ -4180,7 +4270,7 @@ function replaceableFindRange({ start, end }) {
 }
 
 function replaceCurrentMatch() {
-  if (!documentEditable()) return;
+  if (visibleStructuredView || !documentEditable()) return;
   const previousFocus = document.activeElement?.matches?.("#find-query,#replace-query")
     ? document.activeElement
     : null;
@@ -4197,7 +4287,7 @@ function replaceCurrentMatch() {
 }
 
 function replaceAllMatches() {
-  if (!documentEditable()) return;
+  if (visibleStructuredView || !documentEditable()) return;
   const query = $("#find-query").value;
   if (!query) return;
   const replacement = $("#replace-query").value;
@@ -4412,7 +4502,7 @@ function editorCommand(command) {
  * had to be typed by hand. The menu shows each level at its own weight, because
  * the decision being made is about size, not about a number.
  */
-function togglePopoverMenu(menuSelector, buttonSelector, force) {
+function togglePopoverMenu(menuSelector, buttonSelector, force, origin = null) {
   const menu = $(menuSelector);
   const button = $(buttonSelector);
   if (!menu || !button) return;
@@ -4420,6 +4510,7 @@ function togglePopoverMenu(menuSelector, buttonSelector, force) {
   menu.classList.toggle("hidden", !open);
   button.setAttribute("aria-expanded", String(open));
   if (!open) return;
+  dismissFind();
   closeTabPopup();
   for (const selector of [
     "#workspace-layout-menu",
@@ -4435,12 +4526,21 @@ function togglePopoverMenu(menuSelector, buttonSelector, force) {
       $("[aria-controls='" + selector.slice(1) + "']")?.setAttribute("aria-expanded", "false");
     }
   }
-  const anchor = button.getClientRects().length ? button : $("#format-overflow-button");
+  const anchor = origin || (button.getClientRects().length ? button : $("#format-overflow-button"));
   positionToolbarPopover(menu, anchor);
   menu.querySelector("button:not(:disabled)")?.focus({ preventScroll: true });
 }
 
 function bindEditorMenuKeys(menu, trigger, close) {
+  $(trigger).addEventListener("keydown", (event) => {
+    if (event.isComposing || !["ArrowDown", "ArrowUp"].includes(event.key)) return;
+    event.preventDefault();
+    close(true);
+    const items = [...menu.querySelectorAll("button:enabled")].filter(
+      (item) => item.getClientRects().length,
+    );
+    items.at(event.key === "ArrowUp" ? -1 : 0)?.focus();
+  });
   let search = "";
   let lastKey = 0;
   menu.addEventListener("keydown", (event) => {
@@ -4448,11 +4548,15 @@ function bindEditorMenuKeys(menu, trigger, close) {
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
+      const fromLine = menu.id === "insert-menu" && insertOrigin;
       close(false);
-      focusToolbarControl(trigger);
+      if (fromLine) focusDocument();
+      else focusToolbarControl(trigger);
       return;
     }
-    const items = [...menu.querySelectorAll("button:enabled")];
+    const items = [...menu.querySelectorAll("button:enabled")].filter(
+      (item) => item.getClientRects().length,
+    );
     const current = items.indexOf(document.activeElement);
     if (!items.length || current < 0) return;
     const movement = {
@@ -4500,8 +4604,12 @@ function toggleHeadingMenu(force) {
   togglePopoverMenu("#heading-menu", "#heading-menu-button", force);
 }
 
-function toggleInsertMenu(force) {
-  togglePopoverMenu("#insert-menu", "#insert-menu-button", force);
+let insertOrigin = null;
+function toggleInsertMenu(force, origin = null) {
+  insertOrigin?.setAttribute("aria-expanded", "false");
+  insertOrigin = origin;
+  insertOrigin?.setAttribute("aria-expanded", "true");
+  togglePopoverMenu("#insert-menu", "#insert-menu-button", force, origin);
 }
 
 function toggleWritingAppearance(force) {
@@ -5225,6 +5333,7 @@ function bindEvents() {
       writingDensity: "comfortable",
       writingFont: "document",
       writingWidth: DEFAULT_PREFERENCES.writingWidth,
+      autoWidth: true,
     }),
   );
   $("#writing-appearance")?.addEventListener("keydown", (event) => {
@@ -5286,12 +5395,12 @@ function bindEvents() {
   $("#document-zoom-out")?.addEventListener("click", () => changeDocumentZoom(-1));
   $("#document-zoom-in")?.addEventListener("click", () => changeDocumentZoom(1));
   $("#document-zoom-reset")?.addEventListener("click", () => changeDocumentZoom(0));
-  $("#writing-readable").addEventListener("click", () =>
-    updateDocumentView({ writingWidth: DEFAULT_PREFERENCES.writingWidth }),
+  $("#writing-readable").addEventListener("click", () => updateDocumentView({ autoWidth: true }));
+  $("#writing-full").addEventListener("click", () =>
+    updateDocumentView({ autoWidth: false, writingWidth: 100 }),
   );
-  $("#writing-full").addEventListener("click", () => updateDocumentView({ writingWidth: 100 }));
   $("#writing-width")?.addEventListener("input", (event) =>
-    updateDocumentView({ writingWidth: Number(event.target.value) }),
+    updateDocumentView({ autoWidth: false, writingWidth: Number(event.target.value) }),
   );
   $("#editor-commands").addEventListener("click", () => openCommandPalette());
   $("#editor-problem-status").addEventListener("click", () => {
@@ -5325,6 +5434,9 @@ function bindEvents() {
   $("#file-resizer")?.addEventListener("keydown", (event) =>
     resizePaneWithKeyboard(event, "files"),
   );
+  $("#document-actions-menu").addEventListener("toggle", (event) => {
+    if (event.currentTarget.open) dismissFind();
+  });
   $("#document-actions-menu")?.addEventListener("click", (event) => {
     if (event.target.closest("button")) event.currentTarget.open = false;
   });
@@ -5348,6 +5460,18 @@ function bindEvents() {
     compactWorkspace = next;
     applyWorkspaceLayout();
     requestAnimationFrame(() => revealActiveTab(true));
+    for (const id of [
+      "insert-menu",
+      "heading-menu",
+      "writing-appearance",
+      "format-overflow-menu",
+    ]) {
+      const menu = $("#" + id);
+      if (menu.classList.contains("hidden")) continue;
+      const button =
+        id === "insert-menu" && insertOrigin ? insertOrigin : $(`[aria-controls="${id}"]`);
+      if (button) positionToolbarPopover(menu, button);
+    }
     if (!layoutMenu.classList.contains("hidden")) positionToolbarPopover(layoutMenu, layoutTrigger);
     if (!$("#workspace-export-menu").classList.contains("hidden"))
       positionToolbarPopover($("#workspace-export-menu"), $("#workspace-export-formats"));
@@ -5480,10 +5604,13 @@ function bindEvents() {
     $("#frontmatter-form input[name=title]").focus();
   });
   $("#metadata-advanced").addEventListener("click", openAdvancedMetadata);
-  $("#find-query").addEventListener("input", (event) => {
-    if (!event.isComposing && updateFindMatches({ reset: true }).length) selectFindMatch(0);
-  });
-  $("#find-query").addEventListener("compositionend", () => updateFindMatches({ reset: true }));
+  function searchFromStart(event) {
+    if (event.isComposing) return;
+    clearStructuredHit();
+    if (updateFindMatches({ reset: true }).length) selectFindMatch(0);
+  }
+  $("#find-query").addEventListener("input", searchFromStart);
+  $("#find-query").addEventListener("compositionend", searchFromStart);
   $("#find-query").addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.isComposing) {
       event.preventDefault();
@@ -5523,6 +5650,7 @@ function bindEvents() {
   $("#replace-all").addEventListener("click", replaceAllMatches);
   $("#close-find").addEventListener("click", closeFind);
   $("#find-open-source").addEventListener("click", () => {
+    clearStructuredHit();
     setViewMode("source");
     showFindReplacement(true);
     updateFindMatches();
@@ -5603,10 +5731,16 @@ function bindEvents() {
   }
   document.addEventListener("pointerdown", (event) => {
     const target = event.target instanceof Element ? event.target : null;
+    if (
+      !target?.closest("#find-bar, #note-find, #format-find") &&
+      (visibleStructuredView || target?.closest(".editor-header, .document-toolbar"))
+    )
+      dismissFind();
     if (!target?.closest("#workspace-layout-menu, #workspace-layout-button"))
       toggleWorkspaceLayoutMenu(false);
     if (!target?.closest("#heading-menu, #heading-menu-button")) toggleHeadingMenu(false);
-    if (!target?.closest("#insert-menu, #insert-menu-button")) toggleInsertMenu(false);
+    if (!target?.closest("#insert-menu, #insert-menu-button, .cm-line-insert"))
+      toggleInsertMenu(false);
     if (!target?.closest("#writing-appearance, #writing-appearance-button"))
       toggleWritingAppearance(false);
     if (!target?.closest("#format-overflow-menu, #format-overflow-button")) {
@@ -5679,6 +5813,14 @@ function bindEvents() {
   document.addEventListener("keydown", (event) => {
     if (event.target.closest?.(".cm-editor-dialog")) return;
     if (event.key === "Escape") {
+      if (
+        !event.defaultPrevented &&
+        !modalManager.hasOpenModal() &&
+        !$("#find-bar").classList.contains("hidden")
+      ) {
+        closeFind();
+        return;
+      }
       // The dialog manager and editor menus get the first Escape. Closing a
       // picker must not also leave the writer's focus mode underneath it.
       if (event.defaultPrevented) return;
@@ -5797,7 +5939,13 @@ function bindEvents() {
     "keydown",
     (event) => {
       if (event.key !== "Escape" || event.defaultPrevented || modalManager.hasOpenModal()) return;
-      if (event.target.closest?.(".cm-editor-dialog")) return;
+      if (
+        event.target.closest?.(
+          ".cm-editor-dialog, dialog[open], .sheet-cell-writer, .sheet-writing-tools, #writing-appearance, #document-actions-menu",
+        ) ||
+        !$("#find-bar").classList.contains("hidden")
+      )
+        return;
       const compactDrawer =
         event.target.closest?.(".editor-surface") &&
         isCompactDrawer("files") &&
@@ -6110,6 +6258,7 @@ async function boot() {
     mode: editorModeForView(state.preferences.viewMode),
     typewriter: state.preferences.typewriter,
     onContextMenu: openEditorContextMenu,
+    onLineInsert: (button) => toggleInsertMenu(true, button),
     onFollowLink: (href) => {
       if (!isDocumentLink(href)) return false;
       void followMarkdownLink(href);

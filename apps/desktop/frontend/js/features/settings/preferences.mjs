@@ -7,6 +7,7 @@ export const DEFAULT_PREFERENCES = Object.freeze({
   accent: "monochrome",
   contentScale: "comfortable",
   writingWidth: 75,
+  autoWidth: true,
   documentZoom: 100,
   writingDensity: "comfortable",
   writingFont: "document",
@@ -71,6 +72,7 @@ export function normalizePreferences(value = {}) {
     contentScale: SCALES.has(value?.contentScale)
       ? value.contentScale
       : DEFAULT_PREFERENCES.contentScale,
+    autoWidth: booleanValue(value?.autoWidth, value?.writingWidth == null),
     writingWidth:
       typeof value?.writingWidth === "number" && Number.isFinite(value.writingWidth)
         ? Math.max(WRITING_WIDTH_MIN, Math.min(WRITING_WIDTH_MAX, Math.round(value.writingWidth)))
@@ -150,7 +152,14 @@ export function applyPreferences(documentElement, value, matchMedia = globalThis
   documentElement.dataset.themePreference = normalized.theme;
   documentElement.dataset.accent = normalized.accent;
   documentElement.dataset.contentScale = normalized.contentScale;
-  documentElement.style?.setProperty("--writing-column", `${normalized.writingWidth}%`);
+  documentElement.style?.setProperty(
+    "--writing-column",
+    normalized.autoWidth ? "min(100%, 88ch)" : `${normalized.writingWidth}%`,
+  );
+  documentElement.style?.setProperty(
+    "--sheet-column",
+    normalized.autoWidth ? "min(100%, 76rem)" : `${normalized.writingWidth}%`,
+  );
   documentElement.dataset.documentZoom = String(normalized.documentZoom);
   documentElement.style?.setProperty(
     "--document-text-scale",

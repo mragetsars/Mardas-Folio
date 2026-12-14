@@ -13,7 +13,7 @@ import {
   StateField,
   Transaction,
 } from "@codemirror/state";
-import { getTooltip, keymap, showTooltip, tooltips } from "@codemirror/view";
+import { getTooltip, keymap, showTooltip, tooltips, ViewPlugin } from "@codemirror/view";
 import { runMarkdownCommand } from "./markdown-commands.mjs";
 import { spriteIcon } from "../frontend/js/ui/icons.mjs";
 import { openMathEditor, updateMath } from "./math-editor.mjs";
@@ -163,6 +163,82 @@ export function slashRequest(state, position) {
     return null;
   if (!inAuthoringProse(state, position)) return null;
   return { from: line.from + match[1].length, to: line.to, query: match[2] };
+}
+
+/** Expose block insertion at the caret without adding a widget to the editable line. */
+export function lineInsertExtension(locale, open) {
+  return ViewPlugin.define((view) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "cm-line-insert";
+    button.hidden = true;
+    button.title = locale === "fa" ? "درج در این سطر" : "Insert on this line";
+    button.setAttribute("aria-label", button.title);
+    button.setAttribute("aria-haspopup", "menu");
+    button.setAttribute("aria-controls", "insert-menu");
+    button.append(spriteIcon("plus"));
+    button.addEventListener("mousedown", (event) => event.preventDefault());
+    button.addEventListener("click", () => open(button));
+    view.dom.append(button);
+    const measure = {
+      key: button,
+      read() {
+        const { state } = view;
+        const { head, empty } = state.selection.main;
+        if (
+          !empty ||
+          state.readOnly ||
+          view.composing ||
+          state.selection.ranges.length !== 1 ||
+          state.doc.lineAt(head).length ||
+          !inAuthoringProse(state, head)
+        )
+          return null;
+        const caret = view.coordsAtPos(head);
+        if (!caret) return null;
+        const bounds = view.dom.getBoundingClientRect();
+        const y = (caret.top + caret.bottom) / 2 - bounds.top - 12;
+        const x =
+          caret.left - bounds.left < bounds.width / 2
+            ? caret.left - bounds.left - 29
+            : caret.right - bounds.left + 5;
+        return y >= 0 && y + 24 <= bounds.height && x >= 0 && x + 24 <= bounds.width
+          ? { x, y }
+          : null;
+      },
+      write(place) {
+        if (!button.isConnected) return;
+        button.hidden = !place;
+        if (place) {
+          button.style.left = place.x + "px";
+          button.style.top = place.y + "px";
+        }
+      },
+    };
+    function refresh() {
+      const { state } = view;
+      if (state.doc.lineAt(state.selection.main.head).length) button.hidden = true;
+      else view.requestMeasure(measure);
+    }
+    refresh();
+    view.scrollDOM.addEventListener("scroll", refresh, { passive: true });
+    return {
+      update(update) {
+        if (
+          update.selectionSet ||
+          update.docChanged ||
+          update.geometryChanged ||
+          update.viewportChanged ||
+          update.state.readOnly !== update.startState.readOnly
+        )
+          refresh();
+      },
+      destroy() {
+        view.scrollDOM.removeEventListener("scroll", refresh);
+        button.remove();
+      },
+    };
+  });
 }
 
 /** One replacement, one undo step; no leftover slash or English filler text. */

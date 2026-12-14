@@ -375,16 +375,6 @@ body[data-view="workspace"]
   .ui-icon {
   color: var(--ui-warning);
 }
-@container editor-header (max-width: 770px) {
-  body[data-view="workspace"] .author-toolbar .layout-toggle > span {
-    display: none;
-  }
-}
-@container editor-header (max-width: 560px) {
-  body[data-view="workspace"] .author-toolbar .document-save-button > span {
-    display: none;
-  }
-}
 .document-toolbar .view-modes {
   align-items: center;
   gap: 3px;
@@ -528,15 +518,31 @@ body[data-view="workspace"] .document-toolbar #format-bar {
   color: var(--ui-muted);
   font-size: var(--ui-text-xs);
 }
+#insert-menu {
+  inline-size: min(18rem, calc(100vw - 16px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 #insert-menu .insert-choice {
   inline-size: 100%;
+  block-size: auto;
+  min-block-size: 32px;
+}
+#insert-menu .insert-choice > span {
+  grid-column: 2;
+  overflow-wrap: anywhere;
+}
+#insert-menu .insert-choice > :is(kbd, code) {
+  grid-column: 3;
+  white-space: nowrap;
+  unicode-bidi: isolate;
 }
 body[data-view="workspace"] .workspace-view:not([data-view-mode="source"]) .insert-choice code {
   display: none;
 }
 body[data-view="workspace"] .editor-pane > #find-bar {
   position: absolute;
-  inset-block-start: calc(var(--document-actions-height) + var(--ui-bar-pane, 40px) + 6px);
+  inset-block-start: calc(var(--ui-bar-pane, 40px) + 6px);
   inset-inline-end: 9px;
   z-index: 8;
   grid-row: auto;
@@ -550,13 +556,21 @@ body[data-view="workspace"] .editor-pane > #find-bar {
   box-shadow: var(--ui-shadow-float);
 }
 body[data-view="workspace"] .editor-pane {
-  grid-template-rows: var(--document-actions-height) var(--ui-bar-pane) minmax(0, 1fr);
+  grid-template-rows: var(--ui-bar-pane) minmax(0, 1fr);
 }
 body[data-view="workspace"] .editor-pane > .document-toolbar {
-  grid-row: 2;
+  grid-row: 1;
+  background: var(--ui-panel-soft);
 }
 body[data-view="workspace"] .editor-pane > .editor-surface {
-  grid-row: 3;
+  grid-row: 2;
+}
+body[data-view="workspace"] .editor-pane > #find-bar[data-bottom] {
+  inset-block: auto 9px;
+}
+::highlight(resume-match) {
+  background-color: var(--cm-search-active, var(--ui-selected-bg));
+  color: var(--ui-text);
 }
 #find-bar #close-find {
   margin-inline-start: 0;
@@ -759,12 +773,6 @@ body[data-view="workspace"] .document-toolbar #format-bar {
     justify-content: center;
   }
 }
-@media (max-width: 1120px) {
-  #editor-commands > span {
-    display: none;
-  }
-}
-
 @container document-tools (min-width: 34rem) {
   body[data-view="workspace"] #resume-tools .resume-add-section > span {
     position: static;
@@ -774,6 +782,11 @@ body[data-view="workspace"] .document-toolbar #format-bar {
   }
 }
 
+#workspace-status button[hidden],
+#workspace-view .editor-header button[hidden],
+#workspace-view .layout-menu-item[hidden] {
+  display: none;
+}
 #editor-section-status {
   min-inline-size: 0;
   max-inline-size: 28vw;
@@ -805,6 +818,11 @@ body[data-view="workspace"] .document-toolbar #format-bar {
     white-space: nowrap;
   }
 }
+#writing-appearance .writing-width-presets [aria-pressed="true"] {
+  background: var(--ui-selected-bg);
+  color: var(--ui-selected-text);
+  border-color: var(--ui-border-strong);
+}
 .writing-width-presets {
   display: flex;
   gap: var(--ui-space-2);
@@ -828,79 +846,73 @@ body[data-view="workspace"] .document-toolbar #format-bar {
   opacity: 0.45;
 }
 
-body[data-view="workspace"] .authoring-grid {
-  --document-actions-height: 40px;
-}
-body[data-view="workspace"] .active-document-bar {
-  grid-row: 1;
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  min-inline-size: 0;
-  padding-inline: var(--ui-space-3);
-  border-block-end: 1px solid var(--ui-border);
-  background: var(--ui-panel-soft);
-}
-.active-document-bar .document-identity {
-  min-inline-size: 0;
-  flex: 1 1 auto;
-  display: grid;
-  padding: 0;
-  gap: 0;
-  border: 0;
-}
-.active-document-bar .document-identity strong {
-  font-size: var(--ui-text-sm);
-  line-height: 1.4;
-}
-.active-document-bar .document-identity small {
+/* File actions share the tab strip. Only the active editor's tools occupy row two. */
+#workspace-view[data-empty="true"] .active-document-actions {
   display: none;
 }
-body[data-view="workspace"] .active-document-bar .toolbar-publish-actions {
+.active-document-actions {
   flex: none;
+  padding-inline-start: 8px;
+  border-inline-start: 1px solid var(--ui-border);
+}
+body[data-view="workspace"] .editor-header .toolbar-publish-actions {
+  display: flex;
+  align-items: center;
   gap: 4px;
   margin: 0;
 }
-.active-document-bar #workspace-toggle-sidebar {
-  display: inline-flex;
-  inline-size: auto;
-  padding-inline: 8px;
-  gap: 6px;
-  background: transparent;
+body[data-view="workspace"] .editor-header .document-actions-popover .document-identity {
+  display: grid;
+  padding: 6px 8px 10px;
+  gap: 2px;
+  border: 0;
+  border-block-end: 1px solid var(--ui-border);
+}
+.document-actions-popover .document-identity :is(strong, small) {
+  display: block;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
-.active-document-bar #workspace-toggle-sidebar[aria-pressed="true"] {
-  background: var(--ui-selected-bg);
-  color: var(--ui-selected-text);
+.document-actions-popover .document-identity small {
+  color: var(--ui-muted);
 }
+.editor-header .document-actions-popover {
+  max-block-size: calc(100dvh - 60px);
+  overflow: auto;
+}
+.editor-header #workspace-toggle-sidebar,
 .workspace-navigation #writing-appearance-button {
   display: inline-flex;
   inline-size: max-content;
   align-items: center;
   padding-inline: 7px;
   gap: 6px;
+  white-space: nowrap;
 }
-body[data-view="workspace"] .active-document-bar .document-actions-popover {
-  border-radius: var(--ui-radius-lg);
+.editor-header #workspace-toggle-sidebar[aria-pressed="true"] {
+  background: var(--ui-selected-bg);
+  color: var(--ui-selected-text);
 }
-html[data-focus-mode="true"] body[data-view="workspace"] .active-document-bar {
-  display: none;
-}
-html[data-focus-mode="true"] body[data-view="workspace"] .editor-pane > #find-bar {
-  inset-block-start: calc(var(--ui-bar-pane) + 6px);
-}
-@container editor-pane (max-width: 36rem) {
-  body[data-view="workspace"] .active-document-bar #workspace-toggle-sidebar {
-    inline-size: var(--control-h-sm);
-    padding: 0;
-    justify-content: center;
-  }
-  .active-document-bar :is(#workspace-toggle-sidebar, #workspace-save) > span {
+@container editor-header (max-width: 96rem) {
+  .editor-header .workspace-navigation #workspace-layout-button > span,
+  .editor-header .workspace-navigation #writing-appearance-button > :is(span, .disclosure-icon) {
     display: none;
   }
 }
-@media (max-width: 960px) {
-  .workspace-navigation #writing-appearance-button > :is(span, .disclosure-icon) {
+@container editor-header (max-width: 80rem) {
+  .workspace-navigation #editor-commands > span,
+  .editor-header #workspace-toggle-sidebar > span {
     display: none;
+  }
+}
+@container editor-header (max-width: 59rem) {
+  .editor-header :is(#workspace-save, #workspace-export) > span {
+    display: none;
+  }
+  .editor-header :is(#workspace-save, #workspace-export) {
+    padding-inline: 7px;
+    min-inline-size: 30px;
   }
 }

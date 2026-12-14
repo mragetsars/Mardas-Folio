@@ -37,6 +37,7 @@ import { EditorView, keymap, placeholder } from "@codemirror/view";
 import { basicSetup } from "codemirror";
 
 import {
+  lineInsertExtension,
   readOnlyDocumentGuard,
   selectionToolbarExtension,
   slashCompletionSource,
@@ -305,6 +306,7 @@ export function createCodeMirrorEditorAdapter(
     onChange,
     onContextMenu,
     onFollowLink,
+    onLineInsert,
     onLeaveEditor,
     onScroll,
     strings,
@@ -408,8 +410,13 @@ export function createCodeMirrorEditorAdapter(
       renderMath,
       renderDiagram,
     });
-  const selectionExtensions = () =>
-    selectionToolbarExtension(editorLocale, markdownDocument && editorMode === "live");
+  const selectionExtensions = () => {
+    const live = markdownDocument && editorMode === "live";
+    return [
+      selectionToolbarExtension(editorLocale, live),
+      live && onLineInsert ? lineInsertExtension(editorLocale, onLineInsert) : [],
+    ];
+  };
   const extensions = [
     basicSetup,
     codeWrapState,
@@ -706,6 +713,10 @@ export function createCodeMirrorEditorAdapter(
     },
     focus(options) {
       view.contentDOM.focus(options);
+    },
+    placeCaretAt(point) {
+      const offset = view.posAtCoords(point);
+      if (offset != null) view.dispatch({ selection: { anchor: offset } });
     },
     setSelectionRange(start, end = start, direction = "none") {
       const length = view.state.doc.length;

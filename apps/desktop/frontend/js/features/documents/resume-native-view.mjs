@@ -470,11 +470,13 @@ export function createResumeDocumentView(
       `${sectionKey(section, sectionIndex)}-entry-${index}`;
     const sectionTitle = (section) =>
       text(section.title) || sectionLabels[section.kind]?.[contentLanguage] || local("section");
-    const entryTitle = (entry) =>
-      text(entry.title) ||
-      text(entry.summary).split("\n", 1)[0] ||
-      text(entry.organization) ||
-      local("draftEntry");
+    function entryTitle(entry) {
+      const title =
+        text(entry.title) || text(entry.organization) || text(entry.summary) || local("draftEntry");
+      const line = title.trim().split("\n", 1)[0];
+      const chars = Array.from(line);
+      return chars.length > 52 ? chars.slice(0, 51).join("").trimEnd() + "…" : line;
+    }
 
     function filteredDialog(title, trigger, placeholder, groups) {
       openDialog(
@@ -522,6 +524,22 @@ export function createResumeDocumentView(
             event.preventDefault();
             if (event.key === "Enter" && matches.length === 1) matches[0].click();
             else matches[0].focus();
+          });
+          results.addEventListener("keydown", (event) => {
+            if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+            const matches = [...results.querySelectorAll("button:not([hidden])")];
+            const index = matches.indexOf(event.target);
+            if (index < 0) return;
+            const next = {
+              ArrowUp: index === 0 ? search : matches[index - 1],
+              ArrowDown: matches[index + 1] || matches[index],
+              Home: matches[0],
+              End: matches.at(-1),
+            }[event.key];
+            if (next) {
+              event.preventDefault();
+              next.focus();
+            }
           });
           filter();
           search.focus();
@@ -581,6 +599,7 @@ export function createResumeDocumentView(
         items.push({
           key: "outline-summary",
           name: local("profileSummary"),
+          search: local("profileSummary") + " " + profile.summary,
           icon: "format-text",
           level: 2,
           choose: choose("summary"),
@@ -603,9 +622,14 @@ export function createResumeDocumentView(
             name: entryTitle(entry),
             icon: "file",
             level: 2,
-            search: [entryTitle(entry), entry.organization, entry.subtitle, entry.keywords].join(
-              " ",
-            ),
+            search: [
+              entry.title,
+              entry.organization,
+              entry.subtitle,
+              entry.summary,
+              entry.keywords,
+              entry.highlights,
+            ].join(" "),
             choose: choose(itemKey),
           });
         }
@@ -1228,7 +1252,11 @@ export function createResumeDocumentView(
               "secondary resume-doc-inline-control",
             );
           else contacts.append(node("bdi", "", label));
-          if (item.hidden === true) contacts.lastElementChild.dataset.excluded = "true";
+          if (item.hidden === true) {
+            const contact = contacts.lastElementChild;
+            contact.dataset.excluded = "true";
+            contact.append(node("small", "resume-doc-excluded", local("hidden")));
+          }
         }
       }
       if (contacts.children.length) main.append(contacts);
@@ -1439,6 +1467,42 @@ export function createResumeDocumentView(
 
   return {
     render,
+    findFields() {
+      const fields = paper.querySelectorAll(".resume-doc-live, .resume-doc-inline-control > span");
+      return Array.from(fields, (element) => ({ element, text: element.textContent }));
+    },
+    revealMatch({ element }, from, to) {
+      const control = element.closest("[data-resume-focus]");
+      if (!control) return;
+      control.scrollIntoView({ block: "center", inline: "nearest" });
+      // Keep focus in Find until it closes. Painting a Range does not edit the
+      // contenteditable DOM or disturb composition and history.
+      const range = document.createRange();
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      let offset = 0;
+      for (let part = walker.nextNode(); part; part = walker.nextNode()) {
+        const end = offset + part.length;
+        if (offset <= from && from < end) range.setStart(part, from - offset);
+        if (offset < to && to <= end) {
+          range.setEnd(part, to - offset);
+          break;
+        }
+        offset = end;
+      }
+      if (globalThis.CSS?.highlights) CSS.highlights.set("resume-match", new Highlight(range));
+      return {
+        element: control,
+        clear: () => globalThis.CSS?.highlights?.delete("resume-match"),
+        focus() {
+          control.focus({ preventScroll: true });
+          if (control.isContentEditable && !range.collapsed) {
+            const selection = document.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+          }
+        },
+      };
+    },
     focus() {
       return select(mounted?.state.field || "name") || (paper.focus(), false);
     },
