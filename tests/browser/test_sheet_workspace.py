@@ -1,4 +1,4 @@
-"""Use the production Sheet workspace with real Chromium editing and engine markup."""
+"""Exercise live Markdown cells and grid navigation in the production Sheet workspace."""
 
 import json
 from pathlib import Path
@@ -53,7 +53,6 @@ def test_sheet_workspace_is_an_authoring_canvas(
     source.write_text(original, encoding="utf-8")
     original_sheet = parse_sheet(original)
     target_id = original_sheet.pages[0].cells[0].id
-    expected_page = original_sheet.pages[0].id
     opened = False
     preview_inputs = []
     print_calls = []
@@ -101,9 +100,21 @@ def test_sheet_workspace_is_an_authoring_canvas(
         page.goto(frontend_url)
         sheet = page.locator("#sheet-document")
         selected = sheet.locator(f'.sheet-cell-tile[data-sheet-action="{target_id}"]')
-        expect(selected).to_have_attribute("data-content", "rendered")
-        assert [page["id"] for page in preview_inputs[0]["pages"]] == [expected_page]
-        expect(sheet.locator(".sheet-cell-editor .cm-content")).to_have_count(0)
+        cells = sheet.locator(".sheet-cell-tile")
+        count = len(original_sheet.pages[0].cells)
+        current = sheet.locator('.sheet-cell-tile[aria-current="true"]')
+        editor = current.locator(".sheet-cell-editor .cm-content")
+        expect(editor).to_be_visible()
+        expect(sheet.locator(".sheet-cell-editor .cm-content")).to_have_count(count)
+        expect(sheet.locator(".sheet-cell-render, .sheet-cell-caption")).to_have_count(0)
+        assert not preview_inputs
+        inactive = cells.nth(1).locator(".cm-activeLine").first
+        expect(inactive).to_have_css("background-color", "rgba(0, 0, 0, 0)")
+        original_editor = editor.element_handle()
+        line = editor.locator(".cm-line").first
+        style = """el => { const s = getComputedStyle(el); return [s.fontSize, s.fontFamily,
+          s.lineHeight, s.direction, el.getBoundingClientRect().width, el.getBoundingClientRect().height] }"""
+        before_style = line.evaluate(style)
 
         # No paper, no print furniture: the canvas is the application's surface. Its tools
         # take Markdown formatting's place in the workspace toolbar row, not a row of their own.
@@ -118,11 +129,11 @@ def test_sheet_workspace_is_an_authoring_canvas(
         for action in ["sheetCheckFit", "sheet-zoom", "sheetPageSize", "appearance-scope"]:
             expect(sheet.locator(f'[data-sheet-action="{action}"]')).to_have_count(0)
         expect(page.locator(".document-history button:visible")).to_have_count(2)
-        for action in ["sheetWritingView", "sheetCellActions", "sheetAddCell"]:
+        for action in ["sheetCellActions", "sheetAddCell"]:
             expect(toolbar.locator(f'[data-sheet-action="{action}"]')).to_have_count(1)
         # The Studio is opened from Export, like every other document.
         expect(page.locator('[data-sheet-action="designInStudio"]')).to_have_count(0)
-        expect(sheet.locator(".sheet-cell-render ol").first).to_have_css(
+        expect(sheet.locator(".cm-md-list-line").first).to_have_css(
             "direction", "rtl" if locale == "fa" else "ltr"
         )
         assert selected.evaluate(CONTRAST) >= 7
@@ -148,37 +159,42 @@ def test_sheet_workspace_is_an_authoring_canvas(
         expect(sheet.locator('[data-sheet-action="add-page-for-cell"]')).to_be_visible()
         page.keyboard.press("Escape")
         expect(add).to_be_focused()
-        # Opening the writer never covers adjacent cells or shifts the grid.
+        # Direct focus, switching cells and Esc preserve the mounted editor.
         before = selected.bounding_box()
+        line.click()
+        expect(editor).to_be_focused()
+        assert line.evaluate(style) == before_style
+        expect(inactive).to_have_css("background-color", "rgba(0, 0, 0, 0)")
+        expect(cells.nth(1).locator(".cm-scroller")).to_have_css(
+            "scrollbar-color", "rgba(0, 0, 0, 0) rgba(0, 0, 0, 0)"
+        )
+        assert original_editor.evaluate("node => node === document.activeElement")
+        cells.nth(1).locator(".cm-line").first.click()
+        expect(cells.nth(1)).to_have_attribute("aria-current", "true")
+        expect(editor).to_be_focused()
+        editor.press("Escape")
+        expect(cells.nth(1)).to_be_focused()
         selected.focus()
         selected.press("Enter")
-        editor = sheet.locator(".sheet-cell-editor .cm-content")
-        writer = sheet.locator(".sheet-cell-writer")
+        writer = sheet.locator(
+            '.sheet-cell-tile[data-writing] .sheet-cell-writer, .sheet-cell-writer[data-placement="expanded"]'
+        )
         expect(editor).to_be_focused()
-        expect(toolbar.locator('[data-sheet-action="sheetWritingView"]')).to_be_hidden()
+        expect(toolbar.locator('[data-sheet-action="sheetWritingView"]')).to_have_count(0)
         assert editor.evaluate(CONTRAST) >= 7
-        assert writer.bounding_box() == pytest.approx(before, abs=1)
+        assert selected.bounding_box() == pytest.approx(before, abs=1)
+        assert original_editor.evaluate("node => node === document.activeElement")
         expect(toolbar.locator(".sheet-writing-tools")).to_be_visible()
         if locale == "en":
             expect(writer).to_have_attribute("data-placement", "inline")
             expect(toolbar.locator('[data-sheet-action="sheetInlineWriter"]')).to_be_hidden()
-            assert writer.evaluate(
-                "node => node.parentElement.classList.contains('sheet-grid-editor')"
-            )
-            tile_box = selected.bounding_box()
-            writer_box = writer.bounding_box()
-            assert writer_box["x"] == pytest.approx(tile_box["x"], abs=1)
-            assert writer_box["y"] == pytest.approx(tile_box["y"], abs=1)
-            assert writer_box["width"] >= tile_box["width"] - 1
-            assert writer_box["height"] >= tile_box["height"] - 1
-            mount = editor.element_handle()
             toolbar.locator('[data-sheet-action="sheetExpandWriter"]').click()
             expect(writer).to_have_attribute("data-placement", "expanded")
             expect(toolbar.locator('[data-sheet-action="sheetExpandWriter"]')).to_be_hidden()
-            assert mount.evaluate("node => node === document.activeElement")
+            assert original_editor.evaluate("node => node === document.activeElement")
             toolbar.locator('[data-sheet-action="sheetInlineWriter"]').click()
             expect(writer).to_have_attribute("data-placement", "inline")
-            assert mount.evaluate("node => node === document.activeElement")
+            assert original_editor.evaluate("node => node === document.activeElement")
         assert editor.evaluate(
             """node => node.clientWidth - parseFloat(getComputedStyle(node).paddingLeft)
                     - parseFloat(getComputedStyle(node).paddingRight) >= 300"""
@@ -187,7 +203,7 @@ def test_sheet_workspace_is_an_authoring_canvas(
         rendered_before = len(preview_inputs)
         editor.press("Control+End")
         page.keyboard.insert_text("\n\nبه‌روزرسانی Sheet")
-        markdown = sheet.locator(".sheet-cell-source")
+        markdown = current.locator(".sheet-cell-source")
         edited = markdown.input_value()
         assert edited.rstrip().endswith("به‌روزرسانی Sheet")
         editor.press("Control+z")
@@ -195,17 +211,14 @@ def test_sheet_workspace_is_an_authoring_canvas(
         editor.press("Control+Shift+z")
         expect(markdown).to_have_value(edited)
         page.wait_for_timeout(400)
-        # Typing renders nothing; the tile is drawn again once writing stops.
-        assert len(preview_inputs) == rendered_before
+        # No render request or DOM replacement on leaving the text.
+        after_edit = editor.element_handle()
         editor.press("Escape")
         expect(selected).to_be_focused()
-        expect(sheet.locator(".sheet-cell-editor .cm-content")).to_have_count(0)
-        expect(selected.locator(".sheet-cell-render")).to_contain_text("به‌روزرسانی Sheet")
-        assert all(
-            [cell["id"] for cell in draft["pages"][0]["cells"]] == [target_id]
-            for draft in preview_inputs[1:]
-        )
-        assert len(preview_inputs) == rendered_before + 1
+        expect(sheet.locator(".sheet-cell-editor .cm-content")).to_have_count(count)
+        assert after_edit.evaluate("node => node.isConnected")
+        expect(editor).to_contain_text("به‌روزرسانی Sheet")
+        assert len(preview_inputs) == rendered_before == 0
         # The page panel opens beside its button and keeps only the logical grid.
         setup = toolbar.locator('[data-sheet-action="sheetPageSetup"]')
         setup.click()
@@ -217,7 +230,7 @@ def test_sheet_workspace_is_an_authoring_canvas(
         expect(panel).to_be_hidden()
         expect(setup).to_be_focused()
         selected.click(position={"x": 4, "y": 4})
-        expect(writer).to_have_count(0)
+        expect(selected).to_be_focused()
         selected.click(position={"x": int(before["width"] / 2), "y": 17})
         expect(editor).to_be_focused()
         expect(markdown).to_have_value(edited)
@@ -238,4 +251,77 @@ def test_sheet_workspace_is_an_authoring_canvas(
         expect(editor).to_be_focused()
         assert not print_calls, print_calls
         assert source.read_text(encoding="utf-8") == original
+        assert not errors, errors
+
+
+def test_large_sheet_restores_live_cells_after_scroll(
+    component_browser, frontend_url, tmp_path, monkeypatch, engine_service
+):
+    monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "library"))
+    source = tmp_path / "Large.sheet.json"
+    cells = [
+        {
+            "id": f"cell-{n}",
+            "markdown": f"## Heading {n}\n\nText {n}",
+            "row": n // 2,
+            "column": n % 2,
+            "row_span": 1,
+            "column_span": 1,
+        }
+        for n in range(40)
+    ]
+    source.write_text(
+        json.dumps(
+            {
+                "type": "mardas-folio-sheet",
+                "version": 1,
+                "id": "large",
+                "title": "Large",
+                "layout": {"rows": [1] * 20, "columns": [1, 1]},
+                "pages": [{"id": "many", "title": "Rows", "cells": cells}],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    def native(command, args):
+        if command == "take_launch_files":
+            return [str(source)]
+        if command == "sidecar_request":
+            if args["method"] == "system.health":
+                return {"engine_version": "test", "runtime": {"platform": "test"}}
+            return engine_service.dispatch(args["method"], args.get("params", {}))
+        return None
+
+    with component_browser.new_context(viewport={"width": 1060, "height": 710}) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.expose_function("nativeInvoke", native)
+        page.add_init_script("""localStorage.setItem('mardas.desktop.preferences.v1',
+          JSON.stringify({onboardingComplete:true,autoPreview:false,viewMode:'write'}));
+          globalThis.__TAURI__={core:{invoke:(c,a={})=>nativeInvoke(c,a)},
+            event:{listen:async()=>()=>{}}};""")
+        page.goto(frontend_url)
+        tiles = page.locator("#sheet-document .sheet-cell-tile")
+        expect(tiles).to_have_count(40)
+        last = tiles.last.locator(".cm-content")
+        expect(last).to_have_count(0)
+        tiles.last.scroll_into_view_if_needed()
+        expect(last).to_contain_text("Text 39")
+        last.click()
+        last.press("Control+End")
+        page.keyboard.insert_text(" Persian فارسی")
+        last.press("Escape")
+        tiles.nth(38).focus()
+        tiles.first.scroll_into_view_if_needed()
+        expect(last).to_have_count(0)
+        tiles.last.scroll_into_view_if_needed()
+        expect(last).to_contain_text("Text 39 Persian فارسی")
+        tiles.last.press("Enter")
+        expect(last).to_be_focused()
+        page.keyboard.insert_text("!")
+        expect(tiles.last.locator("textarea")).to_have_value(
+            "## Heading 39\n\nText 39 Persian فارسی!"
+        )
         assert not errors, errors

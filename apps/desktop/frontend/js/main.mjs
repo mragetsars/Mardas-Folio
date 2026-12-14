@@ -250,19 +250,6 @@ const sheetView = createSheetView($("#sheet-document"), {
       confirmLabel: t(key),
       danger: true,
     }),
-  renderContext: () => JSON.stringify(previewOptions()),
-  // Tiles show the engine's HTML for the visible cells, in the application's own type.
-  renderSheet: async (content) => {
-    const result = await previewDocumentText({
-      path: activeDocument()?.path,
-      untitled: "untitled.sheet.json",
-      content,
-      options: previewOptions(),
-    });
-    return safePreviewHtml(result?.body_html || "", "sheet-canvas-");
-  },
-  typeset: (container, isCurrent) =>
-    typesetPreviewMath(container, { isCurrent, errorLabel: t("previewMathFailed") }),
   cellEditor: sheetCellEditor,
   onWriterChange: syncEditingTools,
   importImage: importSheetImage,
@@ -276,7 +263,7 @@ let editorToolbar;
 let visibleStructuredView = null;
 let visibleStructuredModel = null;
 
-/** Mount the same Markdown tools in the one active Sheet cell. */
+/** Sheet cells use the document Markdown editor for both reading and writing. */
 function sheetCellEditor(textarea, { onChange, label, placeholder }) {
   if (!markdownEditorFactory || !sharedEditorOptions) return null;
   const adapter = markdownEditorFactory(textarea, {

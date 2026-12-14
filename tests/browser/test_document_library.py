@@ -129,16 +129,16 @@ def test_sheet_authoring_preserves_grid_and_markdown_across_save_and_reopen(
         editor = page.locator("#sheet-document")
         expect(editor).to_be_visible()
         # The selected cell is edited in the document editor; its textarea mirrors the text.
-        markdown = editor.locator("textarea.sheet-cell-source")
-        content = editor.locator(".sheet-cell-editor .cm-content")
+        markdown = editor.locator(".sheet-cell-tile[aria-current=true] textarea.sheet-cell-source")
+        content = editor.locator(
+            ".sheet-cell-tile[aria-current=true] .sheet-cell-editor .cm-content"
+        )
 
         def action(key: str):
             # The canvas, and the Sheet's tools in the workspace toolbar row.
             return page.locator(f':is(#sheet-document, #sheet-tools) [data-sheet-action="{key}"]')
 
         def write(text: str) -> None:
-            if content.count() == 0:
-                action("sheetWritingView").click()
             content.focus()
             content.press("Control+a")
             page.keyboard.insert_text(text)
@@ -146,14 +146,12 @@ def test_sheet_authoring_preserves_grid_and_markdown_across_save_and_reopen(
 
         write("**فرمول** $x^2$")
         assert not errors, errors
-        # A cell is not drawn while it is being written; once writing stops, its tile shows the
-        # engine's rendering in the application's type, math included.
         first_tile = editor.locator(".sheet-cell-tile").first
-        expect(first_tile).not_to_have_attribute("data-content", "rendered")
+        mount = content.element_handle()
         content.press("Escape")
-        expect(first_tile).to_have_attribute("data-content", "rendered")
-        expect(first_tile.locator(".sheet-cell-render strong")).to_have_text("فرمول")
-        expect(first_tile.locator(".sheet-cell-render mjx-container")).to_have_count(1)
+        assert mount.evaluate("el => el.isConnected")
+        expect(first_tile.locator(".cm-line").first).to_contain_text("فرمول")
+        expect(first_tile.locator(".cm-md-math-preview mjx-container")).to_have_count(1)
         action("sheetAddCell").click()
         assert not errors, errors
         expect(editor.locator(".sheet-cell-tile")).to_have_count(2)
@@ -163,8 +161,6 @@ def test_sheet_authoring_preserves_grid_and_markdown_across_save_and_reopen(
         action("sheetCellLayout").click()
         action("sheetMergeCell").click()
         expect(editor.locator(".sheet-cell-tile")).to_have_count(1)
-        if content.count() == 0:
-            action("sheetWritingView").click()
         expect(markdown).to_have_value("**فرمول** $x^2$\n\n```python\nprint(42)\n```")
         if not page.locator("#sheet-tools .sheet-cell-actions").evaluate("panel => panel.open"):
             action("sheetCellActions").click()
@@ -193,7 +189,7 @@ def test_sheet_authoring_preserves_grid_and_markdown_across_save_and_reopen(
             page.locator("#open-library").click()
         page.locator('.library-item[data-type="sheet"] .library-open').click()
         expect(editor.locator(".sheet-cell-tile")).to_have_count(2)
-        action("sheetWritingView").click()
+        content.focus()
         expect(markdown).to_have_value(sheet.pages[0].cells[0].markdown)
 
         action("sheetPageSetup").click()
@@ -231,13 +227,11 @@ def test_sheet_authoring_preserves_grid_and_markdown_across_save_and_reopen(
         expect(page.locator("#format-bar [data-tool=table]")).to_be_focused()
         expect(table).to_have_count(0)
         content.press("Escape")
-        expect(editor.locator('.sheet-cell-tile[aria-pressed="true"]')).to_be_focused()
+        expect(editor.locator('.sheet-cell-tile[aria-current="true"]')).to_be_focused()
         page.keyboard.press("Enter")
         expect(content).to_be_focused()
         action("sheetPageSetup").click()
         action("sheetDuplicatePage").click()
-        if content.count() == 0:
-            action("sheetWritingView").click()
         expect(markdown).to_have_value(
             f"فارسی and English\n\n| Revenue ۱۴۰۵ | {header} |\n| --- | --- |\n| ۹ \\| ۲ |  |\n"
         )
@@ -624,7 +618,8 @@ def test_library_specimens_pointer_reorder_and_live_appearance(
             "data-ruling", "grid"
         )
         expect(form.locator('[data-field="ruling"] [value="grid"] .folio-note-stock')).to_have_css(
-            "background-image", form.locator(".library-proof .folio-note-stock").evaluate(background)
+            "background-image",
+            form.locator(".library-proof .folio-note-stock").evaluate(background),
         )
         form.locator('button[value="sticky"]').click()
         expect(form.locator('[data-field="tape"], .library-proof .folio-note-tape')).to_have_count(
@@ -808,8 +803,8 @@ def test_sheet_cells_move_resize_and_style_by_keyboard_and_pointer(
         expect(editor.locator(".sheet-slot")).to_have_count(6)
 
         # Alt+Arrow moves the selected cell one slot; Alt+Shift+Arrow resizes it.
-        action("sheetDoneEditing").click()
-        tiles.first.click()
+        action("sheetFocusGrid").click()
+        tiles.first.click(position={"x": 5, "y": 5})
         action("sheetCellActions").click()
         action("sheetCellLayout").click()
         tiles.first.focus()
@@ -822,7 +817,7 @@ def test_sheet_cells_move_resize_and_style_by_keyboard_and_pointer(
         expect(action("column_span")).to_have_value("2")
         # Plain arrows move the selection to the neighbouring cell.
         page.keyboard.press("ArrowUp")
-        expect(tiles.nth(1)).to_have_attribute("aria-pressed", "true")
+        expect(tiles.nth(1)).to_have_attribute("aria-current", "true")
         expect(tiles.nth(1)).to_be_focused()
         action("sheetCellActions").click()
 
@@ -980,7 +975,9 @@ def test_sheet_canvas_checks_print_fit_continues_and_copies_cells(
             editor = page.locator("#sheet-document")
             expect(editor).to_be_visible()
             tiles = editor.locator(".sheet-cell-tile")
-            content = editor.locator(".sheet-cell-editor .cm-content")
+            content = editor.locator(
+                ".sheet-cell-tile[aria-current=true] .sheet-cell-editor .cm-content"
+            )
             pages = page.locator('#sheet-tools [data-sheet-action="page-picker"] option')
 
             def action(key: str):
@@ -991,12 +988,11 @@ def test_sheet_canvas_checks_print_fit_continues_and_copies_cells(
             # The canvas is an authoring surface: no paper proportions and no print estimate.
             expect(editor.locator(".sheet-paper")).to_have_count(0)
             expect(tiles).to_have_count(1)
-            action("sheetWritingView").click()
             content.focus()
             content.press("Control+a")
             page.keyboard.insert_text(long_text)
             tile = tiles.first
-            action("sheetDoneEditing").click()
+            action("sheetFocusGrid").click()
             expect(tile).to_have_attribute("data-more", "true")
             expect(tile).not_to_have_attribute("data-fit", "overflow")
             assert not sheet_calls
@@ -1041,8 +1037,10 @@ def test_sheet_canvas_checks_print_fit_continues_and_copies_cells(
             expect(pages).not_to_have_count(1)
             page.locator(".document-history [data-editor-command=undo]").click()
             expect(pages).to_have_count(1)
-            action("sheetWritingView").click()
-            expect(editor.locator("textarea.sheet-cell-source")).to_have_value(long_text)
+            content.focus()
+            expect(
+                editor.locator(".sheet-cell-tile[aria-current=true] textarea.sheet-cell-source")
+            ).to_have_value(long_text)
 
             # Copy, paste, duplicate and delete work on the selected tile from the keyboard.
             content.focus()
@@ -1054,15 +1052,15 @@ def test_sheet_canvas_checks_print_fit_continues_and_copies_cells(
                 "1 1".translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹") if locale == "fa" else {})
             )
             action("sheetApplyGrid").click()
-            if content.count():
-                action("sheetDoneEditing").click()
+            if action("sheetFocusGrid").count():
+                action("sheetFocusGrid").click()
             tile.focus()
             page.keyboard.press("Control+c")
             page.keyboard.press("Control+v")
             expect(tiles).to_have_count(2)
-            expect(tiles.nth(1)).to_have_attribute("aria-pressed", "true")
+            expect(tiles.nth(1)).to_have_attribute("aria-current", "true")
             expect(tiles.nth(1)).to_be_focused()
-            expect(tiles.nth(1).locator(".sheet-cell-render strong")).to_have_text("Copy")
+            expect(tiles.nth(1).locator(".cm-line").first).to_contain_text("Copy")
             # A cell with content asks before it is deleted.
             page.keyboard.press("Delete")
             expect(page.locator("#confirm-modal")).to_be_visible()

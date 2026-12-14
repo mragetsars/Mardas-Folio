@@ -1,4 +1,4 @@
-/* Sheet page, selection tools, and the one editor mounted on the active cell. */
+/* Sheet page, shared selection tools and live Markdown cells. */
 .sheet-workbench {
   position: relative;
 }
@@ -59,7 +59,6 @@
   box-shadow: var(--ui-shadow-float);
 }
 .sheet-cell-writer {
-  z-index: 2;
   min-inline-size: 0;
   min-block-size: 0;
   gap: var(--space-1, 4px);
@@ -69,16 +68,19 @@
   background: var(--ui-panel);
   box-shadow: var(--ui-shadow-float);
 }
-/* Keep the grid stable. Only an explicit expansion or a table form needs more space. */
 .sheet-cell-writer[data-placement="inline"] {
-  align-self: stretch;
-  justify-self: stretch;
+  flex: 1 1 0;
   overflow: hidden;
   padding: 0;
-  box-shadow: inset 0 0 0 1px var(--ui-info);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  cursor: text;
+  user-select: text;
 }
 .sheet-cell-writer[data-placement="inline"] .sheet-cell-editor .codemirror-mount {
   border: 0;
+  border-radius: 0;
 }
 .sheet-toolbar[data-writing]
   > :is(.sheet-control, .sheet-pager, [data-sheet-action="sheetAddPage"]),
@@ -116,19 +118,12 @@
 .sheet-toolbar [data-full] .ui-icon {
   color: var(--ui-info);
 }
-.sheet-cell-tile:not(:disabled, [aria-pressed="true"]):hover {
+.sheet-cell-tile:not(:disabled, [aria-current="true"]):hover {
   border-color: var(--ui-info);
 }
 .sheet-canvas {
   margin-inline: auto;
   max-inline-size: max(min(100%, 36rem), var(--sheet-column, 100%));
-}
-.sheet-cell-content {
-  inline-size: 100%;
-  max-inline-size: 86ch;
-  margin-inline: auto;
-  font-family: var(--writing-font-family);
-  line-height: var(--writing-line-height);
 }
 .sheet-cell-writer[data-placement="expanded"] {
   position: absolute;
@@ -150,8 +145,8 @@
   border-color: var(--ui-border-strong);
 }
 #sheet-document .sheet-cell-writer[data-placement="inline"] .sheet-cell-editor-rich .cm-content {
-  padding: 10px 12px 18px;
-  max-inline-size: min(100%, calc(86ch + 24px));
+  padding: 0 clamp(10px, 3cqi, 28px) 12px;
+  max-inline-size: min(100%, calc(86ch + 56px));
   font-size: calc(14px * var(--document-text-scale, 1));
   line-height: var(--writing-line-height);
 }
@@ -160,11 +155,8 @@
   max-block-size: 50%;
   overflow: auto;
 }
-.sheet-workbench[data-writer="inline"] .sheet-cell-tile[data-writing] {
-  visibility: hidden;
-}
-/* In a cell the shared Markdown strip takes the remaining width. Keep
-   geometry, expansion and Done together at its trailing edge. */
+/* The shared Markdown tools follow text focus. The grid button returns
+   keyboard navigation to the cell without changing its content. */
 body[data-view="workspace"] #workspace-view[data-cell-editing] #sheet-tools {
   flex: none;
   width: 142px;
@@ -197,13 +189,30 @@ body[data-view="workspace"]
   white-space: normal;
 }
 
-/* Keep the writing surface quiet while the selected cell still has a clear edge. */
-.sheet-workbench .sheet-cell-tile[aria-pressed="true"],
-.sheet-workbench .sheet-cell-tile[aria-pressed="true"]:not(:disabled):hover {
+/* All cells use the same live view. Only the focused editor has a current
+   line. Keep the gutter width fixed so a hover never rewraps a paragraph. */
+.sheet-workbench .sheet-cell-tile[aria-current="true"],
+.sheet-workbench .sheet-cell-tile[aria-current="true"]:not(:disabled):hover {
   --tile-surface: var(--ui-page);
 }
-.sheet-workbench .sheet-cell-tile[aria-pressed="true"]:not(:focus-visible, :hover)::after {
+.sheet-cell-writer .cm-editor:not(.cm-focused) {
+  --cm-active-line: transparent;
+}
+.sheet-workbench .sheet-cell-tile[aria-current="true"]:not(:focus-visible, :hover)::after {
   opacity: 0;
+}
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+  .sheet-cell-tile:not(:hover, :focus-within) .cm-scroller {
+    scrollbar-color: transparent transparent;
+  }
+  .sheet-cell-tile[aria-current="true"]:not(:hover, :focus-within) {
+    border-color: var(--ui-border-strong);
+    box-shadow: none;
+  }
+  .sheet-grid-editor:not(:has(.sheet-cell-tile[aria-current="true"]:is(:hover, :focus-within)))
+    .sheet-resize-handle:not(:hover, :active) {
+    opacity: 0;
+  }
 }
 .sheet-toolbar :is(button, summary):focus-visible {
   outline: var(--ui-focus-ring);
@@ -217,16 +226,4 @@ body[data-view="workspace"]
 .sheet-toolbar select {
   max-inline-size: min(24ch, 35vw);
   text-overflow: ellipsis;
-}
-
-.sheet-cell-tile[data-more="true"]::after {
-  content: "…";
-  position: absolute;
-  inset-inline-end: 6px;
-  inset-block-end: 3px;
-  color: var(--ui-text);
-  background: var(--ui-page);
-  padding-inline: 5px;
-  border-radius: var(--ui-radius-xs);
-  pointer-events: none;
 }

@@ -694,7 +694,7 @@ dialog.anchored-popover {
   min-inline-size: 0;
   min-block-size: 0;
   box-sizing: border-box;
-  padding: 10px 12px;
+  padding: 10px;
   border: 1px solid var(--ui-border);
   border-radius: var(--ui-radius-sm, 6px);
   color: var(--ui-text);
@@ -705,34 +705,23 @@ dialog.anchored-popover {
   line-height: 1.55;
   text-align: start;
   overflow: hidden;
-  cursor: pointer;
+  cursor: grab;
   touch-action: pan-x pan-y;
   user-select: none;
 }
 .sheet-cell-tile:not(:disabled):hover {
   border-color: var(--ui-border-strong);
 }
-/* Long content fades out at the tile's edge; the writer shows all of it. */
-.sheet-cell-tile[data-more="true"]::before {
-  content: "";
-  position: absolute;
-  inset-inline: 1px;
-  inset-block-end: 1px;
-  z-index: 1;
-  block-size: 2.6em;
-  background: linear-gradient(to bottom, transparent, var(--tile-surface));
-  pointer-events: none;
-}
 /* The selected cell is framed in the selection colour with a handle at each corner, so it
    reads as the object being arranged. The handles sit inside the corners. */
-.sheet-cell-tile[aria-pressed="true"],
-.sheet-cell-tile[aria-pressed="true"]:not(:disabled):hover {
+.sheet-cell-tile[aria-current="true"],
+.sheet-cell-tile[aria-current="true"]:not(:disabled):hover {
   --sheet-selection: var(--ui-info);
   --tile-surface: color-mix(in srgb, var(--sheet-selection) 8%, var(--ui-page));
   border: 1px solid var(--sheet-selection);
   box-shadow: inset 0 0 0 1px var(--sheet-selection);
 }
-.sheet-cell-tile[aria-pressed="true"]::after {
+.sheet-cell-tile[aria-current="true"]::after {
   --handle: 7px;
   content: "";
   position: absolute;
@@ -758,114 +747,14 @@ dialog.anchored-popover {
       var(--handle) no-repeat;
 }
 @media (forced-colors: active) {
-  .sheet-cell-tile[aria-pressed="true"] {
+  .sheet-cell-tile[aria-current="true"] {
     --sheet-selection: Highlight;
   }
-  .sheet-cell-tile[aria-pressed="true"]::after,
-  .sheet-cell-tile[data-more="true"]::before {
+  .sheet-cell-tile[aria-current="true"]::after {
     display: none;
   }
 }
-.sheet-cell-content {
-  flex: none;
-  min-inline-size: 0;
-  display: flow-root;
-}
-.sheet-cell-tile[data-content="updating"] .sheet-cell-content {
-  opacity: 0.72;
-}
-.sheet-cell-placeholder,
-.sheet-cell-caption {
-  display: block;
-  color: var(--ui-muted);
-  font-size: var(--ui-text-sm);
-  text-align: start;
-  white-space: pre-line;
-  overflow-wrap: anywhere;
-}
-.sheet-cell-caption {
-  color: var(--ui-text-soft);
-}
-/* The cell's content in the application's reading type: structure, not print sizes. */
-.sheet-cell-render {
-  overflow-wrap: anywhere;
-}
-.sheet-cell-render > :first-child {
-  margin-block-start: 0;
-}
-.sheet-cell-render > :last-child {
-  margin-block-end: 0;
-}
-.sheet-cell-render :is(p, ul, ol, blockquote, figure, pre, table, .table-wrap, .code-block) {
-  margin-block: 0 0.6em;
-}
-.sheet-cell-render :is(h1, h2, h3, h4, h5, h6) {
-  margin-block: 0.5em 0.3em;
-  line-height: 1.25;
-  font-weight: 640;
-  text-align: start;
-}
-.sheet-cell-render h1 {
-  font-size: 1.4em;
-}
-.sheet-cell-render h2 {
-  font-size: 1.22em;
-}
-.sheet-cell-render h3 {
-  font-size: 1.08em;
-}
-.sheet-cell-render :is(h4, h5, h6) {
-  font-size: 1em;
-}
-.sheet-cell-render :is(p, li) {
-  text-align: start;
-}
-.sheet-cell-render :is(ul, ol) {
-  padding-inline-start: 1.7em;
-}
-/* List markers follow each item's script, independently of the grid direction. */
-.sheet-cell-render :is(ul, ol):has(> li:first-child[dir="rtl"]) {
-  direction: rtl;
-}
-.sheet-cell-render :is(ul, ol):has(> li:first-child[dir="ltr"]) {
-  direction: ltr;
-}
-.sheet-cell-render :is(ul, ol):has(> li[dir="rtl"]):has(> li[dir="ltr"]) {
-  padding-inline-end: 1.7em;
-}
-.sheet-cell-render blockquote {
-  margin-inline: 0;
-  padding-inline-start: 0.8em;
-  border-inline-start: 3px solid var(--ui-border-strong);
-  color: var(--ui-text-soft);
-}
-.sheet-cell-render table {
-  border-collapse: collapse;
-  inline-size: 100%;
-  font-size: 0.92em;
-}
-.sheet-cell-render :is(th, td) {
-  border: 1px solid var(--ui-border-strong);
-  padding: 0.2em 0.4em;
-}
-.sheet-cell-render :is(pre, code) {
-  font-family: var(--app-mono);
-  font-size: 0.88em;
-}
-.sheet-cell-render pre {
-  white-space: pre-wrap;
-  padding: 0.4em 0.6em;
-  border-radius: var(--ui-radius-sm, 6px);
-  background: var(--ui-panel-soft);
-}
-.sheet-cell-render :is(img, svg) {
-  max-inline-size: 100%;
-  block-size: auto;
-}
-.sheet-cell-render a {
-  color: var(--ui-accent);
-}
-/* The document editor, inside the cell inspector. */
+
 .sheet-cell-editor {
   display: flex;
   flex: 1 1 18rem;
@@ -898,7 +787,7 @@ dialog.anchored-popover {
 }
 .sheet-cell-editor-rich .cm-scroller {
   overflow: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: auto;
 }
 /* The nested writer uses its own measure. Publication cells still use their print styles. */
 #sheet-document .sheet-cell-editor-rich .cm-content {
@@ -985,7 +874,8 @@ button.sheet-slot:is(:hover, :focus-visible) {
   border-radius: 50%;
   background: none;
 }
-.sheet-board[data-placing="true"] .sheet-cell-tile:disabled {
+.sheet-board[data-placing="true"] .sheet-cell-tile {
+  pointer-events: none;
   opacity: 0.55;
 }
 :is(.sheet-cell-tile, button.sheet-slot):focus-visible {
