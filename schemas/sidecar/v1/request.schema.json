@@ -31,6 +31,7 @@
         "system.support_bundle",
         "library.read",
         "library.write",
+        "library.delete_source",
         "system.shutdown",
         "job.cancel",
         "document.read",
