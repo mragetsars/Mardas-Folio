@@ -40,7 +40,6 @@ export function createSettingsController({
     const zoomSetting = $("#setting-document-zoom");
     if (zoomSetting) zoomSetting.value = String(preferences.documentZoom);
     $("#setting-motion").value = preferences.reducedMotion;
-    $("#setting-auto-preview").checked = preferences.autoPreview;
     $("#setting-typewriter").checked = preferences.typewriter;
     width.value = String(preferences.writingWidth);
     showWidth();
@@ -68,7 +67,6 @@ export function createSettingsController({
       documentZoom: Number($("#setting-document-zoom").value),
       writingWidth: width.valueAsNumber,
       reducedMotion: $("#setting-motion").value,
-      autoPreview: $("#setting-auto-preview").checked,
       typewriter: $("#setting-typewriter").checked,
     });
     applyInterfacePreferences();

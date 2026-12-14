@@ -20,7 +20,11 @@ body[data-view="workspace"]
 body[data-view="workspace"] .codemirror-mount .cm-editor[data-editor-mode="live"] .cm-content {
   padding-block-start: 24px;
   padding-inline: clamp(16px, 4cqi, 54px);
-  max-inline-size: min(var(--writing-column, 100%), var(--writing-measure, 100%));
+  flex: none;
+  inline-size: var(--writing-column, 75%);
+  max-inline-size: var(--writing-column, 75%);
+  min-inline-size: 0;
+  box-sizing: border-box;
 }
 .codemirror-mount .cm-editor[data-editor-mode="live"] .cm-scroller {
   /* CodeMirror maintains the position as its virtual document reflows. */
@@ -51,11 +55,6 @@ body[data-view="workspace"] .codemirror-mount .cm-editor[data-editor-mode="live"
   text-align: start;
 }
 @container editor-pane (max-width: 44rem) {
-  body[data-view="workspace"] .codemirror-mount .cm-editor[data-editor-mode="live"] .cm-content {
-    width: 100%;
-    max-width: 100%;
-    max-inline-size: 100%;
-  }
   .cm-metadata-header .cm-md-frontmatter {
     min-inline-size: 0;
   }
@@ -67,8 +66,7 @@ body[data-view="workspace"] .codemirror-mount .cm-editor[data-editor-mode="live"
     display: none;
   }
 }
-body[data-view="workspace"] .cm-editor .cm-md-highlight,
-#preview-document mark {
+body[data-view="workspace"] .cm-editor .cm-md-highlight {
   color: var(--ui-text);
   background: color-mix(in srgb, var(--ui-warning) 32%, var(--ui-page));
   border-radius: 2px;
@@ -222,24 +220,15 @@ body[data-view="workspace"] .cm-editor .cm-md-highlight,
 .document-content blockquote p:last-child {
   margin-block-end: 0;
 }
-.document-content :is(.reading-document, .preview-document) {
-  padding-block-start: 24px;
-}
-
-body[data-view="workspace"] :is(.reading-document, .preview-document) {
-  padding-block-start: 24px;
-}
 html[data-focus-mode="true"]
   body[data-view="workspace"]
   .cm-editor[data-editor-mode="live"]
-  .cm-content,
-html[data-focus-mode="true"] body[data-view="workspace"] .reading-document {
+  .cm-content {
   padding-block-start: 70px;
 }
 
 @media (max-width: 640px) {
-  body[data-view="workspace"] .codemirror-mount .cm-editor[data-editor-mode="live"] .cm-content,
-  body[data-view="workspace"] :is(.reading-document, .preview-document) {
+  body[data-view="workspace"] .codemirror-mount .cm-editor[data-editor-mode="live"] .cm-content {
     padding-block-start: 20px;
   }
 }

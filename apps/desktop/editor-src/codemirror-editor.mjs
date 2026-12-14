@@ -304,6 +304,7 @@ export function createCodeMirrorEditorAdapter(
     getCompletions,
     onChange,
     onContextMenu,
+    onFollowLink,
     onLeaveEditor,
     onScroll,
     strings,
@@ -502,12 +503,35 @@ export function createCodeMirrorEditorAdapter(
    * HTML, insert an image, export — not the webview's own menu, which offers
    * "Reload" and "View source".
    */
+  function linkAt(position) {
+    if (!markdownDocument || position == null) return null;
+    const tree = ensureSyntaxTree(view.state, position, 30);
+    let node = tree?.resolveInner(position, -1);
+    while (node && node.name !== "Link") node = node.parent;
+    const url = node?.getChild("URL");
+    return url ? view.state.doc.sliceString(url.from, url.to) : null;
+  }
+
+  function pointerLink(event) {
+    if (!view.contentDOM.contains(event.target)) return null;
+    return linkAt(
+      event.type === "contextmenu" && event.pointerType === ""
+        ? view.state.selection.main.head
+        : view.posAtCoords({ x: event.clientX, y: event.clientY }),
+    );
+  }
+
   const contextMenu = (event) => {
     if (!onContextMenu) return;
     event.preventDefault();
-    onContextMenu(event);
+    onContextMenu(event, pointerLink(event));
+  };
+  const followLink = (event) => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+    if (onFollowLink?.(pointerLink(event))) event.preventDefault();
   };
   view.dom.addEventListener("contextmenu", contextMenu);
+  view.dom.addEventListener("click", followLink);
 
   const adapter = {
     kind: "codemirror",
@@ -882,6 +906,7 @@ export function createCodeMirrorEditorAdapter(
       view.scrollDOM.removeEventListener("scroll", scroll);
       if (scrollFrame) cancelAnimationFrame(scrollFrame);
       view.dom.removeEventListener("contextmenu", contextMenu);
+      view.dom.removeEventListener("click", followLink);
       view.destroy();
       mount.remove();
       textarea.hidden = false;

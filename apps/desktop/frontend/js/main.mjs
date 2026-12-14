@@ -79,9 +79,7 @@ import {
   localImageDestination,
 } from "./core/document-assets.mjs";
 import { createEditorAdapter } from "./features/documents/editor-adapter.mjs";
-import { mountDocumentContent } from "./preview/document-content.mjs";
 import { safeOnlineImageURL } from "./preview/online-images.mjs";
-import { interpolatePosition } from "./core/content-position.mjs";
 import {
   captureDocumentContext,
   captureProjectContext,
@@ -103,7 +101,6 @@ import {
   applyPreferences,
   editorModeForView,
   nextDocumentZoom,
-  previewVisibleForView,
   readPreferences,
   writePreferences,
 } from "./features/settings/preferences.mjs";
@@ -163,9 +160,7 @@ const state = {
   newTabReturnId: null,
   tabOrder: [],
   documentActivationSequence: 0,
-  previewTimer: null,
   recoveryTimers: new Map(),
-  previewSequence: 0,
   validationSequence: 0,
   assetSequence: 0,
   pendingRecovery: null,
@@ -187,7 +182,6 @@ const state = {
   bookRequestSequence: 0,
   chapterModalMode: null,
   chapterModalPath: null,
-  previewSyncing: false,
   preferences: readPreferences(),
   workspaceLayout: readWorkspaceLayout(),
   compactDrawer: null,
@@ -558,13 +552,7 @@ function activeDocument() {
 
 function documentEditable() {
   const model = activeDocument();
-  return Boolean(
-    model &&
-    !model.readOnly &&
-    !state.updateInstalling &&
-    !state.bookPreparing &&
-    effectiveViewMode() !== "read",
-  );
+  return Boolean(model && !model.readOnly && !state.updateInstalling && !state.bookPreparing);
 }
 
 function supportsDocumentView(model) {
@@ -579,12 +567,6 @@ function effectiveViewMode() {
     (["sheet", "resume"].includes(model.libraryType) ? "write" : state.preferences.viewMode)
   );
 }
-function contentViewVisible() {
-  return Boolean(
-    activeDocument() && isMarkdownModel(activeDocument()) && state.preferences.sidePreview,
-  );
-}
-
 function focusDocument() {
   if (document.body.dataset.view === "library") library.focusNew();
   else if (!activeDocument()) newTabPage.focus();
@@ -792,7 +774,6 @@ function onlineImageOptions(model = activeDocument()) {
         if (activeDocument() !== model) return;
         editorAdapter?.refreshAssets?.();
         sheetView.refreshAssets?.();
-        renderPreview(model);
       });
       return true;
     },
@@ -803,8 +784,8 @@ function onlineImageOptions(model = activeDocument()) {
 /**
  * Apply the current view mode.
  *
- * Activity and layout are independent: Write/Source choose editing, Read
- * reviews the same content. Side preview compares either editing view with it.
+ * The Document view is the reading and writing surface. Source exposes the
+ * same buffer's markup.
  */
 function applyViewMode() {
   toggleHeadingMenu(false);
@@ -816,18 +797,8 @@ function applyViewMode() {
   const markdown = Boolean(model && isMarkdownModel(model));
   editorAdapter?.setMode?.(markdown ? editorModeForView(mode) : "source");
   editorAdapter?.setReadOnly?.(
-    !model ||
-      model.readOnly ||
-      mode === "read" ||
-      state.updateInstalling ||
-      Boolean(state.bookPreparing),
+    !model || model.readOnly || state.updateInstalling || Boolean(state.bookPreparing),
   );
-
-  const showPreview = markdown && previewVisibleForView(mode, state.preferences.sidePreview);
-  if (state.workspaceLayout.previewOpen !== showPreview) {
-    state.workspaceLayout = { ...state.workspaceLayout, previewOpen: showPreview };
-    applyWorkspaceLayout({ persist: true });
-  }
 
   for (const button of $$("button[data-view-mode]")) {
     const selected = button.dataset.viewMode === mode;
@@ -837,15 +808,9 @@ function applyViewMode() {
     button.disabled =
       !model || (!supportsDocumentView(model) && button.dataset.viewMode !== "source");
   }
-  const sidePreview = $("#workspace-toggle-preview");
-  if (sidePreview) {
-    sidePreview.disabled = mode === "read" || !markdown;
-    sidePreview.setAttribute("aria-pressed", String(showPreview));
-  }
   $("#workspace-focus").disabled = !model;
   const surface = $(".editor-pane");
   if (surface) surface.dataset.viewMode = mode;
-  if ($("#reading-surface")) $("#reading-surface").hidden = mode !== "read";
   const structured = mode === "write" && model?.kind === "json";
   const sheet = structured && model.libraryType === "sheet";
   const resume =
@@ -881,7 +846,6 @@ function applyViewMode() {
   if (markdown) loadFrontMatterForm(model);
   updateEditorMetrics();
   if (!$("#find-bar").classList.contains("hidden")) updateFindMatches();
-  renderContentStatus();
 }
 
 function setViewMode(mode) {
@@ -892,14 +856,7 @@ function setViewMode(mode) {
   model.viewMode = mode;
   applyViewMode();
   renderDocumentViewControls();
-  if (contentViewVisible()) schedulePreview(120, { entering: true });
   focusDocument();
-}
-
-function toggleSidePreview({ keepFocus = false } = {}) {
-  updatePreference({ sidePreview: !state.preferences.sidePreview });
-  if (contentViewVisible()) schedulePreview(120, { entering: true });
-  if (!keepFocus) focusDocument();
 }
 
 function applyInterfacePreferences({ persist = false } = {}) {
@@ -913,8 +870,6 @@ function applyInterfacePreferences({ persist = false } = {}) {
   editorAdapter?.setTypewriter?.(state.preferences.typewriter);
   $("#workspace-focus")?.setAttribute("aria-pressed", String(state.preferences.focusMode));
   applyViewMode();
-  for (const autoPreview of $$("[data-content-auto]"))
-    autoPreview.checked = Boolean(state.preferences.autoPreview);
 }
 
 function updatePreference(next, { persist = true } = {}) {
@@ -1406,15 +1361,6 @@ function commandDefinitions() {
       run: () => setViewMode("source"),
     },
     {
-      id: "view-split",
-      symbol: "panel-right",
-      label: t("sidePreview"),
-      keywords: "split preview compare دوستونه پیش نمایش پیش‌نمایش",
-      priority: 40,
-      enabled: canRender && effectiveViewMode() !== "read",
-      run: toggleSidePreview,
-    },
-    {
       id: "view-guide",
       symbol: "help",
       label: t("viewGuide"),
@@ -1898,7 +1844,7 @@ function schedulePdfPreview(delay = 100) {
   const revision = exportPreviewSequence;
   exportPreviewTimer = setTimeout(async () => {
     exportPreviewTimer = null;
-    await Promise.all([previewExit, writePreviewFlight.drain()]);
+    await previewExit;
     if (exportPreviewIsCurrent(revision) && !state.activeRequestId) void exportPreviewFlight.run();
   }, delay);
 }
@@ -2829,9 +2775,8 @@ function renderCitations(model) {
     renderBibliographyEntries(state.bibliographyEntries, used);
     return;
   }
-  const entries = Array.isArray(model?.preview?.document?.citation_entries)
-    ? model.preview.document.citation_entries
-    : [];
+  const entries =
+    model?.citationContentVersion === model?.contentVersion ? model?.citationEntries || [] : [];
   const entryKeys = entries
     .map((entry) => entry.key || entry.id || entry.citation_key)
     .filter(Boolean);
@@ -2894,9 +2839,7 @@ function renderProblems(model) {
   list.replaceChildren();
   if (!diagnostics.length) {
     const pending =
-      isMarkdownModel(model) &&
-      model?.validationContentVersion !== model?.contentVersion &&
-      model?.previewContentVersion !== model?.contentVersion;
+      isMarkdownModel(model) && model?.validationContentVersion !== model?.contentVersion;
     const note = document.createElement("div");
     note.className = "tool-empty";
     note.textContent = t(pending ? "contentChecksPending" : "noProblems");
@@ -2987,11 +2930,7 @@ function updateAuthoringMode(model) {
   );
   updateNotePresentation(note ? model : null);
   const editable =
-    hasDocument &&
-    !model.readOnly &&
-    !state.updateInstalling &&
-    !state.bookPreparing &&
-    effectiveViewMode() !== "read";
+    hasDocument && !model.readOnly && !state.updateInstalling && !state.bookPreparing;
   $("#workspace-save").disabled = !hasDocument || model.readOnly || model.saveState === "saving";
   $("#workspace-save-as").disabled = !hasDocument;
   updateWorkspaceExportLabel(model);
@@ -3000,13 +2939,7 @@ function updateAuthoringMode(model) {
   )) {
     element.disabled = !editable || !markdown;
   }
-  for (const selector of [
-    "#workspace-validate",
-    "#refresh-preview",
-    "#auto-preview",
-    "#refresh-reading",
-    "#reading-auto-preview",
-  ]) {
+  for (const selector of ["#workspace-validate"]) {
     $(selector).disabled = !hasDocument || !markdown;
   }
   for (const name of ["outline", "frontmatter", "assets", "citations"]) {
@@ -3017,15 +2950,10 @@ function updateAuthoringMode(model) {
   if (markdown) loadFrontMatterForm(activeDocument());
   $("#workspace-view")?.classList.toggle("plain-text-mode", hasDocument && !markdown);
   $("#insert-menu-button").disabled = !editable || !markdown;
-  $("#editor-preview-toggle").hidden = !markdown;
   $("#workspace-show-outline").hidden = !markdown;
   $("#workspace-toggle-formatting").hidden = !editable || !markdown;
   editorAdapter?.setReadOnly?.(
-    !model ||
-      model.readOnly ||
-      effectiveViewMode() === "read" ||
-      state.updateInstalling ||
-      Boolean(state.bookPreparing),
+    !model || model.readOnly || state.updateInstalling || Boolean(state.bookPreparing),
   );
 }
 
@@ -3239,6 +3167,7 @@ async function removeFromLibrary() {
 }
 
 function renderWorkspace() {
+  $("#document-actions-menu").open = false;
   const model = activeDocument();
   library.render();
   renderLibraryMembership();
@@ -3266,7 +3195,6 @@ function renderWorkspace() {
     renderProblems(null);
     updateAuthoringMode(null);
     applyViewMode();
-    renderPreviewMessage(t("previewEmpty"));
     return;
   }
   editor.disabled = model.readOnly;
@@ -3293,7 +3221,6 @@ function renderWorkspace() {
   renderCitations(isMarkdownModel(model) ? model : null);
   renderProblems(model);
   applyViewMode();
-  renderPreview(model);
 }
 
 /** A Sheet stores Markdown as decoded cell strings rather than raw JSON escapes. */
@@ -3379,7 +3306,6 @@ async function activateDocument(id, { focus = "editor" } = {}) {
     const tab = $$(".document-tab").find((element) => element.dataset.documentId === id);
     tab?.querySelector(".tab-activate")?.focus({ preventScroll: true });
   } else focusDocument();
-  schedulePreview(80, { entering: true });
   if (model.path) refreshAssets();
 }
 
@@ -3439,7 +3365,6 @@ function activateNewDraft(model) {
   showView("workspace");
   renderWorkspace();
   scheduleRecovery();
-  schedulePreview(120);
   focusDocument();
   return model;
 }
@@ -3565,7 +3490,6 @@ async function openAuthoringPaths(paths, { catalogue = true, background = false 
   persistSession();
   renderWorkspace();
   if (!background) {
-    schedulePreview(120);
     refreshAssets();
   }
   return sequence === state.documentActivationSequence ? intendedDocument : null;
@@ -3652,7 +3576,6 @@ async function openProjectRelativeFile(relativePath, { line = null, column = 1 }
     showView("workspace");
     renderWorkspace();
     persistSession();
-    schedulePreview(80);
     if (line) queueMicrotask(() => goToLine(line, column));
   } catch (error) {
     toast(errorText(error), "error");
@@ -3777,8 +3700,22 @@ function renderBibliographyEntries(entries, usedKeys = []) {
 async function refreshBibliography() {
   const model = activeDocument();
   const used = extractCitationKeys(model?.content || "");
-  if (!state.project?.path || model?.projectPath !== state.project.path) {
-    renderCitations(model);
+  if (!model || !isMarkdownModel(model)) return;
+  if (!state.project?.path || model.projectPath !== state.project.path) {
+    const sequence = ++state.bibliographySequence;
+    const context = requestContext(model);
+    try {
+      if (model.citationContentVersion !== model.contentVersion && model.content.trim()) {
+        const rendered = await previewDocumentText({ path: model.path, content: model.content });
+        if (sequence !== state.bibliographySequence || !contextIsCurrent(context)) return;
+        model.citationEntries = rendered.document?.citation_entries || [];
+        model.citationContentVersion = model.contentVersion;
+      }
+      renderCitations(model);
+    } catch (error) {
+      if (sequence === state.bibliographySequence && contextIsCurrent(context))
+        toast(errorText(error), "error");
+    }
     return;
   }
   const sequence = ++state.bibliographySequence;
@@ -3867,404 +3804,86 @@ function onEditorInput(content = currentEditor().value) {
     renderCitations(isNoteModel(model) ? null : model);
     updateLineGutter();
     updateEditorMetrics();
-    schedulePreview();
   }
   scheduleRecovery();
 }
 
-function renderContentStatus() {
-  const model = activeDocument();
-  const needsRefresh = Boolean(
-    !state.preferences.autoPreview &&
-    model?.preview &&
-    model.previewContentVersion !== model.contentVersion,
-  );
-  const label = needsRefresh ? t("contentPreviewStale") : "";
-  for (const status of $$("[data-content-status]")) {
-    if (status.textContent !== label) status.textContent = label;
-    status.dataset.stale = String(needsRefresh);
-  }
-}
-
-function schedulePreview(delay = 650, { entering = false } = {}) {
-  // Retire whatever is on screen or in flight: its result is already stale.
-  state.previewSequence += 1;
-  clearTimeout(state.previewTimer);
-  const model = activeDocument();
-  renderContentStatus();
-  if (!contentViewVisible()) return;
-  if (!model || !isMarkdownModel(model) || !model.content.trim()) {
-    if (model) model.preview = null;
-    renderPreview(model);
-    $("#preview-loading")?.classList.add("hidden");
-    $("#reading-loading")?.classList.add("hidden");
-    return;
-  }
-  // Opening a content view is an explicit request for the current document.
-  // Pausing only stops subsequent typing updates in either visible surface.
-  if (!state.preferences.autoPreview && !entering && model.preview) {
-    $("#preview-loading")?.classList.add("hidden");
-    $("#reading-loading")?.classList.add("hidden");
-    return;
-  }
-  renderPreview(model);
-  state.previewTimer = setTimeout(() => void refreshPreview(), delay);
-}
-
 function previewOptions() {
-  // The engine already applies project configuration and the buffer's front matter.
-  // Keeping request overrides sparse preserves that documented precedence.
+  // Document content and project settings are still resolved by the engine
+  // for copy as HTML, citations, and specialist widgets.
   return {};
 }
 
-function renderPreviewMessage(title, detail = "") {
-  document.body.classList.remove("book-preview-mode");
-  const container = $("#preview-document");
-  const message = document.createElement("div");
-  message.className = "empty-preview";
-  const heading = document.createElement("strong");
-  heading.textContent = String(title || "");
-  message.append(heading);
-  if (detail) {
-    const description = document.createElement("small");
-    description.textContent = String(detail);
-    message.append(description);
-  }
-  container.replaceChildren(message);
-  $("#reading-document")?.replaceChildren(message.cloneNode(true));
-}
-
-const readingScroll = new Map();
-let readingDocumentId = null;
-
-let pendingReadingLine = null;
-let pendingMarkdownLinkNavigation = null;
 let markdownLinkSequence = 0;
 
-function applyPendingMarkdownLinkNavigation(container, model, { announceMissing = false } = {}) {
-  const pending = pendingMarkdownLinkNavigation;
-  if (!pending || !model?.path || pathKey(model.path) !== pending.pathKey) return false;
-  if (!pending.fragment) {
-    pendingMarkdownLinkNavigation = null;
-    return true;
-  }
-  const target = [...container.querySelectorAll("[data-preview-source-id]")].find(
-    (element) => element.dataset.previewSourceId === pending.fragment,
-  );
-  if (!target) {
-    if (announceMissing) {
-      pendingMarkdownLinkNavigation = null;
-      toast(t("linkedHeadingMissing"), "warning");
-    }
-    return false;
-  }
-  pendingMarkdownLinkNavigation = null;
-  target.scrollIntoView({ block: "start", behavior: "smooth" });
-  if (effectiveViewMode() !== "read") {
-    const line = Number(target.dataset.sourceLine);
-    if (line > 0) goToLine(line);
-  }
-  return true;
+async function jumpToDocumentAnchor(model, fragment, sequence) {
+  const context = requestContext(model);
+  await previewExit;
+  if (sequence !== markdownLinkSequence || !contextIsCurrent(context)) return;
+  const result = await previewDocumentText({
+    path: model.path,
+    content: model.content,
+    options: previewOptions(),
+  });
+  if (sequence !== markdownLinkSequence || !contextIsCurrent(context)) return;
+  const entries = result.source_map || result.document?.source_map || [];
+  const heading = entries.find(({ id }) => id === fragment);
+  if (heading?.line > 0) goToLine(heading.line);
+  else toast(t("linkedHeadingMissing"), "warning");
 }
 
-function contentAnchors(container, model) {
-  const frame = container.getBoundingClientRect();
-  const anchors = [{ line: 1, top: 0 }];
-  for (const heading of container.querySelectorAll(
-    "h1[data-source-line],h2[data-source-line],h3[data-source-line],h4[data-source-line],h5[data-source-line],h6[data-source-line]",
-  )) {
-    const line = Number(heading.dataset.sourceLine);
-    if (line > anchors.at(-1).line)
-      anchors.push({
-        line,
-        top: heading.getBoundingClientRect().top - frame.top + container.scrollTop,
-      });
-  }
-  anchors.push({ line: model.content.split("\n").length + 1, top: container.scrollHeight });
-  return anchors;
-}
-
-function readingSourceLine() {
-  const container = $("#reading-document");
+async function followMarkdownLink(href, { fromBook = false } = {}) {
   const model = activeDocument();
-  return model && container
-    ? Math.round(
-        interpolatePosition(contentAnchors(container, model), container.scrollTop, "top", "line"),
-      )
-    : 1;
-}
-
-function renderReading(model) {
-  if (effectiveViewMode() !== "read") return;
-  const container = $("#reading-document");
-  if (!container) return;
-  if (readingDocumentId !== model?.id) {
-    readingDocumentId = model?.id || null;
-    for (const id of readingScroll.keys()) {
-      if (!state.documents.some((item) => item.id === id)) readingScroll.delete(id);
-    }
-    container.scrollTop = readingScroll.get(readingDocumentId) || 0;
-  }
-  if (!model?.preview) {
-    container.replaceChildren();
-    const empty = document.createElement("p");
-    empty.className = "empty-preview";
-    empty.textContent = model?.content.trim() ? t("renderingPreview") : t("previewEmpty");
-    container.append(empty);
-    return;
-  }
-  const previousScroll = readingScroll.get(model.id) ?? container.scrollTop;
-  const payload = model.preview;
-  mountDocumentContent(container, payload, {
-    sanitize: safePreviewHtml,
-    prefix: "reading-",
-    sourceEntries: previewSourceEntries(model),
-    onlineImages: onlineImageOptions(model),
-    blockedImageLabel: (reason) =>
-      t(reason === "remote" ? "remoteImageNotLoaded" : "imageBlockedOrMissing"),
-  });
-  container.scrollTop = previousScroll;
-  applyPendingMarkdownLinkNavigation(container, model);
-  const current = () => activeDocument()?.id === model.id && model.preview === payload;
-  return typesetPreviewMath(container, {
-    isCurrent: current,
-    errorLabel: t("previewMathFailed"),
-  }).then(() => {
-    if (current() && pendingReadingLine?.id === model.id) {
-      container.scrollTop = interpolatePosition(
-        contentAnchors(container, model),
-        pendingReadingLine.line,
-      );
-      pendingReadingLine = null;
-    }
-  });
-}
-
-function previewSourceEntries(model = activeDocument()) {
-  const entries = Array.isArray(model?.preview?.source_map)
-    ? model.preview.source_map
-    : Array.isArray(model?.preview?.document?.source_map)
-      ? model.preview.document.source_map
-      : [];
-  return entries
-    .map((entry) => ({
-      id: String(entry.id || ""),
-      line: Number(entry.line) || 0,
-      level: Number(entry.level) || 0,
-      title: String(entry.title || ""),
-    }))
-    .filter((entry) => entry.id && entry.line > 0)
-    .sort((left, right) => left.line - right.line);
-}
-
-function syncPreviewToEditorLine(line, { center = false } = {}) {
-  const container = $("#preview-document");
-  const entries = previewSourceEntries();
-  if (!container || !entries.length) return;
-  let active = entries[0];
-  for (const entry of entries) {
-    if (entry.line > line) break;
-    active = entry;
-  }
-  const target =
-    container.querySelector(`#${CSS.escape(`preview-${active.id}`)}`) ||
-    container.querySelector(`[data-source-line="${active.line}"]`);
-  if (!target) return;
-  if (!target.classList.contains("source-active")) {
-    container.querySelector(".source-active")?.classList.remove("source-active");
-    target.classList.add("source-active");
-  }
-  if (center && !state.previewSyncing) {
-    state.previewSyncing = true;
-    const frame = container.getBoundingClientRect();
-    const rect = target.getBoundingClientRect();
-    container.scrollTo({
-      top: container.scrollTop + rect.top - frame.top - (frame.height - rect.height) / 2,
-      behavior: "smooth",
-    });
-    setTimeout(() => {
-      state.previewSyncing = false;
-    }, 180);
-  }
-}
-
-function syncPreviewFromEditorScroll(scrollTop) {
-  const editorElement = editorAdapter?.element || $("#markdown-editor");
-  if (!editorElement || state.previewSyncing || !contentViewVisible()) return;
-  // Wrapped rows and Markdown widgets do not correspond one-for-one with
-  // source lines. The textarea fallback has no measured document map.
-  const lineHeight = Number.parseFloat(getComputedStyle(editorElement).lineHeight) || 24;
-  const visibleLine =
-    editorAdapter?.firstVisibleLine?.() ??
-    Math.max(1, Math.floor((Number(scrollTop) || 0) / lineHeight) + 1);
-  syncPreviewToEditorLine(visibleLine);
-}
-
-function renderPreview(model) {
-  renderContentStatus();
-  if (effectiveViewMode() === "read") return renderReading(model);
-  if (!contentViewVisible()) return;
-  const container = $("#preview-document");
-  if (!model?.preview) {
-    renderPreviewMessage(t(model?.content.trim() ? "renderingPreview" : "previewEmpty"));
-    return;
-  }
-  const payload = model.preview;
-  mountDocumentContent(container, payload, {
-    sanitize: safePreviewHtml,
-    sourceEntries: previewSourceEntries(model),
-    onlineImages: onlineImageOptions(model),
-    onSourceJump: (line) => goToLine(line),
-    sourceJumpLabel: (line) => `${t("goToSourceLine")} ${line}`,
-    blockedImageLabel: (reason) =>
-      t(reason === "remote" ? "remoteImageNotLoaded" : "imageBlockedOrMissing"),
-  });
-  syncPreviewFromEditorScroll(currentEditor().scrollTop || 0);
-  applyPendingMarkdownLinkNavigation(container, model);
-  return typesetPreviewMath(container, {
-    isCurrent: () => activeDocument()?.id === model.id && model.preview === payload,
-    errorLabel: t("previewMathFailed"),
-  });
-}
-
-async function activateMarkdownDocumentLink(event) {
-  const link = event.target?.closest?.("a[data-mardas-markdown-href]");
-  const container = event.currentTarget;
-  if (!link || !container?.contains(link)) return;
-  event.preventDefault();
-  if (link.dataset.opening === "true") return;
-  const model = activeDocument();
-  if (!model?.path || !isMarkdownModel(model)) {
-    toast(t("linkedMarkdownNeedsSave"), "warning");
-    return;
-  }
+  if (!model || !isMarkdownModel(model) || !isDocumentLink(href)) return;
   const sequence = ++markdownLinkSequence;
-  link.dataset.opening = "true";
-  const projectPath =
-    model.projectPath &&
-    state.project?.path &&
-    pathKey(model.projectPath) === pathKey(state.project.path)
-      ? state.project.path
-      : undefined;
   try {
-    const resolved = await resolveMarkdownLink(
-      model.path,
-      link.dataset.mardasMarkdownHref,
-      projectPath,
-    );
+    if (href.startsWith("#")) {
+      if (fromBook) return;
+      await jumpToDocumentAnchor(model, decodeURIComponent(href.slice(1)), sequence);
+      return;
+    }
+    if (!model.path) {
+      toast(t("linkedMarkdownNeedsSave"), "warning");
+      return;
+    }
+    const projectPath =
+      model.projectPath && pathKey(model.projectPath) === pathKey(activeProjectPath())
+        ? model.projectPath
+        : undefined;
+    const resolved = await resolveMarkdownLink(model.path, href, projectPath);
     if (sequence !== markdownLinkSequence || activeDocument()?.id !== model.id) return;
-    pendingMarkdownLinkNavigation = {
-      pathKey: pathKey(resolved.path),
-      fragment: String(resolved.fragment || ""),
-      sequence,
-    };
-    if (pathKey(resolved.path) === pathKey(model.path)) {
-      if (!applyPendingMarkdownLinkNavigation(container, model)) {
-        await refreshPreview();
-        if (sequence !== markdownLinkSequence || activeDocument()?.id !== model.id) return;
-        applyPendingMarkdownLinkNavigation(container, model, { announceMissing: true });
+    if (fromBook) modalManager.close($("#book-review-modal"));
+    if (pathKey(resolved.path) !== pathKey(model.path)) {
+      if (projectPath && resolved.relative_path) {
+        await openProjectRelativeFile(resolved.relative_path);
+      } else {
+        const existing = findDocumentByPath(state.documents, resolved.path);
+        if (existing) await activateDocument(existing.id);
+        else await openAuthoringPaths([resolved.path]);
       }
-      return;
     }
-
-    if (container.id === "book-review-document") {
-      modalManager.close($("#book-review-modal"));
-    }
-    if (projectPath && resolved.relative_path) {
-      await openProjectRelativeFile(resolved.relative_path);
-    } else {
-      const existing = findDocumentByPath(state.documents, resolved.path);
-      if (existing) await activateDocument(existing.id);
-      else await openAuthoringPaths([resolved.path]);
-    }
-    if (sequence !== markdownLinkSequence) return;
-    const targetDocument = activeDocument();
-    if (!targetDocument?.path || pathKey(targetDocument.path) !== pathKey(resolved.path)) {
-      pendingMarkdownLinkNavigation = null;
-      return;
-    }
-    if (resolved.fragment) {
-      await refreshPreview();
-      if (sequence !== markdownLinkSequence || activeDocument()?.id !== targetDocument.id) return;
-      const targetContainer =
-        effectiveViewMode() === "read" ? $("#reading-document") : $("#preview-document");
-      applyPendingMarkdownLinkNavigation(targetContainer, targetDocument, {
-        announceMissing: true,
-      });
-    } else {
-      pendingMarkdownLinkNavigation = null;
+    const target = activeDocument();
+    if (resolved.fragment && target?.path && pathKey(target.path) === pathKey(resolved.path)) {
+      await jumpToDocumentAnchor(target, resolved.fragment, sequence);
     }
   } catch (error) {
     if (sequence !== markdownLinkSequence) return;
-    pendingMarkdownLinkNavigation = null;
     const payload = errorPayload(error);
-    const code = payload?.application_code || payload?.data?.application_code || payload?.code;
+    const code =
+      payload?.application_code || payload?.error?.data?.application_code || payload?.code;
     toast(
-      code === "MARDAS-LINK-NOT-FOUND"
-        ? t("linkedMarkdownMissing")
-        : t("linkedMarkdownUnavailable"),
+      t(code === "MARDAS-LINK-NOT-FOUND" ? "linkedMarkdownMissing" : "linkedMarkdownUnavailable"),
       "warning",
     );
-  } finally {
-    delete link.dataset.opening;
   }
 }
 
-/**
- * Redraw the authoring preview, one at a time.
- *
- * Same engine, same single job slot as the export preview: a second preview
- * sent while one is still composing is refused, and the refusal reached the
- * reader as "Preview could not be generated" over a healthy document. Typing
- * during a slow render is the ordinary way to hit that.
- */
-const writePreviewFlight = createSingleFlight(() => drawWritePreview());
-
-function refreshPreview() {
-  return writePreviewFlight.run();
-}
-
-async function drawWritePreview() {
-  const sequence = ++state.previewSequence;
-  const model = activeDocument();
-  if (!model || !isMarkdownModel(model) || !model.content.trim()) {
-    if (model) model.preview = null;
-    renderPreview(model);
-    return;
-  }
-  const context = requestContext(model);
-  $("#preview-loading").classList.remove("hidden");
-  $("#reading-loading")?.classList.remove("hidden");
-  try {
-    await previewExit;
-    if (sequence !== state.previewSequence || !contextIsCurrent(context)) return;
-    const result = await previewDocumentText({
-      path: model.path,
-      content: model.content,
-      options: previewOptions(),
-    });
-    if (sequence !== state.previewSequence || !contextIsCurrent(context)) return;
-    model.preview = result;
-    model.previewContentVersion = model.contentVersion;
-    model.diagnostics = Array.isArray(result.diagnostics) ? result.diagnostics : [];
-    // Local typesetting must not retain the engine's single-flight slot.
-    // Opening another document while MathJax starts still needs a new payload.
-    void renderPreview(model);
-    renderCitations(model);
-    renderProblems(model);
-    renderContentStatus();
-  } catch (error) {
-    if (sequence !== state.previewSequence || !contextIsCurrent(context)) return;
-    const payload = errorPayload(error);
-    model.diagnostics = payload?.details?.diagnostics || payload?.diagnostics || [];
-    renderProblems(model);
-    renderPreviewMessage(t("previewFailed"), errorText(error));
-  } finally {
-    if (sequence === state.previewSequence) {
-      $("#preview-loading").classList.add("hidden");
-      $("#reading-loading")?.classList.add("hidden");
-    }
-  }
+function isDocumentLink(href) {
+  return (
+    typeof href === "string" &&
+    (/^#[^#]+$/.test(href) ||
+      (!/^(?:[a-z][a-z0-9+.-]*:|[\\/]{2})/i.test(href) && /\.(?:md|markdown)(?:#.*)?$/i.test(href)))
+  );
 }
 
 async function validateActiveDocument() {
@@ -4444,17 +4063,6 @@ function activateSidebar(name, { reveal = true } = {}) {
 }
 
 function goToLine(line, column = 1) {
-  if (effectiveViewMode() === "read") {
-    const target = $("#reading-document")?.querySelector(
-      `[data-source-line="${Number(line) || 1}"]`,
-    );
-    if (target) {
-      target.scrollIntoView({ block: "start", behavior: "instant" });
-      $("#reading-document")?.focus({ preventScroll: true });
-      return;
-    }
-    setViewMode("source");
-  }
   const editor = currentEditor();
   if (editorAdapter) editorAdapter.goToLine(line, column);
   else {
@@ -4467,7 +4075,6 @@ function goToLine(line, column = 1) {
     editor.setSelectionRange(offset, offset);
   }
   updateEditorMetrics();
-  syncPreviewToEditorLine(Number(line) || 1, { center: true });
 }
 
 function findSnapshot() {
@@ -4541,9 +4148,7 @@ function showFindReplacement(replace) {
 
 function openFind({ replace = false } = {}) {
   if (!activeDocument()) return;
-  // Search selects the actual Markdown, and replacement requires an explicit
-  // visible editing surface rather than changing a hidden reader buffer.
-  if (effectiveViewMode() === "read") setViewMode("source");
+  // Search and replacement both use the same Markdown buffer.
   $("#find-bar").classList.remove("hidden");
   $("#format-find").setAttribute("aria-expanded", "true");
   $("#note-find").setAttribute("aria-expanded", "true");
@@ -5058,14 +4663,11 @@ async function copyAsHtml() {
   }
   const context = requestContext(model);
   try {
-    const result =
-      model.preview && model.previewContentVersion === model.contentVersion
-        ? model.preview
-        : await previewDocumentText({
-            path: model.path,
-            content: model.content,
-            options: previewOptions(),
-          });
+    const result = await previewDocumentText({
+      path: model.path,
+      content: model.content,
+      options: previewOptions(),
+    });
     if (!contextIsCurrent(context)) {
       toast(t("copyDocumentChanged"));
       return;
@@ -5121,7 +4723,7 @@ async function pasteAsPlainText() {
  * "Reload" and "View source". Secondary and file-level actions live here so the
  * toolbar can stay short.
  */
-function openEditorContextMenu(event) {
+function openEditorContextMenu(event, href) {
   closeEditorContextMenu();
   const model = activeDocument();
   const note = isNoteModel(model);
@@ -5129,6 +4731,13 @@ function openEditorContextMenu(event) {
   const hasSelection = currentEditor().selectionStart !== currentEditor().selectionEnd;
 
   const items = [
+    {
+      key: "followLink",
+      label: t("followDocumentLink"),
+      enabled: true,
+      hidden: !isDocumentLink(href),
+      run: () => followMarkdownLink(href),
+    },
     {
       key: "copy",
       label: t("copy"),
@@ -5188,6 +4797,7 @@ function openEditorContextMenu(event) {
   ];
 
   const icons = {
+    followLink: "link",
     copy: "duplicate",
     copyHtml: "source",
     copyPlain: "file",
@@ -5389,13 +4999,10 @@ function bindEvents() {
       toggleWorkspaceLayoutMenu(false);
     }
   });
-  $("#workspace-toggle-preview").addEventListener("click", () =>
-    toggleSidePreview({ keepFocus: true }),
-  );
   $("#workspace-reset-layout").addEventListener("click", () => {
     state.compactDrawer = null;
     state.workspaceLayout = { ...cleanLayout };
-    updatePreference({ sidePreview: false, focusMode: false });
+    updatePreference({ focusMode: false });
     applyWorkspaceLayout({ persist: true });
     toggleWorkspaceLayoutMenu(false);
     $("#workspace-layout-button").focus();
@@ -5435,7 +5042,6 @@ function bindEvents() {
       renderWorkspace();
       focusDocument();
       if (activeDocument()) {
-        schedulePreview(80, { entering: true });
         void refreshAssets();
       }
     }
@@ -5666,9 +5272,7 @@ function bindEvents() {
       if (
         !(event.ctrlKey || event.metaKey) ||
         !event.deltaY ||
-        !event.target.closest(
-          ".editor-surface,.reading-document,.preview-document,#book-review-document",
-        )
+        !event.target.closest(".editor-surface,#book-review-document")
       )
         return;
       event.preventDefault();
@@ -5690,15 +5294,11 @@ function bindEvents() {
     updateDocumentView({ writingWidth: Number(event.target.value) }),
   );
   $("#editor-commands").addEventListener("click", () => openCommandPalette());
-  $("#editor-preview-toggle").addEventListener("click", () =>
-    toggleSidePreview({ keepFocus: true }),
-  );
   $("#editor-problem-status").addEventListener("click", () => {
     activateSidebar("problems");
     $("#sidebar-tab-problems").focus({ preventScroll: true });
   });
   const revealOutline = () => {
-    toggleWorkspaceLayoutMenu(false);
     activateNavigator("outline");
     $("#navigator-tab-outline").focus({ preventScroll: true });
   };
@@ -5725,16 +5325,6 @@ function bindEvents() {
   $("#file-resizer")?.addEventListener("keydown", (event) =>
     resizePaneWithKeyboard(event, "files"),
   );
-  $("#reading-document")?.addEventListener("scroll", (event) => {
-    if (
-      readingDocumentId &&
-      state.preferences.viewMode === "read" &&
-      event.currentTarget.getClientRects().length
-    ) {
-      readingScroll.set(readingDocumentId, event.currentTarget.scrollTop);
-      outlineNavigator?.setActiveLine(readingSourceLine(), { scroll: true });
-    }
-  });
   $("#document-actions-menu")?.addEventListener("click", (event) => {
     if (event.target.closest("button")) event.currentTarget.open = false;
   });
@@ -5807,20 +5397,18 @@ function bindEvents() {
     items[to]?.focus();
   });
   $("#workspace-import-asset").addEventListener("click", importAsset);
-  $("#workspace-toggle-sidebar").addEventListener("click", () =>
-    toggleWorkspacePane("sidebar", { keepFocus: true }),
-  );
+  $("#workspace-toggle-sidebar").addEventListener("click", () => {
+    toggleWorkspacePane("sidebar", { keepFocus: true });
+    if (workspacePaneOpen("sidebar")) {
+      $("#author-sidebar [role=tab][aria-selected=true]")?.focus({ preventScroll: true });
+      if (state.activeSidebar === "citations") void refreshBibliography();
+    }
+  });
   $("#sidebar-resizer").addEventListener("pointerdown", (event) =>
     beginPaneResize(event, "sidebar"),
   );
-  $("#preview-resizer").addEventListener("pointerdown", (event) =>
-    beginPaneResize(event, "preview"),
-  );
   $("#sidebar-resizer").addEventListener("keydown", (event) =>
     resizePaneWithKeyboard(event, "sidebar"),
-  );
-  $("#preview-resizer").addEventListener("keydown", (event) =>
-    resizePaneWithKeyboard(event, "preview"),
   );
   $("#import-asset").addEventListener("click", importAsset);
   $("#refresh-assets").addEventListener("click", refreshAssets);
@@ -5876,28 +5464,12 @@ function bindEvents() {
     citationSearchTimer = setTimeout(refreshBibliography, 220);
   });
   $("#refresh-citations").addEventListener("click", refreshBibliography);
-  // Passing the handler directly gave the click event to the function's first
-  // parameter, which it compared against a sequence number and always found
-  // unequal — the button returned without ever rendering anything.
-  $("#refresh-preview").addEventListener("click", () => void refreshPreview());
-  $("#refresh-reading").addEventListener("click", () => void refreshPreview());
-  for (const container of [
-    $("#reading-document"),
-    $("#preview-document"),
-    $("#book-review-document"),
-  ]) {
-    container?.addEventListener("click", (event) => void activateMarkdownDocumentLink(event));
-    container?.addEventListener("keydown", (event) => {
-      if (event.key !== "Enter" || !event.target?.closest?.("a[data-mardas-markdown-href]")) return;
-      void activateMarkdownDocumentLink(event);
-    });
-  }
-  for (const checkbox of $$("[data-content-auto]"))
-    checkbox.addEventListener("change", () => {
-      updatePreference({ autoPreview: checkbox.checked });
-      if (checkbox.checked && contentViewVisible()) void refreshPreview();
-      else schedulePreview();
-    });
+  $("#book-review-document").addEventListener("click", (event) => {
+    const link = event.target.closest("a[data-mardas-markdown-href]");
+    if (!link) return;
+    event.preventDefault();
+    void followMarkdownLink(link.dataset.mardasMarkdownHref, { fromBook: true });
+  });
   $("#frontmatter-form").addEventListener("submit", applyFrontMatter);
   $("#frontmatter-form").addEventListener("input", captureMetadataDraft);
   $("#metadata-cancel").addEventListener("click", () => {
@@ -6538,6 +6110,11 @@ async function boot() {
     mode: editorModeForView(state.preferences.viewMode),
     typewriter: state.preferences.typewriter,
     onContextMenu: openEditorContextMenu,
+    onFollowLink: (href) => {
+      if (!isDocumentLink(href)) return false;
+      void followMarkdownLink(href);
+      return true;
+    },
     onLeaveEditor: moveFocusOutOfEditor,
     resolveAsset: resolveEditorAsset,
     requestOnlineImage: (origin, source) => onlineImageOptions().onRequest(origin, source),
@@ -6550,12 +6127,9 @@ async function boot() {
     onSelectionChange: () => {
       if (visibleStructuredView) return;
       updateEditorMetrics();
-      const position = editorAdapter.lineAtOffset();
-      syncPreviewToEditorLine(position.line);
     },
     onScroll: (scrollTop) => {
       if (!editorAdapter?.usesNativeLineNumbers) $("#line-gutter").scrollTop = scrollTop;
-      syncPreviewFromEditorScroll(scrollTop);
     },
   };
   try {

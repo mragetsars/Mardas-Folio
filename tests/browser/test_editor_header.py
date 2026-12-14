@@ -424,7 +424,7 @@ def test_editor_retains_actions_when_panels_compete_for_space(
 ):
     monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "library"))
     source = tmp_path / "notes.md"
-    source.write_text('---\ntitle: "Existing"\nauthors:\n  - name: Ada\n---\n\n# Heading\n\n==Highlight== `x == y`.\n', encoding="utf-8")
+    source.write_text('---\ntitle: "Existing"\nauthors:\n  - name: Ada\n---\n\n# Heading\n\n==Highlight== `x == y`.\n\n[Read the section](#second-section)\n\n## Second section\n', encoding="utf-8")
 
     def native(command, args):
         if command == "take_launch_files":
@@ -445,13 +445,29 @@ def test_editor_retains_actions_when_panels_compete_for_space(
         )
         page.goto(frontend_url)
         expect(page.locator(".cm-md-highlight")).to_have_text("Highlight")
+        link_line = page.locator(".cm-line", has_text="Read the section")
+        point = link_line.evaluate(
+            """node => {
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              const rect = [...range.getClientRects()].find(r => r.width > 30 && r.width < node.offsetWidth);
+              return {x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2};
+            }"""
+        )
+        page.mouse.click(point["x"], point["y"], button="right")
+        follow_link = page.locator('[data-context-action="followLink"]')
+        expect(follow_link).to_be_visible()
+        follow_link.click()
+        expect(page.locator("#editor-section-status")).to_have_text("Second section")
         menu = page.locator("#workspace-layout-button")
         menu.click()
         page.locator("#workspace-toggle-files").click()
-        page.locator("#workspace-toggle-sidebar").click()
         page.keyboard.press("Escape")
-        page.locator("#editor-preview-toggle").click()
-        expect(page.locator("#preview-document mark")).to_have_text("Highlight")
+        page.locator("#workspace-toggle-sidebar").click()
+        expect(page.locator("#preview-pane, #editor-preview-toggle")).to_have_count(0)
+        for action in ("#workspace-save", "#workspace-export", "#workspace-toggle-sidebar", "#workspace-show-outline"):
+            expect(page.locator(f".active-document-bar {action}")).to_have_count(1)
+            expect(page.locator(f".editor-header {action}")).to_have_count(0)
 
         title = page.locator("#frontmatter-form input[name=title]")
         expect(page.locator("#frontmatter-form input[name=author]")).to_be_disabled()
@@ -472,9 +488,8 @@ def test_editor_retains_actions_when_panels_compete_for_space(
                   const tool = document.querySelector('.document-toolbar');
                   const pane = document.querySelector('#document-tab-panel');
                   const b = tool.getBoundingClientRect();
-                  const line = document.querySelector('.cm-line').getBoundingClientRect();
-                  return pane.clientWidth >= 380 && line.width >= 320 &&
-                    ['#insert-menu-button', '#format-find', '#editor-preview-toggle'].every(id => {
+                  return pane.clientWidth >= 380 &&
+                    ['#insert-menu-button', '#format-find'].every(id => {
                       const control = document.querySelector(id);
                       const c = control.getBoundingClientRect();
                       const hit = document.elementFromPoint(c.x + c.width / 2, c.y + c.height / 2);
@@ -482,6 +497,19 @@ def test_editor_retains_actions_when_panels_compete_for_space(
                     });
                 }"""
             )
+        appearance = page.locator(".editor-header #writing-appearance-button")
+        for size in (1920, 960, 840):
+            page.set_viewport_size({"width": size, "height": 820})
+            appearance.click()
+            width_setting = page.locator("#writing-width")
+            for width in (50, 75, 90, 100):
+                width_setting.fill(str(width))
+                assert page.locator(".cm-content").evaluate(
+                    "(node, width) => Math.abs(node.offsetWidth / node.parentElement.clientWidth * 100 - width) < 1",
+                    width,
+                ), (size, width)
+            page.keyboard.press("Escape")
+            expect(appearance).to_be_focused()
         page.locator("#editor-commands").click()
         page.locator("#command-query").fill("درج جدول" if locale == "fa" else "insert table")
         expect(page.locator("#command-list .command-item").first).to_have_attribute(

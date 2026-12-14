@@ -18,7 +18,6 @@ import {
   DEFAULT_PREFERENCES,
   editorModeForView,
   normalizePreferences,
-  previewVisibleForView,
 } from "../../frontend/js/features/settings/preferences.mjs";
 
 const source = readFileSync(new URL("../../editor-src/live-preview.mjs", import.meta.url), "utf8");
@@ -98,25 +97,14 @@ test("prose formatting stays visual when it receives the caret", () => {
   assert.doesNotMatch(source, /if \(active\.has\(state\.doc\.lineAt\(node\.from\)\.number\)/);
 });
 
-test("one view mode decides both the rendering and the preview pane", () => {
-  // Two independent toggles allowed states nobody wants, such as a rendered
-  // editor beside a rendered preview showing the same thing twice.
+test("Document and Source use the same editable buffer, including legacy preferences", () => {
   assert.equal(DEFAULT_PREFERENCES.viewMode, "write");
   assert.equal(normalizePreferences({ viewMode: "split" }).viewMode, "source");
-  assert.equal(normalizePreferences({ viewMode: "split" }).sidePreview, true);
+  assert.equal(normalizePreferences({ viewMode: "read" }).viewMode, "write");
   assert.equal(normalizePreferences({ viewMode: "nonsense" }).viewMode, "write");
-  assert.equal(normalizePreferences({}).viewMode, "write");
-
   assert.equal(editorModeForView("write"), "live");
   assert.equal(editorModeForView("source"), "source");
   assert.equal(editorModeForView("split"), "source");
-
-  assert.equal(previewVisibleForView("write"), false);
-  assert.equal(previewVisibleForView("source"), false);
-  assert.equal(previewVisibleForView("split"), true);
-  assert.equal(previewVisibleForView("write", true), true);
-  assert.equal(previewVisibleForView("source", true), true);
-  assert.equal(previewVisibleForView("read", true), false);
 });
 
 test("block widgets come from a state field, never from a view plugin", () => {

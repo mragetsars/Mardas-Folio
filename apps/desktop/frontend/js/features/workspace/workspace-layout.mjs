@@ -6,17 +6,14 @@ export const DEFAULT_WORKSPACE_LAYOUT = Object.freeze({
   filesOpen: false,
   filesWidth: 248,
   sidebarOpen: false,
-  previewOpen: false,
   formattingOpen: true,
   navigatorTab: "files",
   sidebarWidth: 296,
-  previewWidth: 500,
 });
 
 const LIMITS = Object.freeze({
   files: Object.freeze({ min: 208, max: 360 }),
   sidebar: Object.freeze({ min: 248, max: 420 }),
-  preview: Object.freeze({ min: 340, max: 760 }),
 });
 
 function booleanValue(value, fallback) {
@@ -42,21 +39,18 @@ export function normalizeWorkspaceLayout(value = {}) {
     formattingOpen: booleanValue(value?.formattingOpen, DEFAULT_WORKSPACE_LAYOUT.formattingOpen),
     navigatorTab: value?.navigatorTab === "outline" ? "outline" : "files",
     sidebarOpen: booleanValue(value?.sidebarOpen, DEFAULT_WORKSPACE_LAYOUT.sidebarOpen),
-    previewOpen: booleanValue(value?.previewOpen, DEFAULT_WORKSPACE_LAYOUT.previewOpen),
     sidebarWidth: clampWorkspaceWidth("sidebar", value?.sidebarWidth),
-    previewWidth: clampWorkspaceWidth("preview", value?.previewWidth),
   };
 }
 
 /** Fit visible columns while keeping preferred widths intact for a wider window. */
 export const MIN_EDITOR_WIDTH = 384;
-export const INLINE_PANE_WIDTH =
-  MIN_EDITOR_WIDTH + LIMITS.files.min + LIMITS.sidebar.min + LIMITS.preview.min + 3;
+export const INLINE_PANE_WIDTH = MIN_EDITOR_WIDTH + LIMITS.files.min + LIMITS.sidebar.min + 2;
 
 export function fitWorkspaceWidths(value, availableWidth) {
   const layout = normalizeWorkspaceLayout(value);
   const width = Math.max(0, Number(availableWidth) || 0);
-  const kinds = ["files", "preview", "sidebar"].filter((kind) => layout[`${kind}Open`]);
+  const kinds = ["files", "sidebar"].filter((kind) => layout[`${kind}Open`]);
   const minimum = kinds.reduce((total, kind) => total + LIMITS[kind].min, 0);
   const desired = kinds.reduce((total, kind) => total + layout[`${kind}Width`], 0);
   const budget = Math.max(minimum, width - MIN_EDITOR_WIDTH - kinds.length);

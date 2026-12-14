@@ -11,9 +11,7 @@ export const DEFAULT_PREFERENCES = Object.freeze({
   writingDensity: "comfortable",
   writingFont: "document",
   reducedMotion: "system",
-  autoPreview: true,
   viewMode: "write",
-  sidePreview: false,
   /**
    * Keeps the caret's line at a fixed height while writing.
    *
@@ -92,14 +90,12 @@ export function normalizePreferences(value = {}) {
     reducedMotion: MOTION.has(value?.reducedMotion)
       ? value.reducedMotion
       : DEFAULT_PREFERENCES.reducedMotion,
-    autoPreview: booleanValue(value?.autoPreview, DEFAULT_PREFERENCES.autoPreview),
     viewMode:
       value?.viewMode === "split"
         ? "source"
         : VIEW_MODES.has(value?.viewMode)
           ? value.viewMode
           : DEFAULT_PREFERENCES.viewMode,
-    sidePreview: booleanValue(value?.sidePreview, value?.viewMode === "split"),
     typewriter: booleanValue(value?.typewriter, DEFAULT_PREFERENCES.typewriter),
     focusMode: booleanValue(value?.focusMode, DEFAULT_PREFERENCES.focusMode),
     onboardingComplete: booleanValue(
@@ -155,10 +151,6 @@ export function applyPreferences(documentElement, value, matchMedia = globalThis
   documentElement.dataset.accent = normalized.accent;
   documentElement.dataset.contentScale = normalized.contentScale;
   documentElement.style?.setProperty("--writing-column", `${normalized.writingWidth}%`);
-  documentElement.style?.setProperty(
-    "--writing-measure",
-    normalized.writingWidth === 100 ? "100%" : "max(70ch, min(100%, 42rem))",
-  );
   documentElement.dataset.documentZoom = String(normalized.documentZoom);
   documentElement.style?.setProperty(
     "--document-text-scale",
@@ -189,6 +181,3 @@ export function editorModeForView(viewMode) {
 }
 
 /** Whether a view mode shows the engine preview pane. */
-export function previewVisibleForView(viewMode, sidePreview = false) {
-  return viewMode === "split" || (viewMode !== "read" && sidePreview);
-}

@@ -42,30 +42,22 @@ export function createWorkspacePanes({
       element.dataset.filesOpen = String(layout.filesOpen);
       element.dataset.formattingOpen = String(layout.formattingOpen);
       element.dataset.sidebarOpen = String(layout.sidebarOpen);
-      element.dataset.previewOpen = String(layout.previewOpen);
       element.style.setProperty("--sidebar-width", `${fitted.sidebarWidth}px`);
       element.style.setProperty("--files-width", `${fitted.filesWidth}px`);
-      element.style.setProperty("--preview-width", `${fitted.previewWidth}px`);
     }
-    const previewToggle = $("#editor-preview-toggle");
-    previewToggle?.setAttribute("aria-pressed", String(layout.previewOpen));
     const sidebarButton = $("#workspace-toggle-sidebar");
     const sidebarResizer = $("#sidebar-resizer");
-    const previewResizer = $("#preview-resizer");
     $("#workspace-toggle-files")?.setAttribute("aria-pressed", String(layout.filesOpen));
     $("#workspace-toggle-formatting")?.setAttribute("aria-pressed", String(layout.formattingOpen));
     $("#workspace-toggle-formatting")?.setAttribute("aria-expanded", String(layout.formattingOpen));
     $("#file-resizer")?.setAttribute("aria-valuenow", String(fitted.filesWidth));
     $("#file-navigator").inert = !layout.filesOpen;
     $("#author-sidebar").inert = !layout.sidebarOpen;
-    $("#preview-pane").inert = !layout.previewOpen;
     sidebarButton?.setAttribute("aria-pressed", String(layout.sidebarOpen));
     if (sidebarResizer) sidebarResizer.setAttribute("aria-valuenow", String(fitted.sidebarWidth));
-    if (previewResizer) previewResizer.setAttribute("aria-valuenow", String(fitted.previewWidth));
     for (const [id, open] of [
       ["files", layout.filesOpen],
       ["sidebar", layout.sidebarOpen],
-      ["preview", layout.previewOpen],
     ])
       $("#workspace-toggle-" + id)?.setAttribute("aria-expanded", String(open));
     applyNavigatorContext();
@@ -127,7 +119,7 @@ export function createWorkspacePanes({
   }
 
   function resetWorkspacePaneSizes() {
-    for (const pane of ["files", "sidebar", "preview"]) {
+    for (const pane of ["files", "sidebar"]) {
       state.workspaceLayout[`${pane}Width`] = DEFAULT_WORKSPACE_LAYOUT[`${pane}Width`];
     }
     applyWorkspaceLayout({ persist: true });
@@ -151,7 +143,7 @@ export function createWorkspacePanes({
   /**
    * Which way a pane grows when the pointer moves right.
    *
-   * The side bar sits on the inline start of the workbench and the preview on
+   * The file navigator sits on the inline start and document details on
    * the inline end, so in a right-to-left interface both are on the opposite
    * physical edge and a drag that widened a pane now has to narrow it. Reading
    * the sign from the document's direction keeps the handle following the
@@ -164,8 +156,7 @@ export function createWorkspacePanes({
 
   let finishPaneResize = null;
   function beginPaneResize(event, name) {
-    if (event.button !== 0 || isCompactDrawer(name) || (name === "preview" && innerWidth <= 760))
-      return;
+    if (event.button !== 0 || isCompactDrawer(name)) return;
     finishPaneResize?.();
     event.preventDefault();
     const handle = event.currentTarget;

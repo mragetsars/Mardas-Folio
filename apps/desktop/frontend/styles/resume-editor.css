@@ -93,7 +93,7 @@
 .resume-doc-paper {
   box-sizing: border-box;
   inline-size: 100%;
-  max-inline-size: clamp(min(280px, 100%), var(--writing-column, 100%), 100%);
+  max-inline-size: var(--writing-column, 100%);
   margin-inline: auto;
   padding: 44px clamp(16px, 4vw, 54px) 45vh;
   color: var(--ui-text);

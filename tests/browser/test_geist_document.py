@@ -483,25 +483,8 @@ def test_geist_document_controls(
         page.keyboard.press("Escape")
         expect(context_menu).to_be_hidden()
 
-        page.locator("#workspace-layout-button").click()
-        page.locator("#workspace-toggle-preview").click()
-        preview = page.locator("#preview-document")
-        disclosure = preview.locator("details")
-        expect(disclosure).to_have_js_property("open", True)
-        disclosure.locator("summary").press("Space")
-        expect(disclosure).to_have_js_property("open", False)
-        expect(preview.get_by_text("Additional text")).to_be_hidden()
-        disclosure.locator("summary").click()
-        expect(preview.get_by_text("Additional text")).to_be_visible()
-        preview_code = preview.locator(".code-block").first
-        preview_code.locator(".code-wrap-button").click()
-        expect(preview_code.locator("td.code pre")).to_have_css("white-space", "pre-wrap")
-        expect(preview.locator(".document-table-scroll table th")).to_have_count(2)
-        expect(preview.locator(".document-table-scroll td").last).to_have_css(
-            "text-align", "center"
-        )
-        page.locator("#workspace-layout-button").click()
-        page.locator("#workspace-toggle-preview").click()
+        expect(page.locator("#editor-preview-toggle, #preview-pane")).to_have_count(0)
+        expect(editor.locator(".cm-document-disclosure details")).to_have_count(1)
 
         def ux(en, fa):
             return fa if locale == "fa" else en

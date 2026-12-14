@@ -120,9 +120,7 @@ def test_book_creation_and_review_preserve_editor_focus_and_publication_scope(bo
     before = page.locator("#markdown-editor").input_value()
     mode = page.locator("#workspace-view").get_attribute("data-view-mode")
     if not page.locator("#author-sidebar").is_visible():
-        page.locator("#workspace-layout-button").click()
         page.locator("#workspace-toggle-sidebar").click()
-        page.keyboard.press("Escape")
     page.locator('[data-sidebar="book"]').click()
     expect(page.locator("#workspace-export")).to_have_text(
         "خروجی PDF فصل" if locale == "fa" else "Export chapter as PDF"
@@ -184,9 +182,7 @@ def test_project_search_cancellation_rejects_late_results_and_keeps_navigation(b
     submit_book_and_open_card(page)
     expect(page.locator("#markdown-editor")).to_have_value("# فصل One\\n\\nEnglish and فارسی\\n")
     if not page.locator("#author-sidebar").is_visible():
-        page.locator("#workspace-layout-button").click()
         page.locator("#workspace-toggle-sidebar").click()
-        page.keyboard.press("Escape")
     page.locator('[data-sidebar="project"]').click()
     page.evaluate("globalThis.holdSearch = true")
     page.locator("#project-search-query").fill("OLD_RESULT")
@@ -219,13 +215,13 @@ def test_project_search_cancellation_rejects_late_results_and_keeps_navigation(b
     expect(page.locator(".cm-content")).to_be_focused()
 
 
-def test_workspace_controls_fit_one_row_and_open_preview_on_demand(book_page):
+def test_workspace_controls_fit_one_row_with_the_document_canvas(book_page):
     page, locale = book_page
     fill_book_form(page)
     submit_book_and_open_card(page)
     editor = page.locator("#workspace-view")
     expect(page.locator(".view-modes")).to_be_visible()
-    for name in ("files", "preview", "sidebar"):
+    for name in ("files", "sidebar"):
         expect(editor).to_have_attribute(f"data-{name}-open", "false")
     # Book uses the common editor layout. Formatting starts open for a fresh
     # profile and can be collapsed independently of the three side panes.
@@ -243,16 +239,7 @@ def test_workspace_controls_fit_one_row_and_open_preview_on_demand(book_page):
     assert not page.evaluate(
         'JSON.parse(localStorage.getItem("mardas.desktop.workspace-layout.v2")).formattingOpen'
     )
-    preview = page.locator("#preview-pane")
-    expect(preview).to_be_hidden()
-    page.locator("#workspace-layout-button").click()
-    page.locator("#workspace-toggle-preview").click()
-    page.keyboard.press("Escape")
-    expect(preview).to_be_visible()
-    expect(preview.get_by_role("heading", level=2)).to_have_text(
-        "پیش‌نمایش سند" if locale == "fa" else "Document preview"
-    )
-    expect(preview.locator("#preview-detail")).to_be_empty()
+    expect(page.locator("#preview-pane, #workspace-toggle-preview")).to_have_count(0)
     radios = page.locator(".view-modes button")
     for width in (1440, 840, 700):
         page.set_viewport_size({"width": width, "height": 760})
@@ -261,20 +248,10 @@ def test_workspace_controls_fit_one_row_and_open_preview_on_demand(book_page):
         assert abs(first["y"] - second["y"]) <= 0.5
         assert abs(first["width"] - second["width"]) <= 0.5
         assert (first["x"] > second["x"]) == (locale == "fa")
-        header = preview.locator(".preview-header").bounding_box()
-        live = preview.locator("label.toggle").bounding_box()
-        refresh = preview.locator("#refresh-preview").bounding_box()
-        assert header is not None and live is not None and refresh is not None
-        assert abs(live["y"] + live["height"] / 2 - refresh["y"] - refresh["height"] / 2) < 1
-        assert min(refresh["height"], refresh["width"]) >= 30
-        assert header["x"] <= live["x"] < header["x"] + header["width"]
     radios.nth(1).press("ArrowLeft" if locale == "en" else "ArrowRight")
     expect(radios.nth(0)).to_have_attribute("aria-checked", "true")
     expect(radios.nth(0)).to_be_focused()
-    expect(preview).to_be_visible()
     page.locator("#workspace-layout-button").click()
     page.locator("#workspace-reset-layout").click()
-    expect(preview).to_be_hidden()
-    expect(editor).to_have_attribute("data-preview-open", "false")
     expect(editor).to_have_attribute("data-formatting-open", "true")
     expect(toolbar).to_be_visible()

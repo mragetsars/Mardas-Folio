@@ -262,7 +262,7 @@ def test_frontend_is_modular_and_workflow_focused(authored_frontend_sources) -> 
     for element_id in (
         "document-tabs",
         "markdown-editor",
-        "preview-document",
+        "document-tab-panel",
         "outline-list",
         "frontmatter-form",
         "asset-list",
@@ -299,7 +299,7 @@ def test_frontend_is_modular_and_workflow_focused(authored_frontend_sources) -> 
         "update-progress",
         "workspace-toggle-sidebar",
         "sidebar-resizer",
-        "preview-resizer",
+        "file-resizer",
         "sidebar-problem-badge",
     ):
         assert f'id="{element_id}"' in index
@@ -389,8 +389,6 @@ def test_native_workspace_has_explicit_layout_controls_and_accessible_panes() ->
         and engine.get("role") == "status"
         and engine.get("aria-live") == "polite"
     )
-    preview_loading = soup.select_one("#preview-loading")
-    assert preview_loading is not None and preview_loading.get("role") == "status"
     tabs = sidebar.select(".sidebar-tabs [data-sidebar]")
     assert len(tabs) == 6
     assert all(tab.get("role") == "tab" for tab in tabs)
@@ -410,29 +408,21 @@ def test_native_workspace_has_explicit_layout_controls_and_accessible_panes() ->
     assert sidebar_toggle.get("aria-pressed") == "false"
     assert sidebar_toggle.get("aria-controls")
 
-    # Document and Source own editing. The side preview is a layout choice.
+    # A single canvas serves reading and editing. Publication preview is separate.
     modes = soup.select("[data-view-mode]")
     assert [button.get("data-view-mode") for button in modes] == ["write", "source"]
     assert all(button.get("role") == "radio" for button in modes)
     assert sum(button.get("aria-checked") == "true" for button in modes) == 1
-    group = soup.select_one(".view-modes")
-    assert group is not None and group.get("role") == "radiogroup"
-    preview_toggle = soup.select_one("#workspace-toggle-preview")
-    assert preview_toggle is not None
-    assert preview_toggle.get("aria-controls") == "preview-pane"
-    assert preview_toggle.get("aria-pressed") == "false"
-    assert preview_toggle not in group.select("button")
-    assert soup.select_one("#reading-document.document-content") is not None
-    assert soup.select_one("#preview-document.document-content") is not None
+    assert soup.select_one(".view-modes[role=radiogroup]") is not None
+    assert soup.select_one("#preview-pane") is None
+    assert soup.select_one("#export-view #export-preview-panel") is not None
 
     files = soup.select_one("#file-navigator")
     assert files is not None and files.get("data-i18n-aria-label") == "files"
     assert soup.select_one("#open-document-list") is not None
     files_toggle = soup.select_one("#workspace-toggle-files")
     assert files_toggle is not None and files_toggle.get("aria-controls") == "file-navigator"
-    reading = soup.select_one("#reading-document")
-    assert reading is not None and reading.get("tabindex") == "0"
-    for element_id in ("file-resizer", "sidebar-resizer", "preview-resizer"):
+    for element_id in ("file-resizer", "sidebar-resizer"):
         separator = soup.select_one(f"#{element_id}")
         assert separator is not None
         assert separator.get("role") == "separator"
@@ -451,14 +441,14 @@ def test_native_workspace_has_explicit_layout_controls_and_accessible_panes() ->
     assert "resizePaneWithKeyboard" in main
     panes = (DESKTOP / "frontend/js/features/workspace/panes.mjs").read_text(encoding="utf-8")
     assert 'sidebarResizer.setAttribute("aria-valuenow"' in panes
-    assert 'previewResizer.setAttribute("aria-valuenow"' in panes
+    assert '$("#file-resizer")?.setAttribute("aria-valuenow"' in panes
     assert "document.body.dataset.view = name" in main
     assert soup.select_one("#mardas-ui-icons") is not None
     assert len(sidebar.select(".sidebar-tab-icon .ui-icon")) == 6
     assert 'body[data-view="workspace"] main' in workspace_css
     assert "var(--files-track) var(--files-divider) minmax(0, 1fr)" in workspace_css
     assert (
-        "var(--preview-divider) var(--preview-track) var(--sidebar-divider) var(--sidebar-track)"
+        "var(--files-track) var(--files-divider) minmax(0, 1fr) var(--sidebar-divider) var(--sidebar-track)"
         in " ".join(workspace_css.split())
     )
     assert "@media (max-width: 1100px)" in workspace_css
@@ -505,10 +495,9 @@ def test_workbench_takes_its_direction_from_the_interface_language() -> None:
     assert "paneResizeSign" in panes
     assert 'document.documentElement.dir === "rtl" ? -1 : 1' in panes
 
-    # The preview shows the document, not the interface, so it resolves its own
-    # direction from the text rather than inheriting the locale's.
+    # Full-book review derives direction from the document content.
     index = (DESKTOP / "frontend" / "index.html").read_text(encoding="utf-8")
-    assert 'id="preview-document" dir="auto"' in index
+    assert 'id="book-review-document" tabindex="0" dir="auto"' in index
 
 
 def test_every_control_is_drawn_with_the_icon_set_the_app_ships() -> None:
@@ -814,7 +803,9 @@ def test_desktop_accessibility_contracts_cover_navigation_and_modals() -> None:
     skip = soup.select_one('a.skip-link[href="#app-main"]')
     assert skip is not None
     assert soup.select_one("#app-main[tabindex='-1']") is not None
-    assert soup.select_one("#toast-region[aria-live='polite']") is not None
+    assert soup.select_one("#toast-region") is not None
+    assert soup.select_one("#toast-status[role='status'][aria-atomic='true']") is not None
+    assert soup.select_one("#toast-alert[role='alert'][aria-atomic='true']") is not None
 
     modal_ids = {
         "onboarding-modal",
@@ -834,7 +825,7 @@ def test_desktop_accessibility_contracts_cover_navigation_and_modals() -> None:
         assert modal.get("aria-hidden") == "true"
         assert modal.get("aria-labelledby")
 
-    for button in soup.find_all("button"):
+    for button in soup.select("button:not([hidden])"):
         accessible_name = (
             button.get("aria-label")
             or button.get("title")
@@ -1004,7 +995,6 @@ def test_live_preview_mode_is_presentation_only() -> None:
     # Reachable from the toolbar and the command palette, and remembered.
     assert 'data-view-mode="write"' in index
     assert '"button[data-view-mode]"' in main
-    assert '"view-split"' in main
     # The writing tools belong to the document, not to the window chrome.
     assert '<div class="format-bar"' in index
     assert index.index('class="format-bar"') > index.index('class="editor-pane"')

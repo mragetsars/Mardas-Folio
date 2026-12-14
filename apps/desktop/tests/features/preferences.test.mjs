@@ -6,7 +6,6 @@ import {
   normalizePreferences,
   nextDocumentZoom,
   editorModeForView,
-  previewVisibleForView,
   readPreferences,
   writePreferences,
 } from "../../frontend/js/features/settings/preferences.mjs";
@@ -129,41 +128,21 @@ test("document text zoom exposes its own scale without altering the interface or
   assert.equal(properties.get("--writing-font-family"), "var(--prose-font, var(--app-font))");
 });
 
-test("legacy Split migrates to editable Source with an independent side preview", () => {
+test("legacy Split preserves Source and zoom and drops retired preview preferences", () => {
   const store = storage({
     "mardas.desktop.preferences.v1": JSON.stringify({
       viewMode: "split",
       documentZoom: 125,
       autoPreview: false,
+      sidePreview: true,
     }),
   });
   const migrated = readPreferences(store);
   assert.equal(migrated.viewMode, "source");
-  assert.equal(migrated.sidePreview, true);
+  assert.equal(editorModeForView(migrated.viewMode), "source");
   assert.equal(migrated.documentZoom, 125);
-  assert.equal(migrated.autoPreview, false);
+  assert.equal(Object.hasOwn(migrated, "sidePreview"), false);
+  assert.equal(Object.hasOwn(migrated, "autoPreview"), false);
   writePreferences(migrated, store);
   assert.deepEqual(readPreferences(store), migrated);
-});
-
-test("side preview is a remembered layout choice for either editing representation", () => {
-  const store = storage();
-  for (const viewMode of ["write", "source", "write"]) {
-    const current = writePreferences(
-      { ...readPreferences(store), viewMode, sidePreview: true },
-      store,
-    );
-    assert.equal(current.sidePreview, true);
-    assert.equal(previewVisibleForView(current.viewMode, current.sidePreview), true);
-    assert.equal(editorModeForView(current.viewMode), viewMode === "write" ? "live" : "source");
-  }
-  assert.equal(
-    writePreferences({ viewMode: "source", sidePreview: false }, store).sidePreview,
-    false,
-  );
-  assert.equal(readPreferences(store).viewMode, "source");
-  assert.equal(normalizePreferences({ viewMode: "read" }).viewMode, "write");
-  for (const sidePreview of [null, "true", 1, {}]) {
-    assert.equal(normalizePreferences({ viewMode: "write", sidePreview }).sidePreview, false);
-  }
 });

@@ -1719,7 +1719,8 @@ Object.assign(fa, {
   refreshEditorPreview: "تازه‌سازی پیش‌نمایش",
   contentPreviewStale: "نیاز به تازه‌سازی",
   goToSourceLine: "رفتن به خط سورس",
-  viewGuideIntro: "سند و سورس دو نمای یک فایل هستند. پیش‌نمایش کناری برای Markdown در دسترس است.",
+  viewGuideIntro:
+    "در نمای سند می‌توانید متن را بخوانید، مرور کنید و ویرایش کنید. سورس نشانه‌های Markdown را نمایش می‌دهد.",
   writeActivityHelp:
     "متن قالب‌بندی‌شده، متن ساده یا فیلدهای JSON را همین‌جا بخوانید و ویرایش کنید.",
   sourceActivityHelp:
@@ -1795,7 +1796,7 @@ Object.assign(en, {
   contentPreviewStale: "Needs refresh",
   goToSourceLine: "Go to source line",
   viewGuideIntro:
-    "Document and Source edit the same file. Side preview follows changes to Markdown.",
+    "Read, review, and edit in Document view. Source shows the same file’s Markdown syntax.",
   writeActivityHelp: "Read and edit formatted Markdown, plain text or individual JSON fields here.",
   sourceActivityHelp:
     "Edit exact Markdown syntax. For fine control over code, maths, tables and formatting problems.",
@@ -2980,7 +2981,9 @@ Object.assign(en, {
   previewShort: "Preview",
   editorAppearanceShort: "Text appearance",
   historyLabel: "Editing history",
-  writingReadable: "Readable width",
+  writingReadable: "Default width",
+  documentDetailsShort: "Details",
+  followDocumentLink: "Open document link",
   writingFullWidth: "Full width",
   sheetCellMoreHelp: "More content. Press Enter to open the cell editor.",
   articlePrompt: "Start writing, or type / to insert a block",
@@ -3048,7 +3051,9 @@ Object.assign(fa, {
   previewShort: "پیش‌نمایش",
   editorAppearanceShort: "ظاهر متن",
   historyLabel: "تاریخچهٔ ویرایش",
-  writingReadable: "عرض مناسب خواندن",
+  writingReadable: "عرض پیش‌فرض",
+  documentDetailsShort: "مشخصات",
+  followDocumentLink: "باز کردن پیوند سند",
   writingFullWidth: "تمام عرض",
   sheetCellMoreHelp: "محتوا ادامه دارد. برای باز کردن ویرایشگر خانه Enter را بزنید.",
   articlePrompt: "بنویسید یا با / یک بلوک درج کنید",

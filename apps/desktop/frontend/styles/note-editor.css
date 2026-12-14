@@ -56,7 +56,7 @@
 
 #workspace-view.note-mode .text-document :is(.cm-content, #markdown-editor) {
   inline-size: 100%;
-  max-inline-size: clamp(min(22rem, 100%), var(--writing-column, 100%), 100%);
+  max-inline-size: var(--writing-column, 100%);
   margin-inline: auto;
   padding: clamp(18px, 3vw, 36px) clamp(12px, 4vw, 48px) 80px;
   font-size: calc(var(--ui-text-lg) * var(--document-text-scale, 1));
