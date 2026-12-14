@@ -45,8 +45,7 @@ const ICONS = {
   sheetDoneEditing: "check",
   sheetExpandWriter: "focus",
   sheetInlineWriter: "layout",
-  sheetCellActions: "settings",
-  sheetInsertBlock: "plus",
+  sheetCellActions: "cell-settings",
   sheetApplyGrid: "check",
   sheetTrackSizes: "margins",
   sheetAddCell: "plus",
@@ -63,19 +62,6 @@ const ICONS = {
   sheetReturnToCell: "focus",
   sheetInsertTable: "table",
   sheetEditTable: "pencil",
-  sheetFormatBold: "format-bold",
-  sheetFormatHeading: "format-heading",
-  sheetFormatItalic: "format-italic",
-  sheetFormatList: "outline",
-  sheetFormatNumbered: "list-ordered",
-  sheetFormatMath: "maths",
-  sheetInsertLink: "link",
-  insertImage: "image",
-  codeBlock: "source",
-  insertCallout: "alert",
-  taskList: "list-task",
-  sheetInsertFormulaBlock: "maths",
-  sheetInsertDiagram: "layout",
 };
 
 function localNumber(text) {
@@ -150,6 +136,7 @@ export function createSheetView(
     renderContext = () => "",
     typeset,
     cellEditor,
+    onWriterChange,
     importImage,
     copyText,
     // The workspace's own toolbar row: the Sheet's tools sit where Markdown's formatting does.
@@ -415,7 +402,6 @@ export function createSheetView(
       render(model, locale, true);
     });
     const toolbar = node("div", "sheet-toolbar");
-    const history = node("div", "sheet-actions sheet-history");
     const pageActions = node("div", "sheet-actions sheet-page-operations");
     toolbar.append(label("sheetPage", navigator));
     const pager = node("div", "sheet-actions sheet-pager");
@@ -453,10 +439,6 @@ export function createSheetView(
         (find("button.sheet-slot") || find('[data-sheet-action="page-picker"]'))?.focus();
     }
     if (writable) {
-      history.append(
-        compactIcon(button("undo", () => historyStep("undo"))),
-        compactIcon(button("redo", () => historyStep("redo"))),
-      );
       toolbar.append(button("sheetAddPage", addPage, sheet.pages.length >= MAX_SHEET_PAGES));
       pageActions.append(
         button(
@@ -505,7 +487,10 @@ export function createSheetView(
       else if (commitPendingDrafts()) anchorPopover(settings, pageSetup);
     });
     pageSetup.setAttribute("aria-haspopup", "dialog");
-    toolbar.append(pageSetup, cellGroup, history);
+    toolbar.append(pageSetup, cellGroup);
+    const addPageButton = toolbar.querySelector('[data-sheet-action="sheetAddPage"]');
+    if (addPageButton) addPageButton.dataset.tool = "add-page";
+    pageSetup.dataset.tool = "grid-settings";
     const general = node("div", "sheet-form");
     const heading = node("header", "sheet-heading");
     heading.append(
@@ -1252,7 +1237,12 @@ export function createSheetView(
     toolbar.addEventListener("pointerdown", closeOutside, true);
     const edit =
       cell && writable && !placing ? button("sheetWritingView", () => focusEditor()) : null;
-    if (edit) actions.prepend(edit, arrangement);
+    if (edit) {
+      edit.dataset.tool = "edit-cell";
+      actions.prepend(edit, arrangement);
+    }
+    const addCellButton = actions.querySelector('[data-sheet-action="sheetAddCell"]');
+    if (addCellButton) addCellButton.dataset.tool = "add-cell";
     cellGroup.append(...actions.childNodes);
     // A narrow toolbar row shows icons only; the name stays as tooltip and accessible name.
     for (const control of toolbar.querySelectorAll("button, summary"))
@@ -1285,6 +1275,7 @@ export function createSheetView(
       markdown.placeholder = t("sheetCellPlaceholder");
       markdown.setAttribute("aria-label", t("sheetCellMarkdown"));
       let editTable;
+      let tableOrigin;
       controls.push(markdown);
       const field = node("div", "sheet-control sheet-cell-editor");
       field.append(markdown);
@@ -1347,7 +1338,6 @@ export function createSheetView(
       markdown.addEventListener("input", () => updateCell(markdown.value));
       inspector.append(field);
       function mountEditor() {
-        if (!cellEditor) return;
         try {
           cellAdapter = cellEditor(markdown, {
             onChange: () => {
@@ -1365,6 +1355,7 @@ export function createSheetView(
           cellAdapter = null;
         }
         field.classList.toggle("sheet-cell-editor-rich", Boolean(cellAdapter));
+        onWriterChange();
       }
       const done = button("sheetDoneEditing", () => writer.close());
       const expand = compactIcon(
@@ -1410,11 +1401,10 @@ export function createSheetView(
         const builder = inspector.querySelector(".sheet-table-builder");
         if (builder?.dataset.restoreInline) select.writerPlacement = "";
         builder?.remove();
-        for (const trigger of inspectorHeading.querySelectorAll(
-          '[aria-controls="sheet-table-builder"]',
-        )) {
-          trigger.removeAttribute("aria-controls");
-          trigger.setAttribute("aria-expanded", "false");
+        if (tableOrigin) {
+          tableOrigin.removeAttribute("aria-controls");
+          tableOrigin.removeAttribute("aria-expanded");
+          tableOrigin = null;
         }
         const active = cellAdapter || markdown;
         select.carets.set(cell.id, {
@@ -1432,6 +1422,7 @@ export function createSheetView(
         tile.removeAttribute("aria-hidden");
         tile.tabIndex = 0;
         if (edit) edit.hidden = false;
+        onWriterChange();
       }
       writer = {
         open(focus = true, point = null) {
@@ -1475,7 +1466,6 @@ export function createSheetView(
         focus: focusWriter,
       };
       if (writable) {
-        const contentActions = node("div", "sheet-actions sheet-content-tools");
         function format(command, prefix, suffix = "") {
           if (cellAdapter?.runCommand) {
             cellAdapter.focus();
@@ -1499,14 +1489,6 @@ export function createSheetView(
           markdown.focus();
           markdown.setSelectionRange(start + prefix.length, end + prefix.length);
         }
-        contentActions.append(
-          compactIcon(button("sheetFormatHeading", () => format("heading", "## "))),
-          compactIcon(button("sheetFormatBold", () => format("bold", "**", "**"))),
-          compactIcon(button("sheetFormatItalic", () => format("italic", "_", "_"))),
-          compactIcon(button("sheetFormatList", () => format("bullet-list", "- "))),
-          compactIcon(button("sheetFormatNumbered", () => format("ordered-list", "1. "))),
-          compactIcon(button("sheetFormatMath", () => format("math-inline", "$", "$"))),
-        );
         function closeTable(trigger, didInsert = false) {
           const builder = inspector.querySelector(".sheet-table-builder");
           builder?.remove();
@@ -1514,14 +1496,19 @@ export function createSheetView(
             select.writerPlacement = "";
             writer.layout();
           }
+          tableOrigin = null;
           trigger.setAttribute("aria-expanded", "false");
           trigger.removeAttribute("aria-controls");
           if (didInsert) focusEditor();
-          else trigger.focus();
+          else
+            (trigger.hasAttribute("data-parked")
+              ? document.getElementById("format-overflow-button")
+              : trigger
+            ).focus();
         }
         function openTable(trigger, existing) {
           if (inspector.querySelector(".sheet-table-builder")) {
-            const active = contentActions.querySelector('[aria-expanded="true"]');
+            const active = tableOrigin;
             closeTable(active);
             if (active !== trigger) openTable(trigger, existing);
             return;
@@ -1557,94 +1544,86 @@ export function createSheetView(
             select.writerPlacement = "expanded";
             writer.layout();
           }
+          tableOrigin = trigger;
           trigger.setAttribute("aria-controls", builder.id);
           trigger.setAttribute("aria-expanded", "true");
           builder.querySelector("th input")?.focus();
         }
-        const createTable = button("sheetInsertTable", () => openTable(createTable));
         editTable = button("sheetEditTable", () => {
           const existing = editableTailTable(text());
           if (existing) openTable(editTable, existing);
         });
         editTable.hidden = !editableTailTable(text());
         editTable.setAttribute("aria-expanded", "false");
-        createTable.setAttribute("aria-expanded", "false");
-        contentActions.append(createTable, editTable);
-        const inserts = node("div", "sheet-block-choices");
-        const insertMenu = disclosure("sheetInsertBlock", "sheet-block-menu", inserts);
-        for (const [key, command, prefix, suffix = ""] of [
-          ["taskList", "task-list", "- [ ] "],
-          ["sheetInsertLink", "link", "[", "](https://)"],
-          ["codeBlock", "code-block", "\n\n```\n", "\n```\n"],
-          ["sheetInsertFormulaBlock", "math-block", "\n\n$$\n", "\n$$\n"],
-          ["sheetInsertDiagram", "mermaid", "\n\n```mermaid\ngraph TD\n  A --> B\n```\n"],
-          ["insertCallout", "callout", "\n\n> [!NOTE]\n> "],
-        ]) {
-          inserts.append(
-            button(key, () => {
-              insertMenu.open = false;
-              format(command, prefix, suffix);
-            }),
-          );
-        }
-        inserts.append(
-          button("insertImage", async () => {
-            insertMenu.open = false;
-            if (!importImage || !model.path) {
-              format("image", "![", "](assets/image.png)");
+        async function insertImage() {
+          if (!importImage || !model.path) {
+            format("image", "![", "](assets/image.png)");
+            return;
+          }
+          if (!commitPendingDrafts()) return;
+          const adapter = cellAdapter || markdown;
+          const original = text();
+          const from = adapter.selectionStart;
+          const to = adapter.selectionEnd;
+          const revision = model.content;
+          try {
+            const asset = await importImage();
+            if (
+              !asset?.relative_path ||
+              !inspector.isConnected ||
+              !ready() ||
+              revision !== model.content ||
+              adapter.selectionStart !== from ||
+              adapter.selectionEnd !== to
+            )
               return;
+            const alt = String(asset.name || "")
+              .replaceAll(/[\\\[\]]/g, "\\$&")
+              .replace(/\s+/gu, " ");
+            const path = asset.relative_path.replace(/[<>\r\n]/g, encodeURIComponent);
+            const image = `![${alt}](<${path}>)`;
+            const next = original.slice(0, from) + image + original.slice(to);
+            if (updateCell(next, true)) {
+              setText(next);
+              adapter.setSelectionRange(from + image.length);
+              writer.focus();
             }
-            if (!commitPendingDrafts()) return;
-            const adapter = cellAdapter || markdown;
-            const original = text();
-            const from = adapter.selectionStart;
-            const to = adapter.selectionEnd;
-            const revision = model.content;
-            try {
-              const asset = await importImage();
-              if (
-                !asset?.relative_path ||
-                !inspector.isConnected ||
-                !ready() ||
-                revision !== model.content ||
-                adapter.selectionStart !== from ||
-                adapter.selectionEnd !== to
-              )
-                return;
-              const alt = String(asset.name || "")
-                .replaceAll(/[\\\[\]]/g, "\\$&")
-                .replace(/\s+/gu, " ");
-              const path = asset.relative_path.replace(/[<>\r\n]/g, encodeURIComponent);
-              const image = `![${alt}](<${path}>)`;
-              const next = original.slice(0, from) + image + original.slice(to);
-              if (updateCell(next, true)) {
-                setText(next);
-                adapter.setSelectionRange(from + image.length);
-                writer.focus();
-              }
-            } catch {
-              if (ready()) status.textContent = t("sheetImageFailed");
-            }
-          }),
-        );
-        contentActions.append(insertMenu);
-        inspectorHeading.insertBefore(contentActions, expand);
+          } catch {
+            if (ready()) status.textContent = t("sheetImageFailed");
+          }
+        }
+        // The same toolbar and insert menu drive both Markdown editors.
+        // The grid owns table forms, image imports and the sheet's transaction.
+        writer.formattingState = () => cellAdapter?.getFormattingState?.();
+        writer.run = (command, trigger) => {
+          if (!inspector.isConnected || !ready()) return;
+          if (command === "table") return openTable(trigger);
+          if (command === "image") return void insertImage();
+          if (cellAdapter) return format(command);
+          const fallback = {
+            bold: ["**", "**"],
+            italic: ["_", "_"],
+            strike: ["~~", "~~"],
+            "bullet-list": ["- "],
+            "ordered-list": ["1. "],
+            "math-inline": ["$", "$"],
+            highlight: ["==", "=="],
+            link: ["[", "](https://)"],
+            "task-list": ["- [ ] "],
+          };
+          const markup = fallback[command];
+          if (markup) format(command, ...markup);
+          else status.textContent = t("sheetFormattingUnavailable");
+        };
+        inspectorHeading.insertBefore(compactIcon(editTable), expand);
         for (const control of inspectorHeading.querySelectorAll("button, summary"))
           if (!control.title) control.title = control.textContent.trim();
         inspectorHeading.addEventListener("keydown", (event) => {
           if (event.key !== "Escape" || event.isComposing || event.defaultPrevented) return;
           event.stopPropagation();
           event.preventDefault();
-          if (insertMenu.open) {
-            insertMenu.open = false;
-            insertMenu.querySelector("summary").focus();
-          } else writer.focus();
+          writer.focus();
         });
-        const dismissInsert = (event) => {
-          if (!insertMenu.contains(event.target)) insertMenu.open = false;
-        };
-        toolbar.addEventListener("pointerdown", dismissInsert);
-        surface.addEventListener("pointerdown", dismissInsert);
       }
     }
     if (writable && cell && !placing) {
@@ -1807,6 +1786,8 @@ export function createSheetView(
       canvas,
       cacheKey,
       context,
+      historyStep,
+      activeWriter: () => (inspector.isConnected ? writer : null),
       writingId: () => select.writing,
       revealMatch(target, from, to) {
         if (!commitPendingDrafts()) return;
@@ -1877,6 +1858,8 @@ export function createSheetView(
   return {
     render,
     commitPendingDrafts,
+    changeHistory: (command) => live?.historyStep(command),
+    activeWriter: () => live?.activeWriter(),
     findFields() {
       return (
         live?.sheet.pages.flatMap((page) =>

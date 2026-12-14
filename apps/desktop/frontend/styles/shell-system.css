@@ -259,7 +259,7 @@ body[data-view="workspace"]
   display: flex;
 }
 body[data-view="workspace"]
-  #workspace-view:is([data-view-mode="read"], .plain-text-mode)
+  #workspace-view:is([data-view-mode="read"], .plain-text-mode:not([data-cell-editing]))
   .document-toolbar
   #format-bar {
   display: none;
@@ -319,7 +319,7 @@ body[data-view="workspace"] .document-toolbar-actions {
   margin-inline-start: auto;
   order: 0;
 }
-.document-toolbar-actions > :is(.document-edit-controls, .document-view-controls) {
+.document-toolbar-actions > .document-view-controls {
   flex: 0 0 auto;
   flex-wrap: nowrap;
   gap: 1px;
@@ -347,9 +347,6 @@ body[data-view="workspace"] .document-toolbar-actions {
   height: 28px;
   min-height: 28px;
   padding: 4px;
-}
-.document-toolbar-actions .document-edit-controls:not(:has(button)) {
-  display: none;
 }
 .workspace-layout-menu {
   width: 240px;

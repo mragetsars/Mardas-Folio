@@ -101,6 +101,8 @@ function watch(dialog) {
 
 /** Open `dialog` as a popover attached to `trigger`, or move it there if it is open. */
 export function anchorPopover(dialog, trigger) {
+  if (trigger?.hasAttribute("data-parked"))
+    trigger = document.getElementById("format-overflow-button");
   const state = watch(dialog);
   dialog.classList.add("anchored-popover");
   const opening = !dialog.open;

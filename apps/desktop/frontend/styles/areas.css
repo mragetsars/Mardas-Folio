@@ -47,6 +47,37 @@ html[data-focus-mode="true"] body[data-view="workspace"] .activity-rail {
 html[dir="rtl"] .activity-rail {
   grid-column: 2;
 }
+.editor-rail {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--ui-border);
+}
+body[data-view="workspace"]:has(#workspace-view[data-empty="false"]) .editor-rail {
+  display: flex;
+}
+.editor-rail .activity-button {
+  inline-size: 36px;
+  block-size: 36px;
+}
+.editor-rail .activity-button[hidden] {
+  display: none;
+}
+.editor-rail .activity-button > .ui-icon {
+  width: 17px;
+  height: 17px;
+}
+.editor-rail :is([aria-pressed="true"], [aria-expanded="true"], [data-member="true"]) {
+  background: var(--ui-selected-bg);
+  color: var(--ui-selected-text);
+}
+@media (max-height: 570px) {
+  .activity-rail :is(.activity-button, .activity-brand) {
+    block-size: 30px;
+  }
+}
 .activity-brand {
   display: grid;
   place-items: center;
@@ -185,7 +216,7 @@ body[data-view="library"] #app-main {
 }
 body[data-view="workspace"] #workspace-view.active {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   grid-template-columns: minmax(0, 1fr);
   min-block-size: 0;
 }
@@ -204,14 +235,18 @@ body[data-view="workspace"] #workspace-view > .editor-header {
   border-block-end: 1px solid var(--ui-border);
   background: var(--ui-panel-soft);
 }
-#workspace-view > .authoring-grid {
+#workspace-view > .document-toolbar {
   grid-column: 1;
   grid-row: 2;
+}
+#workspace-view > .authoring-grid {
+  grid-column: 1;
+  grid-row: 3;
   min-block-size: 0;
 }
 #workspace-view > .editor-status {
   grid-column: 1;
-  grid-row: 3;
+  grid-row: 4;
 }
 /* With no document selected, the new tab page takes the document's place under the tabs. */
 #workspace-view[data-empty="true"] > :is(.authoring-grid, #workspace-status) {
@@ -221,7 +256,7 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view > .edit
   display: none;
 }
 html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active {
-  grid-template-rows: 0 minmax(0, 1fr) auto;
+  grid-template-rows: 0 0 minmax(0, 1fr) auto;
 }
 #workspace-layout-menu .layout-menu-item[aria-pressed="false"] {
   color: var(--ui-text);

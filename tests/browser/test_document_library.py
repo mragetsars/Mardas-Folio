@@ -170,9 +170,9 @@ def test_sheet_authoring_preserves_grid_and_markdown_across_save_and_reopen(
             action("sheetCellActions").click()
         action("sheetSplitCell").click()
         expect(editor.locator(".sheet-cell-tile")).to_have_count(2)
-        action("undo").click()
+        page.locator(".document-history [data-editor-command=undo]").click()
         expect(editor.locator(".sheet-cell-tile")).to_have_count(1)
-        action("redo").click()
+        page.locator(".document-history [data-editor-command=redo]").click()
         expect(editor.locator(".sheet-cell-tile")).to_have_count(2)
         action("sheetPageSetup").click()
         action("sheetColumnCount").fill("1")
@@ -206,7 +206,7 @@ def test_sheet_authoring_preserves_grid_and_markdown_across_save_and_reopen(
         slot.press("Enter")
         expect(content).to_be_focused()
         write("فارسی and English")
-        action("sheetInsertTable").click()
+        page.locator("#format-bar [data-tool=table]").click()
         table = editor.locator(".sheet-table-builder")
         expect(table.locator("th input").first).to_be_focused()
         table.locator("select").first.select_option("1")
@@ -226,9 +226,9 @@ def test_sheet_authoring_preserves_grid_and_markdown_across_save_and_reopen(
         expect(markdown).to_have_value(
             f"فارسی and English\n\n| Revenue ۱۴۰۵ | {header} |\n| --- | --- |\n| ۹ \\| ۲ |  |\n"
         )
-        action("sheetInsertTable").click()
+        page.locator("#format-bar [data-tool=table]").click()
         table.locator("th input").first.press("Escape")
-        expect(action("sheetInsertTable")).to_be_focused()
+        expect(page.locator("#format-bar [data-tool=table]")).to_be_focused()
         expect(table).to_have_count(0)
         content.press("Escape")
         expect(editor.locator('.sheet-cell-tile[aria-pressed="true"]')).to_be_focused()
@@ -913,7 +913,7 @@ def test_sheet_cells_move_resize_and_style_by_keyboard_and_pointer(
 
         # The Studio's changes are in the Editor's history: Undo there brings the design back.
         page.locator('.area-nav [data-area="workspace"]').click()
-        action("undo").click()
+        page.locator(".document-history [data-editor-command=undo]").click()
         page.locator('.area-nav [data-area="export"]').click()
         expect(design).to_be_visible()
         studio("sheet-design-scope").select_option("page")
@@ -1039,7 +1039,7 @@ def test_sheet_canvas_checks_print_fit_continues_and_copies_cells(
             # Undo in the Editor brings the whole cell back in one step.
             page.locator('.area-nav [data-area="workspace"]').click()
             expect(pages).not_to_have_count(1)
-            action("undo").click()
+            page.locator(".document-history [data-editor-command=undo]").click()
             expect(pages).to_have_count(1)
             action("sheetWritingView").click()
             expect(editor.locator("textarea.sheet-cell-source")).to_have_value(long_text)

@@ -131,10 +131,7 @@ def test_resume_document_editing_round_trips_source(
         tools = page.locator(".document-toolbar #resume-tools")
         expect(tools).to_be_visible()
         for key in [
-            "resume-outline",
             "pane-add-section",
-            "undo",
-            "redo",
             "resume-document-actions",
         ]:
             expect(tools.locator(f'[data-resume-focus="{key}"]')).to_have_count(1)
@@ -142,6 +139,12 @@ def test_resume_document_editing_round_trips_source(
 
         expect(control("name")).to_have_text("Ava")
         control("name").fill("آوا مهندس")
+        expect(control("name")).to_have_css("outline-style", "none")
+        control("name").press("Enter")
+        expect(control("label")).to_be_focused()
+        control("label").press("Home")
+        control("label").press("ArrowUp")
+        expect(control("name")).to_be_focused()
         control("label").fill("Designer")
         control("email").fill("ava@example.com")
         control("summary").fill("خلاصه حرفه‌ای Mixed-direction text " * 22)
@@ -178,9 +181,9 @@ def test_resume_document_editing_round_trips_source(
         copied.locator(".resume-doc-block-tools button").click()
         control("entry-earlier").click()
         expect(section.locator("h3").first).to_have_text("Designer")
-        control("undo").click()
+        page.locator(".document-history [data-editor-command=undo]").click()
         expect(section.locator("h3").first).to_have_text("Engineer")
-        control("redo").click()
+        page.locator(".document-history [data-editor-command=redo]").click()
         expect(section.locator("h3").first).to_have_text("Designer")
         copied.locator(".resume-doc-block-tools button").click()
         control("entry-visibility").click()
@@ -201,7 +204,7 @@ def test_resume_document_editing_round_trips_source(
         skills.locator("h3 [contenteditable]").fill("Tools")
         skills.locator(".resume-doc-add-line").click()
         skills.locator(".resume-doc-skills [contenteditable]").fill("PostgreSQL")
-        control("resume-outline").click()
+        page.locator(".editor-rail #workspace-show-outline").click()
         # The outline opens beside its button without blocking the document, as a hierarchy.
         assert not dialog.evaluate("node => node.matches(':modal')")
         expect(dialog.locator('[data-outline-level="1"]').first).to_be_visible()

@@ -6,7 +6,11 @@
 
 #workspace-view.note-mode
   .document-toolbar
-  :is(.view-modes, #document-mode-help, #workspace-toggle-formatting, #format-find) {
+  :is(.view-modes, #document-mode-help, #workspace-toggle-formatting) {
+  display: none;
+}
+
+#workspace-view:not(.note-mode) .note-actions {
   display: none;
 }
 
@@ -98,7 +102,7 @@
   color: var(--ui-danger);
 }
 
-@container editor-pane (max-width: 42rem) {
+@media (max-width: 65rem) {
   .note-editor-kind span,
   .note-actions .button > span {
     display: none;

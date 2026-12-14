@@ -117,7 +117,8 @@ def test_sheet_workspace_is_an_authoring_canvas(
             expect(sheet.locator(gone)).to_have_count(0)
         for action in ["sheetCheckFit", "sheet-zoom", "sheetPageSize", "appearance-scope"]:
             expect(sheet.locator(f'[data-sheet-action="{action}"]')).to_have_count(0)
-        for action in ["sheetWritingView", "sheetCellActions", "sheetAddCell", "undo", "redo"]:
+        expect(page.locator(".document-history button:visible")).to_have_count(2)
+        for action in ["sheetWritingView", "sheetCellActions", "sheetAddCell"]:
             expect(toolbar.locator(f'[data-sheet-action="{action}"]')).to_have_count(1)
         # The Studio is opened from Export, like every other document.
         expect(page.locator('[data-sheet-action="designInStudio"]')).to_have_count(0)

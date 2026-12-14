@@ -995,9 +995,13 @@ def test_live_preview_mode_is_presentation_only() -> None:
     # Reachable from the toolbar and the command palette, and remembered.
     assert 'data-view-mode="write"' in index
     assert '"button[data-view-mode]"' in main
-    # The writing tools belong to the document, not to the window chrome.
-    assert '<div class="format-bar"' in index
-    assert index.index('class="format-bar"') > index.index('class="editor-pane"')
+    # The shared toolbar sits between the tab strip and the writing surface.
+    assert (
+        index.index('class="author-toolbar editor-header"')
+        < index.index('class="document-toolbar"')
+        < index.index('class="format-bar"')
+        < index.index('class="editor-pane"')
+    )
     assert "viewMode" in (
         DESKTOP / "frontend" / "js" / "features" / "settings" / "preferences.mjs"
     ).read_text(encoding="utf-8")

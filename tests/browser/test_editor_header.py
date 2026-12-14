@@ -83,7 +83,8 @@ def test_document_header(component_browser, frontend_url, tmp_path: Path, monkey
                     .map(s => document.querySelector(s).getBoundingClientRect());
                 return tabs.top === 0 && tabs.bottom === tools.top && tools.bottom === surface.top
                     && tools.height === 40 && document.querySelector('#workspace-save')
-                        .getBoundingClientRect().bottom <= tabs.bottom;
+                        .getBoundingClientRect().top >= tools.top
+                    && !document.querySelector('.editor-header button:not(.tab-bar button)');
             }""")
             insert = page.locator("#insert-menu-button")
             insert.press("ArrowDown")
@@ -517,14 +518,11 @@ def test_editor_retains_actions_when_panels_compete_for_space(
         page.keyboard.press("Escape")
         page.locator("#workspace-toggle-sidebar").click()
         expect(page.locator("#preview-pane, #editor-preview-toggle")).to_have_count(0)
-        for action in (
-            "#workspace-save",
-            "#workspace-export",
-            "#workspace-toggle-sidebar",
-            "#workspace-show-outline",
-        ):
-            expect(page.locator(f".editor-header {action}")).to_be_visible()
-            expect(page.locator(f".document-toolbar {action}")).to_have_count(0)
+        expect(page.locator(".editor-header > :not(.tab-bar)")).to_have_count(0)
+        for action in ("#workspace-save", "#workspace-export"):
+            expect(page.locator(f".document-toolbar {action}")).to_be_visible()
+        for action in ("#workspace-toggle-sidebar", "#workspace-show-outline"):
+            expect(page.locator(f".editor-rail {action}")).to_be_visible()
 
         title = page.locator("#frontmatter-form input[name=title]")
         expect(page.locator("#frontmatter-form input[name=author]")).to_be_disabled()
@@ -554,7 +552,7 @@ def test_editor_retains_actions_when_panels_compete_for_space(
                     });
                 }"""
             )
-        appearance = page.locator(".editor-header #writing-appearance-button")
+        appearance = page.locator(".document-toolbar #writing-appearance-button")
         for size in (1920, 960, 840):
             page.set_viewport_size({"width": size, "height": 820})
             appearance.click()

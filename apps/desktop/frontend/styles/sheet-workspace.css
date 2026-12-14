@@ -13,8 +13,7 @@
   position: relative;
   min-inline-size: 0;
 }
-.sheet-cell-actions > summary,
-.sheet-block-menu > summary {
+.sheet-cell-actions > summary {
   display: flex;
   inline-size: max-content;
   align-items: center;
@@ -29,16 +28,16 @@
   font-weight: 500;
   list-style: none;
 }
-:is(.sheet-cell-actions, .sheet-block-menu) > summary::-webkit-details-marker {
+.sheet-cell-actions > summary::-webkit-details-marker {
   display: none;
 }
-:is(.sheet-cell-actions, .sheet-block-menu) > summary:focus-visible {
+.sheet-cell-actions > summary:focus-visible {
   outline: var(--ui-focus-ring);
 }
-:is(.sheet-cell-actions, .sheet-block-menu) > summary:is(:hover, details[open] > summary) {
+.sheet-cell-actions > summary:is(:hover, details[open] > summary) {
   background: var(--ui-control-hover);
 }
-:is(.sheet-cell-actions, .sheet-block-menu) > summary .ui-icon {
+.sheet-cell-actions > summary .ui-icon {
   inline-size: 15px;
   block-size: 15px;
 }
@@ -86,8 +85,7 @@
 .sheet-toolbar[data-writing] .sheet-cell-group > [data-sheet-action="sheetAddCell"] {
   display: none;
 }
-.sheet-writing-tools,
-.sheet-writing-tools .sheet-content-tools {
+.sheet-writing-tools {
   display: flex;
   align-items: center;
   flex-wrap: nowrap;
@@ -95,6 +93,7 @@
   gap: 2px;
 }
 .sheet-writing-tools h2 {
+  order: 2;
   margin: 0 6px;
   color: var(--ui-info);
   font-size: var(--ui-text-sm);
@@ -161,62 +160,36 @@
   max-block-size: 50%;
   overflow: auto;
 }
-.sheet-writing-tools .sheet-block-menu {
-  position: relative;
-}
-.sheet-writing-tools .sheet-block-choices {
-  position: absolute;
-  inset-block-start: calc(100% + 4px);
-  inset-inline-end: 0;
-  z-index: 4;
-  display: grid;
-  inline-size: max-content;
-  min-inline-size: 10rem;
-  max-inline-size: 13rem;
-  max-block-size: min(18rem, 44vh);
-  overflow: auto;
-  padding: var(--space-1, 4px);
-  border: 1px solid var(--ui-border-strong);
-  border-radius: var(--ui-radius-sm, 6px);
-  background: var(--ui-panel);
-  box-shadow: var(--ui-shadow-float);
-}
-.sheet-writing-tools .sheet-block-choices .button {
-  justify-content: flex-start;
-}
 .sheet-workbench[data-writer="inline"] .sheet-cell-tile[data-writing] {
   visibility: hidden;
 }
-@container document-tools (max-width: 64rem) {
-  .sheet-toolbar[data-writing] :is(.button, summary) > span {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
+/* In a cell the shared Markdown strip takes the remaining width. Keep
+   geometry, expansion and Done together at its trailing edge. */
+body[data-view="workspace"] #workspace-view[data-cell-editing] #sheet-tools {
+  flex: none;
+  width: 142px;
+  border-inline-start: 1px solid var(--ui-border);
+  padding-inline-start: 4px;
+}
+body[data-view="workspace"]
+  #workspace-view[data-cell-editing]
+  #sheet-tools:has([data-sheet-action="sheetEditTable"]:not([hidden])) {
+  width: 174px;
+}
+.sheet-writing-tools h2 {
+  position: absolute;
+  clip-path: inset(50%);
+}
+.sheet-writing-tools,
+.sheet-toolbar > .sheet-cell-group {
+  flex: none;
 }
 @container document-tools (max-width: 32rem) {
-  .sheet-writing-tools h2 {
-    position: absolute;
-    clip-path: inset(50%);
-  }
   .sheet-toolbar .sheet-pager {
     display: none;
   }
 }
-@container document-tools (max-width: 24rem) {
-  .sheet-toolbar {
-    overflow-x: auto;
-    scrollbar-width: thin;
-  }
-  .sheet-writing-tools,
-  .sheet-writing-tools .sheet-content-tools {
-    flex: none;
-  }
-}
-.sheet-writing-tools .sheet-block-choices .button > span,
-.sheet-cell-actions .sheet-arrange-body .button > span {
+#sheet-tools .sheet-arrange-body .button > span {
   position: static;
   inline-size: auto;
   block-size: auto;

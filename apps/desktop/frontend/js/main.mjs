@@ -109,7 +109,7 @@ import { readWorkspaceLayout } from "./features/workspace/workspace-layout.mjs";
 import { createNewTabPage } from "./features/workspace/new-tab.mjs";
 import { documentNavigationEntries } from "./core/document-navigation.mjs";
 import { createNavigationPicker } from "./ui/navigation-picker.mjs";
-import { fitToolbarGroups } from "./core/toolbar-overflow.mjs";
+import { createEditorToolbar } from "./features/workspace/editor-toolbar.mjs";
 import { createModalManager, focusableElements } from "./ui/modal-manager.mjs";
 import { createPageDeck } from "./preview/page-deck.mjs";
 import { HTML_VIEWPORTS, createPublicationView } from "./preview/publication-view.mjs";
@@ -264,6 +264,7 @@ const sheetView = createSheetView($("#sheet-document"), {
   typeset: (container, isCurrent) =>
     typesetPreviewMath(container, { isCurrent, errorLabel: t("previewMathFailed") }),
   cellEditor: sheetCellEditor,
+  onWriterChange: syncEditingTools,
   importImage: importSheetImage,
   copyText: (text) => copyToClipboard(text),
   toolbar: $("#sheet-tools"),
@@ -271,6 +272,7 @@ const sheetView = createSheetView($("#sheet-document"), {
 // Set once the editor bundle has loaded: the factory and the options every editor shares.
 let markdownEditorFactory = null;
 let sharedEditorOptions = null;
+let editorToolbar;
 let visibleStructuredView = null;
 let visibleStructuredModel = null;
 
@@ -284,6 +286,8 @@ function sheetCellEditor(textarea, { onChange, label, placeholder }) {
     theme: document.documentElement.dataset.theme,
     mode: "live",
     typewriter: false,
+    onSelectionChange: updateFormattingState,
+    onLineInsert: (button) => toggleInsertMenu(true, button),
     // Escape, then Tab, leaves the cell editor in the Sheet's own focus order.
     onLeaveEditor: (backwards) => moveFocusOutOfEditor(backwards, textarea.parentElement),
     onChange,
@@ -1168,6 +1172,14 @@ function commandDefinitions() {
       keywords: "inspector properties tools ابزارها",
       priority: 38,
       run: () => toggleWorkspacePane("sidebar"),
+    },
+    {
+      id: "customize-toolbar",
+      symbol: "settings",
+      label: t("customizeToolbar"),
+      keywords: "toolbar commands personalize customize ابزار شخصی سازی",
+      enabled: hasDocument,
+      run: () => editorToolbar.customize(),
     },
     {
       id: "formatting-pane",
@@ -2619,7 +2631,8 @@ function updateEditorMetrics() {
 }
 
 function updateFormattingState() {
-  const flags = editorAdapter?.getFormattingState?.() || {};
+  const flags =
+    activeCellWriter()?.formattingState?.() || editorAdapter?.getFormattingState?.() || {};
   const history = editorAdapter?.getHistoryAvailability?.();
   const headingButton = $("#heading-menu-button");
   const heading = flags.heading
@@ -2636,13 +2649,6 @@ function updateFormattingState() {
     if (Object.hasOwn(flags, command) && ["boolean", "string"].includes(typeof flags[command]))
       button.setAttribute("aria-pressed", String(flags[command]));
     else button.removeAttribute("aria-pressed");
-  }
-  if (isNoteModel(activeDocument())) {
-    for (const command of ["undo", "redo"]) {
-      const button = $(`#note-${command}`);
-      button.hidden = !history;
-      button.disabled = !documentEditable() || !history?.[command];
-    }
   }
 }
 
@@ -2913,6 +2919,7 @@ function updateWorkspaceExportLabel(model) {
     pathKey(model.projectPath) === pathKey(activeProjectPath()) &&
     state.project?.book?.chapters?.some(({ path }) => pathKey(path) === pathKey(relativePath));
   const key = chapter ? "exportChapterPdf" : "exportAsPdf";
+  $("#workspace-export span").dataset.chapterLabel = t("exportChapterPdf");
   const button = $("#workspace-export");
   button.dataset.i18nTitle = key;
   button.dataset.i18nAriaLabel = key;
@@ -2926,6 +2933,25 @@ function updateWorkspaceExportLabel(model) {
     label.dataset.i18n = key;
     label.textContent = t(key);
   }
+}
+
+function activeCellWriter() {
+  return visibleStructuredView === sheetView ? sheetView.activeWriter() : null;
+}
+
+function syncEditingTools() {
+  const writer = activeCellWriter();
+  const editable = documentEditable();
+  const canFormat = editable && (isMarkdownModel(activeDocument()) || Boolean(writer));
+  $("#workspace-view").toggleAttribute("data-cell-editing", Boolean(writer));
+  for (const button of $$(
+    "[data-editor-command], #workspace-import-asset, #heading-menu-button, #insert-menu-button",
+  )) {
+    if (!button.closest(".document-history")) button.disabled = !canFormat;
+  }
+  $("#workspace-toggle-formatting").hidden = !canFormat;
+  updateFormattingState();
+  editorToolbar?.schedule();
 }
 
 function updateAuthoringMode(model) {
@@ -2944,11 +2970,8 @@ function updateAuthoringMode(model) {
   $("#workspace-save").disabled = !hasDocument || model.readOnly || model.saveState === "saving";
   $("#workspace-save-as").disabled = !hasDocument;
   updateWorkspaceExportLabel(model);
-  for (const element of $$(
-    "[data-editor-command], #workspace-import-asset, #import-asset, #refresh-assets",
-  )) {
+  for (const element of $$("#import-asset, #refresh-assets"))
     element.disabled = !editable || !markdown;
-  }
   for (const selector of ["#workspace-validate"]) {
     $(selector).disabled = !hasDocument || !markdown;
   }
@@ -2959,9 +2982,9 @@ function updateAuthoringMode(model) {
   applySidebarContext();
   if (markdown) loadFrontMatterForm(activeDocument());
   $("#workspace-view")?.classList.toggle("plain-text-mode", hasDocument && !markdown);
-  $("#insert-menu-button").disabled = !editable || !markdown;
-  $("#workspace-show-outline").hidden = !markdown;
-  $("#workspace-toggle-formatting").hidden = !editable || !markdown;
+  $("#workspace-show-outline").hidden = !(markdown || visibleStructuredView === resumeView);
+  $("#toolbar-customize").hidden = !hasDocument;
+  syncEditingTools();
   editorAdapter?.setReadOnly?.(
     !model || model.readOnly || state.updateInstalling || Boolean(state.bookPreparing),
   );
@@ -4232,7 +4255,6 @@ function openFind({ replace = false } = {}) {
   $("#document-actions-menu").open = false;
   $("#find-bar").classList.remove("hidden");
   $("#format-find").setAttribute("aria-expanded", "true");
-  $("#note-find").setAttribute("aria-expanded", "true");
   showFindReplacement(replace);
   const editor = currentEditor();
   const selected = visibleStructuredView
@@ -4251,7 +4273,6 @@ function dismissFind() {
 function closeFind({ restoreFocus = true } = {}) {
   $("#find-bar").classList.add("hidden");
   $("#format-find").setAttribute("aria-expanded", "false");
-  $("#note-find").setAttribute("aria-expanded", "false");
   findSession.clear();
   editorAdapter?.setSearchMatches?.();
   $("#find-bar").removeAttribute("data-bottom");
@@ -4381,8 +4402,20 @@ function insertAtCursor(value) {
  * the keyboard. Only the plain-textarea fallback needs the string surgery
  * below, and it covers the subset that fallback can express.
  */
-function editorCommand(command) {
+function editorCommand(command, trigger) {
   const model = activeDocument();
+  if (command === "undo" || command === "redo") {
+    if (!documentEditable()) return;
+    if (visibleStructuredView) visibleStructuredView.changeHistory(command);
+    else if (currentEditor().runCommand?.(command)) focusDocument();
+    return;
+  }
+  const writer = activeCellWriter();
+  if (writer && documentEditable()) {
+    const origin = trigger?.closest("#format-bar") ? trigger : $("#format-bar [data-tool=table]");
+    writer.run(command, origin);
+    return;
+  }
   if (!documentEditable() || !isMarkdownModel(model)) return;
   if (editorAdapter?.runCommand?.(command)) {
     onEditorInput();
@@ -4624,78 +4657,9 @@ function focusToolbarControl(selector) {
   });
 }
 
-/* ---- The format bar keeps every control reachable -------------------------
- *
- * Nineteen controls in seven groups do not fit a narrow editor sheet. The bar
- * used to scroll them, with the scrollbar suppressed, so at 1280x900 in split
- * view five of them — quote, callout, table, code block, rule — were simply
- * not on screen and nothing said so. Groups that do not fit move into a menu
- * instead: the buttons are the same elements, so a command behaves the same
- * whether it is clicked on the bar, in the menu, from the palette or from its
- * shortcut.
- */
-
-/** The bar, its trigger, its menu, and the groups allowed to move. */
-function formatBarParts() {
-  const bar = document.querySelector(".format-bar");
-  const menu = $("#format-overflow-menu");
-  const group = $("#format-overflow-group");
-  if (!bar || !menu || !group) return null;
-  return { bar, menu, group, trigger: $("#format-overflow-button") };
-}
-
 function toggleFormatOverflowMenu(force) {
-  const parts = formatBarParts();
-  if (!parts) return;
+  if (force ?? $("#format-overflow-menu").classList.contains("hidden")) editorToolbar?.buildMenu();
   togglePopoverMenu("#format-overflow-menu", "#format-overflow-button", force);
-}
-
-/**
- * Decide what fits and move the rest, after every change to the bar's width.
- *
- * The strip is measured rather than modelled. `.format-group-end` is sticky
- * and paints its own background, so a control it covers is still inside the
- * strip's box: not clipped, not visible, and not something a geometry check
- * can see. Asking the browser whether the strip overflows after each move
- * cannot disagree with the browser.
- */
-function syncFormatBarOverflow() {
-  const parts = formatBarParts();
-  if (!parts) return;
-  const movable = [
-    ...parts.bar.querySelectorAll("[data-format-movable]"),
-    ...parts.menu.querySelectorAll("[data-format-movable]"),
-  ];
-  const groups = movable.filter((node) => node.classList.contains("format-group"));
-  if (!groups.length) return;
-
-  const focused = document.activeElement;
-  const focusOwned = groups.some((node) => node.contains(focused));
-
-  const parked = fitToolbarGroups({
-    count: groups.length,
-    restore: () => {
-      for (const node of movable) parts.bar.insertBefore(node, parts.group);
-      parts.group.classList.add("hidden");
-    },
-    overflows: () => parts.bar.scrollWidth > parts.bar.clientWidth + 1,
-    onOverflow: () => parts.group.classList.remove("hidden"),
-    // Parked from the end backwards and prepended, so the menu reads in the
-    // same order the strip did.
-    park: (index) => {
-      const node = groups[index];
-      const previous = node.previousElementSibling;
-      const divider = previous?.classList.contains("formatting-divider") ? previous : null;
-      parts.menu.prepend(node);
-      if (divider?.hasAttribute("data-format-movable")) parts.menu.insertBefore(divider, node);
-    },
-  });
-  if (!parked.length) toggleFormatOverflowMenu(false);
-  if (focusOwned && focused !== document.activeElement) {
-    const next = focused.getClientRects().length ? focused : parts.trigger;
-    next?.focus({ preventScroll: true });
-  }
-  syncToolbarTabStop(parts.bar);
 }
 
 function syncToolbarTabStop(bar, focused) {
@@ -5053,6 +5017,21 @@ async function engineHealth() {
 }
 
 function bindEvents() {
+  editorToolbar = createEditorToolbar({
+    t,
+    modalManager,
+    syncToolbarTabStop,
+    dismiss: () => {
+      toggleFormatOverflowMenu(false);
+      toggleWorkspaceLayoutMenu(false);
+      toggleHeadingMenu(false);
+      toggleInsertMenu(false);
+      toggleWritingAppearance(false);
+      toggleWorkspaceExportMenu(false);
+      dismissFind();
+      $("#document-actions-menu").open = false;
+    },
+  });
   const utilities = $("#app-utilities");
   const more = utilities.querySelector("summary");
   const closeUtilities = ({ focus = false } = {}) => {
@@ -5411,7 +5390,10 @@ function bindEvents() {
     activateNavigator("outline");
     $("#navigator-tab-outline").focus({ preventScroll: true });
   };
-  $("#workspace-show-outline").addEventListener("click", revealOutline);
+  $("#workspace-show-outline").addEventListener("click", (event) => {
+    if (visibleStructuredView === resumeView) resumeView.openOutline(event.currentTarget);
+    else revealOutline();
+  });
   $("#editor-section-status").addEventListener("click", revealOutline);
   $("#workspace-quick-open")?.addEventListener("click", () => navigationPicker.open("files"));
   $("#navigator-new")?.addEventListener("click", createUntitledDocument);
@@ -5470,7 +5452,11 @@ function bindEvents() {
       if (menu.classList.contains("hidden")) continue;
       const button =
         id === "insert-menu" && insertOrigin ? insertOrigin : $(`[aria-controls="${id}"]`);
-      if (button) positionToolbarPopover(menu, button);
+      if (button)
+        positionToolbarPopover(
+          menu,
+          button.getClientRects().length ? button : $("#format-overflow-button"),
+        );
     }
     if (!layoutMenu.classList.contains("hidden")) positionToolbarPopover(layoutMenu, layoutTrigger);
     if (!$("#workspace-export-menu").classList.contains("hidden"))
@@ -5520,7 +5506,8 @@ function bindEvents() {
           : (from + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
     items[to]?.focus();
   });
-  $("#workspace-import-asset").addEventListener("click", importAsset);
+  const insertImage = () => (activeCellWriter() ? editorCommand("image") : void importAsset());
+  $("#workspace-import-asset").addEventListener("click", insertImage);
   $("#workspace-toggle-sidebar").addEventListener("click", () => {
     toggleWorkspacePane("sidebar", { keepFocus: true });
     if (workspacePaneOpen("sidebar")) {
@@ -5661,7 +5648,7 @@ function bindEvents() {
       if (button.closest("#heading-menu")) toggleHeadingMenu(false);
       if (button.closest("#insert-menu")) toggleInsertMenu(false);
       if (button.closest("#format-overflow-menu")) toggleFormatOverflowMenu(false);
-      editorCommand(button.dataset.editorCommand);
+      editorCommand(button.dataset.editorCommand, button);
     }),
   );
   $("#heading-menu-button").addEventListener("click", (event) => {
@@ -5674,7 +5661,7 @@ function bindEvents() {
   });
   $("#insert-image").addEventListener("click", () => {
     toggleInsertMenu(false);
-    void importAsset();
+    insertImage();
   });
   $("#format-overflow-button").addEventListener("click", (event) => {
     event.stopPropagation();
@@ -5704,7 +5691,6 @@ function bindEvents() {
     else closeFind();
   };
   $("#format-find").addEventListener("click", toggleFind);
-  $("#note-find").addEventListener("click", toggleFind);
   $("#note-edit-copy").addEventListener("click", () => saveActiveDocument({ saveAs: true }));
   $("#note-wrap").addEventListener("click", () => {
     const note = activeDocument();
@@ -5712,16 +5698,6 @@ function bindEvents() {
     note.noteWrap = note.noteWrap === false;
     updateNotePresentation(note);
   });
-  for (const command of ["undo", "redo"]) {
-    $(`#note-${command}`).addEventListener("click", () => {
-      if (
-        isNoteModel(activeDocument()) &&
-        documentEditable() &&
-        currentEditor().runCommand?.(command)
-      )
-        currentEditor().focus();
-    });
-  }
   for (const [selector, trigger, close] of [
     ["#heading-menu", "#heading-menu-button", toggleHeadingMenu],
     ["#insert-menu", "#insert-menu-button", toggleInsertMenu],
@@ -5732,7 +5708,7 @@ function bindEvents() {
   document.addEventListener("pointerdown", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (
-      !target?.closest("#find-bar, #note-find, #format-find") &&
+      !target?.closest("#find-bar, #format-find") &&
       (visibleStructuredView || target?.closest(".editor-header, .document-toolbar"))
     )
       dismissFind();
@@ -5982,16 +5958,6 @@ function bindEvents() {
     for (const model of state.documents) if (documentDirty(model)) saveRecovery(model);
   });
 
-  // Every way the format bar can change width — the window, a pane toggle, a
-  // resize drag, the view mode, focus mode — arrives here as one signal.
-  for (const button of $$("#format-bar [data-format-movable] button")) {
-    const label = document.createElement("span");
-    label.className = "format-menu-label";
-    label.setAttribute("aria-hidden", "true");
-    label.dataset.i18n = button.dataset.i18nAriaLabel;
-    label.textContent = t(label.dataset.i18n);
-    button.append(label);
-  }
   const formatBar = document.querySelector(".format-bar");
   formatBar?.addEventListener("focusin", ({ target }) => syncToolbarTabStop(formatBar, target));
   formatBar?.addEventListener("keydown", (event) => {
@@ -6020,15 +5986,6 @@ function bindEvents() {
     buttons[next].focus({ preventScroll: true });
   });
   bindExportResizer($("#export-content"), $("#export-resizer"));
-  if (formatBar && typeof ResizeObserver === "function") {
-    let pending = 0;
-    new ResizeObserver(() => {
-      cancelAnimationFrame(pending);
-      pending = requestAnimationFrame(syncFormatBarOverflow);
-    }).observe(formatBar);
-  } else {
-    window.addEventListener("resize", syncFormatBarOverflow);
-  }
   let toastPlacementFrame = 0;
   const scheduleToastPlacement = () => {
     cancelAnimationFrame(toastPlacementFrame);

@@ -174,13 +174,7 @@ body[data-view="workspace"]
   min-height: 32px;
   font-size: var(--ui-text-xs);
 }
-.document-edit-controls {
-  display: flex;
-  align-items: center;
-  flex: 0 0 auto;
-  gap: 2px;
-}
-.document-toolbar-actions > :is(.document-edit-controls, .document-view-controls) {
+.document-toolbar-actions > .document-view-controls {
   padding-inline: 5px;
   margin: 0;
 }
@@ -190,11 +184,10 @@ body[data-view="workspace"]
 .document-toolbar .formatting-toggle .toolbar-action-label {
   font: inherit;
 }
-body[data-view="workspace"] .editor-pane[data-view-mode="read"] .document-edit-controls,
-body[data-view="workspace"] .workspace-view.plain-text-mode .document-edit-controls {
-  display: none;
-}
 body[data-view="workspace"] .editor-pane[data-view-mode="read"] .document-toolbar .format-bar,
-body[data-view="workspace"] .workspace-view.plain-text-mode .document-toolbar .format-bar {
+body[data-view="workspace"]
+  .workspace-view.plain-text-mode:not([data-cell-editing])
+  .document-toolbar
+  .format-bar {
   display: none;
 }

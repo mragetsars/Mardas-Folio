@@ -151,6 +151,7 @@ export function createResumeDocumentView(
 
   function target(key) {
     if (!key) return null;
+    if (key === "resume-outline") return document.getElementById("workspace-show-outline");
     const selector = `[data-resume-focus="${CSS.escape(key)}"]`;
     return surface.querySelector(selector) || toolbar.querySelector(selector);
   }
@@ -214,7 +215,10 @@ export function createResumeDocumentView(
   function openDialog(title, trigger, build, kind = "form") {
     if (!mounted) return;
     if (!dialog.open) {
-      modalOrigin = trigger?.dataset.resumeFocus || document.activeElement?.dataset.resumeFocus;
+      modalOrigin =
+        trigger?.id === "workspace-show-outline"
+          ? "resume-outline"
+          : trigger?.dataset.resumeFocus || document.activeElement?.dataset.resumeFocus;
       modalChanged = false;
     }
     restoreDialog = true;
@@ -242,6 +246,35 @@ export function createResumeDocumentView(
     if (undo(command)) render(model, locale, { force: true, key, offset });
   }
 
+  // Cross a real block boundary only. Multiline text, selections and IMEs
+  // keep their native editing behaviour.
+  paper.addEventListener("keydown", (event) => {
+    const field = event.target;
+    if (
+      !field.isContentEditable ||
+      event.defaultPrevented ||
+      event.isComposing ||
+      mounted?.state.composing ||
+      event.shiftKey ||
+      event.altKey ||
+      event.metaKey ||
+      event.ctrlKey ||
+      !document.getSelection()?.isCollapsed
+    )
+      return;
+    const enter = event.key === "Enter" && field.getAttribute("aria-multiline") === "false";
+    const up = event.key === "ArrowUp";
+    if (!enter && !up && event.key !== "ArrowDown") return;
+    if (!enter && selectionOffset(field) !== (up ? 0 : field.textContent.length)) return;
+    const fields = [...paper.querySelectorAll(".resume-doc-live[contenteditable]")];
+    const next = fields[fields.indexOf(field) + (up ? -1 : 1)];
+    if (!next) return;
+    event.preventDefault();
+    if (mounted?.state.flush?.() === false) return;
+    next.focus({ preventScroll: true });
+    restoreCaret(next, up ? next.textContent.length : 0);
+    next.scrollIntoView({ block: "nearest", inline: "nearest" });
+  });
   paper.addEventListener("focusin", (event) => {
     const key = event.target.dataset.resumeFocus;
     if (mounted && key) mounted.state.field = key;
@@ -1370,27 +1403,16 @@ export function createResumeDocumentView(
     toolbar.replaceChildren();
     paper.replaceChildren();
     announce("");
-    const history = node("div", "resume-doc-history");
     if (data) {
-      button(toolbar, "resume-outline", local("outline"), "contents", outline);
+      mounted.outline = outline;
       if (versioned && writable) {
-        const add = button(toolbar, "pane-add-section", local("addSection"), "plus", addSection);
+        const add = button(toolbar, "pane-add-section", local("addSection"), "insert", addSection);
         add.classList.add("resume-add-section");
+        add.dataset.tool = "add-section";
         add.disabled = sections.length >= 100;
       }
-      if (writable) {
-        for (const command of ["undo", "redo"])
-          button(
-            history,
-            command,
-            t(command),
-            command,
-            () => changeHistory(command),
-            "secondary icon-only",
-          );
-      }
-      button(
-        history,
+      const menu = button(
+        toolbar,
         "resume-document-actions",
         local("documentMenu"),
         "more",
@@ -1438,7 +1460,7 @@ export function createResumeDocumentView(
           ]),
         "secondary icon-only",
       );
-      toolbar.append(history);
+      menu.dataset.tool = "resume-actions";
       if (Array.isArray(model.resumeImportIssues) && model.resumeImportIssues.length) {
         const notice = node("details", "resume-doc-import");
         notice.append(node("summary", "", t("resumeImportIssues")));
@@ -1467,6 +1489,10 @@ export function createResumeDocumentView(
 
   return {
     render,
+    changeHistory,
+    openOutline(trigger) {
+      mounted?.outline?.(trigger);
+    },
     findFields() {
       const fields = paper.querySelectorAll(".resume-doc-live, .resume-doc-inline-control > span");
       return Array.from(fields, (element) => ({ element, text: element.textContent }));

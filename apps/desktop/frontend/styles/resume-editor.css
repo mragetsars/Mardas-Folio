@@ -38,17 +38,10 @@
   min-inline-size: 28px;
 }
 
-.resume-doc-history,
 .resume-doc-block-tools {
   display: flex;
   align-items: center;
   gap: 2px;
-}
-
-.resume-doc-toolbar > .resume-doc-history {
-  margin-inline-start: 4px;
-  padding-inline-start: 6px;
-  border-inline-start: 1px solid var(--ui-border);
 }
 
 .button.resume-doc-action {
@@ -240,32 +233,72 @@ ul.resume-doc-entries > .resume-doc-entry::before {
   display: block;
 }
 
-.resume-doc-live[contenteditable] {
-  border-radius: 3px;
+/* Keep the document continuous. A mark in the margin follows the
+   active block without framing each individual string. */
+.resume-doc-paper .resume-doc-live[contenteditable] {
   cursor: text;
-}
-
-.resume-doc-text[contenteditable]:hover {
-  background: var(--ui-panel-soft);
-}
-
-/* The field being written gets a muted hairline: visible (3:1 and up) but not a heavy box. */
-.resume-doc-text[contenteditable]:focus {
-  outline: 1px solid var(--ui-muted);
-  outline-offset: 3px;
+  caret-color: var(--ui-text);
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
   background: transparent;
 }
-
-.resume-doc-text[contenteditable][aria-invalid="true"] {
-  outline-color: var(--ui-danger);
+.resume-doc-paper :is([data-resume-block], .resume-doc-profile-summary) {
+  position: relative;
 }
-
+.resume-doc-paper
+  :is([data-resume-block], .resume-doc-profile-summary):has(.resume-doc-live:focus)::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: -10px;
+  inset-block: 0.2em;
+  inline-size: 2px;
+  background: var(--ui-border-strong);
+}
+.resume-doc-paper .resume-doc-text[contenteditable]:focus {
+  background: var(--ui-panel-soft);
+}
+.resume-doc-paper .resume-doc-text[contenteditable][aria-invalid="true"] {
+  text-decoration: underline wavy var(--ui-danger);
+}
+.resume-doc-text[contenteditable]:empty {
+  min-inline-size: 1.5em;
+  min-block-size: 1lh;
+}
 .resume-doc-text[contenteditable]:empty::before {
   content: attr(data-placeholder);
   color: var(--ui-muted);
   pointer-events: none;
 }
-
+@media (hover: hover) {
+  .resume-doc-paper
+    :is(.resume-doc-entry, .resume-doc-identity, .resume-doc-profile-summary):not(
+      :hover,
+      :focus-within
+    )
+    :is(.resume-doc-role, .resume-doc-entry-meta, .resume-doc-copy)
+    .resume-doc-live:empty::before {
+    content: "";
+  }
+}
+.resume-doc-paper .button.resume-doc-inline-control {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  padding: 0;
+  min-height: 0;
+  line-height: inherit;
+}
+.resume-doc-paper .button.resume-doc-inline-control:is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+@media (forced-colors: active) {
+  .resume-doc-paper .resume-doc-live[contenteditable]:focus {
+    outline: 1px solid Highlight;
+  }
+}
 .resume-doc-paper
   :is(.resume-doc-identity, .resume-doc-section-header, .resume-doc-entry)
   > .resume-doc-block-tools {
@@ -402,9 +435,7 @@ ul.resume-doc-entries > .resume-doc-entry::before {
 .resume-doc-contacts .resume-doc-excluded {
   display: inline-block;
   margin-inline-start: var(--ui-space-1);
-  border: 1px dashed var(--ui-border-strong);
-  border-radius: var(--ui-radius-xs);
-  padding-inline: var(--ui-space-1);
+  font-style: italic;
   font-size: var(--ui-text-xs);
 }
 .resume-doc-results .button[data-outline-level="1"] {
@@ -501,9 +532,6 @@ ul.resume-doc-entries > .resume-doc-entry::before {
   .resume-doc-paper :is(.resume-doc-block-tools, .resume-doc-add-line),
   .resume-doc-paper :is(.resume-doc-skills, .resume-doc-highlights) .icon-only {
     opacity: 0;
-  }
-  .resume-doc-paper .resume-doc-block-tools {
-    opacity: 0.35;
   }
   .resume-doc-paper
     :is(.resume-doc-identity, .resume-doc-section-header, .resume-doc-entry):is(
