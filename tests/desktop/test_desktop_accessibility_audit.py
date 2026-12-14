@@ -25,6 +25,12 @@ def test_unrelated_or_empty_label_does_not_name_a_control(label):
     ]
 
 
+@pytest.mark.parametrize("role", ["status", "alert"])
+def test_notifications_need_both_live_announcers(role):
+    html = f'<div id="toast-region"></div><div id="toast-{role}" role="{role}"></div>'
+    assert any(item.code == "A11Y-LIVE-REGION" for item in audit_html(html))
+
+
 def test_desktop_html_has_no_structural_accessibility_findings():
     assert audit_html(DEFAULT_INPUT.read_text(encoding="utf-8")) == []
 

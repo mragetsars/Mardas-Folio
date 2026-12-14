@@ -173,12 +173,18 @@ def audit_html(html: str) -> list[Finding]:
             )
 
     toast = soup.select_one("#toast-region")
-    if toast is None or toast.get("aria-live") not in {"polite", "assertive"}:
+    # Notifications use separate status and alert nodes so screen readers
+    # announce the message once, without the card's dismiss button.
+    announcers = (
+        soup.select_one('#toast-status[role="status"]:not([aria-live="off"])'),
+        soup.select_one('#toast-alert[role="alert"]:not([aria-live="off"])'),
+    )
+    if toast is None or not all(announcers):
         findings.append(
             Finding(
                 "error",
                 "A11Y-LIVE-REGION",
-                "Toast region must expose an ARIA live region.",
+                "Notifications need a visible region, a status announcer and an alert announcer.",
                 "#toast-region",
             )
         )
