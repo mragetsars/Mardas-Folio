@@ -148,8 +148,7 @@
   margin-block-end: var(--ui-space-1);
 }
 
-.resume-doc-section-header > .resume-doc-block-tools,
-.resume-doc-entry > .resume-doc-block-tools {
+.resume-doc-section-header > .resume-doc-block-tools {
   grid-column: 2;
   grid-row: 1;
 }
@@ -233,8 +232,6 @@ ul.resume-doc-entries > .resume-doc-entry::before {
   display: block;
 }
 
-/* Keep the document continuous. A mark in the margin follows the
-   active block without framing each individual string. */
 .resume-doc-paper .resume-doc-live[contenteditable] {
   cursor: text;
   caret-color: var(--ui-text);
@@ -246,20 +243,6 @@ ul.resume-doc-entries > .resume-doc-entry::before {
 }
 .resume-doc-paper :is([data-resume-block], .resume-doc-profile-summary) {
   position: relative;
-}
-.resume-doc-paper
-  :is(.resume-doc-entry, .resume-doc-identity, .resume-doc-section-header):has(
-    .resume-doc-live:focus
-  )::after {
-  content: "";
-  position: absolute;
-  inset-inline-start: -10px;
-  inset-block: 0.2em;
-  inline-size: 2px;
-  background: var(--ui-border-strong);
-}
-.resume-doc-paper .resume-doc-text[contenteditable]:focus {
-  background: var(--ui-panel-soft);
 }
 .resume-doc-paper .resume-doc-text[contenteditable][aria-invalid="true"] {
   text-decoration: underline wavy var(--ui-danger);
@@ -381,38 +364,44 @@ ul.resume-doc-entries > .resume-doc-entry::before {
   display: none;
 }
 
-.resume-doc-handles {
+.resume-doc-handles,
+.resume-doc-entry > .resume-doc-block-tools {
   display: flex;
   position: absolute;
-  inset-inline-end: calc(100% + 6px);
+  inset-inline-end: calc(100% + 4px);
   align-items: center;
+  gap: 1px;
+  color: var(--ui-muted);
+  z-index: 1;
+}
+.resume-doc-entry > .resume-doc-block-tools {
+  inset-block-start: 2px;
+}
+ul.resume-doc-entries .resume-doc-block-tools {
+  inset-inline-end: calc(100% + 1.35em + 4px);
+}
+.resume-doc-paper :is(.resume-doc-handles, .resume-doc-block-tools) .button.icon-only {
+  min-inline-size: 23px;
+  inline-size: 23px;
+  min-block-size: 23px;
+  block-size: 23px;
+  border-radius: 5px;
   color: var(--ui-muted);
 }
-.resume-doc-paper .resume-doc-handles .button.icon-only,
-.resume-doc-paper .resume-doc-block-tools .button.icon-only {
-  min-inline-size: 26px;
-  inline-size: 26px;
-  min-block-size: 28px;
-  color: var(--ui-muted);
-}
-.resume-doc-paper .resume-block-grip {
-  touch-action: none;
-  cursor: grab;
+.resume-doc-paper .document-block-grip {
   user-select: none;
+  order: 1;
 }
-.resume-block-grip .ui-icon {
-  inline-size: 17px;
-  block-size: 17px;
+.resume-doc-paper .button.document-block-grip:not(:disabled):hover {
+  background: var(--ui-control-hover);
+  color: var(--ui-text);
 }
-.resume-doc-paper [data-dragging] {
-  opacity: 0.6;
-  cursor: grabbing;
+.cm-block-drag-ghost > .resume-doc-paper {
+  max-inline-size: none;
+  padding: 0;
 }
-.resume-doc-paper [data-drop="before"] {
-  box-shadow: 0 -2px var(--ui-info);
-}
-.resume-doc-paper [data-drop="after"] {
-  box-shadow: 0 2px var(--ui-info);
+.cm-block-drag-ghost > .resume-doc-paper > .resume-doc-section {
+  margin: 0;
 }
 .resume-doc-paper .resume-inline-group {
   display: flex;
@@ -465,15 +454,17 @@ ul.resume-doc-entries > .resume-doc-entry::before {
   color: var(--ui-muted);
   min-block-size: 26px;
 }
-.resume-doc-paper .resume-doc-block-tools.is-empty {
-  opacity: 1;
-}
 @media (hover: hover) and (pointer: fine) {
-  .resume-doc-handles {
-    opacity: 0.45;
+  .resume-doc-paper :is(.resume-doc-handles, .resume-doc-block-tools) {
+    opacity: 0;
+    pointer-events: none;
   }
-  .resume-doc-section:is(:hover, :focus-within) > .resume-doc-section-header .resume-doc-handles {
+  .resume-doc-paper [data-block-hover] > :is(.resume-doc-handles, .resume-doc-block-tools),
+  .resume-doc-paper
+    :is(.resume-doc-handles, .resume-doc-block-tools):has(:focus-visible, [aria-expanded="true"]),
+  .resume-doc-paper .resume-doc-block-tools.is-empty {
     opacity: 1;
+    pointer-events: auto;
   }
   .resume-inline-group:not(:hover, :focus-within) .icon-only {
     opacity: 0;
@@ -634,16 +625,8 @@ ul.resume-doc-entries > .resume-doc-entry::before {
 .resume-doc-paper .resume-inline-group .button.icon-only:hover {
   opacity: 1;
 }
-.resume-doc-section-header:has(.resume-doc-handles) .resume-doc-handles {
-  z-index: 1;
-}
 .resume-doc-paper:has(.resume-doc-insert) {
-  padding-inline-start: 64px;
-}
-@container resume-document (max-width:32rem) {
-  .resume-doc-paper:has(.resume-doc-insert) {
-    padding-inline-start: var(--ui-space-3);
-  }
+  padding-inline-start: 58px;
 }
 .resume-date-footer {
   justify-content: flex-end;
@@ -816,22 +799,15 @@ ul.resume-doc-entries > .resume-doc-entry::before {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .resume-doc-paper :is(.resume-doc-block-tools, .resume-doc-add-line),
+  .resume-doc-paper .resume-doc-add-line,
   .resume-doc-paper :is(.resume-doc-skills, .resume-doc-highlights) .icon-only {
     opacity: 0;
   }
-  .resume-doc-paper
-    :is(.resume-doc-identity, .resume-doc-section-header, .resume-doc-entry):is(
-      :hover,
-      :focus-within
-    )
-    > .resume-doc-block-tools,
   .resume-doc-paper .resume-doc-entry:is(:hover, :focus-within) .resume-doc-add-line,
   .resume-doc-paper
     :is(.resume-doc-skills, .resume-doc-highlights)
     li:is(:hover, :focus-within)
     .icon-only,
-  .resume-doc-paper .resume-doc-block-tools:focus-within,
   .resume-doc-paper .resume-doc-add-line:focus-visible {
     opacity: 1;
   }
@@ -840,19 +816,6 @@ ul.resume-doc-entries > .resume-doc-entry::before {
 @container resume-document (max-width: 32rem) {
   .resume-doc-paper {
     padding-inline: var(--ui-space-3);
-  }
-  .resume-doc-section-header {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-  .resume-doc-section-header > .resume-doc-block-tools {
-    grid-column: 3;
-  }
-  .resume-doc-section-header .resume-doc-handles {
-    position: static;
-  }
-  .resume-doc-section-header .resume-doc-handles .button.icon-only {
-    inline-size: 24px;
-    min-inline-size: 24px;
   }
 }
 

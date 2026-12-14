@@ -7,7 +7,7 @@ import {
   resumeSectionPresets,
   sectionLabels,
 } from "../library/resume.mjs";
-import { bindBlockGrip } from "./resume-blocks.mjs";
+import { bindBlockGrip, trackResumeBlocks } from "./resume-blocks.mjs";
 import { dateLabel, openResumeCalendar } from "./resume-calendar.mjs";
 import { createResumeInspector } from "./resume-view.mjs";
 import {
@@ -154,6 +154,7 @@ export function createResumeDocumentView(
   dialogHeader.append(dialogTitle);
   dialog.append(dialogHeader, dialogBody);
   desk.append(paper);
+  const blockHover = trackResumeBlocks(desk, paper);
   surface.append(desk, status, dialog);
   toolbarHost?.replaceChildren(toolbar);
   host.replaceChildren(surface);
@@ -1836,6 +1837,7 @@ export function createResumeDocumentView(
       paper.append(node("p", "resume-doc-muted", local("invalid")));
       button(paper, "repair-resume-source", t("viewSource"), "source", sourceMode);
     }
+    blockHover.hide();
     desk.scrollTop = same ? previousScroll : state.scroll;
     if (key || (hadFocus && !dialog.open)) focus(key || state.field, { scroll, offset });
   }
@@ -1891,6 +1893,7 @@ export function createResumeDocumentView(
       return state?.flush?.() !== false;
     },
     deactivate() {
+      blockHover.hide();
       closeDialog({ restore: false });
     },
   };

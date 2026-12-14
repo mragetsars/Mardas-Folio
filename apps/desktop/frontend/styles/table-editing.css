@@ -197,7 +197,7 @@ body:has(.cm-block-drag-ghost:not([hidden])) .cm-selection-toolbar,
   margin-block-start: -8px;
 }
 .cm-table-extend,
-.cm-block-grip {
+.document-block-grip {
   padding: 0;
   border: 1px solid var(--ui-border);
   border-radius: 5px;
@@ -218,7 +218,7 @@ body:has(.cm-block-drag-ghost:not([hidden])) .cm-selection-toolbar,
   opacity: 1;
 }
 .cm-table-extend:hover,
-.cm-block-grip:hover {
+.document-block-grip:hover {
   background: var(--ui-control-hover);
   color: var(--ui-text);
 }
@@ -233,6 +233,8 @@ body:has(.cm-block-drag-ghost:not([hidden])) .cm-selection-toolbar,
   position: absolute;
   z-index: 12;
   left: 4px;
+}
+.document-block-grip {
   inline-size: 23px;
   block-size: 23px;
   display: grid;
@@ -240,17 +242,17 @@ body:has(.cm-block-drag-ghost:not([hidden])) .cm-selection-toolbar,
   border-color: transparent;
   background: transparent;
 }
-.cm-block-grip:is(:hover, :focus-visible) {
+.document-block-grip:is(:hover, :focus-visible) {
   border-color: var(--ui-border);
 }
-.cm-block-grip:focus-visible {
+.document-block-grip:focus-visible {
   outline: var(--ui-focus-ring);
   outline-offset: 1px;
 }
-.cm-block-grip:active {
+.document-block-grip:active {
   cursor: grabbing;
 }
-.cm-block-grip .ui-icon {
+.document-block-grip .ui-icon {
   inline-size: 17px;
   block-size: 17px;
 }
@@ -295,6 +297,9 @@ body:has(.cm-block-drag-ghost:not([hidden])) .cm-selection-toolbar,
   z-index: 150;
   overflow: hidden;
   color: var(--ui-text);
+  text-shadow:
+    0 0 2px var(--ui-page),
+    0 0 4px var(--ui-page);
   pointer-events: none;
 }
 .cm-block-drag-copy {
