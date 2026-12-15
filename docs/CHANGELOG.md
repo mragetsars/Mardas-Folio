@@ -11,6 +11,10 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 - Integrated platform title bars and Windows Snap Layouts.
 - Combined title bar search with workspace layout controls.
 
+### Fixed
+
+- Discarded results from superseded file pickers.
+
 ## 1.0.0-beta.14 - 2026-12-15
 
 ### Changed

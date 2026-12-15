@@ -84,6 +84,7 @@ import {
   localImageDestination,
 } from "./core/document-assets.mjs";
 import { createEditorAdapter } from "./features/documents/editor-adapter.mjs";
+import { createAuthoringOpenRequests } from "./features/documents/open-requests.mjs";
 import { safeOnlineImageURL } from "./preview/online-images.mjs";
 import {
   captureDocumentContext,
@@ -174,7 +175,6 @@ const state = {
   projectGeneration: 0,
   projectRequestSequence: 0,
   projectFileRequests: new Map(),
-  documentOpenRequests: new Map(),
   projectSearchSequence: 0,
   activeProjectSearchRequestId: null,
   bibliographySequence: 0,
@@ -210,6 +210,16 @@ let imageScopeTimer = null;
 let resumeImportPending = false;
 const saveCoordinator = createSaveCoordinator({ isDirty: documentDirty });
 const findSession = createFindSession();
+const authoringOpenRequests = createAuthoringOpenRequests({
+  readSource: readLocalDocumentFile,
+  pickPaths: () => invoke("pick_markdown_files"),
+  captureContext: () => {
+    const activation = state.documentActivationSequence;
+    const view = document.body.dataset.view;
+    return () =>
+      activation === state.documentActivationSequence && view === document.body.dataset.view;
+  },
+});
 const askConfirmation = createConfirmationQueue(presentConfirmation);
 const translator = createTranslator(state.locale);
 const t = (key) => translator.t(key);
@@ -1563,7 +1573,7 @@ const { render: renderStudioDesign } = createStudioDesignController({
       apply: (next, isolate) => model === activeDocument() && applyStructuredContent(next, isolate),
     };
   },
-  readSource: readPublicationSource,
+  readSource: readLocalDocumentFile,
   pendingDocument: studioSaves.pendingModel,
   queueSave: queueStudioDesignSave,
   onType: setStudioSourceType,
@@ -2078,13 +2088,13 @@ function exportPreviewIsCurrent(sequence) {
   return sequence === exportPreviewSequence && document.body.dataset.view === "export";
 }
 
-function readPublicationSource(path) {
+function readLocalDocumentFile(path) {
   return isMarkdownPath(path) ? readDocument(path) : readTextDocument(path);
 }
 
 /** The saved text of the source being exported, as the engine will read it. */
 async function readExportSource(path) {
-  const file = await readPublicationSource(path);
+  const file = await readLocalDocumentFile(path);
   return typeof file === "string" ? file : String(file?.content ?? "");
 }
 
@@ -3483,14 +3493,7 @@ async function openAuthoringPaths(paths, { catalogue = true, background = false 
     }
     try {
       if (!(await prepareStudioSourceForEditor(path))) continue;
-      const key = pathKey(path) || String(path);
-      let request = state.documentOpenRequests.get(key);
-      if (!request) {
-        const readStandalone = isMarkdownPath(path) ? readDocument : readTextDocument;
-        request = readStandalone(path).finally(() => state.documentOpenRequests.delete(key));
-        state.documentOpenRequests.set(key, request);
-      }
-      const result = await request;
+      const result = await authoringOpenRequests.read(path);
       const duplicate = findDocumentByPath(state.documents, result.path);
       const model =
         duplicate ||
@@ -3545,8 +3548,8 @@ async function openAuthoringPaths(paths, { catalogue = true, background = false 
 
 async function chooseAuthoringFiles() {
   try {
-    const paths = await invoke("pick_markdown_files");
-    await openAuthoringPaths(paths || []);
+    const paths = await authoringOpenRequests.choose();
+    if (paths?.length) await openAuthoringPaths(paths);
   } catch (error) {
     toast(errorText(error), "error");
   }
