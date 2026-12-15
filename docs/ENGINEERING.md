@@ -12,6 +12,8 @@ boundary over introducing a new framework or duplicating behavior.
 | `markup/` | Front matter, BiDi/text isolation, math protection and code-block transformations; `markdown.py` orders the semantic pipeline and preserves imports |
 | `publishing/` | HTML/cover composition, the native PDF step, thread-affine render sessions, quality checks, PDF metadata/navigation and atomic publication; `renderer.py` preserves the API and orchestrates conversion |
 | `projects/` | Workspace models, bounded discovery/search, revision-aware file I/O, loading/validation and transactional book mutations; `workspace.py` preserves imports and composes previews/exports |
+| `publishing/design_context.py` | Shared appearance, direction, cover branding and running metadata |
+| `typeset/table_layout.py` | Table row ordering, column widths and row drawing |
 | `document_store.py`, `document_assets.py` | Document encoding/revisions/conflicts and bounded, anchored asset operations |
 | `file_io.py` | Shared exact-byte writes, permissions, atomic replacement and cleanup |
 | `request_validation.py`, `render_requests.py` | Request shape, options/defaults and path normalization; no transport or widget state |
@@ -110,6 +112,11 @@ New tests belong beside their owning suite. Use `tests/_paths.py` for Python
 repository paths; do not derive the root from a test's directory depth. Node's
 `scripts/test.mjs` discovers suites recursively and works without shell globbing.
 Move an existing suite only after comparing collected test identities.
+
+CLI conversion and Sidecar use the shared project option merge to resolve an
+explicit palette and its accent. Keep the provenance of explicit controls. A
+CLI flag equal to a default still overrides the corresponding Sheet cell value.
+Reuse the shared design context when adding support across output formats.
 
 ### Desktop document type and file access
 
