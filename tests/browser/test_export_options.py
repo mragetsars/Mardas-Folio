@@ -240,13 +240,14 @@ def test_export_preview_displays_engine_pages_and_loads_later_pages_on_demand(
                 if (command === 'take_launch_files') return [];
                 if (args.method === 'library.read') return {items: [], revision: 0};
                 if (args.method === 'system.capabilities')
-                  return {methods: ['preview.pdf', 'preview.pdf_page']};
+                  return {methods: ['preview.pdf', 'preview.pdf_page', 'preview.pdf_release']};
                 if (args.method === 'preview.pdf')
                   return {pdf_id: 'printed', page_count: 8, has_cover: true};
                 if (args.method === 'preview.pdf_page') {
                   requestedPages.push(args.params.page_number);
                   return {png_base64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII='};
                 }
+                if (args.method === 'preview.pdf_release') return {released: true};
                 return {};
               }},
               event: {listen: async () => () => {}}
