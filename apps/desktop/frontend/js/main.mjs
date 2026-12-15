@@ -38,6 +38,7 @@ import {
   normalizeOnboardingIntent,
 } from "./core/onboarding.mjs";
 import { bindExportResizer } from "./features/export/resizer.mjs";
+import { optionAppliesTo } from "./features/export/render-options.mjs";
 import { createExportOptionsPanel } from "./features/export/export-options-panel.mjs";
 import { createDocumentDesign } from "./features/export/document-design.mjs";
 import {
@@ -1466,37 +1467,7 @@ function publicationSourceType(path) {
 }
 
 function exportOptionApplies(key, group) {
-  const type = publicationSourceType(state.sourcePath);
-  const sheet = type === "sheet";
-  const structured = type !== "article";
-  if (
-    structured &&
-    (group === "contents" || group === "branding" || key === "cover" || key === "h1_page_break")
-  )
-    return false;
-  if (structured && !sheet && ["citations", "maths"].includes(group)) return false;
-  if (sheet && group === "page") return false;
-  if (type === "resume" && key === "no_header_footer") return false;
-  // The résumé template sets its own type sizes; it takes the body face and an overall size.
-  if (type === "resume" && group === "typography" && !["body_size_pt", "body_font"].includes(key))
-    return false;
-  // Sheet cells keep their own heading steps for small areas.
-  if (sheet && key === "type_scale") return false;
-  // Shared publication tokens also drive HTML and XeLaTeX. Keep engine-only
-  // diagnostics off text exports, which cannot write the PDF report sidecars.
-  if (state.outputFormat !== "pdf") {
-    if (group === "quality" || (group === "engine" && key !== "font_dir")) return false;
-    if (key === "unsafe_html") return false;
-  }
-
-  if (state.outputFormat === "latex" && (group === "maths" || key === "toc_page_break"))
-    return false;
-  if (
-    state.outputFormat === "html" &&
-    (key === "mode" || group === "page" || key === "toc_page_break")
-  )
-    return false;
-  return true;
+  return optionAppliesTo(publicationSourceType(state.sourcePath), state.outputFormat, key, group);
 }
 
 const exportOptions = createExportOptionsPanel({
@@ -1825,7 +1796,6 @@ function retranslateExportPreview() {
 }
 
 function schedulePdfPreview(delay = 100) {
-  exportOptions.setEffectiveTypography(null);
   exportPreviewDirty = true;
   exportPreviewSequence += 1;
   void cancelExportPreviewRequest();
@@ -2041,8 +2011,9 @@ async function drawExportPreview() {
         requestId: id,
       });
       if (!exportPreviewIsCurrent(sequence)) return;
-      exportOptions.setAppearance(result?.appearance);
+      exportOptions.setAppearance(result?.appearance, result?.settings);
       exportOptions.setEffectiveTypography(result?.typography);
+      renderSummary();
       void paintPublicationPreview(deck, result, sequence);
       return;
     }
@@ -2061,8 +2032,9 @@ async function drawExportPreview() {
         : pagePayloadFromBodyPreview(await previewDocumentText(request));
     }
     if (!exportPreviewIsCurrent(sequence)) return;
-    exportOptions.setAppearance(result?.appearance);
+    exportOptions.setAppearance(result?.appearance, result?.settings);
     exportOptions.setEffectiveTypography(result?.typography);
+    renderSummary();
     // Layout and MathJax run in the webview. They must not keep the engine
     // flight occupied when the user changes files or starts a PDF job.
     void paintExportPreview(deck, result, sequence);
@@ -2183,7 +2155,7 @@ function exportOverrides() {
 
 function renderSummary() {
   const container = $("#export-summary");
-  const options = exportOverrides();
+  const options = exportOptions.effectiveValues();
   const changed = exportOptions.modifiedCount();
   const invalid = exportOptions.hasInvalidOptions();
   $("#export-invalid").hidden = !invalid;
@@ -2192,14 +2164,19 @@ function renderSummary() {
   count.hidden = changed === 0;
   count.textContent = changed ? `${changed} ${t("changedCount")}` : "";
   const rows = [
-    ["appearance", "palette", t("opt.palette"), t(options.palette || "inherit")],
+    [
+      "appearance",
+      "palette",
+      t("opt.palette"),
+      options.accent_color || t(options.palette || "inherit"),
+    ],
     ["appearance", "mode", t("opt.mode"), t(options.mode || "inherit")],
     ["typography", "body_font", t("opt.body_font"), t(options.body_font || "inherit")],
     ["page", "page_size", t("pageSize"), options.page_size ? t(options.page_size) : t("inherit")],
     [
       "typography",
       "body_size_pt",
-      t("pdfTypography"),
+      t("opt.body_size_pt"),
       options.body_size_pt !== undefined
         ? new Intl.NumberFormat(state.locale).format(options.body_size_pt) + " pt"
         : t("inherit"),
@@ -2423,7 +2400,10 @@ function openExportSource(path, format = state.outputFormat, draft = null) {
     pageDeck?.showMessage(t(path ? "previewUpdating" : "previewChooseSource"));
     publicationView?.showMessage(t(path ? "previewUpdating" : "previewChooseSource"));
   }
-  if (changed) exportOptions.setAppearance();
+  if (changed) {
+    exportOptions.setAppearance();
+    exportOptions.setEffectiveTypography(null);
+  }
   state.sourcePath = path;
   state.outputFormat = format;
   state.studioDraftId = draft?.id ?? null;

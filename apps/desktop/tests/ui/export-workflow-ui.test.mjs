@@ -20,7 +20,7 @@ test("PDF creation submits the export form from the separate action bar", () => 
 test("dependent export controls are disabled, and changing a value keeps keyboard focus", () => {
   assert.match(
     panel,
-    /if \(!active\) \{[\s\S]*row\.querySelectorAll\("input, select, textarea, button"\)\.forEach\(\(control\) => \{\s*control\.disabled = true;/,
+    /function syncDependency\([\s\S]*inactiveReason\([\s\S]*control\.disabled = Boolean\(problem\)/,
   );
   assert.match(
     panel,

@@ -154,7 +154,7 @@
   justify-content: flex-end;
   gap: 2px;
 }
-.settings-row .settings-accent-control label {
+.settings-accent-control :is(label, .swatch) {
   position: relative;
   display: grid;
   place-items: center;
@@ -162,22 +162,24 @@
   block-size: 32px;
   cursor: pointer;
 }
-.settings-accent-control label > span {
+.settings-accent-control :is(label, .swatch) > span {
   inline-size: 16px;
   block-size: 16px;
   border: 1px solid var(--ui-border);
   border-radius: 50%;
   background: var(--settings-accent-sample);
 }
-.settings-accent-control label:hover > span {
+.settings-accent-control :is(label, .swatch):hover > span {
   outline: 1px solid var(--ui-border-strong);
   outline-offset: 2px;
 }
-.settings-accent-control input:checked + span {
+.settings-accent-control input:checked + span,
+.settings-accent-control .swatch[aria-checked="true"] > span {
   outline: 1px solid var(--ui-text);
   outline-offset: 2px;
 }
-.settings-accent-control input:focus-visible + span {
+.settings-accent-control input:focus-visible + span,
+.settings-accent-control .swatch:focus-visible > span {
   outline: var(--ui-focus-ring);
   outline-offset: 2px;
 }

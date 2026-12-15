@@ -82,13 +82,13 @@
   background: var(--ui-page);
 }
 
-.theme-switcher label {
+.theme-switcher :is(label, [data-paper]) {
   position: relative;
   display: block;
   cursor: pointer;
 }
 
-.theme-switcher label > span {
+.theme-switcher :is(label, [data-paper]) > span {
   display: grid;
   place-items: center;
   inline-size: 32px;
@@ -103,17 +103,19 @@
   block-size: 16px;
 }
 
-.theme-switcher label:hover > span {
+.theme-switcher :is(label, [data-paper]):hover > span {
   color: var(--ui-text);
 }
 
-.theme-switcher input:checked + span {
+.theme-switcher input:checked + span,
+.theme-switcher [data-paper][aria-checked="true"] > span {
   border-color: var(--ui-border);
   background: var(--geist-gray-100);
   color: var(--ui-text);
 }
 
-.theme-switcher input:focus-visible + span {
+.theme-switcher input:focus-visible + span,
+.theme-switcher [data-paper]:focus-visible > span {
   outline: var(--ui-focus-ring);
   outline-offset: 2px;
 }

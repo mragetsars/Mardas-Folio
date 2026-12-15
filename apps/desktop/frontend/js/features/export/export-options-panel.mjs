@@ -4,6 +4,7 @@ import {
   OPTION_GROUPS,
   collectRenderOptions,
   fieldIsActive,
+  inactiveReason,
   modifiedCountsByGroup,
   searchOptions,
   validateOptionValue,
@@ -56,15 +57,26 @@ export function createExportOptionsPanel({
   const advancedValues = new Map();
   const invalidValues = new Map();
   let effectiveTypography = null;
-  let appearance = {};
-  const defaults = { mode: "light", palette: "neutral", body_font: "theme", body_size_pt: 11 };
+  let inherited = {};
+  const defaults = {
+    mode: "light",
+    palette: "neutral",
+    body_font: "theme",
+    body_size_pt: 11,
+    body_leading: 1.6,
+    toc_depth: 6,
+    watermark_opacity: 0.065,
+    watermark_width: "105mm",
+  };
   function effective(key) {
-    return (
-      advancedValues.get(key) ??
-      appearance[key] ??
-      effectiveTypography?.[key]?.value ??
-      defaults[key]
-    );
+    return advancedValues.get(key) ?? inherited[key] ?? defaults[key];
+  }
+
+  function effectiveValues() {
+    const values = { ...defaults, ...inherited, ...requestedValues() };
+    if (advancedValues.has("palette") && !advancedValues.has("accent_color"))
+      delete values.accent_color;
+    return values;
   }
 
   function selectedValue(key) {
@@ -88,7 +100,8 @@ export function createExportOptionsPanel({
 
   function renderTypographyValue(readout) {
     const row = readout.closest("[data-option-key]");
-    const entry = effectiveTypography?.[row.dataset.optionKey];
+    const key = row.dataset.optionKey;
+    const entry = effectiveTypography?.[key];
     readout.hidden = !entry;
     if (!entry) {
       readout.textContent = "";
@@ -100,10 +113,11 @@ export function createExportOptionsPanel({
         : entry.from_project
           ? "typographyProject"
           : "typographyDefault";
+    const current = effective(key) ?? entry.value;
     const value =
-      typeof entry.value === "number"
-        ? new Intl.NumberFormat(documentRef.documentElement.lang).format(entry.value)
-        : choiceLabel(entry.value);
+      OPTION_FIELDS[key].kind === "number"
+        ? new Intl.NumberFormat(documentRef.documentElement.lang).format(current)
+        : choiceLabel(current);
     const unit = row.dataset.optionKey === "body_size_pt" ? " pt" : "";
     readout.textContent = t("typographyEffective").replace("%s", value + unit) + " · " + t(source);
   }
@@ -133,6 +147,8 @@ export function createExportOptionsPanel({
     renderOptionCategories();
     if (keepControls && row) {
       renderOptionState(row, key);
+      syncDependencies();
+      if (key === "accent_color") syncPalette();
       renderGroupReset();
       onChange();
       return;
@@ -159,7 +175,7 @@ export function createExportOptionsPanel({
   /** Omitted, false, and true remain distinct in the engine request. */
   function buildToggleControl(field) {
     const group = documentRef.createElement("div");
-    group.className = "tri-toggle";
+    group.className = field.widget === "paper" ? "theme-switcher" : "tri-toggle";
     group.setAttribute("role", "radiogroup");
     group.setAttribute("aria-labelledby", `${advancedControlId(field.key)}-label`);
     const current = selectedValue(field.key) ?? null;
@@ -174,10 +190,18 @@ export function createExportOptionsPanel({
     const buttons = states.map(([value, label]) => {
       const button = documentRef.createElement("button");
       button.type = "button";
-      button.className = "tri-toggle-option";
+
       button.setAttribute("aria-label", label);
-      button.textContent = label;
-      if (paper) button.dataset.paper = value;
+      if (paper) {
+        button.dataset.paper = value;
+        button.title = label;
+        const icon = documentRef.createElement("span");
+        icon.append(spriteIcon(value === "dark" ? "moon" : "sun", documentRef));
+        button.append(icon);
+      } else {
+        button.className = "tri-toggle-option";
+        button.textContent = label;
+      }
       group.append(button);
       return button;
     });
@@ -201,20 +225,28 @@ export function createExportOptionsPanel({
       [index]?.focus({ preventScroll: true });
   }
 
+  function inheritLabel(field) {
+    const value = inherited[field.key];
+    if (value) return choiceLabel(value) + " · " + t("inherit");
+    return t("inherit");
+  }
+
   function buildSelectControl(field) {
     const control = documentRef.createElement("select");
     control.id = advancedControlId(field.key);
     const inherit = documentRef.createElement("option");
     inherit.value = "";
-    inherit.textContent = field.key === "body_font" ? t("automatic") : "— " + t("inherit");
-    control.append(inherit);
+    inherit.textContent = inheritLabel(field);
+    if (field.key !== "body_font") control.append(inherit);
     for (const choice of field.choices) {
       const option = documentRef.createElement("option");
       option.value = choice;
       option.textContent = choiceLabel(choice);
       control.append(option);
     }
-    control.value = String(selectedValue(field.key) ?? "");
+    control.value = String(
+      field.key === "body_font" ? effective(field.key) : (selectedValue(field.key) ?? ""),
+    );
     control.addEventListener("change", () => {
       setOptionValue(field.key, control.value === "" ? undefined : control.value);
     });
@@ -233,18 +265,28 @@ export function createExportOptionsPanel({
   /** A palette is a colour decision, so it is made against colour. */
   function buildSwatchControl(field) {
     const wrapper = documentRef.createElement("div");
-    wrapper.className = "swatch-row";
+    wrapper.className = "settings-accent-control swatch-row";
     wrapper.setAttribute("role", "radiogroup");
     wrapper.setAttribute("aria-labelledby", `${advancedControlId(field.key)}-label`);
-    const current = effective(field.key);
-    const choices = field.choices;
+    const accent = hexColor(effectiveValues().accent_color);
+    const current = accent ? "custom" : effective(field.key);
+    const choices = accent ? [...field.choices, "custom"] : field.choices;
     const buttons = choices.map((choice) => {
       const button = documentRef.createElement("button");
       button.type = "button";
       button.className = "swatch";
-      button.setAttribute("aria-label", choice ? choiceLabel(choice) : t("inherit"));
+      button.setAttribute(
+        "aria-label",
+        choice === "custom" ? t("opt.accent_color") + " " + accent : choiceLabel(choice),
+      );
       button.title = button.getAttribute("aria-label");
-      button.style.setProperty("--swatch", PALETTE_ACCENTS[choice]);
+      button.style.setProperty(
+        "--settings-accent-sample",
+        choice === "neutral" ? "var(--ui-accent-monochrome)" : PALETTE_ACCENTS[choice] || accent,
+      );
+      const sample = documentRef.createElement("span");
+      sample.setAttribute("aria-hidden", "true");
+      button.append(sample);
       wrapper.append(button);
       return button;
     });
@@ -252,7 +294,7 @@ export function createExportOptionsPanel({
       buttons,
       selectedIndex: choices.indexOf(current),
       onSelect(index) {
-        setOptionValue(field.key, choices[index] || undefined);
+        if (choices[index] !== "custom") setOptionValue(field.key, choices[index]);
         focusRadio(field.key, index);
       },
     });
@@ -269,13 +311,13 @@ export function createExportOptionsPanel({
     const control = documentRef.createElement("input");
     control.type = "color";
     control.id = advancedControlId(field.key);
-    const stored = selectedValue(field.key);
+    const stored = effectiveValues().accent_color;
     const palette = effective("palette");
     control.value = hexColor(stored) || PALETTE_ACCENTS[palette] || PALETTE_ACCENTS.neutral;
     const readout = documentRef.createElement("output");
     readout.htmlFor = control.id;
     readout.dir = "ltr";
-    readout.textContent = stored ? control.value : t("inherit");
+    readout.textContent = control.value;
     control.addEventListener("input", () => {
       readout.textContent = control.value;
     });
@@ -296,13 +338,20 @@ export function createExportOptionsPanel({
     slider.max = String(field.max ?? 1);
     slider.step = String(field.step ?? 0.05);
     const readout = documentRef.createElement("output");
-    const stored = selectedValue(field.key);
-    slider.value = String(stored ?? field.max ?? 1);
-    readout.textContent = stored === undefined ? "—" : String(stored);
-    slider.addEventListener("input", () => {
-      readout.textContent = slider.value;
-    });
-    slider.addEventListener("change", () => setOptionValue(field.key, Number(slider.value)));
+    readout.htmlFor = slider.id;
+    slider.value = String(effective(field.key));
+    function update() {
+      readout.textContent = new Intl.NumberFormat(documentRef.documentElement.lang, {
+        style: "percent",
+        maximumFractionDigits: 1,
+      }).format(slider.valueAsNumber);
+      slider.setAttribute("aria-valuetext", readout.textContent);
+    }
+    update();
+    slider.addEventListener("input", update);
+    slider.addEventListener("change", () =>
+      setOptionValue(field.key, slider.valueAsNumber, { keepControls: true }),
+    );
     wrapper.append(slider, readout);
     return wrapper;
   }
@@ -317,7 +366,11 @@ export function createExportOptionsPanel({
     if (field.max !== undefined) control.max = String(field.max);
     if (field.step !== undefined) control.step = String(field.step);
     if (field.placeholder) control.placeholder = field.placeholder;
-    if (field.kind === "path") control.dir = "ltr";
+    if (["path", "length", "number"].includes(field.kind)) control.dir = "ltr";
+    if (field.kind === "length")
+      control.placeholder = String(
+        inherited[field.key] ?? defaults[field.key] ?? field.placeholder ?? "",
+      );
     control.value = String(selectedValue(field.key) ?? "");
     const problem = documentRef.createElement("small");
     problem.className = "option-problem";
@@ -330,10 +383,30 @@ export function createExportOptionsPanel({
       wrapper.classList.add("has-problem");
     }
 
+    // A real numeric value makes the keyboard and stepper start at the displayed size.
+    // Preview updates must not commit inherited values as explicit overrides.
+    let committed = control.value;
+    let badInput = control.validity.badInput;
+    if (field.kind === "number") {
+      const syncNumber = () => {
+        if (advancedValues.has(field.key) || invalidValues.has(field.key)) return;
+        const value = String(effective(field.key) ?? "");
+        control.placeholder = value;
+        if (documentRef.activeElement === control && !control.value) return;
+        control.value = value;
+        committed = control.value;
+        badInput = false;
+      };
+      syncNumber();
+      control.addEventListener("syncnumber", syncNumber);
+      control.addEventListener("blur", syncNumber);
+    }
     let committing = false;
     const commit = () => {
-      // Replacing a focused input can synchronously fire another native change.
       if (committing || lifecycle.signal.aborted) return;
+      if (control.value === committed && control.validity.badInput === badInput) return;
+      committed = control.value;
+      badInput = control.validity.badInput;
       committing = true;
       try {
         const raw = control.value.trim();
@@ -358,10 +431,14 @@ export function createExportOptionsPanel({
         committing = false;
       }
     };
+    control.addEventListener("input", (event) => {
+      if (!event.isComposing) commit();
+    });
+    control.addEventListener("compositionend", commit);
     control.addEventListener("change", commit);
 
     wrapper.append(control);
-    if (field.unit) {
+    if (field.unit && field.kind !== "length") {
       const unit = documentRef.createElement("span");
       unit.className = "option-unit";
       unit.textContent = field.unit;
@@ -406,8 +483,7 @@ export function createExportOptionsPanel({
     row.dataset.source = isSet ? "override" : "inherited";
     const badge = row.querySelector("[data-option-source]");
     badge.dataset.origin = row.dataset.source;
-    badge.textContent =
-      key === "palette" ? t(effective(key)) : t(isSet ? "exportCustomizedValue" : "inherit");
+    badge.textContent = t(isSet ? "exportCustomizedValue" : "inherit");
     row.querySelector(".option-reset").hidden = !isSet && !invalidValues.has(key);
     const readout = row.querySelector("[data-typography-value]");
     if (readout) renderTypographyValue(readout);
@@ -435,7 +511,7 @@ export function createExportOptionsPanel({
       head.append(badge);
     }
     const source = documentRef.createElement("span");
-    source.className = "option-badge";
+    source.className = "sr-only";
     source.dataset.optionSource = "";
     head.append(source);
     const resetLabel = t("resetOption");
@@ -453,7 +529,6 @@ export function createExportOptionsPanel({
     help.id = `${advancedControlId(field.key)}-help`;
     help.textContent = field.helpKey ? t(field.helpKey) : "";
 
-    const active = fieldIsActive(field, requestedValues());
     const control = buildOptionControl(field);
     row.append(head, help, control);
     const interactive = control.matches("input, select, [role=radiogroup]")
@@ -461,20 +536,12 @@ export function createExportOptionsPanel({
       : control.querySelector("input, select");
     const problem = control.querySelector(".option-problem");
     const descriptions = [help.id, problem?.id].filter(Boolean);
-    if (!active) {
-      row.dataset.inactive = "true";
-      const reason = documentRef.createElement("p");
-      reason.className = "option-inactive";
-      reason.id = `${advancedControlId(field.key)}-inactive`;
-      reason.textContent = t("inactiveOption").replace("%s", t(`opt.${field.dependsOn}`));
-      descriptions.push(reason.id);
-      row.append(reason);
-      row.querySelectorAll("input, select, textarea, button").forEach((control) => {
-        control.disabled = true;
-      });
-    }
-
-    interactive?.setAttribute("aria-describedby", descriptions.join(" "));
+    const reason = documentRef.createElement("p");
+    reason.className = "option-inactive";
+    reason.id = `${advancedControlId(field.key)}-inactive`;
+    row.append(reason);
+    interactive?.setAttribute("aria-describedby", [...descriptions, reason.id].join(" "));
+    syncDependency(row, field, customValues());
     if (group?.id === "typography") {
       const readout = documentRef.createElement("small");
       readout.className = "option-help";
@@ -484,6 +551,36 @@ export function createExportOptionsPanel({
     if (group) row.dataset.group = group.id;
     renderOptionState(row, field.key);
     return row;
+  }
+
+  function syncDependency(row, field, values) {
+    const problem = inactiveReason(field, values, inherited);
+    const reason = row.querySelector(".option-inactive");
+    reason.hidden = !problem;
+    reason.textContent = problem
+      ? t(problem).replace("%s", field.dependsOn ? t("opt." + field.dependsOn) : "")
+      : "";
+    if (Boolean(problem) === (row.dataset.inactive === "true")) return;
+    row.dataset.inactive = String(Boolean(problem));
+    row
+      .querySelectorAll("input, select, textarea, button:not(.option-reset)")
+      .forEach((control) => {
+        control.disabled = Boolean(problem);
+      });
+  }
+
+  function syncDependencies() {
+    const values = customValues();
+    for (const row of root.querySelectorAll(".option-row[data-option-key]")) {
+      syncDependency(row, OPTION_FIELDS[row.dataset.optionKey], values);
+    }
+  }
+
+  function syncPalette() {
+    const palette = $(".swatch-row");
+    if (palette && !palette.contains(documentRef.activeElement)) {
+      palette.replaceWith(buildSwatchControl(OPTION_FIELDS.palette));
+    }
   }
 
   /** Fields of a group the user should currently see. */
@@ -512,7 +609,12 @@ export function createExportOptionsPanel({
   function requestedValues() {
     const values = Object.fromEntries(advancedValues);
     for (const key of invalidValues.keys()) delete values[key];
-    return applicableValues(values);
+    const applicable = applicableValues(values);
+    return Object.fromEntries(
+      Object.entries(applicable).filter(([key]) =>
+        fieldIsActive(OPTION_FIELDS[key], applicable, inherited),
+      ),
+    );
   }
 
   function customValues() {
@@ -526,7 +628,7 @@ export function createExportOptionsPanel({
         (field) =>
           invalidValues.has(field.key) &&
           optionApplies(field.key, group.id) &&
-          fieldIsActive(field, values),
+          fieldIsActive(field, values, inherited),
       ),
     );
   }
@@ -595,14 +697,15 @@ export function createExportOptionsPanel({
     const value = documentRef.createElement("output");
     value.setAttribute("for", slider.id + " " + size.id);
     const update = () => {
-      const points = size.valueAsNumber || effective("body_size_pt");
+      const points = size.valueAsNumber || inherited.body_size_pt || defaults.body_size_pt;
       slider.value = String(points);
       value.textContent = Math.round((points / defaults.body_size_pt) * 100) + "%";
       slider.setAttribute("aria-valuetext", value.textContent + " · " + points + " pt");
     };
     caption.htmlFor = slider.id;
-    size.placeholder = String(effective("body_size_pt"));
     size.addEventListener("input", update);
+    size.addEventListener("syncnumber", update);
+    size.addEventListener("blur", update);
     slider.addEventListener("input", () => {
       size.value = slider.value;
       update();
@@ -611,7 +714,10 @@ export function createExportOptionsPanel({
       size.dispatchEvent(new documentRef.defaultView.Event("change"));
     });
     update();
-    label.append(caption, slider, value);
+    const control = documentRef.createElement("div");
+    control.className = "scale-control";
+    control.append(slider, value);
+    label.append(caption, control);
     return label;
   }
 
@@ -787,23 +893,55 @@ export function createExportOptionsPanel({
       documentRef.getElementById(advancedControlId(field.key))?.focus();
     },
     reset,
-    setAppearance(next = {}) {
-      const changed = ["mode", "palette"].some((key) => appearance[key] !== next[key]);
-      appearance = next;
-      if (changed) {
-        for (const key of ["mode", "palette"]) {
-          const row = root.querySelector('[data-option-key="' + key + '"]');
-          if (row && !advancedValues.has(key) && !row.contains(documentRef.activeElement))
-            row.replaceWith(buildOptionRow(OPTION_FIELDS[key], OPTION_GROUP_BY_KEY[key]));
+    effectiveValues,
+    setAppearance(next, settings) {
+      const before = effectiveValues();
+      if (!next && !settings) inherited = {};
+      for (const [key, value] of Object.entries({ ...next, ...settings })) {
+        if (advancedValues.has(key) || (key === "accent_color" && advancedValues.has("palette")))
+          continue;
+        inherited[key] = OPTION_FIELDS[key]?.invert ? !value : value;
+      }
+      const after = effectiveValues();
+      for (const key of [
+        "mode",
+        "palette",
+        "accent_color",
+        "watermark_opacity",
+        "watermark_width",
+        "toc_depth",
+        "page_size",
+        "quality_profile",
+        "branding",
+      ]) {
+        const row = root.querySelector('[data-option-key="' + key + '"]');
+        if (
+          row &&
+          !advancedValues.has(key) &&
+          !invalidValues.has(key) &&
+          !row.contains(documentRef.activeElement) &&
+          (before[key] !== after[key] ||
+            (key === "palette" && before.accent_color !== after.accent_color) ||
+            (key === "accent_color" && before.palette !== after.palette))
+        ) {
+          row.replaceWith(buildOptionRow(OPTION_FIELDS[key], OPTION_GROUP_BY_KEY[key]));
         }
       }
+      syncDependencies();
     },
     setEffectiveTypography(typography) {
       effectiveTypography = typography;
-      const size = $("#export-essentials #adv-body-size-pt");
-      if (size && !size.value) {
-        size.placeholder = String(effective("body_size_pt"));
-        size.dispatchEvent(new documentRef.defaultView.Event("input"));
+      for (const [key, entry] of Object.entries(typography ?? {})) {
+        if (!advancedValues.has(key)) inherited[key] = entry.value;
+        const field = OPTION_FIELDS[key];
+        if (!field) continue;
+        const control = $("#" + advancedControlId(key));
+        if (control?.tagName === "SELECT") {
+          if (key === "body_font") control.value = effective(key);
+          else control.options[0].textContent = inheritLabel(field);
+        }
+        if (control?.type === "number")
+          control.dispatchEvent(new documentRef.defaultView.Event("syncnumber"));
       }
       for (const readout of root.querySelectorAll("[data-typography-value]")) {
         renderTypographyValue(readout);

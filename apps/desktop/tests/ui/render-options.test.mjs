@@ -10,6 +10,7 @@ import {
   modifiedCountsByGroup,
   modifiedKeys,
   optionKeys,
+  optionAppliesTo,
   searchOptions,
   validateOptionValue,
 } from "../../frontend/js/features/export/render-options.mjs";
@@ -128,7 +129,7 @@ test("bad lengths and numbers are caught before the render is started", () => {
   assert.equal(validateOptionValue("margin_top", "18mm"), null);
   assert.equal(validateOptionValue("margin_top", "0.5in"), null);
   assert.equal(validateOptionValue("margin_top", ""), null);
-  assert.equal(validateOptionValue("margin_top", "18"), "invalidLength");
+  assert.equal(validateOptionValue("margin_top", "18"), null);
   assert.equal(validateOptionValue("margin_top", "wide"), "invalidLength");
   // Only the watermark takes a percentage; a page margin in percent is not a
   // length the engine accepts.
@@ -203,4 +204,30 @@ test("a dependency always names a real option", () => {
     if (!field.dependsOn) continue;
     assert.ok(field.dependsOn in OPTION_FIELDS, `${field.key} depends on an unknown option`);
   }
+});
+
+test("paper, reader and document controls only appear for applicable formats", () => {
+  for (const type of ["article", "sheet", "resume", "note"]) {
+    for (const format of ["pdf", "html", "latex"]) {
+      const applies = (key, group) => optionAppliesTo(type, format, key, group);
+      assert.equal(applies("mode", "appearance"), format !== "html");
+      assert.equal(applies("palette", "appearance"), true);
+      assert.equal(applies("margin_top", "page"), type !== "sheet" && format !== "html");
+      assert.equal(applies("cover", "document"), type === "article");
+      assert.equal(applies("watermark_width", "watermark"), type !== "resume");
+      assert.equal(applies("unsafe_html", "security"), type === "article" && format === "pdf");
+      assert.equal(applies("debug_html", "engine"), false);
+      assert.equal(applies("quality_report", "quality"), false);
+    }
+  }
+});
+
+test("length controls share engine limits and accept millimetres and Persian digits", () => {
+  assert.deepEqual(
+    collectRenderOptions({ margin_top: "۱۸٫۵", margin_x: "12 MM", watermark_width: "۵۰٪" }),
+    { margin_top: "18.5mm", margin_x: "12mm", watermark_width: "50%" },
+  );
+  assert.equal(validateOptionValue("watermark_width", "۱۰۱٪"), "outOfRange");
+  assert.equal(validateOptionValue("margin_bottom", "201cm"), "outOfRange");
+  assert.equal(validateOptionValue("toc_depth", "2.5"), "invalidNumber");
 });

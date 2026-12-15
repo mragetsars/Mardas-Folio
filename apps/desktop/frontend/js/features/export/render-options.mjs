@@ -226,6 +226,7 @@ export const OPTION_GROUPS = Object.freeze([
       { key: "toc", kind: "toggle", helpKey: "help.toc", preview: true },
       {
         key: "toc_depth",
+        step: 1,
         kind: "number",
         min: 1,
         max: 6,
@@ -336,14 +337,14 @@ export const OPTION_GROUPS = Object.freeze([
         widget: "slider",
         min: 0,
         max: 1,
-        step: 0.05,
+        step: 0.005,
         helpKey: "help.watermark_opacity",
         preview: true,
       },
       {
         key: "watermark_width",
         kind: "length",
-        placeholder: "60%",
+        placeholder: "105mm",
         helpKey: "help.watermark_width",
         preview: true,
       },
@@ -402,6 +403,7 @@ export const OPTION_GROUPS = Object.freeze([
       { key: "no_mathjax", kind: "toggle", invert: true, helpKey: "help.no_mathjax" },
       {
         key: "math_error_policy",
+        dependsOn: "no_mathjax",
         kind: "select",
         choices: ["warn", "error", "ignore"],
         helpKey: "help.math_error_policy",
@@ -514,6 +516,40 @@ export const OPTION_GROUPS = Object.freeze([
   },
 ]);
 
+export function optionAppliesTo(type, format, key, group) {
+  const sheet = type === "sheet";
+  const structured = type !== "article";
+  if (
+    structured &&
+    (group === "contents" || group === "branding" || key === "cover" || key === "h1_page_break")
+  )
+    return false;
+  if (structured && !sheet && ["citations", "maths"].includes(group)) return false;
+  if (sheet && group === "page") return false;
+  if (type === "resume" && (key === "no_header_footer" || group === "watermark")) return false;
+  if (structured && key === "unsafe_html") return false;
+  if (structured && !sheet && key === "allow_remote_assets") return false;
+  if (sheet && ["bibliography_title", "bibliography_include_uncited"].includes(key)) return false;
+  // The desktop writes one chosen destination and offers one cover logo picker.
+  if (["debug_html", "quality_report", "brand_logo"].includes(key)) return false;
+  // The résumé template sets its own type sizes; it takes the body face and an overall size.
+  if (type === "resume" && group === "typography" && !["body_size_pt", "body_font"].includes(key))
+    return false;
+  // Sheet cells keep their own heading steps for small areas.
+  if (sheet && key === "type_scale") return false;
+  // Shared publication tokens also drive HTML and XeLaTeX. Keep engine-only
+  // diagnostics off text exports, which cannot write the PDF report sidecars.
+  if (format !== "pdf") {
+    if (group === "quality" || (group === "engine" && key !== "font_dir")) return false;
+    if (key === "unsafe_html") return false;
+  }
+
+  if (format === "latex" && (group === "maths" || key === "toc_page_break")) return false;
+  if (format === "html" && (key === "mode" || group === "page" || key === "toc_page_break"))
+    return false;
+  return true;
+}
+
 /** Flat map of key -> field descriptor. */
 export const OPTION_FIELDS = Object.freeze(
   Object.fromEntries(OPTION_GROUPS.flatMap((group) => group.fields.map((f) => [f.key, f]))),
@@ -533,7 +569,7 @@ export function optionKeys() {
 /** Parse a comma-separated list control into the array the engine expects. */
 function parseList(value) {
   return String(value ?? "")
-    .split(",")
+    .split(/[,،]/u)
     .map((item) => item.trim())
     .filter(Boolean);
 }
@@ -549,7 +585,7 @@ export function collectRenderOptions(values = {}) {
   const options = {};
   for (const [key, field] of Object.entries(OPTION_FIELDS)) {
     if (!(key in values)) continue;
-    const raw = values[key];
+    const raw = field.kind === "length" ? normalizeLength(values[key]) : values[key];
 
     if (field.kind === "toggle") {
       if (typeof raw !== "boolean") continue;
@@ -574,6 +610,14 @@ export function collectRenderOptions(values = {}) {
   return options;
 }
 
+function normalizeLength(raw) {
+  const value = searchKey(raw)
+    .replace("٫", ".")
+    .replace("٪", "%")
+    .replace(/\s+(?=[a-z%])/u, "");
+  return /^\d+(?:\.\d+)?$/u.test(value) ? value + "mm" : value;
+}
+
 /** CSS lengths the engine's margin and width options accept. */
 const CSS_LENGTH = /^\d+(?:\.\d+)?(?:mm|cm|in|px|pt)$/i;
 const CSS_LENGTH_OR_PERCENT = /^\d+(?:\.\d+)?(?:mm|cm|in|px|pt|%)$/i;
@@ -595,30 +639,44 @@ export function validateOptionValue(key, value) {
   if (field.widget === "color") return HEX_COLOR.test(text) ? null : "invalidColor";
   if (field.kind === "length") {
     const pattern = key === "watermark_width" ? CSS_LENGTH_OR_PERCENT : CSS_LENGTH;
-    return pattern.test(text) ? null : "invalidLength";
+    const length = normalizeLength(text);
+    if (!pattern.test(length)) return "invalidLength";
+    const value = parseFloat(length);
+    if (length.endsWith("%")) return value > 100 ? "outOfRange" : null;
+    const mm = { mm: 1, cm: 10, in: 25.4, pt: 25.4 / 72, px: 25.4 / 96 };
+    return value * mm[length.slice(-2)] > 2000 ? "outOfRange" : null;
   }
   if (field.kind === "number") {
     const parsed = Number(text);
-    if (!Number.isFinite(parsed)) return "invalidNumber";
+    if (!Number.isFinite(parsed) || (field.step === 1 && !Number.isInteger(parsed)))
+      return "invalidNumber";
     if (field.min !== undefined && parsed < field.min) return "outOfRange";
     if (field.max !== undefined && parsed > field.max) return "outOfRange";
   }
   return null;
 }
 
-/**
- * Whether a field currently does anything.
- *
- * Watermark opacity with no watermark, contents depth with no contents: the
- * control is not wrong, it is inert, and saying so is kinder than letting
- * someone set a value that will be ignored.
- */
+/** Use the same rule to disable a control, explain it and omit its dormant draft. */
+export function inactiveReason(field, values = {}, defaults = {}) {
+  const get = (key) => values[key] ?? defaults[key];
+  const key = field.key;
+  if (key === "watermark_width" && !get("watermark_image")) return "needsWatermarkImage";
+  if (key === "watermark_opacity" && !get("watermark_image") && !get("watermark_text"))
+    return "needsWatermark";
+  if (key === "watermark_text" && get("watermark_image")) return "imageOverridesText";
+  if (OPTION_GROUP_BY_KEY[key]?.id === "branding") {
+    if (get("cover") === false) return "needsCover";
+    if (key !== "branding" && get("branding") === "off") return "needsBranding";
+    if (["cover_logo", "cover_logo_enabled"].includes(key) && get("branding") === "subtle")
+      return "needsFullBranding";
+    if (key === "cover_logo" && get("cover_logo_enabled") === false) return "needsLogo";
+  }
+  if (field.dependsOn && get(field.dependsOn) === false) return "inactiveOption";
+  return "";
+}
+
 export function fieldIsActive(field, values = {}, defaults = {}) {
-  const dependency = field?.dependsOn;
-  if (!dependency) return true;
-  const value = dependency in values ? values[dependency] : defaults[dependency];
-  // An inherited value may be enabled by project or document metadata.
-  return value !== false;
+  return !inactiveReason(field, values, defaults);
 }
 
 /** Count only explicit overrides, including an explicit false. */

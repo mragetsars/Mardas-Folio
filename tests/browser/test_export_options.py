@@ -52,7 +52,20 @@ def test_export_setup_shortcuts_and_error_recovery(
         expect(page.locator("#export-essentials [data-paper=light]")).to_have_attribute(
             "aria-checked", "true"
         )
+        swatches = page.locator("#export-essentials .settings-accent-control [role=radio]")
+        expect(swatches).to_have_count(7)
+        expect(swatches.first.locator("span")).to_have_css("width", "16px")
+        expect(swatches.first.locator("span")).to_have_css("outline-width", "1px")
+        expect(swatches.first).to_have_css("width", "24px")
+        expect(page.locator("#export-essentials .theme-switcher [data-paper]")).to_have_count(2)
+        expect(page.locator("#adv-body-font")).to_have_value("theme")
         page.locator("#export-essentials [data-paper=dark]").click()
+        size_input = page.locator("#adv-body-size-pt")
+        expect(size_input).to_have_value("11")
+        size_input.press("ArrowUp")
+        expect(size_input).to_have_value("11.25")
+        page.locator('[data-option-key="body_size_pt"] .option-reset').click()
+        expect(size_input).to_have_value("11")
         scale = page.locator("#export-font-scale")
         expect(scale).to_have_value("11")
         scale.focus()
@@ -609,3 +622,76 @@ def test_disposal_removes_feature_listeners(export_panel):
     page.locator("#option-category").select_option("page")
     expect(page.locator("[data-paper]")).to_have_count(0)
     expect(page.locator("#adv-margin-top")).to_have_count(0)
+
+
+def test_watermark_fields_preserve_drafts_and_follow_the_active_source(export_panel):
+    page = export_panel
+    page.locator("#option-category").select_option("watermark")
+    opacity = page.locator("#adv-watermark-opacity")
+    width = page.locator("#adv-watermark-width")
+    text = page.locator("#adv-watermark-text")
+    image = page.locator("#adv-watermark-image")
+    expect(opacity).to_have_value("0.065")
+    expect(opacity).to_be_disabled()
+    expect(width).to_be_disabled()
+    text.fill("Proof")
+    expect(opacity).to_be_enabled()
+    opacity.press("Home")
+    expect(opacity).to_be_focused()
+    image.fill("/logo.png")
+    expect(text).to_be_disabled()
+    width.fill("۳۵٪")
+    assert page.evaluate("window.panel.overrides()") == {
+        "watermark_image": "/logo.png",
+        "watermark_width": "35%",
+        "watermark_opacity": 0,
+    }
+    image.fill("")
+    expect(width).to_be_disabled()
+    expect(text).to_have_value("Proof")
+    assert page.evaluate("window.panel.overrides()") == {
+        "watermark_text": "Proof",
+        "watermark_opacity": 0,
+    }
+
+
+def test_inherited_dependencies_and_resets_follow_the_current_preview(export_panel):
+    page = export_panel
+    page.evaluate(
+        "window.panel.setAppearance({mode:'dark',palette:'rose'}, {toc:false,watermark_image:true,watermark_opacity:0.14})"
+    )
+    page.locator("#option-category").select_option("contents")
+    depth = page.locator("#adv-toc-depth")
+    expect(depth).to_be_disabled()
+    toggle = page.locator('[data-option-key="toc"] [role=radio]')
+    toggle.nth(2).click()
+    depth.fill("3")
+    assert page.evaluate("window.panel.overrides().toc_depth") == 3
+    toggle.first.click()
+    expect(depth).to_be_disabled()
+    assert page.evaluate("window.panel.overrides()") == {}
+    toggle.nth(2).click()
+    expect(depth).to_have_value("3")
+    page.locator("#option-category").select_option("watermark")
+    expect(page.locator("#adv-watermark-width")).to_be_enabled()
+    expect(page.locator("#adv-watermark-opacity")).to_have_value("0.14")
+
+
+def test_typography_inheritance_is_a_real_value_without_an_implicit_override(export_panel):
+    page = export_panel
+    page.locator("#option-category").select_option("typography")
+    page.evaluate(
+        "window.panel.setEffectiveTypography({body_size_pt:{value:13,from_project:true}})"
+    )
+    size = page.locator("#adv-body-size-pt")
+    expect(size).to_have_value("13")
+    size.press("Enter")
+    assert page.evaluate("window.panel.overrides()") == {}
+    size.press("ArrowUp")
+    expect(size).to_have_value("13.25")
+    page.evaluate(
+        "window.panel.setEffectiveTypography({body_size_pt:{value:13.25,from_project:false}})"
+    )
+    page.locator('[data-option-key="body_size_pt"] .option-reset').click()
+    expect(size).to_have_value("13")
+    assert page.evaluate("window.panel.overrides()") == {}
