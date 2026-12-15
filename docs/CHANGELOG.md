@@ -4,6 +4,12 @@ All notable changes to Mardas Folio are tracked here.
 
 Pre-1.0 headings identify development milestones. Dates mark their first contributing commits.
 
+## 1.0.0-beta.15 - 2026-12-15
+
+### Changed
+
+- Integrated platform title bars and Windows Snap Layouts.
+
 ## 1.0.0-beta.14 - 2026-12-15
 
 ### Changed

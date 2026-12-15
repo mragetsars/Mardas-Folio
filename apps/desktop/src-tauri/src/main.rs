@@ -7,6 +7,7 @@
 mod process_tree;
 mod sidecar;
 mod updates;
+mod window_chrome;
 
 use serde_json::{json, Value};
 use sidecar::ManagedSidecar;
@@ -551,7 +552,14 @@ fn main() {
         .plugin(single_instance);
     // The window-state plugin writes to the OS config folder.
     let builder = if trial_webview.is_none() {
-        builder.plugin(tauri_plugin_window_state::Builder::default().build())
+        use tauri_plugin_window_state::{Builder, StateFlags};
+        // Frame style and initial visibility belong to window_chrome, including
+        // when restoring a session written by an older, decorated release.
+        builder.plugin(
+            Builder::default()
+                .with_state_flags(StateFlags::all() - StateFlags::DECORATIONS - StateFlags::VISIBLE)
+                .build(),
+        )
     } else {
         builder
     };
@@ -584,15 +592,7 @@ fn main() {
             updates::updater_install,
         ])
         .setup(move |app| {
-            if let Some(directory) = &trial_webview {
-                for window in &app.config().app.windows {
-                    if !window.create {
-                        tauri::WebviewWindowBuilder::from_config(app, window)?
-                            .data_directory(directory.clone())
-                            .build()?;
-                    }
-                }
-            }
+            window_chrome::create_main_window(app, trial_webview.as_deref())?;
             let queued = app
                 .state::<LaunchFiles>()
                 .0

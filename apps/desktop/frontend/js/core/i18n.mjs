@@ -554,6 +554,10 @@ const en = {
 
 Object.assign(fa, {
   skipToContent: "رفتن به محتوای اصلی",
+  windowMinimize: "کمینه کردن",
+  windowMaximize: "بیشینه کردن",
+  windowRestore: "بازگرداندن اندازهٔ پنجره",
+  windowClose: "بستن پنجره",
   commandPalette: "فرمان‌ها",
   help: "راهنما",
   settings: "تنظیمات",
@@ -742,6 +746,10 @@ Object.assign(en, {
 });
 Object.assign(en, {
   skipToContent: "Skip to main content",
+  windowMinimize: "Minimize",
+  windowMaximize: "Maximize",
+  windowRestore: "Restore down",
+  windowClose: "Close window",
   commandPalette: "Command Palette",
   help: "Help",
   settings: "Settings",

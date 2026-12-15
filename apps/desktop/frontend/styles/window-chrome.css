@@ -1,0 +1,130 @@
+/* Keep the physical caption separate from the bidi workspace and its overlays. */
+body[data-chrome] .shell {
+  height: calc(100% - var(--caption-height));
+}
+body[data-chrome] .modal,
+body[data-chrome] .skip-link:focus {
+  top: var(--caption-height);
+}
+body[data-chrome] .modal {
+  grid-template-rows: minmax(0, 1fr);
+}
+body[data-chrome] .modal > .modal-card {
+  max-block-size: min(100%, 88dvh, 820px);
+}
+body[data-chrome] #settings-modal .settings-card {
+  max-block-size: 100%;
+}
+body[data-chrome] .activity-brand {
+  display: none;
+}
+#window-titlebar:not([hidden]) {
+  position: relative;
+  z-index: 301;
+  display: flex;
+  height: var(--caption-height);
+  background: var(--ui-panel-soft);
+  box-shadow: inset 0 -1px var(--ui-border);
+  color: var(--ui-text);
+  -webkit-user-select: none;
+  user-select: none;
+}
+.window-caption {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  padding-inline: var(--ui-space-4);
+  gap: var(--ui-space-2);
+  font-size: var(--ui-text-xs);
+  -webkit-app-region: drag;
+}
+.window-caption strong {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.window-caption bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ui-muted);
+}
+.window-caption strong::after {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  height: 14px;
+  margin-left: var(--ui-space-3);
+  border-right: 1px solid var(--ui-border-strong);
+  transform: skewX(-18deg);
+}
+.window-caption > * {
+  pointer-events: none;
+}
+body[data-chrome="macos"] .window-caption {
+  justify-content: center;
+  padding-inline: 88px;
+}
+.window-controls:not([hidden]) {
+  display: flex;
+  flex: none;
+  -webkit-app-region: no-drag;
+}
+.window-controls button {
+  display: grid;
+  place-items: center;
+  width: var(--caption-button-width);
+  height: 100%;
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
+.window-controls svg {
+  fill: none;
+  stroke: currentColor;
+}
+#window-maximize[data-maximized="true"] path:first-child,
+#window-maximize:not([data-maximized="true"]) path:last-child {
+  display: none;
+}
+.window-controls button:focus-visible {
+  outline-offset: -3px;
+}
+#window-maximize[data-pointer="hover"],
+.window-controls button:hover {
+  background: var(--ui-panel-active);
+}
+#window-maximize[data-pointer="pressed"],
+.window-controls button:active {
+  background: var(--ui-selected-bg);
+}
+#window-close:hover {
+  background: var(--ui-danger);
+  color: var(--ui-on-danger);
+}
+/* A half-height Snap zone still needs all navigation and settings actions. */
+@media (max-height: 470px) {
+  .activity-rail,
+  .activity-rail :is(.area-nav, .activity-actions, .editor-rail) {
+    gap: 2px;
+    padding-block: 3px;
+  }
+  .activity-rail .activity-button {
+    block-size: 26px;
+  }
+  .activity-rail .engine {
+    height: 16px;
+  }
+}
+@media (forced-colors: active) {
+  #window-titlebar {
+    border-bottom: 1px solid CanvasText;
+  }
+  #window-maximize[data-pointer="hover"],
+  #window-maximize[data-pointer="pressed"],
+  .window-controls button:hover {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

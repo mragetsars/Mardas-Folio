@@ -48,6 +48,7 @@ import {
   writeRecents,
 } from "./features/documents/recents.mjs";
 import { invoke, listen } from "./adapters/tauri.mjs";
+import { createWindowChrome } from "./adapters/window-chrome.mjs";
 import {
   createDocument,
   documentDirty,
@@ -209,6 +210,19 @@ const findSession = createFindSession();
 const askConfirmation = createConfirmationQueue(presentConfirmation);
 const translator = createTranslator(state.locale);
 const t = (key) => translator.t(key);
+const windowChrome = createWindowChrome(t);
+
+function renderWindowTitle() {
+  if (!windowChrome) return;
+  const view = document.body.dataset.view;
+  const context =
+    view === "workspace"
+      ? activeDocument()?.title || t("editorArea")
+      : view === "export"
+        ? basename(state.sourcePath) || t("publishArea")
+        : t("shelfTitle");
+  windowChrome.setContext(context);
+}
 
 const structuredOptions = {
   t,
@@ -681,6 +695,7 @@ function showView(name) {
   $$(".view").forEach((element) => element.classList.remove("active"));
   $(`#${name}-view`)?.classList.add("active");
   document.body.dataset.view = name;
+  renderWindowTitle();
   if (name !== "workspace" && state.preferences.focusMode) updatePreference({ focusMode: false });
   if (name === "workspace") applyWorkspaceLayout();
   if (name === "library") library.render();
@@ -848,6 +863,7 @@ function setViewMode(mode) {
 function applyInterfacePreferences({ persist = false } = {}) {
   if (persist) state.preferences = writePreferences(state.preferences);
   state.preferences = applyPreferences(document.documentElement, state.preferences);
+  windowChrome?.setTheme(state.preferences.theme);
   renderDocumentViewControls();
   // The editor keeps its own light/dark state so CodeMirror's floating panels
   // match the workspace.
@@ -2345,6 +2361,7 @@ function toggleWorkspaceExportMenu(force) {
 }
 
 function renderExportFiles() {
+  if (document.body.dataset.view === "export") renderWindowTitle();
   $("#export-view").dataset.format = state.outputFormat;
   for (const option of $$("#output-format input")) {
     option.checked = option.value === state.outputFormat;
@@ -3164,6 +3181,7 @@ async function removeFromLibrary() {
 }
 
 function renderWorkspace() {
+  renderWindowTitle();
   $("#document-actions-menu").open = false;
   const model = activeDocument();
   library.render();
@@ -4911,7 +4929,8 @@ function openEditorContextMenu(event, href) {
       ? event.clientY - box.height
       : event.clientY;
   menu.style.left = `${Math.max(8, Math.min(left, window.innerWidth - box.width - 8))}px`;
-  menu.style.top = `${Math.max(8, top)}px`;
+  const topMargin = $("#window-titlebar").offsetHeight + 8;
+  menu.style.top = `${Math.max(topMargin, top)}px`;
   menu.querySelector("button:not([disabled])")?.focus();
 }
 

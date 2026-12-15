@@ -32,6 +32,7 @@
   <link rel="stylesheet" href="./styles/editor-header.css">
   <link rel="stylesheet" href="./styles/note-editor.css">
   <link rel="stylesheet" href="./styles/new-tab.css">
+  <link rel="stylesheet" href="./styles/window-chrome.css">
 </head>
 <body data-view="library">
 <a class="skip-link" href="#app-main" data-i18n="skipToContent">رفتن به محتوای اصلی</a>
@@ -124,6 +125,24 @@
   <symbol id="icon-layout" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M9 4v16m6-11v11M9 9h11.5"/></symbol>
   <symbol id="icon-preview" viewBox="0 0 24 24"><path d="M2.5 12s3.5-7 9.5-7 9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
 </svg>
+<header id="window-titlebar" dir="ltr" hidden>
+  <div class="window-caption" data-tauri-drag-region="deep">
+    <img src="./assets/workspace-mark.svg" alt="" draggable="false" width="20" height="20">
+    <strong id="window-brand">Mardas Folio</strong>
+    <bdi id="window-context"></bdi>
+  </div>
+  <div class="window-controls" hidden>
+    <button type="button" id="window-minimize" data-i18n-title="windowMinimize" aria-label="Minimize">
+      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 6.5h10"/></svg>
+    </button>
+    <button type="button" id="window-maximize" data-i18n-title="windowMaximize" aria-label="Maximize">
+      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 1.5h9v9h-9z"/><path d="M3.5 3.5v-2h7v7h-2m-7-5h7v7h-7z"/></svg>
+    </button>
+    <button type="button" id="window-close" data-i18n-title="windowClose" aria-label="Close window">
+      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1l10 10M1 11 11 1"/></svg>
+    </button>
+  </div>
+</header>
 <div class="shell">
   <aside class="activity-rail">
     <div class="activity-brand">
