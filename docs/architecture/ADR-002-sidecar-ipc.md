@@ -24,14 +24,21 @@ Standard streams avoid localhost ports, browser-origin concerns, port collisions
 
 ## Compatibility rule
 
-Adding optional result fields or methods is backward compatible. Engine API 1.5.0 adds `document.read_text` and `document.save_text` for supported non-Markdown UTF-8 files while retaining `document.read` and `document.save` for Markdown. Removing or changing required fields requires a new protocol version. Desktop clients must call `system.health` and compare the protocol and engine API versions before submitting work.
+Adding optional result fields or methods is backward compatible. Engine API 1.5.0 adds `document.read_text` and `document.save_text` for supported non-Markdown UTF-8 files while retaining `document.read` and `document.save` for Markdown. Removing or changing required fields requires a new protocol version. The native desktop adapter validates the
+protocol name and version in the first `system.ready` frame before making the
+process available to any caller. An invalid or missing handshake fails startup
+before an application request is sent.
 
 
 ## Current runtime
 
 The app version, engine API version and wire protocol version are independent.
 For the current values, use the live system.health result or the constants in
-application.py and protocol.py. Use system.capabilities to determine which
-optional methods the engine can execute. In particular, the PDF raster preview
-methods require PDFium. The desktop uses the document layout fallback if the
-engine cannot advertise a PDF preview capability.
+`application.py` and `protocol.py`. Health reports runtime information.
+A compatible older engine can serve baseline requests after its handshake,
+including Library and document recovery during startup. The desktop checks
+`system.capabilities` before using optional methods. An absent, failed or
+malformed capability response leaves optional methods unavailable. PDF raster
+preview requires PDFium and all three preview methods. The desktop uses its
+document layout fallback if any method is missing, then falls back to the
+baseline document text preview if page composition is also unavailable.

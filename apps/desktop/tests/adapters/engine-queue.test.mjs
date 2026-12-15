@@ -102,3 +102,70 @@ test("native cancellation and health bypass active work while queued cancellatio
   gate.resolve();
   await active;
 });
+
+test("an engine failure during a burst preserves every queued save and export", async () => {
+  const gate = deferred();
+  const calls = [];
+  const scope = {
+    __TAURI__: {
+      core: {
+        invoke: (_command, { request_id: id, method }) => {
+          calls.push(id);
+          if (id === "first-measure") return gate.promise;
+          if (id === "stopped") throw new Error("Engine stopped");
+          return Promise.resolve({ id, method });
+        },
+      },
+    },
+  };
+  const submit = (id, method) => invoke("sidecar_request", { request_id: id, method }, scope);
+  const active = submit("first-measure", "sheet.measure");
+  const pending = Array.from({ length: 120 }, (_, index) => {
+    const method = index % 2 ? "sheet.measure" : "preview.document_text";
+    const id = `background-${index}`;
+    return { id, method, result: submit(id, method) };
+  });
+  const interrupted = submit("stopped", "document.read");
+  const failed = assert.rejects(interrupted, /Engine stopped/);
+  const writes = [
+    ["save-1", "document.save"],
+    ["publication", "render.document"],
+    ["save-2", "document.save"],
+  ];
+  const results = writes.map(([id, method]) => submit(id, method));
+  const cancelled = pending.filter((_, index) => index % 3 === 0);
+  const cancellations = await Promise.all(
+    cancelled.map(async ({ id, result }) => {
+      const rejected = assert.rejects(
+        result,
+        (error) => JSON.parse(error).data.application_code === "MARDAS-JOB-CANCELLED",
+      );
+      const response = await invoke("sidecar_cancel", { request_id: id }, scope);
+      await rejected;
+      return response.cancel_requested;
+    }),
+  );
+  assert.ok(cancellations.every(Boolean));
+  await submit("capabilities", "system.capabilities");
+  assert.deepEqual(calls, ["first-measure", "capabilities"]);
+
+  gate.resolve();
+  await active;
+  await failed;
+  assert.deepEqual(
+    await Promise.all(results),
+    writes.map(([id, method]) => ({ id, method })),
+  );
+  const surviving = pending.filter((entry) => !cancelled.includes(entry));
+  assert.deepEqual(
+    await Promise.all(surviving.map(({ result }) => result)),
+    surviving.map(({ id, method }) => ({ id, method })),
+  );
+  assert.deepEqual(calls, [
+    "first-measure",
+    "capabilities",
+    "stopped",
+    ...writes.map(([id]) => id),
+    ...surviving.map(({ id }) => id),
+  ]);
+});

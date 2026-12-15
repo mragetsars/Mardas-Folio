@@ -2139,7 +2139,7 @@ async function drawExportPreview() {
       void paintPublicationPreview(deck, result, sequence);
       return;
     }
-    if (state.outputFormat === "pdf" && engineSupports("preview.pdf")) {
+    if (state.outputFormat === "pdf" && state.engineCapabilities?.pdfPreview) {
       result = await previewPdf({ path, options, requestId: id });
       printedPreviewId = result.pdf_id;
       printedPreviewRevision = sequence;
@@ -2477,7 +2477,7 @@ function renderExportFiles() {
   label.textContent = t(label.dataset.i18n);
   const previewLabel = $("#export-preview-title span");
   previewLabel.dataset.i18n = {
-    pdf: engineSupports("preview.pdf") ? "exportPrintPreview" : "exportLayoutPreview",
+    pdf: state.engineCapabilities?.pdfPreview ? "exportPrintPreview" : "exportLayoutPreview",
     html: "exportWebPreview",
     latex: "preview",
   }[state.outputFormat];

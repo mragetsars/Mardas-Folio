@@ -11,10 +11,10 @@ The sidecar implements JSON-RPC 2.0, reads one UTF-8 request per line from `stdi
 Recommended startup sequence:
 
 1. Start `mardas-sidecar` with piped standard streams.
-2. Wait for `system.ready`.
-3. Call `system.health`.
-4. Call `system.capabilities` and verify supported methods.
-5. Submit one heavy application operation at a time; health, capabilities, cancellation, and shutdown remain available as control methods.
+2. Require a `system.ready` frame matching the protocol name and version before submitting application requests.
+3. Use `system.health` for runtime diagnostics. The engine API version describes available features.
+4. Query `system.capabilities` before using optional methods. Baseline requests may run as soon as the wire handshake succeeds.
+5. Submit one heavy application operation at a time. Health, capabilities, cancellation and shutdown remain available as control methods.
 6. Call `system.shutdown` before terminating the process.
 
 ## Document authoring lifecycle

@@ -522,6 +522,64 @@ def test_preview_serializes_lazy_pages_and_releases_latest_print_when_idle(
         assert page.evaluate("collisions") == 0
 
 
+@pytest.mark.parametrize(
+    ("capabilities", "layout_method"),
+    [
+        ({"methods": ["preview.document_page"]}, "preview.document_page"),
+        ({"methods": ["preview.pdf", "preview.document_page"]}, "preview.document_page"),
+        ({"methods": ["preview.pdf", 1]}, "preview.document_text"),
+        (None, "preview.document_text"),
+    ],
+    ids=["no-pdfium", "incomplete-raster", "malformed", "unavailable"],
+)
+def test_pdf_preview_falls_back_when_raster_capability_is_incomplete(
+    component_browser, frontend_url, capabilities, layout_method
+):
+    with component_browser.new_context(viewport={"width": 1240, "height": 820}) as context:
+        page = context.new_page()
+        page.add_init_script(
+            "const offered = " + json.dumps(capabilities) + ";"
+            """
+            localStorage.setItem('mardas.desktop.locale', 'en');
+            localStorage.setItem('mardas.desktop.preferences.v1',
+                JSON.stringify({onboardingComplete: true}));
+            globalThis.calls = [];
+            globalThis.__TAURI__ = {
+              core: {invoke: async (command, args = {}) => {
+                if (command === 'take_launch_files') return [];
+                if (command === 'pick_publication_source') return '/fixtures/notes.md';
+                if (args.method === 'system.capabilities') {
+                  if (!offered) throw new Error('Unknown method');
+                  return offered;
+                }
+                if (args.method === 'library.read') return {items: [], revision: 0};
+                if (args.method === 'document.read') return {content: '# Source content'};
+                if (args.method?.startsWith('preview.')) {
+                  calls.push(args.method);
+                  const html = '<p>Source content</p>';
+                  if (args.method === 'preview.document_text') return {body_html: html};
+                  if (args.method === 'preview.document_page') {
+                    return {content_html: html, page: {width_mm: 210, height_mm: 297},
+                      css: {}, body_classes: ''};
+                  }
+                  throw new Error('Raster lifecycle is unavailable');
+                }
+                return {};
+              }},
+              event: {listen: async () => () => {}}
+            };
+            """
+        )
+        page.goto(frontend_url, wait_until="networkidle")
+        page.locator('.area-nav [data-area="export"]').click()
+        page.locator("#choose-source").click()
+        frame = page.frame_locator("#export-preview iframe")
+        expect(frame.get_by_text("Source content", exact=True)).to_be_visible()
+        expect(page.locator("#export-preview-state")).to_be_empty()
+        expect(page.locator('#output-format input[value="pdf"]')).to_be_enabled()
+        assert set(page.evaluate("calls")) == {layout_method}
+
+
 def test_palette_has_one_tab_stop_and_supports_directional_navigation(export_panel):
     page = export_panel
     radios = page.locator('[data-option-key="palette"] [role="radio"]')
