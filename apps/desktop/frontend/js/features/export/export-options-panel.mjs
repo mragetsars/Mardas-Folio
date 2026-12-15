@@ -12,6 +12,7 @@ import {
 } from "./render-options.mjs";
 import { spriteIcon } from "../../ui/icons.mjs";
 import { bindRadioGroup } from "../../ui/radio-group.mjs";
+import { createColorInput } from "../../ui/color-input.mjs";
 
 /** Publication colors, checked against appearance.PALETTES by test_desktop_app.py. */
 const PALETTE_ACCENTS = Object.freeze({
@@ -309,23 +310,14 @@ export function createExportOptionsPanel({
   function buildColorControl(field) {
     const wrapper = documentRef.createElement("div");
     wrapper.className = "color-row";
-    const control = documentRef.createElement("input");
-    control.type = "color";
-    control.id = advancedControlId(field.key);
+    const color = createColorInput(documentRef, { id: advancedControlId(field.key) });
     const stored = effectiveValues().accent_color;
     const palette = effective("palette");
-    control.value = hexColor(stored) || PALETTE_ACCENTS[palette] || PALETTE_ACCENTS.neutral;
-    const readout = documentRef.createElement("output");
-    readout.htmlFor = control.id;
-    readout.dir = "ltr";
-    readout.textContent = control.value;
-    control.addEventListener("input", () => {
-      readout.textContent = control.value;
-    });
-    control.addEventListener("change", () =>
-      setOptionValue(field.key, control.value, { keepControls: true }),
+    color.setValue(hexColor(stored) || PALETTE_ACCENTS[palette] || PALETTE_ACCENTS.neutral);
+    color.input.addEventListener("change", () =>
+      setOptionValue(field.key, color.input.value, { keepControls: true }),
     );
-    wrapper.append(control, readout);
+    wrapper.append(color.input, color.output);
     return wrapper;
   }
 

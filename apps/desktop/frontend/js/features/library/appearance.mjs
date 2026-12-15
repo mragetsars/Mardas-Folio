@@ -1,3 +1,4 @@
+import { createColorInput } from "../../ui/color-input.mjs";
 import { enableDialogBackdrop } from "../../ui/dialog-backdrop.mjs";
 import { element, libraryIcon, inkOn, mark, shelfObject, useHandwriting } from "./objects.mjs";
 import {
@@ -306,11 +307,11 @@ export function editAppearance(
     group.append(legend, row);
     return group;
   }
-  function pressColors(key, selected, list) {
+  function pressColors(key, selected, list, colorInput) {
     for (const button of list.querySelectorAll("button"))
       button.setAttribute("aria-pressed", String(button.value === selected.toLowerCase()));
-    const input = list.querySelector("input");
-    input.value = selected;
+    colorInput.setValue(selected);
+    const { input } = colorInput;
     input.parentElement.style.setProperty("--swatch", selected);
     const active = list.querySelector('button[aria-pressed="true"]');
     const tabStop = active ?? list.querySelector("button");
@@ -320,7 +321,6 @@ export function editAppearance(
     input.parentElement.style.setProperty("--swatch-ink", inkOn(selected));
     input.title = t("shelfCustomColor") + " · " + selected;
     input.setAttribute("aria-label", input.title);
-    list.querySelector("output").textContent = selected.toUpperCase();
     if (key === "color") {
       for (const chip of body.querySelectorAll(".library-texture-chip"))
         chip.style.backgroundColor = selected;
@@ -332,13 +332,17 @@ export function editAppearance(
 
     const group = element("fieldset", "library-appearance-choices wide");
     const list = element("div", "library-swatches");
-    const input = element("input", "library-custom-color");
-    input.type = "color";
+    const colorInput = createColorInput(list.ownerDocument, {
+      inputClass: "library-custom-color",
+      outputClass: "library-color-value",
+      format: (value) => value.toUpperCase(),
+    });
+    const { input } = colorInput;
     input.title = t("shelfCustomColor");
     input.setAttribute("aria-label", input.title);
     function select(color) {
       change(key, color);
-      pressColors(key, color, list);
+      pressColors(key, color, list, colorInput);
     }
     const paper = isNote && key !== "pinColor";
     const colors = paper ? notePalette : palette;
@@ -357,13 +361,12 @@ export function editAppearance(
     const picker = element("label", "library-color-picker");
     picker.title = input.title;
     picker.append(libraryIcon("eyedropper"), input);
-    const hex = element("output", "library-color-value");
-    hex.dir = "ltr";
-    list.append(picker, hex);
+    list.append(picker, colorInput.output);
     pressColors(
       key,
       key === "pinColor" ? a.pinColor || defaultPinColor : isNote ? noteColor(a) : a.color,
       list,
+      colorInput,
     );
     group.append(element("legend", "", fieldLabel), list);
     return group;
