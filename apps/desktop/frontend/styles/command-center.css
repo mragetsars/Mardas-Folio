@@ -8,22 +8,24 @@ html[dir="rtl"] #command-center {
   direction: rtl;
 }
 .command-field {
+  position: relative;
   display: flex;
+  justify-content: center;
   align-items: center;
   height: 28px;
   padding-inline: var(--ui-space-2);
   gap: var(--ui-space-2);
-  border: 1px solid var(--ui-border);
-  background: var(--ui-panel);
   border-radius: var(--ui-radius-sm);
   color: var(--ui-muted);
   cursor: text;
 }
 .command-field:hover {
-  border-color: var(--ui-border-strong);
+  background: var(--ui-control-hover);
 }
 #command-center:focus-within .command-field {
-  border-color: var(--ui-accent);
+  background: var(--ui-panel);
+  outline: 1px solid var(--ui-accent);
+  outline-offset: -1px;
   color: var(--ui-text);
 }
 .command-field .ui-icon {
@@ -48,6 +50,11 @@ html[dir="rtl"] #command-center {
   user-select: text;
   -webkit-user-select: text;
 }
+#command-center:not(:focus-within) #command-query {
+  flex: 0 1 auto;
+  width: auto;
+  field-sizing: content;
+}
 #command-query:placeholder-shown {
   direction: inherit;
 }
@@ -58,13 +65,25 @@ html[dir="rtl"] #command-center {
   font: 500 var(--ui-text-2xs)/1.4 var(--app-font);
   white-space: nowrap;
   color: var(--ui-muted);
+}
+#command-list kbd {
   padding: 1px 5px;
   border: 1px solid var(--ui-border);
   background: var(--ui-panel-soft);
   border-radius: var(--ui-radius-xs);
 }
-#command-center:focus-within .command-field kbd {
+.command-field kbd {
   display: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+@media (min-width: 891px) {
+  #command-center:not(:focus-within) .command-field:hover kbd {
+    display: block;
+    position: absolute;
+    inset-inline-end: var(--ui-space-2);
+  }
 }
 #command-popup:not([hidden]) {
   position: fixed;
@@ -166,11 +185,6 @@ html[dir="rtl"] #command-center {
 #command-empty {
   padding: var(--ui-space-4);
   text-align: center;
-}
-@media (max-width: 890px) {
-  .command-field kbd {
-    display: none;
-  }
 }
 @media (max-width: 400px) {
   .command-scopes {

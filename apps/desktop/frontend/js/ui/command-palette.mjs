@@ -22,11 +22,11 @@ export function createCommandPalette({
   const list = $("#command-list");
   const empty = $("#command-empty");
   const narrow = matchMedia("(max-width: 720px)");
-  function idleHint() {
-    return t(narrow.matches ? "globalSearch" : "globalSearchHint");
+  function allHintKey() {
+    return narrow.matches ? "globalSearch" : "globalSearchHint";
   }
   narrow.addEventListener("change", () => {
-    if (popup.hidden || scope === "all") input.placeholder = idleHint();
+    if (!popup.hidden && scope === "all") input.placeholder = t(allHintKey());
   });
   const scopes = [...root.querySelectorAll("[data-command-scope]")];
   let scope = "all";
@@ -148,7 +148,7 @@ export function createCommandPalette({
     }
     input.placeholder = t(
       {
-        all: narrow.matches ? "globalSearch" : "globalSearchHint",
+        all: allHintKey(),
         commands: "typeACommand",
         settings: "searchSettings",
         files: "searchOpenFiles",
@@ -170,7 +170,7 @@ export function createCommandPalette({
   }
 
   function closeCommandPalette(restore = false) {
-    input.placeholder = idleHint();
+    input.placeholder = t("globalSearch");
     if (popup.hidden) return;
     popup.hidden = true;
     input.setAttribute("aria-expanded", "false");
