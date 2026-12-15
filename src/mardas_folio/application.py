@@ -115,7 +115,7 @@ from .request_validation import (
     validate_params as _validate_params,
 )
 from .runtime import runtime_info
-from .source_documents import compose_source, document_options
+from .source_documents import compose_source, document_options, prepare_document_source
 from .support import SupportBundleError, create_support_bundle
 from .workspace import (
     ProjectWorkspace,
@@ -261,8 +261,9 @@ def render_document(options: PdfOptions, *, session: RenderSession | None = None
         if output_format == "pdf":
             output = convert(options, session=session)
         else:
-            options = replace(document_options(options), unsafe_html=False)
-            composed = compose_source(options)
+            options, content = prepare_document_source(options)
+            options = replace(options, unsafe_html=False)
+            composed = compose_source(options, content)
             if has_errors(composed.diagnostics):
                 raise EngineValidationError("Document validation failed.", composed.diagnostics)
             output, warnings = publish_text(composed, options)
@@ -299,7 +300,8 @@ def render_document(options: PdfOptions, *, session: RenderSession | None = None
 
 
 def _render_markdown_for_options(options: PdfOptions) -> MarkdownRenderResult:
-    return compose_source(document_options(options))
+    options, content = prepare_document_source(options)
+    return compose_source(options, content)
 
 
 def _render_markdown_text_for_options(options: PdfOptions, content: str) -> MarkdownRenderResult:
@@ -309,7 +311,7 @@ def _render_markdown_text_for_options(options: PdfOptions, content: str) -> Mark
             code="MARDAS-INVALID-PARAMS",
             details={"parameter": "content"},
         )
-    return compose_source(document_options(options), content)
+    return compose_source(document_options(options, content), content)
 
 
 def _json_safe(value: Any) -> Any:
@@ -408,7 +410,7 @@ def preview_page_document_text(options: PdfOptions, content: str) -> dict[str, A
     result = _render_markdown_text_for_options(options, content)
     if has_errors(result.diagnostics):
         raise EngineValidationError("Document validation failed.", result.diagnostics)
-    payload = preview_page_payload(result, document_options(options))
+    payload = preview_page_payload(result, document_options(options, content))
     payload["diagnostics"] = [item.to_dict() for item in result.diagnostics]
     payload["document"] = _document_summary(result)
     return payload
@@ -420,7 +422,7 @@ def preview_publication_text(
     """Return what an HTML or LaTeX export of this text would write, writing nothing."""
 
     # The same options and composition ``render_document`` gives a text export.
-    options = replace(document_options(options), unsafe_html=False)
+    options = replace(document_options(options, content), unsafe_html=False)
     result = compose_source(options, content)
     if has_errors(result.diagnostics):
         raise EngineValidationError("Document validation failed.", result.diagnostics)
@@ -443,12 +445,13 @@ def preview_document(options: PdfOptions, *, output_path: Path) -> dict[str, Any
             code="MARDAS-PREVIEW-OUTPUT-TYPE",
             details={"output_path": str(target)},
         )
-    result = _render_markdown_for_options(options)
+    options, content = prepare_document_source(options)
+    result = compose_source(options, content)
     if has_errors(result.diagnostics):
         raise EngineValidationError("Document validation failed.", result.diagnostics)
     html_text = build_html(
         result,
-        document_options(options),
+        options,
         include_cover=True,
         include_content=True,
         include_watermark=True,

@@ -1617,6 +1617,7 @@ Object.assign(fa, {
   useReadableWidth: "استفاده از ستون خوانا",
   documentViewHelp:
     "اندازه متن برای نوشتن و خواندن است؛ قالب‌بندی PDF از تنظیمات خروجی پیروی می‌کند.",
+  structuredPublicationRequired: "برای انتشار JSON، یک فایل برگه یا رزومهٔ معتبر انتخاب کن.",
   exportNeedsCurrentSave: "متن هنگام ذخیره تغییر کرد؛ برای خروجی‌گرفتن دوباره اقدام کن.",
   closeFiles: "بستن ناوبر فایل‌ها",
   resizeFiles: "تغییر عرض ناوبر فایل‌ها",
@@ -1662,6 +1663,7 @@ Object.assign(en, {
   useReadableWidth: "Use a readable column",
   documentViewHelp:
     "Text size applies to writing and reading. PDF formatting follows the output settings.",
+  structuredPublicationRequired: "Choose a valid Sheet or résumé JSON file to publish.",
   exportNeedsCurrentSave:
     "The document changed while saving. Start export again to include the latest text.",
   closeFiles: "Close file navigator",

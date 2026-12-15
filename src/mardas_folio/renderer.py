@@ -323,7 +323,7 @@ from .render_contracts import (
 from .render_contracts import (
     validate_branding_mode as validate_branding_mode,
 )
-from .source_documents import compose_source, document_options
+from .source_documents import compose_source, prepare_document_source
 
 
 def _report_progress(callback: ProgressCallback | None, message: str, fraction: float) -> None:
@@ -421,13 +421,13 @@ def convert_render_result(
 
 
 def convert(options: PdfOptions, *, session: RenderSession | None = None) -> Path:
-    options = document_options(options)
     progress = options.progress
     _check_cancel(options)
     _report_progress(progress, "Reading document", 0.03)
 
+    options, content = prepare_document_source(options)
     options.input_path = Path(options.input_path)
-    result = compose_source(options)
+    result = compose_source(options, content)
     _check_cancel(options)
     if has_errors(result.diagnostics):
         raise MarkdownInputError("\n".join(format_diagnostic(item) for item in result.diagnostics))

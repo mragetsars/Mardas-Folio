@@ -9,7 +9,7 @@ import {
 } from "../../core/documents.mjs";
 import { normalizedTabOrder, nextTabAfterClose } from "./tab-order.mjs";
 import { recoveryKey, removeRecovery, saveRecovery } from "./recovery.mjs";
-import { sheetData } from "./sheet-source.mjs";
+import { documentType } from "./document-type.mjs";
 
 export function createDocumentPersistence({
   state,
@@ -62,9 +62,8 @@ export function createDocumentPersistence({
       return false;
     }
     const contentSnapshot = model.content;
-    const sheet =
-      model.libraryType === "sheet" ||
-      (model.kind === "json" && Boolean(sheetData(contentSnapshot)));
+    const { type } = documentType(model);
+    const sheet = type === "sheet";
     let path = model.path;
     if (!path || saveAs) {
       try {
@@ -89,8 +88,8 @@ export function createDocumentPersistence({
     }
     if (
       (sheet && (!model.path || saveAs) && !/\.sheet\.json$/i.test(path)) ||
-      (model.libraryType === "resume" && !/\.json$/i.test(path)) ||
-      (model.libraryType === "note" && !/\.txt$/i.test(path))
+      (type === "resume" && !/\.json$/i.test(path)) ||
+      (type === "note" && !/\.txt$/i.test(path))
     ) {
       toast(t("shelfExtension"), "error");
       return false;

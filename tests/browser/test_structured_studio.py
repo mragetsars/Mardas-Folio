@@ -166,14 +166,15 @@ def test_studio_retains_the_current_artifact_and_takes_new_saved_content(
 
 
 @pytest.mark.parametrize(
-    ("kind", "conflict"), [("sheet", False), ("resume", False), ("sheet", True)]
+    ("kind", "conflict"),
+    [("sheet", False), ("generic-sheet", False), ("resume", False), ("sheet", True)],
 )
 def test_studio_saves_direct_source_before_export(
     kind, conflict, component_browser, frontend_url, tmp_path, monkeypatch, engine_service
 ):
     monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "library"))
-    if kind == "sheet":
-        source = tmp_path / "source.sheet.json"
+    if kind != "resume":
+        source = tmp_path / ("source.sheet.json" if kind == "sheet" else "source.json")
         content = {
             "type": "mardas-folio-sheet",
             "version": 1,
@@ -200,6 +201,8 @@ def test_studio_saves_direct_source_before_export(
         if command != "sidecar_request":
             return None
         method, params = args["method"], args["params"]
+        if method == "system.health":
+            return engine_service.health()
         if method == "system.capabilities":
             return {"methods": ["preview.document_page"], "output_formats": ["pdf"]}
         if method in {"document.save", "document.save_text"}:
@@ -228,6 +231,7 @@ def test_studio_saves_direct_source_before_export(
             }},event:{listen:async()=>()=>{}}};"""
         )
         page.goto(frontend_url)
+        expect(page.locator("#engine-state")).to_have_attribute("data-state", "ready")
         page.locator('.area-nav [data-area="export"]').click()
         page.locator("#choose-source").click()
         design = page.locator("#export-document-design")
@@ -260,9 +264,9 @@ def test_studio_saves_direct_source_before_export(
         assert params["expected_revision"]
         actual = json.loads(source.read_text(encoding="utf-8"))
         assert rendered == [actual]
-        pdf = tmp_path / ("source.pdf" if kind == "sheet" else "source.resume.pdf")
+        pdf = tmp_path / ("source.pdf" if kind != "resume" else "source.resume.pdf")
         first_page = PdfReader(pdf).pages[0]
-        if kind == "sheet":
+        if kind != "resume":
             assert actual["pages"][0]["layout"]["page_size"] == value
             assert float(first_page.mediabox.width) == pytest.approx(419.53, abs=0.1)
         else:

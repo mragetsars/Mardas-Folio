@@ -17,16 +17,28 @@ from .markdown import (
 from .render_contracts import PdfOptions
 
 
-def document_type(options: PdfOptions) -> str:
+def document_type(options: PdfOptions, content: str | None = None) -> str:
     path = Path(options.input_path)
     name = path.name.casefold()
     if name.endswith(".sheet.json"):
         return "sheet"
+    if (
+        path.suffix.casefold() == ".json"
+        and not name.endswith(".resume.json")
+        and content is not None
+    ):
+        try:
+            source = json.loads(content.removeprefix(chr(0xFEFF)))
+        except (ValueError, RecursionError):
+            pass  # The format parser reports detailed source errors.
+        else:
+            if isinstance(source, dict) and source.get("type") == "mardas-folio-sheet":
+                return "sheet"
     return {".txt": "note", ".json": "resume"}.get(path.suffix.casefold(), "article")
 
 
-def document_options(options: PdfOptions) -> PdfOptions:
-    kind = document_type(options)
+def document_options(options: PdfOptions, content: str | None = None) -> PdfOptions:
+    kind = document_type(options, content)
     if kind == "article":
         return options
     return replace(
@@ -41,11 +53,21 @@ def document_options(options: PdfOptions) -> PdfOptions:
     )
 
 
+def prepare_document_source(
+    options: PdfOptions, content: str | None = None
+) -> tuple[PdfOptions, str | None]:
+    """Apply type-specific settings to the same JSON snapshot used for publication."""
+    if content is None and Path(options.input_path).suffix.casefold() == ".json":
+        content = read_text_document(options.input_path)["content"]
+    return document_options(options, content), content
+
+
 def compose_source(options: PdfOptions, content: str | None = None) -> MarkdownRenderResult:
     kind = document_type(options)
     if kind != "article":
         if content is None:
             content = read_text_document(options.input_path)["content"]
+        kind = document_type(options, content)
         if kind == "note":
             title = options.title or ""
             heading = f'<h1 class="folio-note-title">{html.escape(title)}</h1>' if title else ""
@@ -70,10 +92,6 @@ def compose_source(options: PdfOptions, content: str | None = None) -> MarkdownR
                 ),
             )
         try:
-            if kind == "resume":
-                source = json.loads(content)
-                if isinstance(source, dict) and source.get("type") == "mardas-folio-sheet":
-                    kind = "sheet"
             if kind == "sheet":
                 from .publishing.sheet_composition import compose_sheet
                 from .sheet import parse_sheet

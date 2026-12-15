@@ -47,7 +47,13 @@ export function newSheetSource() {
 }
 
 export function sheetData(source) {
-  if (typeof source !== "string" || source.length > 4 * 1024 * 1024) return null;
+  const maxBytes = 8 * 1024 * 1024;
+  if (
+    typeof source !== "string" ||
+    source.length > maxBytes ||
+    (source.length > maxBytes / 3 && new TextEncoder().encode(source).length > maxBytes)
+  )
+    return null;
   try {
     const data = JSON.parse(source.replace(/^\uFEFF/, ""));
     return data?.type === SHEET_TYPE ? data : null;

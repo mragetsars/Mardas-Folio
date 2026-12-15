@@ -7,8 +7,7 @@ import {
 } from "./features/documents/resume-import.mjs";
 import { createSheetView } from "./features/documents/sheet-view.mjs";
 import { createShelf } from "./features/library/shelf.mjs";
-import { describe, draftFor, resumeData } from "./features/library/catalog.mjs";
-import { sheetData } from "./features/documents/sheet-source.mjs";
+import { describe, draftFor } from "./features/library/catalog.mjs";
 import { createDocumentPersistence } from "./features/documents/persistence.mjs";
 import { createDocumentTabs } from "./features/documents/tabs.mjs";
 import { createBookChapters } from "./features/books/chapters.mjs";
@@ -42,6 +41,7 @@ import { optionAppliesTo } from "./features/export/render-options.mjs";
 import { createExportOptionsPanel } from "./features/export/export-options-panel.mjs";
 import { createDocumentDesign } from "./features/export/document-design.mjs";
 import { createStudioSaves } from "./features/export/studio-saves.mjs";
+import { documentType } from "./features/documents/document-type.mjs";
 import {
   addRecent,
   readRecents,
@@ -610,7 +610,7 @@ function effectiveViewMode() {
   if (!supportsDocumentView(model)) return "source";
   return (
     model.viewMode ||
-    (["sheet", "resume"].includes(model.libraryType) ? "write" : state.preferences.viewMode)
+    (["sheet", "resume"].includes(documentType(model).type) ? "write" : state.preferences.viewMode)
   );
 }
 function focusDocument() {
@@ -858,9 +858,9 @@ function applyViewMode() {
   const surface = $(".editor-pane");
   if (surface) surface.dataset.viewMode = mode;
   const structured = mode === "write" && model?.kind === "json";
-  const sheet = structured && model.libraryType === "sheet";
-  const resume =
-    structured && !sheet && (model.libraryType === "resume" || Boolean(resumeData(model.content)));
+  const { type } = documentType(model);
+  const sheet = structured && type === "sheet";
+  const resume = structured && type === "resume";
   $("#sheet-document").hidden = !sheet;
   $("#resume-document").hidden = !resume;
   // Their tools take the place of Markdown formatting in the shared toolbar row.
@@ -1572,11 +1572,21 @@ function errorText(error) {
 // ---------------------------------------------------------------------------
 // Start Center and Quick Export
 // ---------------------------------------------------------------------------
+let studioSourceType = null;
+
 function publicationSourceType(path) {
   const source = path.toLowerCase();
-  if (source.endsWith(".sheet.json")) return "sheet";
-  if (source.endsWith(".json")) return "resume";
+  if (source.endsWith(".json")) return studioSourceType ?? "json";
   return source.endsWith(".txt") ? "note" : "article";
+}
+
+function setStudioSourceType(type) {
+  if (studioSourceType === type) return;
+  studioSourceType = type;
+  exportOptions.render();
+  renderSummary();
+  renderExportFiles();
+  schedulePdfPreview(0);
 }
 
 function exportOptionApplies(key, group) {
@@ -1642,8 +1652,7 @@ const studioSaves = createStudioSaves({
 async function renderStudioDesign() {
   const sequence = ++studioDesignSequence;
   const path = state.sourcePath;
-  const kind = path ? publicationSourceType(path) : "";
-  if (kind !== "sheet" && kind !== "resume") {
+  if (!/\.json$/i.test(path)) {
     documentDesign.show(null);
     return;
   }
@@ -1704,15 +1713,20 @@ async function renderStudioDesign() {
         },
       };
     } catch {
-      if (isCurrent()) documentDesign.show(null);
+      if (isCurrent()) {
+        setStudioSourceType("json");
+        documentDesign.show(null);
+      }
       return;
     }
   }
-  const parsed =
-    kind === "sheet" ? sheetData(target.model.content) : resumeData(target.model.content);
   if (!isCurrent()) return;
+  const { type: kind } = documentType(target.model);
+  setStudioSourceType(kind);
   documentDesign.show(
-    parsed ? { ...target, kind, context: JSON.stringify(exportOverrides()) } : null,
+    kind === "sheet" || kind === "resume"
+      ? { ...target, kind, context: JSON.stringify(exportOverrides()) }
+      : null,
     state.locale,
   );
 }
@@ -2163,6 +2177,14 @@ async function drawExportPreview() {
     return;
   }
   if (!exportPreviewIsCurrent(sequence) || state.activeRequestId) return;
+  if (/\.json$/i.test(path) && publicationSourceType(path) === "json") {
+    if (studioSourceType !== null) {
+      exportPreviewDirty = false;
+      setExportPreviewState("");
+      deck.showMessage(t("structuredPublicationRequired"));
+    }
+    return;
+  }
   const options = exportOverrides();
   exportPreviewRequestId = id;
   try {
@@ -2490,12 +2512,7 @@ async function openWorkspaceExport(format = "pdf") {
 
 function canPublishWorkspaceDocument(model) {
   if (!model) return false;
-  return (
-    isMarkdownModel(model) ||
-    ["note", "sheet", "resume"].includes(model.libraryType) ||
-    /\.txt$/i.test(model.path || "") ||
-    (model.kind === "json" && Boolean(sheetData(model.content) || resumeData(model.content)))
-  );
+  return ["article", "note", "sheet", "resume"].includes(documentType(model).type);
 }
 
 function toggleWorkspaceExportMenu(force) {
@@ -2576,6 +2593,10 @@ function openExportSource(path, format = state.outputFormat, draft = null) {
     exportOptions.setAppearance();
     exportOptions.setEffectiveTypography(null);
   }
+  if (state.sourcePath !== path) {
+    studioSourceType = null;
+    documentDesign.show(null);
+  }
   state.sourcePath = path;
   state.outputFormat = format;
   state.studioDraftId = draft?.id ?? null;
@@ -2630,6 +2651,10 @@ async function chooseExportOutput() {
 
 function exportSelectionValid() {
   if (exportOptions.hasInvalidOptions()) return false;
+  if (/\.json$/i.test(state.sourcePath) && publicationSourceType(state.sourcePath) === "json") {
+    setExportStatus("error", "errorTitle", { messageKey: "structuredPublicationRequired" });
+    return false;
+  }
   const errors = validateExportSelection({
     sourcePath: state.sourcePath,
     outputPath: state.outputPath,
@@ -3342,9 +3367,7 @@ function renderWorkspace() {
   library.render();
   renderLibraryMembership();
   $("#workspace-empty-title").textContent = t("shelfTitle");
-  $("#shelf-resume-fields").hidden =
-    !model ||
-    (model.libraryType !== "resume" && (model.kind !== "json" || !resumeData(model.content)));
+  $("#shelf-resume-fields").hidden = !model || documentType(model).type !== "resume";
   $("#shelf-resume-fields").disabled = !documentEditable();
   renderDocumentTabs();
   requestAnimationFrame(revealActiveTab);
@@ -3395,9 +3418,9 @@ function renderWorkspace() {
 
 /** A Sheet stores Markdown as decoded cell strings rather than raw JSON escapes. */
 function imageSourcesForDocument(model) {
-  if (model.libraryType !== "sheet") return documentImageSources(model.content);
-  const pages = sheetData(model.content)?.pages;
-  if (!Array.isArray(pages)) return [];
+  const { sheet } = documentType(model);
+  if (!sheet) return documentImageSources(model.content);
+  const { pages } = sheet;
   const sources = new Set();
   for (const page of pages) {
     if (!Array.isArray(page?.cells)) continue;
@@ -6191,8 +6214,8 @@ async function readShelfSource(item, path) {
     };
   }
   const result = await (isMarkdownPath(path) ? readDocument : readTextDocument)(path);
-  if (item.type === "resume" && !resumeData(result.content)) throw new Error();
-  if (item.type === "sheet" && !sheetData(result.content)) throw new Error();
+  if (["sheet", "resume"].includes(item.type) && documentType(result).type !== item.type)
+    throw new Error();
   const data = describe({ ...result, libraryType: item.type });
   return { ...data, path: result.path };
 }

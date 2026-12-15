@@ -2,7 +2,9 @@ import { basename, extension } from "../../core/path-names.mjs";
 import { pathIdentity } from "../../core/path-identity.mjs";
 import { parseFrontMatter, bodyStartOffset } from "../../core/markdown-analysis.mjs";
 import { newResumeSource, resumeData, resumeSkills } from "../documents/resume-source.mjs";
-import { newSheetSource, sheetData, sheetThumbnail } from "../documents/sheet-source.mjs";
+import { newSheetSource, sheetThumbnail } from "../documents/sheet-source.mjs";
+
+import { documentType } from "../documents/document-type.mjs";
 
 export { resumeData };
 export const TYPES = ["book", "sheet", "note", "resume", "article"];
@@ -69,18 +71,17 @@ export function draftFor(type, t) {
 }
 
 export function describe(model, stored) {
-  const ext = extension(model.path);
   const sample = (model.content || "").slice(0, 16000);
   const fields = model.kind === "markdown" ? parseFrontMatter(sample).fields : {};
-  const sheet = model.kind === "json" ? sheetData(model.content) : null;
-  const resume = model.kind === "json" && !sheet ? resumeData(model.content) : null;
-  const type = sheet
-    ? "sheet"
-    : resume
-      ? "resume"
-      : stored?.type ||
-        model.libraryType ||
-        (model.kind === "markdown" ? "article" : ext === "txt" ? "note" : null);
+  const { type: semanticType, sheet, resume } = documentType(model);
+  const type =
+    semanticType === "json"
+      ? stored?.type || model.libraryType
+        ? "document"
+        : null
+      : sheet || resume
+        ? semanticType
+        : stored?.type || model.libraryType || (semanticType === "text" ? null : semanticType);
   if (!validType(type)) return null;
   let title = "",
     detail = "",

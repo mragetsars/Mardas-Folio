@@ -1012,3 +1012,32 @@ def test_sheet_latex_shrinks_to_fit_or_flows_without_dropping_content(
         # An opted-out cell never shrinks and never clips: the page falls back to reading order.
         assert len(reader.pages) > 1
         assert "exceeds its grid" in stdout
+
+
+def test_generic_json_sheet_uses_native_sheet_publication_rules(tmp_path: Path) -> None:
+    source = _mixed_sheet(tmp_path)
+    generic = tmp_path / "generic.json"
+    generic.write_bytes(bytes.fromhex("efbbbf") + source.read_bytes())
+    # The file and text paths share the same source-type defaults.
+    engine = EngineService()
+    try:
+
+        def preview(path):
+            return engine.dispatch(
+                "preview.document_page",
+                {
+                    "input_path": str(path),
+                    "content": path.read_text(encoding="utf-8"),
+                    "options": {"cover": True},
+                    "discover_config": False,
+                },
+            )
+
+        expected = preview(source)
+        actual = preview(generic)
+        assert actual["cover"] == expected["cover"]
+        assert actual["footer"] == expected["footer"]
+        assert not actual["cover"]
+        assert not actual["footer"]["enabled"]
+    finally:
+        engine.close()

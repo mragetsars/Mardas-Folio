@@ -111,6 +111,22 @@ repository paths; do not derive the root from a test's directory depth. Node's
 `scripts/test.mjs` discovers suites recursively and works without shell globbing.
 Move an existing suite only after comparing collected test identities.
 
+### Desktop document type and file access
+
+The document model keeps the file's storage kind. The document-type module
+selects the workspace view and Studio controls from the current source. Library
+labels remain card metadata. A generic .json path can hold a Sheet or a résumé.
+The editor retains raw JSON for an ambiguous or unrecognized source. The engine's
+source parsers validate the document before rendering. The engine uses the same
+JSON snapshot for type-specific publication defaults and composition.
+
+| Source | Standalone editor and Studio | Project editor |
+| --- | --- | --- |
+| .md, .markdown | Article | Article |
+| .mdown, .mkd | Desktop file picker and Studio export selection exclude these extensions | Markdown |
+| .txt | Note | Note |
+| .json | Sheet, résumé or generic JSON according to the source | Same editor, with the project save contract |
+
 ### Sheet source contract
 
 Sheet v1 is UTF-8 JSON with the compound extension `.sheet.json`. The `type`

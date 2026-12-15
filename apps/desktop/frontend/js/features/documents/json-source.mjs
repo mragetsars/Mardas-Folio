@@ -1,7 +1,7 @@
 // Preserve all bytes outside a selected JSON value, including duplicate keys,
 // insignificant whitespace and numeric literals beyond Number.MAX_SAFE_INTEGER.
-export function jsonTree(source) {
-  if (source.length > 4 * 1024 * 1024) throw new RangeError("size");
+export function jsonTree(source, maxLength = 4 * 1024 * 1024) {
+  if (source.length > maxLength) throw new RangeError("size");
   JSON.parse(source);
   const tokens =
     /\s*(?:"(?:\\.|[^"\\])*"|[{}\[\],:]|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null)/gy;
