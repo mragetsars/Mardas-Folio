@@ -641,16 +641,24 @@ def test_rpc_envelope_covers_worst_case_editor_content_escaping() -> None:
     assert protocol.MAX_REQUEST_BYTES >= application.MAX_DOCUMENT_BYTES * 6 + (1024 * 1024)
 
 
-def test_sidecar_request_schema_matches_capability_methods() -> None:
+PDF_RASTER_METHODS = {"preview.pdf", "preview.pdf_page", "preview.pdf_release"}
+
+
+@pytest.mark.parametrize("pdfium_available", [False, True])
+def test_sidecar_request_schema_matches_capability_methods(monkeypatch, pdfium_available) -> None:
+    monkeypatch.setattr(application, "pdf_preview_available", lambda: pdfium_available)
     schema = json.loads(
         (ROOT / "schemas" / "sidecar" / "v1" / "request.schema.json").read_text(encoding="utf-8")
     )
     schema_methods = set(schema["properties"]["method"]["enum"])
     capability_methods = set(application.EngineService().capabilities()["methods"])
-    assert schema_methods == capability_methods
+    excluded = set() if pdfium_available else PDF_RASTER_METHODS
+    assert schema_methods - capability_methods == excluded
+    assert capability_methods <= schema_methods
 
 
-def test_every_advertised_method_is_actually_routed() -> None:
+@pytest.mark.parametrize("pdfium_available", [False, True])
+def test_every_advertised_method_is_actually_routed(monkeypatch, pdfium_available) -> None:
     """The engine must not advertise a method the transport refuses to route.
 
     Methods are declared in three places: ``EngineService.capabilities`` says
@@ -665,9 +673,11 @@ def test_every_advertised_method_is_actually_routed() -> None:
         "system.shutdown",
         "job.cancel",
     }
+    monkeypatch.setattr(application, "pdf_preview_available", lambda: pdfium_available)
     routed = set(sidecar._HEAVY_METHODS) | control_methods
     advertised = set(application.EngineService().capabilities()["methods"])
     assert advertised - routed == set(), (
         "these methods are advertised but the sidecar refuses to route them"
     )
-    assert routed - advertised == set(), "these methods are routed but never advertised"
+    excluded = set() if pdfium_available else PDF_RASTER_METHODS
+    assert routed - advertised == excluded

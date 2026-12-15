@@ -67,9 +67,10 @@ def test_the_product_is_named_mardas_folio_everywhere_it_is_named() -> None:
         Path(__file__).resolve(),
     }
 
+    historical_reviews = root / "docs" / "reviews"
     offenders: list[str] = []
     for path in root.rglob("*"):
-        if not path.is_file() or path in skip_files:
+        if not path.is_file() or path in skip_files or historical_reviews in path.parents:
             continue
         if any(part in skip_dirs for part in path.parts):
             continue

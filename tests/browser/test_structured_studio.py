@@ -166,11 +166,18 @@ def test_studio_retains_the_current_artifact_and_takes_new_saved_content(
 
 
 @pytest.mark.parametrize(
-    ("kind", "conflict"),
-    [("sheet", False), ("generic-sheet", False), ("resume", False), ("sheet", True)],
+    ("kind", "outcome"),
+    [
+        ("sheet", "render"),
+        ("generic-sheet", "render"),
+        ("resume", "render"),
+        ("sheet", "conflict"),
+        ("sheet", "cancel"),
+        ("resume", "validate"),
+    ],
 )
 def test_studio_saves_direct_source_before_export(
-    kind, conflict, component_browser, frontend_url, tmp_path, monkeypatch, engine_service
+    kind, outcome, component_browser, frontend_url, tmp_path, monkeypatch, engine_service
 ):
     monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "library"))
     if kind != "resume":
@@ -192,6 +199,7 @@ def test_studio_saves_direct_source_before_export(
     source.write_text(json.dumps(content), encoding="utf-8")
     saved = []
     rendered = []
+    validated = []
 
     def native(command, args):
         if command == "pick_publication_source":
@@ -209,6 +217,8 @@ def test_studio_saves_direct_source_before_export(
             saved.append((method, params))
         if method == "render.document":
             rendered.append(json.loads(source.read_text(encoding="utf-8")))
+        if method == "validate.document":
+            validated.append(json.loads(source.read_text(encoding="utf-8")))
         try:
             return engine_service.dispatch(method, params)
         except EngineError as error:
@@ -237,16 +247,18 @@ def test_studio_saves_direct_source_before_export(
         design = page.locator("#export-document-design")
         design.locator("summary").first.click()
         design.locator(selector).select_option(value)
-        page.locator("#export-button").click()
+        page.locator("#validate-button" if outcome == "validate" else "#export-button").click()
         page.wait_for_function("() => Boolean(globalThis.releaseStudioSave)", timeout=5000)
 
-        assert not rendered
+        assert not rendered and not validated
         assert json.loads(source.read_text(encoding="utf-8")) == content
-        if conflict:
+        if outcome == "conflict":
             external = {**content, "title": "Edited outside Studio"}
             source.write_text(json.dumps(external), encoding="utf-8")
+        if outcome == "cancel":
+            page.locator("#cancel-button").click()
         page.evaluate("releaseStudioSave()")
-        if conflict:
+        if outcome == "conflict":
             expect(page.locator("#export-feedback")).to_have_attribute("data-state", "error")
             assert not rendered
             assert json.loads(source.read_text(encoding="utf-8")) == external
@@ -257,12 +269,20 @@ def test_studio_saves_direct_source_before_export(
             expect(design.locator(selector)).to_have_value(value)
             return
         expect(page.locator("#export-feedback")).to_have_attribute(
-            "data-state", "success", timeout=15000
+            "data-state", "notice" if outcome == "cancel" else "success", timeout=15000
         )
         method, params = saved[0]
         assert method == "document.save_text"
         assert params["expected_revision"]
         actual = json.loads(source.read_text(encoding="utf-8"))
+        if outcome == "cancel":
+            assert not rendered and not validated
+            assert actual["pages"][0]["layout"]["page_size"] == value
+            return
+        if outcome == "validate":
+            assert not rendered and validated == [actual]
+            assert actual["publication"]["pageNumbers"] == value
+            return
         assert rendered == [actual]
         pdf = tmp_path / ("source.pdf" if kind != "resume" else "source.resume.pdf")
         first_page = PdfReader(pdf).pages[0]

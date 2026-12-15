@@ -128,7 +128,7 @@ jobs:
       - name: Install project
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[dev]"
+          python -m pip install -e ".[dev,desktop]"
 
       - name: Select pypdf version
         shell: bash
@@ -144,7 +144,10 @@ jobs:
         env:
           PYTEST_DISABLE_PLUGIN_AUTOLOAD: '1'
         run: |
+          python -c "import pypdfium2"
           python -m pytest -q \
+            tests/engine/test_page_preview_payload.py \
+            tests/engine/test_publication_formats.py::test_english_prose_prints_what_follows_a_persian_phrase_after_it \
             tests/engine/test_pdf_toc_destinations.py \
             tests/engine/test_pdf_output.py \
             tests/tooling/test_pdf_accessibility_audit.py

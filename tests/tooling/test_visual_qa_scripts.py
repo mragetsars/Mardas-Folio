@@ -196,12 +196,12 @@ def test_feature_audit_all_appearances_can_be_bounded_without_rendering() -> Non
 def test_appearance_audit_accepts_explicit_appearance_triples() -> None:
     from audit_appearance_matrix import _parse_appearances
 
-    appearances = _parse_appearances("modern:blue:light,github:slate:dark")
+    appearances = _parse_appearances("modern:blue:light,modern:slate:dark")
 
     assert appearances is not None
     assert [appearance.name for appearance in appearances] == [
         "modern-blue-light",
-        "github-slate-dark",
+        "modern-slate-dark",
     ]
 
 

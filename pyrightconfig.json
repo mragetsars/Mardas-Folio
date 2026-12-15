@@ -20,6 +20,8 @@
     "src/mardas_folio/render_requests.py",
     "src/mardas_folio/file_io.py",
     "src/mardas_folio/render_contracts.py",
+    "src/mardas_folio/source_documents.py",
+    "src/mardas_folio/typeset/table_layout.py",
     "src/mardas_folio/page_geometry.py",
     "src/mardas_folio/print_layout.py",
     "src/mardas_folio/projects",

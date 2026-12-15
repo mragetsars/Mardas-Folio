@@ -39,7 +39,7 @@ def test_guides_start_with_valid_front_matter():
 
 
 def test_guides_share_mardas_appearance_contract():
-    expected = {"style": "modern", "palette": "emerald", "mode": "light"}
+    expected = {"style": "modern", "palette": "neutral", "mode": "light"}
 
     for guide in GUIDES:
         metadata = _front_matter(guide)

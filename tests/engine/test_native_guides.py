@@ -57,7 +57,7 @@ def _hidden_section_titles(resume):
 
 def _page_lines(pdf_path):
     """Each page's printed lines, as lists of (character, left, right, bottom) in points."""
-    import pypdfium2
+    pypdfium2 = pytest.importorskip("pypdfium2")
 
     pages = []
     with pypdfium2.PdfDocument(pdf_path) as pdf:

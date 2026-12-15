@@ -176,7 +176,7 @@ def test_web_metadata_and_end_alignment_without_cover(tmp_path: Path) -> None:
 def test_note_controls_change_the_rendered_page(tmp_path: Path) -> None:
     import hashlib
 
-    import pypdfium2
+    pypdfium2 = pytest.importorskip("pypdfium2")
 
     from mardas_folio.application import render_document
     from mardas_folio.render_contracts import PdfOptions

@@ -795,7 +795,7 @@ def _visual_digits(pdf_path: Path) -> list[str]:
     """Each printed line's digits and plus signs, left to right as they stand on the page."""
     from ctypes import byref, c_double
 
-    import pypdfium2
+    pypdfium2 = pytest.importorskip("pypdfium2")
 
     lines = []
     with pypdfium2.PdfDocument(pdf_path) as pdf:
@@ -914,7 +914,7 @@ def test_latex_breaks_a_long_printed_address_instead_of_running_off_the_page(
 
 
 def _x_of(pdf_path: Path, word: str) -> float:
-    import pypdfium2
+    pypdfium2 = pytest.importorskip("pypdfium2")
 
     with pypdfium2.PdfDocument(pdf_path) as pdf:
         page = pdf[0].get_textpage()
@@ -926,7 +926,7 @@ def test_english_prose_prints_what_follows_a_persian_phrase_after_it(tmp_path: P
     # Isolating the Latin words of English prose hid their direction from the paragraph, so
     # the phrase pulled "with", the formula and the footnote mark into its right-to-left run,
     # and they printed to its left.
-    import pypdfium2
+    pypdfium2 = pytest.importorskip("pypdfium2")
 
     source = tmp_path / "mixed.md"
     source.write_text(

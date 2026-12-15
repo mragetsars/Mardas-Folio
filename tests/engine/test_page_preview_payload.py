@@ -306,13 +306,12 @@ def test_printed_preview_uses_export_page_count_and_never_writes_user_outputs(
     assert error.value.code == "MARDAS-PREVIEW-EXPIRED"
 
 
-def test_preview_rejects_margins_that_leave_no_printable_space(
-    engine_service: EngineService,
-) -> None:
+def test_publication_options_reject_margins_that_leave_no_printable_space() -> None:
     with pytest.raises(application.EngineError, match="leave no space"):
-        engine_service.dispatch(
-            "preview.pdf",
-            {"input_path": "note.md", "options": {"page_size": "A5", "margin_x": "74mm"}},
+        application.pdf_options_from_request(
+            input_path="note.md",
+            options={"page_size": "A5", "margin_x": "74mm"},
+            discover_config=False,
         )
 
 

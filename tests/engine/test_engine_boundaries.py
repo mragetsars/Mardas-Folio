@@ -5,6 +5,8 @@ import json
 import os
 import subprocess
 import sys
+from graphlib import TopologicalSorter
+from importlib.util import resolve_name
 
 import pytest
 
@@ -126,8 +128,6 @@ def test_configuration_does_not_load_document_parsers_or_browser_runtime(module)
 )
 def test_implementation_packages_do_not_import_their_facades(package, forbidden):
     """A facade may re-export its implementation; the reverse creates a cycle."""
-    from importlib.util import resolve_name
-
     for path in (ROOT / "src" / "mardas_folio" / package).glob("*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
@@ -142,3 +142,57 @@ def test_implementation_packages_do_not_import_their_facades(package, forbidden)
             elif isinstance(node, ast.Import):
                 for alias in node.names:
                     assert alias.name not in {f"mardas_folio.{name}" for name in forbidden}, path
+
+
+def _runtime_imports(tree):
+    """Walk nested imports while omitting the typing-only arms."""
+    for node in ast.iter_child_nodes(tree):
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            yield node
+        elif isinstance(node, ast.If) and (
+            isinstance(node.test, ast.Name)
+            and node.test.id == "TYPE_CHECKING"
+            or isinstance(node.test, ast.Attribute)
+            and node.test.attr == "TYPE_CHECKING"
+        ):
+            yield from _runtime_imports(ast.Module(body=node.orelse, type_ignores=[]))
+        else:
+            yield from _runtime_imports(node)
+
+
+def test_runtime_import_walker_keeps_local_imports_and_ignores_typing_only_imports():
+    tree = ast.parse(
+        """if TYPE_CHECKING:
+    from . import type_only
+else:
+    import fallback
+
+def build():
+    from .nested import runtime
+"""
+    )
+    fallback, runtime = _runtime_imports(tree)
+    assert fallback.names[0].name == "fallback"
+    assert (runtime.level, runtime.module, runtime.names[0].name) == (1, "nested", "runtime")
+
+
+def test_engine_runtime_source_modules_are_acyclic():
+    source = ROOT / "src"
+    inventory = {
+        ".".join(path.relative_to(source).with_suffix("").parts).removesuffix(".__init__"): path
+        for path in (source / "mardas_folio").rglob("*.py")
+    }
+    graph = TopologicalSorter()
+    for name, path in inventory.items():
+        package = name if path.name == "__init__.py" else name.rpartition(".")[0]
+        imported = set()
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in _runtime_imports(tree):
+            if isinstance(node, ast.Import):
+                imported.update(alias.name for alias in node.names)
+            else:
+                module = resolve_name("." * node.level + (node.module or ""), package)
+                imported.add(module)
+                imported.update(f"{module}.{alias.name}" for alias in node.names)
+        graph.add(name, *sorted(imported.intersection(inventory).difference({name})))
+    graph.prepare()
