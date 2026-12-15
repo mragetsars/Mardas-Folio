@@ -21,6 +21,8 @@ use std::{
 };
 use tauri::{AppHandle, Emitter, Manager, State};
 
+const TRIAL_IDENTIFIER: &str = "io.github.mragetsars.mardas-folio.trial";
+
 #[derive(Default)]
 struct LaunchFiles(Mutex<Vec<String>>);
 
@@ -512,9 +514,8 @@ fn trial_data_directory(installation: &Path, fallback: &Path, variable: &str) ->
 
 fn main() {
     let context = tauri::generate_context!();
-    let trial_webview = if cfg!(target_os = "windows")
-        && context.config().identifier == "io.github.mragetsars.mardas-folio.trial"
-    {
+    let is_trial = context.config().identifier == TRIAL_IDENTIFIER;
+    let trial_webview = if cfg!(target_os = "windows") && is_trial {
         let executable = env::current_exe().expect("resolve the Trial executable");
         let installation = executable.parent().expect("resolve the Trial installation");
         let data = installation.join(".local-data");
@@ -563,8 +564,12 @@ fn main() {
     } else {
         builder
     };
+    let builder = if is_trial {
+        builder
+    } else {
+        builder.plugin(tauri_plugin_updater::Builder::new().build())
+    };
     let app = builder
-        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(LaunchFiles(Mutex::new(initial_files)))
         .manage(ManagedSidecar::default())
         .invoke_handler(tauri::generate_handler![

@@ -14,6 +14,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Fixed
 
 - Discarded results from superseded file pickers.
+- Disabled release updates in Trial.
 
 ## 1.0.0-beta.14 - 2026-12-15
 

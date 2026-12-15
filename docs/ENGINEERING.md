@@ -135,6 +135,13 @@ its private temporary directory and leaves caller options and report intact.
 The legacy Chromium path, sandbox and timeout settings are accepted for old
 projects and requests. Native PDF publication ignores them.
 
+### Trial updates
+
+The Trial identifier disables the native updater independently of compile-time
+signing keys or feed configuration. The Trial status reports its own channel
+and no endpoint. Released builds retain their configured signed updater.
+The native contract test supplies a synthetic feed to both identifiers.
+
 ### Desktop document type and file access
 
 The document model keeps the file's storage kind. The document-type module

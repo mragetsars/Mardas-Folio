@@ -1,3 +1,4 @@
+use crate::TRIAL_IDENTIFIER;
 use serde::Serialize;
 use std::{
     sync::atomic::{AtomicBool, Ordering},
@@ -68,10 +69,6 @@ fn compile_time_endpoint() -> &'static str {
         .unwrap_or(DEFAULT_ENDPOINT)
 }
 
-fn validated_endpoint() -> Result<Url, String> {
-    validate_endpoint(compile_time_endpoint())
-}
-
 fn validate_endpoint(value: &str) -> Result<Url, String> {
     let parsed = Url::parse(value).map_err(|error| format!("Invalid update endpoint: {error}"))?;
     if parsed.scheme() != "https" || parsed.host_str().is_none() {
@@ -83,35 +80,56 @@ fn validate_endpoint(value: &str) -> Result<Url, String> {
     Ok(parsed)
 }
 
-fn update_configuration(app: &AppHandle) -> Result<(&'static str, Url), String> {
-    let pubkey = compile_time_pubkey()
-        .ok_or_else(|| "Automatic updates are not configured for this build.".to_string())?;
+fn update_feed(
+    identifier: &str,
+    pubkey: Option<&'static str>,
+    endpoint: &str,
+) -> Result<(&'static str, Url), String> {
+    if identifier == TRIAL_IDENTIFIER {
+        return Err("Automatic updates are disabled in Trial.".into());
+    }
+    let pubkey =
+        pubkey.ok_or_else(|| "Automatic updates are not configured for this build.".to_string())?;
     if pubkey.contains('\0') || pubkey.len() > 32 * 1024 {
         return Err("Embedded update public key is invalid.".to_string());
     }
-    let endpoint = validated_endpoint()?;
+    Ok((pubkey, validate_endpoint(endpoint)?))
+}
+
+fn update_configuration(app: &AppHandle) -> Result<(&'static str, Url), String> {
+    let feed = update_feed(
+        &app.config().identifier,
+        compile_time_pubkey(),
+        compile_time_endpoint(),
+    )?;
     if app.package_info().version.to_string().trim().is_empty() {
         return Err("Application version is unavailable.".to_string());
     }
-    Ok((pubkey, endpoint))
+    Ok(feed)
 }
 
 pub fn status(app: &AppHandle) -> UpdateStatus {
     let current_version = app.package_info().version.to_string();
+    let trial = app.config().identifier == TRIAL_IDENTIFIER;
+    let channel = if trial { "trial" } else { "stable" };
     match update_configuration(app) {
         Ok((_, endpoint)) => UpdateStatus {
             configured: true,
             current_version,
-            channel: "stable",
+            channel,
             endpoint: Some(endpoint.to_string()),
             reason: None,
         },
         Err(_) => UpdateStatus {
             configured: false,
             current_version,
-            channel: "stable",
+            channel,
             endpoint: None,
-            reason: Some("not_configured"),
+            reason: Some(if trial {
+                "trial_disabled"
+            } else {
+                "not_configured"
+            }),
         },
     }
 }
@@ -228,6 +246,23 @@ mod tests {
         assert!(InstallGuard::acquire(&flag).is_err());
         drop(guard);
         assert!(InstallGuard::acquire(&flag).is_ok());
+    }
+
+    #[test]
+    fn trial_rejects_an_embedded_release_feed() {
+        let endpoint = "https://example.invalid/latest.json";
+        let key = Some("test-key");
+        assert_eq!(
+            update_feed(TRIAL_IDENTIFIER, key, endpoint).unwrap_err(),
+            "Automatic updates are disabled in Trial."
+        );
+        assert_eq!(
+            update_feed("io.github.mragetsars.mardas-folio", key, endpoint)
+                .unwrap()
+                .1
+                .as_str(),
+            endpoint
+        );
     }
 
     #[test]
