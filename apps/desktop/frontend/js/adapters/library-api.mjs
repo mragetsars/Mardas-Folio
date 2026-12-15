@@ -1,11 +1,7 @@
-import { invoke } from "./tauri.mjs";
+import { sidecarRequest } from "./sidecar-api.mjs";
 
 function request(method, params) {
-  return invoke("sidecar_request", {
-    request_id: `shelf-${globalThis.crypto.randomUUID()}`,
-    method,
-    params,
-  });
+  return sidecarRequest(method, params, "shelf-" + globalThis.crypto.randomUUID());
 }
 
 export const readLibrary = () => request("library.read", {});

@@ -1,24 +1,4 @@
-import { invoke } from "./tauri.mjs";
-
-function requestId(prefix) {
-  return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-}
-
-function request(method, params, explicitRequestId = null) {
-  const id = explicitRequestId || requestId(method.replace(".", "-"));
-  return {
-    requestId: id,
-    promise: invoke("sidecar_request", {
-      request_id: id,
-      method,
-      params,
-    }),
-  };
-}
-
-function result(method, params) {
-  return request(method, params).promise;
-}
+import { sidecarRequest, startSidecarRequest } from "./sidecar-api.mjs";
 
 export function createBookProject({
   parentPath,
@@ -27,7 +7,7 @@ export function createBookProject({
   language = "fa-IR",
   direction = "auto",
 }) {
-  return result("book.create", {
+  return sidecarRequest("book.create", {
     parent_path: parentPath,
     folder_name: folderName,
     title,
@@ -50,7 +30,7 @@ export function addBookChapter({
   };
   if (position !== null && position !== undefined) params.position = position;
   if (content !== null && content !== undefined) params.content = content;
-  return result("book.add_chapter", params);
+  return sidecarRequest("book.add_chapter", params);
 }
 
 export function duplicateBookChapter({
@@ -59,7 +39,7 @@ export function duplicateBookChapter({
   title = null,
   expectedConfigSha256,
 }) {
-  return result("book.duplicate_chapter", {
+  return sidecarRequest("book.duplicate_chapter", {
     project_path: projectPath,
     relative_path: relativePath,
     title,
@@ -68,7 +48,7 @@ export function duplicateBookChapter({
 }
 
 export function reorderBookChapters({ projectPath, orderedPaths, expectedConfigSha256 }) {
-  return result("book.reorder_chapters", {
+  return sidecarRequest("book.reorder_chapters", {
     project_path: projectPath,
     ordered_paths: orderedPaths,
     expected_config_sha256: expectedConfigSha256,
@@ -76,7 +56,7 @@ export function reorderBookChapters({ projectPath, orderedPaths, expectedConfigS
 }
 
 export function removeBookChapter({ projectPath, relativePath, expectedConfigSha256 }) {
-  return result("book.remove_chapter", {
+  return sidecarRequest("book.remove_chapter", {
     project_path: projectPath,
     relative_path: relativePath,
     expected_config_sha256: expectedConfigSha256,
@@ -84,15 +64,15 @@ export function removeBookChapter({ projectPath, relativePath, expectedConfigSha
 }
 
 export function startBookValidation(projectPath) {
-  return request("book.validate", { project_path: projectPath });
+  return startSidecarRequest("book.validate", { project_path: projectPath });
 }
 
 export function startBookPreview(projectPath) {
-  return request("book.preview", { project_path: projectPath });
+  return startSidecarRequest("book.preview", { project_path: projectPath });
 }
 
 export function startBookExport({ projectPath, outputPath, replaceExisting = false }) {
-  return request("book.export", {
+  return startSidecarRequest("book.export", {
     project_path: projectPath,
     output_path: outputPath,
     ...(replaceExisting ? { replace_existing: true } : { create_only: true }),
