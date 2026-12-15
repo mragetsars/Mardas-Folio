@@ -9,6 +9,7 @@ from bs4 import BeautifulSoup
 
 from .appearance import DARK_PALETTES, DARK_STYLE_SURFACES, PALETTES, Appearance
 from .diagnostics import Diagnostic
+from .diagnostics import diagnostic_counts as diagnostic_counts
 from .markdown import MarkdownRenderResult, normalize_language
 
 _GENERIC_LINK_TEXT = {
@@ -457,10 +458,3 @@ def audit_markdown_result(
         "contrast": contrast,
     }
     return AccessibilityAudit(tuple(diagnostics), metrics)
-
-
-def diagnostic_counts(diagnostics: Iterable[Diagnostic]) -> dict[str, int]:
-    counts = {"error": 0, "warning": 0, "info": 0}
-    for item in diagnostics:
-        counts[item.severity] += 1
-    return counts

@@ -31,6 +31,13 @@ def has_errors(diagnostics: Iterable[Diagnostic]) -> bool:
     return any(item.severity == "error" for item in diagnostics)
 
 
+def diagnostic_counts(diagnostics: Iterable[Diagnostic]) -> dict[str, int]:
+    counts = {"error": 0, "warning": 0, "info": 0}
+    for item in diagnostics:
+        counts[item.severity] += 1
+    return counts
+
+
 def diagnostic_location(item: Diagnostic) -> str:
     if item.path is None:
         return ""

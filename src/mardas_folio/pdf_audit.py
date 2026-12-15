@@ -2,12 +2,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 from pypdf import PdfReader
 from pypdf.generic import DictionaryObject, IndirectObject
 
 from .diagnostics import Diagnostic
+from .diagnostics import diagnostic_counts as diagnostic_counts
 
 
 @dataclass(frozen=True, slots=True)
@@ -343,10 +344,3 @@ def audit_pdf(path: Path, *, profile: str = "all") -> PdfAuditResult:
         },
     }
     return PdfAuditResult(tuple(diagnostics), metrics)
-
-
-def diagnostic_counts(diagnostics: Iterable[Diagnostic]) -> dict[str, int]:
-    counts = {"error": 0, "warning": 0, "info": 0}
-    for item in diagnostics:
-        counts[item.severity] += 1
-    return counts
