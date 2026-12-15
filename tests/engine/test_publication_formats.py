@@ -1041,3 +1041,30 @@ def test_generic_json_sheet_uses_native_sheet_publication_rules(tmp_path: Path) 
         assert not actual["footer"]["enabled"]
     finally:
         engine.close()
+
+
+@pytest.mark.parametrize("inline", [True, False], ids=["unsaved-buffer", "saved-file"])
+def test_generic_sheet_uses_its_own_geometry(tmp_path: Path, inline: bool) -> None:
+    content = _mixed_sheet(tmp_path).read_text(encoding="utf-8")
+    generic = tmp_path / "generic.json"
+    generic.write_text('{"value": "unrelated"}' if inline else content, encoding="utf-8")
+    destination = tmp_path / "sheet.html"
+    request = {
+        "input_path": str(generic),
+        "discover_config": False,
+        # These margins leave no room on A5. A Sheet gets its geometry from its own pages.
+        "options": {"page_size": "A5", "margin_x": "90mm"},
+    }
+    engine = EngineService()
+    try:
+        if inline:
+            result = engine.dispatch(
+                "preview.publication", {**request, "format": "html", "content": content}
+            )
+            rendered = result["content_html"]
+        else:
+            engine.dispatch("render.document", {**request, "output_path": str(destination)})
+            rendered = destination.read_text(encoding="utf-8")
+        assert "data-sheet-cell" in rendered
+    finally:
+        engine.close()

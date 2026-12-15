@@ -15,9 +15,11 @@ from .config import (
     merge_project_options,
 )
 from .diagnostics import has_errors
+from .document_store import read_text_document
 from .engine_errors import EngineError, EngineValidationError
 from .page_geometry import page_geometry
 from .render_contracts import BODY_TYPOGRAPHY_FIELDS, PdfOptions
+from .source_kind import source_kind
 
 ProgressCallback = Callable[[str, float], None]
 CancellationCallback = Callable[[], bool]
@@ -201,6 +203,19 @@ def _load_document_config(
     return loaded.config
 
 
+def _generic_sheet_uses_its_own_geometry(source: Path, source_content: str | None) -> bool:
+    # Inspect saved JSON only when ordinary document geometry would reject the request.
+    name = source.name.casefold()
+    if source.suffix.casefold() != ".json" or name.endswith(".resume.json"):
+        return False
+    if source_content is None:
+        try:
+            source_content = read_text_document(source)["content"]
+        except EngineError:
+            return False
+    return source_kind(source, source_content) == "sheet"
+
+
 def pdf_options_from_request(
     *,
     input_path: str | os.PathLike[str],
@@ -211,6 +226,7 @@ def pdf_options_from_request(
     progress: ProgressCallback | None = None,
     cancelled: CancellationCallback | None = None,
     replace_existing: bool = False,
+    source_content: str | None = None,
 ) -> PdfOptions:
     """Create ``PdfOptions`` from a stable desktop/sidecar request contract."""
 
@@ -251,11 +267,14 @@ def pdf_options_from_request(
         else (),
         **normalized,
     )
-    if not source.name.casefold().endswith(".sheet.json"):
+    if source_kind(source) != "sheet":
         geometry = page_geometry(resolved)
-        if (
+        has_no_printable_area = (
             geometry["width_mm"] <= 2 * geometry["margin_x_mm"]
             or geometry["height_mm"] <= geometry["margin_top_mm"] + geometry["margin_bottom_mm"]
+        )
+        if has_no_printable_area and not _generic_sheet_uses_its_own_geometry(
+            source, source_content
         ):
             raise EngineError(
                 "The selected margins leave no space on the page.",

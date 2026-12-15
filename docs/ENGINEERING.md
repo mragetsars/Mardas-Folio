@@ -147,6 +147,12 @@ The native contract test supplies a synthetic feed to both identifiers.
 The document model keeps the file's storage kind. The document-type module
 selects the workspace view and Studio controls from the current source. Library
 labels remain card metadata. A generic .json path can hold a Sheet or a résumé.
+
+Publication request validation and composition share a lightweight source-kind
+check. Sheets take their printable area from the document's own pages. When
+generic JSON would fail ordinary page geometry validation, request resolution
+uses the supplied buffer or reads the saved source through the bounded document
+reader. The source parser still validates its format and schema.
 The editor retains raw JSON for an ambiguous or unrecognized source. The engine's
 source parsers validate the document before rendering. The engine uses the same
 JSON snapshot for type-specific publication defaults and composition.

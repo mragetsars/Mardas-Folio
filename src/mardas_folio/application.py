@@ -1114,32 +1114,34 @@ class EngineService:
             _validate_params(
                 params, {"input_path", "content", "config_path", "discover_config", "options"}
             )
+            content = _required_content(params)
             options = pdf_options_from_request(
                 input_path=_required_string(params, "input_path"),
                 config_path=_optional_string(params, "config_path"),
                 discover_config=_optional_bool(params, "discover_config", default=True),
                 options=_mapping(params.get("options", {}), "options"),
                 cancelled=cancelled,
+                source_content=content,
             )
-            return resume_layout_request(
-                options, _required_content(params), session=self._render_session()
-            )
+            return resume_layout_request(options, content, session=self._render_session())
         if method in {"sheet.measure", "sheet.continue_cell"}:
             allowed = {"input_path", "content", "config_path", "discover_config", "options"}
             if method == "sheet.continue_cell":
                 allowed |= {"page_id", "cell_id"}
             _validate_params(params, allowed)
+            content = _required_content(params)
             options = pdf_options_from_request(
                 input_path=_required_string(params, "input_path"),
                 config_path=_optional_string(params, "config_path"),
                 discover_config=_optional_bool(params, "discover_config", default=True),
                 options=_mapping(params.get("options", {}), "options"),
                 cancelled=cancelled,
+                source_content=content,
             )
             return sheet_layout_request(
                 method,
                 options,
-                _required_content(params),
+                content,
                 page_id=_optional_string(params, "page_id"),
                 cell_id=_optional_string(params, "cell_id"),
                 session=self._render_session(),
@@ -1209,14 +1211,15 @@ class EngineService:
                 params,
                 {"input_path", "content", "config_path", "discover_config", "options"},
             )
+            content = _required_content(params)
             options = pdf_options_from_request(
                 input_path=_required_string(params, "input_path"),
                 config_path=_optional_string(params, "config_path"),
                 discover_config=_optional_bool(params, "discover_config", default=True),
                 options=_mapping(params.get("options", {}), "options"),
                 cancelled=cancelled,
+                source_content=content,
             )
-            content = _required_content(params)
             if method == "validate.document_text":
                 return validate_document_text(options, content)
             if method == "preview.document_page":
@@ -1234,15 +1237,17 @@ class EngineService:
                     code="MARDAS-INVALID-PARAMS",
                     details={"parameter": "format"},
                 )
+            content = _required_content(params)
             options = pdf_options_from_request(
                 input_path=_required_string(params, "input_path"),
                 config_path=_optional_string(params, "config_path"),
                 discover_config=_optional_bool(params, "discover_config", default=True),
                 options=_mapping(params.get("options", {}), "options"),
                 cancelled=cancelled,
+                source_content=content,
             )
             try:
-                return preview_publication_text(options, _required_content(params), output_format)
+                return preview_publication_text(options, content, output_format)
             except MarkdownInputError as exc:
                 raise EngineValidationError(
                     "Document validation failed.",

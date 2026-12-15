@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import html
-import json
 from dataclasses import replace
 from pathlib import Path
 
@@ -15,26 +14,11 @@ from .markdown import (
     render_markdown_text,
 )
 from .render_contracts import PdfOptions
+from .source_kind import source_kind
 
 
 def document_type(options: PdfOptions, content: str | None = None) -> str:
-    path = Path(options.input_path)
-    name = path.name.casefold()
-    if name.endswith(".sheet.json"):
-        return "sheet"
-    if (
-        path.suffix.casefold() == ".json"
-        and not name.endswith(".resume.json")
-        and content is not None
-    ):
-        try:
-            source = json.loads(content.removeprefix(chr(0xFEFF)))
-        except (ValueError, RecursionError):
-            pass  # The format parser reports detailed source errors.
-        else:
-            if isinstance(source, dict) and source.get("type") == "mardas-folio-sheet":
-                return "sheet"
-    return {".txt": "note", ".json": "resume"}.get(path.suffix.casefold(), "article")
+    return source_kind(Path(options.input_path), content)
 
 
 def document_options(options: PdfOptions, content: str | None = None) -> PdfOptions:
