@@ -342,7 +342,10 @@ or entry in the native JSON. View changes and temporary controls act on the
 same document history. Studio verifies the saved revision at publication
 settings.
 
-The Studio saves a modified workspace source before publishing it. Opening the
+The Studio uses document persistence for both open tabs and files selected in
+the Studio. It queues design writes per source. Its preview, validation and
+publication wait for the source's pending write. A failed write keeps the
+design available for recovery. Opening the
 Studio with an untitled draft offers an explicit Save and preview action.
 Changing the source, profile, format or settings invalidates older work. On
 return, the engine verifies the source and resources before the Studio reuses

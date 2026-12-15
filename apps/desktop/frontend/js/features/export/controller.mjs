@@ -18,6 +18,8 @@ export function createExportController({
   showExportResult,
   saveRecent,
   releaseEngineForJob,
+  prepareSource,
+  sourceIsCurrent,
   refreshPreviewIfDirty,
 }) {
   const STATUS_SYMBOLS = {
@@ -138,6 +140,15 @@ export function createExportController({
         markExportCancelled();
         return;
       }
+      const ready = await prepareSource(params.input_path);
+      if (state.cancelledExportRequestId === id) {
+        markExportCancelled();
+        return;
+      }
+      if (!ready || !sourceIsCurrent(params.input_path)) {
+        setExportStatus("error", "exportCheckFailed", { messageKey: "exportNeedsCurrentSave" });
+        return;
+      }
       submittedRequestId = id;
       const result = await invoke("sidecar_request", {
         request_id: id,
@@ -188,6 +199,15 @@ export function createExportController({
         markExportCancelled();
         return;
       }
+      const ready = await prepareSource(params.input_path);
+      if (state.cancelledExportRequestId === id) {
+        markExportCancelled();
+        return;
+      }
+      if (!ready) {
+        setExportStatus("error", "errorTitle", { messageKey: "exportNeedsCurrentSave" });
+        return;
+      }
       const inspection = await invoke("sidecar_request", {
         request_id: requestId("output-check"),
         method: "publication.inspect_output",
@@ -209,6 +229,10 @@ export function createExportController({
           markExportCancelled();
           return;
         }
+      }
+      if (!sourceIsCurrent(params.input_path)) {
+        setExportStatus("error", "errorTitle", { messageKey: "exportNeedsCurrentSave" });
+        return;
       }
       submittedRequestId = id;
       const result = await invoke("sidecar_request", {

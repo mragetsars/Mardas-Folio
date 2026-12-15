@@ -6,8 +6,9 @@ from pathlib import Path
 
 import pytest
 from playwright.sync_api import expect
+from pypdf import PdfReader
 
-from mardas_folio.application import EngineService
+from mardas_folio.application import EngineError, EngineService
 from tests.browser.test_resume_form import serve_mathjax
 
 pytestmark = pytest.mark.browser
@@ -162,3 +163,112 @@ def test_studio_retains_the_current_artifact_and_takes_new_saved_content(
         expect(page.locator("#export-source-name")).to_have_text("")
         expect(printed).to_have_count(0)
         assert not errors, errors
+
+
+@pytest.mark.parametrize(
+    ("kind", "conflict"), [("sheet", False), ("resume", False), ("sheet", True)]
+)
+def test_studio_saves_direct_source_before_export(
+    kind, conflict, component_browser, frontend_url, tmp_path, monkeypatch, engine_service
+):
+    monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "library"))
+    if kind == "sheet":
+        source = tmp_path / "source.sheet.json"
+        content = {
+            "type": "mardas-folio-sheet",
+            "version": 1,
+            "id": "sample",
+            "title": "Sample",
+            "pages": [{"id": "one", "cells": [{"id": "a", "markdown": "Studio design"}]}],
+        }
+        selector = '[data-design-action="sheet-design-page-size"]'
+        value = "A5"
+    else:
+        source = tmp_path / "source.resume.json"
+        content = {"kind": "mardas-resume", "version": 1, "basics": {"name": "Ari Quinn"}}
+        selector = '[data-resume-focus="page-numbers"]'
+        value = "always"
+    source.write_text(json.dumps(content), encoding="utf-8")
+    saved = []
+    rendered = []
+
+    def native(command, args):
+        if command == "pick_publication_source":
+            return str(source)
+        if command == "take_launch_files":
+            return []
+        if command != "sidecar_request":
+            return None
+        method, params = args["method"], args["params"]
+        if method == "system.capabilities":
+            return {"methods": ["preview.document_page"], "output_formats": ["pdf"]}
+        if method in {"document.save", "document.save_text"}:
+            saved.append((method, params))
+        if method == "render.document":
+            rendered.append(json.loads(source.read_text(encoding="utf-8")))
+        try:
+            return engine_service.dispatch(method, params)
+        except EngineError as error:
+            return {"testEngineError": error.to_dict()}
+
+    with component_browser.new_context() as context:
+        page = context.new_page()
+        page.route("**/js/vendor/mathjax/tex-svg-full.js", serve_mathjax)
+        page.expose_function("nativeInvoke", native)
+        page.add_init_script(
+            """localStorage.setItem('mardas.desktop.locale', 'en');
+            localStorage.setItem('mardas.desktop.preferences.v1',
+              JSON.stringify({onboardingComplete:true, autoPreview:false}));
+            globalThis.__TAURI__={core:{invoke:async(c,a={})=>{
+              if(c==='sidecar_request' && /^document\\.save(?:_text)?$/.test(a.method))
+                await new Promise(resolve => { globalThis.releaseStudioSave=resolve; });
+              const result = await nativeInvoke(c,a);
+              if (result?.testEngineError) throw JSON.stringify(result.testEngineError);
+              return result;
+            }},event:{listen:async()=>()=>{}}};"""
+        )
+        page.goto(frontend_url)
+        page.locator('.area-nav [data-area="export"]').click()
+        page.locator("#choose-source").click()
+        design = page.locator("#export-document-design")
+        design.locator("summary").first.click()
+        design.locator(selector).select_option(value)
+        page.locator("#export-button").click()
+        page.wait_for_function("() => Boolean(globalThis.releaseStudioSave)", timeout=5000)
+
+        assert not rendered
+        assert json.loads(source.read_text(encoding="utf-8")) == content
+        if conflict:
+            external = {**content, "title": "Edited outside Studio"}
+            source.write_text(json.dumps(external), encoding="utf-8")
+        page.evaluate("releaseStudioSave()")
+        if conflict:
+            expect(page.locator("#export-feedback")).to_have_attribute("data-state", "error")
+            assert not rendered
+            assert json.loads(source.read_text(encoding="utf-8")) == external
+            recovered = page.evaluate(
+                """() => JSON.parse(localStorage.getItem('mardas.desktop.authoring-recovery.v1'))"""
+            )
+            assert json.loads(recovered[0]["content"])["pages"][0]["layout"]["page_size"] == value
+            expect(design.locator(selector)).to_have_value(value)
+            return
+        expect(page.locator("#export-feedback")).to_have_attribute(
+            "data-state", "success", timeout=15000
+        )
+        method, params = saved[0]
+        assert method == "document.save_text"
+        assert params["expected_revision"]
+        actual = json.loads(source.read_text(encoding="utf-8"))
+        assert rendered == [actual]
+        pdf = tmp_path / ("source.pdf" if kind == "sheet" else "source.resume.pdf")
+        first_page = PdfReader(pdf).pages[0]
+        if kind == "sheet":
+            assert actual["pages"][0]["layout"]["page_size"] == value
+            assert float(first_page.mediabox.width) == pytest.approx(419.53, abs=0.1)
+        else:
+            assert actual["publication"]["pageNumbers"] == value
+            assert "Ari Quinn" in first_page.extract_text()
+            assert first_page.extract_text().split()[-1] == "1/1"
+
+        page.locator("#choose-source").click()
+        expect(design.locator(selector)).to_have_value(value)

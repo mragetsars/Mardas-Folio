@@ -41,6 +41,7 @@ import { bindExportResizer } from "./features/export/resizer.mjs";
 import { optionAppliesTo } from "./features/export/render-options.mjs";
 import { createExportOptionsPanel } from "./features/export/export-options-panel.mjs";
 import { createDocumentDesign } from "./features/export/document-design.mjs";
+import { createStudioSaves } from "./features/export/studio-saves.mjs";
 import {
   addRecent,
   readRecents,
@@ -561,6 +562,8 @@ const {
   showExportResult,
   saveRecent,
   releaseEngineForJob,
+  prepareSource: prepareStudioSource,
+  sourceIsCurrent: studioSourceIsCurrent,
   refreshPreviewIfDirty: () => {
     if (exportPreviewDirty) schedulePdfPreview(0);
   },
@@ -1622,8 +1625,19 @@ const documentDesign = createDocumentDesign($("#export-document-design"), {
   },
 });
 let studioDesignSequence = 0;
-let studioDesignTimer = 0;
-let studioDesignWrite = Promise.resolve();
+const studioSaves = createStudioSaves({
+  persist(model) {
+    const studioSource = !state.documents.includes(model);
+    if (studioSource) attachProjectMembership(model, state.project);
+    return saveCoordinator.save(model, () =>
+      persistDocumentModel(model, { studioSource, confirmConflict: false }),
+    );
+  },
+  onSaved(model) {
+    if (pathKey(state.sourcePath) === pathKey(model.path)) schedulePdfPreview(0);
+  },
+  onError: (error) => toast(errorText(error), "error"),
+});
 
 async function renderStudioDesign() {
   const sequence = ++studioDesignSequence;
@@ -1634,7 +1648,10 @@ async function renderStudioDesign() {
     return;
   }
   const isCurrent = () =>
-    sequence === studioDesignSequence && state.sourcePath === path && !state.activeRequestId;
+    sequence === studioDesignSequence &&
+    state.sourcePath === path &&
+    document.body.dataset.view === "export" &&
+    !state.activeRequestId;
   const open = state.documents.find((item) => item.path && pathKey(item.path) === pathKey(path));
   if (open && open.id !== state.activeDocumentId) {
     // Open in another tab: design that document, so the Editor and the file stay one.
@@ -1651,7 +1668,11 @@ async function renderStudioDesign() {
       model: open,
       editable: documentEditable(),
       apply(next, isolate) {
-        if (activeDocument() !== open || applyStructuredContent(next, isolate) === false)
+        if (
+          !isCurrent() ||
+          activeDocument() !== open ||
+          applyStructuredContent(next, isolate) === false
+        )
           return false;
         queueStudioDesignSave(open);
         return true;
@@ -1660,16 +1681,24 @@ async function renderStudioDesign() {
   } else {
     // Not the document in the Editor: design the saved file itself.
     try {
-      await studioDesignWrite;
-      const content = await readExportSource(path);
-      if (!isCurrent()) return;
-      const model = { id: `studio:${path}`, path, content, studio: true };
+      let model = studioSaves.pendingModel(path);
+      if (!model) {
+        const file = await readPublicationSource(path);
+        if (!isCurrent()) return;
+        model = createDocument({
+          path: file.path || path,
+          content: file.content,
+          kind: file.kind || "json",
+          revision: file.revision,
+          readOnly: file.read_only,
+        });
+      }
       target = {
         model,
-        editable: true,
+        editable: !model.readOnly && Boolean(model.revision),
         apply(next) {
-          if (documentDesign.model !== model) return false;
-          model.content = next;
+          if (!isCurrent() || documentDesign.model !== model) return false;
+          updateDocumentContent(model, next);
           queueStudioDesignSave(model);
           return true;
         },
@@ -1691,25 +1720,50 @@ async function renderStudioDesign() {
 function queueStudioDesignSave(model) {
   invalidateExportStatus();
   setExportPreviewState("previewUpdating");
-  clearTimeout(studioDesignTimer);
-  studioDesignTimer = setTimeout(() => {
-    studioDesignWrite = studioDesignWrite.then(async () => {
-      try {
-        if (model.studio) await saveDocument({ path: model.path, content: model.content });
-        else if (activeDocument() === model && documentDirty(model)) await saveActiveDocument();
-      } catch (error) {
-        toast(errorText(error), "error");
-      }
-      if (state.sourcePath && pathKey(state.sourcePath) === pathKey(model.path))
-        schedulePdfPreview(0);
-    });
-  }, 350);
+  exportPreviewSequence += 1;
+  exportPreviewDirty = true;
+  saveRecovery(model);
+  studioSaves.queue(model);
+}
+
+async function prepareStudioSourceForEditor(path) {
+  if (!studioSaves.pendingModel(path) || (await studioSaves.flush(path))) return true;
+  const pending = studioSaves.pendingModel(path);
+  if (!pending || !saveRecovery(pending).ok) return false;
+  studioSaves.releaseForEditor(path);
+  return true;
+}
+
+function studioSourceIsCurrent(path) {
+  if (path !== state.sourcePath || document.body.dataset.view !== "export") return false;
+  const model = findDocumentByPath(state.documents, path) || studioSaves.pendingModel(path);
+  return !model || !documentDirty(model);
+}
+
+async function prepareStudioSource(path) {
+  if (!commitAuthoringDrafts() || !(await studioSaves.flush(path, { retry: true }))) return false;
+  const model = findDocumentByPath(state.documents, path);
+  if (
+    model &&
+    (!commitMetadataDraft(model) ||
+      (documentDirty(model) &&
+        !(await saveCoordinator.save(model, () =>
+          persistDocumentModel(model, { confirmConflict: false }),
+        ))))
+  )
+    return false;
+  return studioSourceIsCurrent(path);
 }
 
 async function importStudioResumeAsset(model) {
   if (!model?.path) return null;
   const source = await invoke("pick_document_asset");
-  if (!source || documentDesign.model !== model) return null;
+  if (
+    !source ||
+    documentDesign.model !== model ||
+    pathKey(model.path) !== pathKey(state.sourcePath)
+  )
+    return null;
   if (!/\.(?:png|jpe?g)$/i.test(source)) throw new Error("Unsupported résumé image type.");
   const asset = await importDocumentAsset(model.path, source);
   return documentDesign.model === model ? asset.relative_path : null;
@@ -2104,6 +2158,11 @@ async function drawExportPreview() {
   }
   const id = `export-preview-${sequence}-${Date.now()}`;
   const path = state.sourcePath;
+  if (!(await studioSaves.flush(path))) {
+    if (exportPreviewIsCurrent(sequence)) setExportPreviewState("exportNeedsCurrentSave");
+    return;
+  }
+  if (!exportPreviewIsCurrent(sequence) || state.activeRequestId) return;
   const options = exportOverrides();
   exportPreviewRequestId = id;
   try {
@@ -2159,11 +2218,13 @@ function exportPreviewIsCurrent(sequence) {
   return sequence === exportPreviewSequence && document.body.dataset.view === "export";
 }
 
+function readPublicationSource(path) {
+  return isMarkdownPath(path) ? readDocument(path) : readTextDocument(path);
+}
+
 /** The saved text of the source being exported, as the engine will read it. */
 async function readExportSource(path) {
-  const file = await (/\.(?:md|markdown)$/i.test(path)
-    ? readDocument(path)
-    : readTextDocument(path));
+  const file = await readPublicationSource(path);
   return typeof file === "string" ? file : String(file?.content ?? "");
 }
 
@@ -2522,7 +2583,6 @@ function openExportSource(path, format = state.outputFormat, draft = null) {
   exportOptions.render();
   renderSummary();
   renderExportFiles();
-  void renderStudioDesign();
   setExportPreviewHasSource(Boolean(path));
   setExportStatus("idle");
   if (entering) {
@@ -2532,6 +2592,7 @@ function openExportSource(path, format = state.outputFormat, draft = null) {
     showView("export");
     $(path ? "#export-title" : "#choose-source").focus({ preventScroll: true });
   }
+  void renderStudioDesign();
   schedulePdfPreview(0);
 }
 
@@ -3549,6 +3610,7 @@ async function openAuthoringPaths(paths, { catalogue = true, background = false 
       continue;
     }
     try {
+      if (!(await prepareStudioSourceForEditor(path))) continue;
       const key = pathKey(path) || String(path);
       let request = state.documentOpenRequests.get(key);
       if (!request) {
@@ -3624,6 +3686,9 @@ async function openProjectRelativeFile(relativePath, { line = null, column = 1 }
   if (!projectPath || !commitAuthoringDrafts()) return;
   const sequence = ++state.documentActivationSequence;
   try {
+    const absolutePath = projectPath.replace(/[\\/]+$/, "") + "/" + relativePath;
+    if (!(await prepareStudioSourceForEditor(absolutePath))) return;
+    if (sequence !== state.documentActivationSequence) return;
     const requestKey = `${projectGeneration}:${relativePath}`;
     let request = state.projectFileRequests.get(requestKey);
     if (!request) {
@@ -5878,7 +5943,9 @@ function bindEvents() {
   $("#help-done").addEventListener("click", closeHelp);
   $("#save-support-bundle").addEventListener("click", saveSupportBundle);
   $("#check-updates").addEventListener("click", checkUpdates);
-  $("#install-update").addEventListener("click", installAvailableUpdate);
+  $("#install-update").addEventListener("click", async () => {
+    if (await studioSaves.flushAll()) await installAvailableUpdate();
+  });
   $("#skip-onboarding").addEventListener("click", () => completeOnboarding({ runIntent: false }));
   $("#onboarding-next").addEventListener("click", onboardingNext);
   $("#onboarding-back").addEventListener("click", onboardingBack);

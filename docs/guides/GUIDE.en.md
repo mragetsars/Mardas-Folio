@@ -1402,7 +1402,7 @@ Open the native résumé guide to work through a fictional CV. The résumé is w
 - Move the pointer level with a heading or entry, even in the page margin, to reveal its tools. Drag the six-dot grip to move a section or an entry within its section. Click the grip for actions or focus it and use **Up/Down** to move the block. The plus beside a section adds another entry. The plus beside an entry adds a description, link, highlight or other detail.
 - Click a date or **Add dates**. Select a calendar, choose the start and end dates, then **Apply**. Use **Use year** or **Use month** for partial dates. **Ongoing** clears the end date on apply. **Esc** discards the calendar draft. Switching calendars lets you choose replacement dates without converting the old values.
 
-Choose **Export**. The résumé uses the `minimal` template. Choose a palette, font and scale as you would for an Article. **Document design** saves the publication language, photo and watermark with the résumé. In HTML, readers adjust the theme and width on the page.
+Choose **Export**. The résumé uses the `minimal` template. Choose a palette, font and scale as you would for an Article. **Document design** saves the publication language, photo and watermark with the résumé. When you select a Sheet or résumé directly in Publishing Studio, the Studio saves pending design changes before validating or exporting the file. If it cannot save the changes, it stops the export. In HTML, readers adjust the theme and width on the page.
 
 The same choices are kept in the native source:
 

@@ -47,9 +47,16 @@ export function createDocumentPersistence({
 
   async function persistDocumentModel(
     model,
-    { saveAs = false, force = false, refreshProjectOnSave = true } = {},
+    {
+      saveAs = false,
+      force = false,
+      refreshProjectOnSave = true,
+      studioSource = false,
+      confirmConflict = true,
+    } = {},
   ) {
-    if (!state.documents.includes(model)) return false;
+    if (studioSource ? !model.path || !model.revision : !state.documents.includes(model))
+      return false;
     if (model.readOnly && !saveAs) {
       toast(t("readOnlyDocument"), "error");
       return false;
@@ -142,6 +149,7 @@ export function createDocumentPersistence({
         removeRecovery(model);
         cancelRecoveryTimer(model);
       }
+      if (studioSource) return true;
       saveRecent(model.path);
       await onSaved(model);
       persistSession();
@@ -168,6 +176,10 @@ export function createDocumentPersistence({
       if (conflict) {
         if (isProjectSave) {
           if (activeDocument()?.id === model.id) toast(t("projectFileConflict"), "error");
+          return false;
+        }
+        if (!confirmConflict || studioSource) {
+          toast(errorText(error), "error");
           return false;
         }
         const overwrite = await askConfirmation({
