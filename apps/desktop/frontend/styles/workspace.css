@@ -2164,7 +2164,7 @@ body {
 .codemirror-mount .cm-editor[data-editor-mode="live"] .cm-md-callout {
   border-inline: 1px solid var(--ui-border);
   padding-inline: 14px;
-  background: color-mix(in srgb, var(--callout-tint, var(--ui-info)) 8%, var(--ui-panel));
+  background: color-mix(in srgb, var(--callout-tint, var(--geist-blue-900)) 8%, var(--ui-panel));
   color: var(--ui-text);
 }
 
@@ -2187,7 +2187,7 @@ body {
   align-items: center;
   gap: 6px;
   margin-inline-end: 6px;
-  color: var(--callout-tint, var(--ui-info));
+  color: var(--callout-tint, var(--geist-blue-900));
   font: 650 var(--ui-text-xs)/1.5 var(--app-font);
   letter-spacing: 0.015em;
   vertical-align: middle;
@@ -2198,59 +2198,34 @@ body {
   block-size: 16px;
 }
 
-.cm-md-callout-note {
-  --callout-tint: var(--ui-info);
+/* Callout meaning stays visible even when the interface accent is monochrome. */
+:is(.cm-md-callout-note, .cm-md-callout-info),
+.document-content :is(.callout-note, .callout-info) {
+  --callout-tint: var(--geist-blue-900);
 }
 
-.cm-md-callout-info {
-  --callout-tint: var(--ui-info);
-}
-
-.cm-md-callout-tip {
+:is(.cm-md-callout-tip, .cm-md-callout-success),
+.document-content :is(.callout-tip, .callout-success) {
   --callout-tint: var(--ui-success);
 }
 
-.cm-md-callout-success {
-  --callout-tint: var(--ui-success);
+:is(.cm-md-callout-important, .cm-md-callout-example, .cm-md-callout-abstract),
+.document-content :is(.callout-important, .callout-example, .callout-abstract) {
+  --callout-tint: var(--geist-purple-900);
 }
 
-.cm-md-callout-important {
-  --callout-tint: var(--ui-special);
-}
-
-.cm-md-callout-example {
-  --callout-tint: var(--ui-special);
-}
-
-.cm-md-callout-abstract {
-  --callout-tint: var(--ui-special);
-}
-
-.cm-md-callout-question {
+:is(.cm-md-callout-question, .cm-md-callout-warning),
+.document-content :is(.callout-warning, .callout-question) {
   --callout-tint: var(--ui-warning);
 }
 
-.cm-md-callout-warning {
-  --callout-tint: var(--ui-warning);
-}
-
-.cm-md-callout-caution {
-  --callout-tint: var(--ui-warning);
-}
-
-.cm-md-callout-danger {
+:is(.cm-md-callout-caution, .cm-md-callout-danger, .cm-md-callout-failure, .cm-md-callout-bug),
+.document-content :is(.callout-caution, .callout-danger, .callout-failure, .callout-bug) {
   --callout-tint: var(--ui-danger);
 }
 
-.cm-md-callout-failure {
-  --callout-tint: var(--ui-danger);
-}
-
-.cm-md-callout-bug {
-  --callout-tint: var(--ui-danger);
-}
-
-.cm-md-callout-quote {
+.cm-md-callout-quote,
+.document-content .callout-quote {
   --callout-tint: var(--ui-muted);
 }
 
@@ -4794,23 +4769,11 @@ html[data-focus-mode="true"]
   border: 1px solid var(--ui-border);
   border-radius: var(--ui-radius-sm);
   color: var(--ui-text);
-  background: color-mix(in srgb, var(--callout-tint, var(--ui-info)) 8%, var(--ui-panel));
+  background: color-mix(in srgb, var(--callout-tint, var(--geist-blue-900)) 8%, var(--ui-panel));
 }
 .document-content .callout-title {
   display: block;
-  color: var(--callout-tint, var(--ui-info));
-}
-.document-content :is(.callout-warning, .callout-caution, .callout-question) {
-  --callout-tint: var(--ui-warning);
-}
-.document-content :is(.callout-danger, .callout-failure, .callout-bug) {
-  --callout-tint: var(--ui-danger);
-}
-.document-content :is(.callout-tip, .callout-success) {
-  --callout-tint: var(--ui-success);
-}
-.document-content :is(.callout-important, .callout-example, .callout-abstract) {
-  --callout-tint: var(--ui-special);
+  color: var(--callout-tint, var(--geist-blue-900));
 }
 .document-content blockquote {
   margin-inline: 0;

@@ -905,7 +905,7 @@ The English and Persian guides explicitly use `branding.mode: full` because they
 
 # Appearance
 
-Each document type has one template. Publishing Studio shows its name under the output format. Start with **Neutral** for a black-and-white document or select a palette. Set the body font and size alongside the palette. Drag **Font scale** or use its arrow keys for fine adjustments. The size field and slider stay in sync. At 100%, the body size is 11 pt. For a plain Note, a coloured palette tints the text itself.
+Each document type has one template. Publishing Studio shows its name under the output format. The **Neutral** palette keeps text and paper black and white. Callouts keep their colours so you can tell notes, tips and warnings apart. Set the body font and size alongside the palette. Drag **Font scale** or use its arrow keys for fine adjustments. The size field and slider stay in sync. At 100%, the body size is 11 pt. For a plain Note, a coloured palette tints the text itself.
 
 On a Sheet, the scale also adjusts sizes saved in the grid. For example, 150% turns a 10 pt cell into a 15 pt cell. A cell set to shrink may still reduce the size to fit. Changes made here leave the saved grid intact.
 

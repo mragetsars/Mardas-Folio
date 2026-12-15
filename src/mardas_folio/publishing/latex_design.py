@@ -22,20 +22,12 @@ from pygments.formatters import LatexFormatter
 from pygments.style import Style
 from pygments.token import STANDARD_TYPES
 
-from ..typeset.canvas import Color, hex_color, mix
+from ..typeset.canvas import Color, mix
 from ..typeset.fonts import FONT_DIR, Face, FontLibrary, library_for
-from ..typeset.theme import MM, Theme, css_hex
+from ..typeset.theme import CALLOUT_COLORS, MM, Theme, css_hex
 from . import latex_text as text
 from .latex_assets import AssetStore
 
-# The callout colours of the PDF and the web page; a note takes the document's accent.
-_CALLOUTS = {
-    "note": ("#0969da", "#58a6ff"),
-    "tip": ("#1a7f37", "#3fb950"),
-    "important": ("#8250df", "#a371f7"),
-    "warning": ("#9a6700", "#d29922"),
-    "caution": ("#cf222e", "#f85149"),
-}
 # The native heading gaps, in body sizes: space above and below each level.
 _HEADING_SPACE = {1: (2.1, 0.77), 2: (1.75, 0.55), 3: (1.4, 0.4), 4: (1.2, 0.4), 5: (1.0, 0.4)}
 _ARTICLE = ("section", "subsection", "subsubsection", "paragraph", "subparagraph")
@@ -138,15 +130,11 @@ class LatexDesign:
             "foliochangeadd": (0.1, 0.7, 0.3),
             "foliochangedel": (0.9, 0.2, 0.2),
         }
-        for kind, (light, dark) in _CALLOUTS.items():
-            color = (
-                theme.accent
-                if kind == "note" or theme.monochrome
-                else hex_color(dark if theme.dark else light)
-            )
+        for kind in CALLOUT_COLORS:
+            color, fill, stroke = theme.callout_colors(kind)
             named[f"foliocallout{kind}"] = color
-            named[f"foliocallout{kind}fill"] = mix(background, color, 0.12 if theme.dark else 0.055)
-            named[f"foliocallout{kind}line"] = mix(background, color, 0.35 if theme.dark else 0.25)
+            named[f"foliocallout{kind}fill"] = fill
+            named[f"foliocallout{kind}line"] = stroke
         lines = [
             rf"\definecolor{{{name}}}{{HTML}}{{{_hex(color)}}}" for name, color in named.items()
         ]
@@ -408,7 +396,7 @@ class LatexDesign:
   \folio@ifrtl{{\fill[#1] ([xshift=-2.4pt]frame.south east) rectangle (frame.north east);}}%
     {{\fill[#1] (frame.south west) rectangle ([xshift=2.4pt]frame.north west);}}%
   \end{{scope}}}}
-\newtcolorbox{{foliocalloutbox}}[1]{{enhanced,breakable,colback=#1fill,colframe=#1line,
+\newtcolorbox{{foliocalloutbox}}[1]{{enhanced,breakable,colback=#1fill,colframe=#1line,coltext=folioink,
   boxrule=0.6pt,arc={_pt(u * 0.5)},boxsep=0pt,left={_pt(u * 0.75 + 2.4)},right={_pt(u * 0.75 + 2.4)},
   top={_pt(u * 0.75)},bottom={_pt(u * 0.75)},
   before skip balanced={before(para * 1.2)},after skip balanced={after(para * 1.2)},

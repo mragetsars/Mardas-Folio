@@ -34,7 +34,7 @@ from .mathlayout import MathFormula, MBox, typeset
 from .mathparse import MathSyntaxError
 from .paragraph import Anchor, Composer, InlineObject, Line, TextStyle
 from .svg import SvgDrawing, parse_color
-from .theme import Theme, diagram_colors
+from .theme import Theme, callout_style, diagram_colors
 
 LRI, RLI, FSI, PDI = "⁦", "⁧", "⁨", "⁩"
 PERSIAN_DIGITS = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
@@ -98,13 +98,6 @@ _BLOCKS = frozenset(
         "hgroup",
     }
 )
-_CALLOUTS = {
-    "note": ("#0969da", "#58a6ff"),
-    "tip": ("#1a7f37", "#3fb950"),
-    "important": ("#8250df", "#a371f7"),
-    "warning": ("#9a6700", "#d29922"),
-    "caution": ("#cf222e", "#f85149"),
-}
 _BULLETS = ("•", "◦", "▪")
 # A table cell's padding on either side, in body sizes, and the leading of its lines.
 _CELL_PAD_X = 0.65
@@ -813,22 +806,16 @@ class LayoutBuilder:
 
     def quote(self, node: Tag, ctx: Ctx, classes: list[str]) -> None:
         theme = self.theme
-        kind = next(
-            (name[8:] for name in classes if name.startswith("callout-") and name[8:] in _CALLOUTS),
-            None,
-        )
+        kind = callout_style(classes)
         pad = theme.size * 0.75
         rtl = ctx.direction == "rtl"
         if kind is not None:
-            light, dark = _CALLOUTS[kind]
-            color = parse_color(dark if theme.dark else light)[0] or theme.accent
-            if kind == "note" or theme.monochrome:
-                color = theme.accent
+            color, fill, stroke = theme.callout_colors(kind)
             frame = Frame(
                 ctx.x,
                 ctx.width,
-                fill=mix(theme.background, color, 0.12 if theme.dark else 0.055),
-                stroke=mix(theme.background, color, 0.35 if theme.dark else 0.25),
+                fill=fill,
+                stroke=stroke,
                 line_width=0.6,
                 radius=theme.size * 0.5,
                 bar=color,

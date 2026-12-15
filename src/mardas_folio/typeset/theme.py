@@ -10,6 +10,7 @@ visible effect and no combination produces an inconsistent page.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
@@ -17,6 +18,36 @@ from .canvas import Color, hex_color, mix
 
 MM = 72 / 25.4
 WHITE: Color = (1.0, 1.0, 1.0)
+
+# The neutral palette keeps semantic callouts distinct from one another.
+CALLOUT_COLORS = {
+    "note": ("#0969da", "#58a6ff"),
+    "tip": ("#1a7f37", "#3fb950"),
+    "important": ("#8250df", "#a371f7"),
+    "warning": ("#9a6700", "#d29922"),
+    "caution": ("#cf222e", "#f85149"),
+    "quotation": ("#595959", "#a1a1a1"),
+}
+_CALLOUT_STYLES = {
+    **{kind: kind for kind in CALLOUT_COLORS},
+    "info": "note",
+    "success": "tip",
+    "abstract": "important",
+    "example": "important",
+    "question": "warning",
+    "failure": "caution",
+    "danger": "caution",
+    "bug": "caution",
+    "quote": "quotation",
+}
+
+
+def callout_style(classes: Iterable[str]) -> str | None:
+    for name in classes:
+        if name.startswith("callout-") and name[8:] in _CALLOUT_STYLES:
+            return _CALLOUT_STYLES[name[8:]]
+    return None
+
 
 # Body typefaces: (Latin and other scripts, Arabic script).
 FONT_SETS: dict[str, tuple[str, str]] = {
@@ -215,6 +246,18 @@ class Theme:
     @property
     def paragraph_space(self) -> float:
         return self.size * self.leading * 0.5
+
+    def callout_colors(self, kind: str) -> tuple[Color, Color, Color]:
+        """Resolve the label and bar, background tint, and outline for all formats."""
+        light, dark = CALLOUT_COLORS[kind]
+        color = hex_color(dark if self.dark else light)
+        if kind == "note" and not self.monochrome:
+            color = self.accent
+        return (
+            color,
+            mix(self.background, color, 0.12 if self.dark else 0.055),
+            mix(self.background, color, 0.35 if self.dark else 0.25),
+        )
 
     def token_style(self, token_class: str) -> tuple[Color | None, bool, bool]:
         """Colour, bold and italic for a Pygments short token class."""

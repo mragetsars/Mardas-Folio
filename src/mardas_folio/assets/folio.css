@@ -399,28 +399,34 @@ html:lang(fa) .md2pdf-article ol {
   break-inside: avoid;
 }
 
-.md2pdf-article blockquote.callout-tip {
+.md2pdf-article blockquote:is(.callout-tip, .callout-success) {
   --callout: var(--folio-tip);
   --callout-fill: var(--folio-tip-fill);
   --callout-line: var(--folio-tip-line);
 }
 
-.md2pdf-article blockquote.callout-important {
+.md2pdf-article blockquote:is(.callout-important, .callout-example, .callout-abstract) {
   --callout: var(--folio-important);
   --callout-fill: var(--folio-important-fill);
   --callout-line: var(--folio-important-line);
 }
 
-.md2pdf-article blockquote.callout-warning {
+.md2pdf-article blockquote:is(.callout-warning, .callout-question) {
   --callout: var(--folio-warning);
   --callout-fill: var(--folio-warning-fill);
   --callout-line: var(--folio-warning-line);
 }
 
-.md2pdf-article blockquote.callout-caution {
+.md2pdf-article blockquote:is(.callout-caution, .callout-danger, .callout-failure, .callout-bug) {
   --callout: var(--folio-caution);
   --callout-fill: var(--folio-caution-fill);
   --callout-line: var(--folio-caution-line);
+}
+
+.md2pdf-article blockquote.callout-quote {
+  --callout: var(--folio-quotation);
+  --callout-fill: var(--folio-quotation-fill);
+  --callout-line: var(--folio-quotation-line);
 }
 
 .md2pdf-article .callout-title {

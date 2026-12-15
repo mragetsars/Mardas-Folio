@@ -11,6 +11,7 @@ from bs4 import Tag
 from bs4.element import Comment, NavigableString
 
 from ..resume_assets import PHOTO_SIZES
+from ..typeset.theme import callout_style
 from . import latex_text as text
 from .latex_assets import AssetStore, DiagramRenderer, decode_data_uri
 from .latex_code import render_code
@@ -40,7 +41,6 @@ _WRAPPERS = {
     "mark": r"\foliomark{",
     "kbd": r"\foliokbd{",
 }
-_CALLOUTS = {"note", "tip", "important", "warning", "caution"}
 _SKIPPED = {"script", "style", "template", "head", "title", "meta", "link"}
 _SKIPPED_CLASSES = {
     "heading-anchor",
@@ -542,10 +542,7 @@ class LatexWriter:
         return self.children(node).strip() + "\n"
 
     def _callout(self, node: Tag, classes: set[str]) -> str:
-        kind = next(
-            (name[8:] for name in classes if name.startswith("callout-") and name[8:] in _CALLOUTS),
-            "note",
-        )
+        kind = callout_style(classes) or "note"
         title = node.find("strong", class_="callout-title")
         heading = self.inline(title.get_text()) if isinstance(title, Tag) else ""
         body = self.children(node).strip()

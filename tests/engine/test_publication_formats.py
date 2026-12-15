@@ -297,6 +297,19 @@ def test_latex_maps_blocks_to_real_environments(tmp_path: Path) -> None:
     assert "tabularx" not in document
 
 
+def test_dark_latex_callouts_use_document_ink_and_coloured_labels(tmp_path: Path) -> None:
+    source = tmp_path / "callouts.md"
+    source.write_text("> [!INFO]\n> First\n\n> [!DANGER]\n> Second\n", encoding="utf-8")
+    tex = source.with_suffix(".tex")
+    render_document(PdfOptions(source, tex, palette="neutral", mode="dark", cover=False))
+    document = tex.read_text(encoding="utf-8")
+    assert "coltext=folioink" in document
+    assert r"\definecolor{foliocalloutnote}{HTML}{58A6FF}" in document
+    assert r"\definecolor{foliocalloutcaution}{HTML}{F85149}" in document
+    assert r"\begin{foliocallout}{foliocalloutnote}" in document
+    assert r"\begin{foliocallout}{foliocalloutcaution}" in document
+
+
 def test_latex_switches_paragraph_direction_for_the_opposite_script(tmp_path: Path) -> None:
     source = tmp_path / "mixed.md"
     source.write_text("English paragraph first.\n\nاین یک بند فارسی است.\n", encoding="utf-8")

@@ -19,16 +19,9 @@ from typing import Any
 import uharfbuzz as hb
 from pygments.token import STANDARD_TYPES
 
-from ..typeset.canvas import Color, hex_color, mix
-from ..typeset.theme import MM, Theme, css_hex, diagram_colors
+from ..typeset.canvas import Color, mix
+from ..typeset.theme import CALLOUT_COLORS, MM, Theme, css_hex, diagram_colors
 
-_CALLOUTS = {
-    "note": ("#0969da", "#58a6ff"),
-    "tip": ("#1a7f37", "#3fb950"),
-    "important": ("#8250df", "#a371f7"),
-    "warning": ("#9a6700", "#d29922"),
-    "caution": ("#cf222e", "#f85149"),
-}
 _TAGS = re.compile(r"<(script|style)\b.*?</\1>|<[^>]+>", re.DOTALL | re.IGNORECASE)
 # Always present: digits, punctuation and the Latin letters of labels the page adds itself.
 _BASE_TEXT = (
@@ -184,15 +177,11 @@ def tokens_css(theme: Theme, options: Any, *, resume: bool = False, selector: st
     }
     for level in range(1, 7):
         values[f"--folio-h{level}"] = _pt(theme.heading_size(level))
-    for kind, (light, dark) in _CALLOUTS.items():
-        color = (
-            theme.accent
-            if kind == "note" or theme.monochrome
-            else hex_color(dark if theme.dark else light)
-        )
+    for kind in CALLOUT_COLORS:
+        color, fill, stroke = theme.callout_colors(kind)
         values[f"--folio-{kind}"] = css_hex(color)
-        values[f"--folio-{kind}-fill"] = _mix(background, color, 0.12 if theme.dark else 0.055)
-        values[f"--folio-{kind}-line"] = _mix(background, color, 0.35 if theme.dark else 0.25)
+        values[f"--folio-{kind}-fill"] = css_hex(fill)
+        values[f"--folio-{kind}-line"] = css_hex(stroke)
     for name, value in diagram_colors(theme).items():
         values[f"--folio-diagram-{name.replace('_', '-')}"] = value
     if resume:

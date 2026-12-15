@@ -34,6 +34,47 @@ SOURCE = (
 )
 
 
+def test_monochrome_editor_keeps_callout_colours(
+    component_browser, frontend_url, tmp_path, monkeypatch, engine_service
+):
+    monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "library"))
+    source = tmp_path / "callouts.md"
+    kinds = ("note", "important", "tip", "warning", "caution")
+    source.write_text(
+        "# Demo\n\n" + "\n\n".join(f"> [!{kind.upper()}]\n> Text" for kind in kinds),
+        encoding="utf-8",
+    )
+
+    def native(command, args):
+        if command == "take_launch_files":
+            return [str(source)]
+        if command == "sidecar_request":
+            return engine_service.dispatch(args["method"], args.get("params", {}))
+        return None
+
+    with component_browser.new_page(viewport={"width": 1200, "height": 960}) as page:
+        page.expose_function("nativeInvoke", native)
+        page.add_init_script("""
+            localStorage.setItem('mardas.desktop.preferences.v1', JSON.stringify({
+                onboardingComplete:true, autoPreview:false, viewMode:'write'}));
+            globalThis.__TAURI__={core:{invoke:(c,a={})=>nativeInvoke(c,a)},
+                event:{listen:async()=>()=>{}}};
+        """)
+        page.goto(frontend_url)
+        expect(page.locator("html")).to_have_attribute("data-accent", "monochrome")
+        badges = page.locator(".cm-md-callout-head .cm-callout-badge")
+        expect(badges).to_have_count(len(kinds))
+        for mode in ("light", "dark"):
+            page.evaluate("theme => document.documentElement.dataset.theme = theme", mode)
+            styles = badges.evaluate_all("""badges => badges.map(badge => [
+                getComputedStyle(badge).color,
+                getComputedStyle(badge.closest('.cm-md-callout-head')).backgroundColor
+            ])""")
+            labels, fills = zip(*styles, strict=True)
+            assert len(set(labels)) == len(set(fills)) == len(kinds)
+            assert all(len(set(re.findall(r"\d+", color))) > 1 for color in labels)
+
+
 def test_editor_diagram_separates_repeated_connections(component_browser, frontend_url):
     for direction, axis, size in [("TD", "x", "width"), ("LR", "y", "height")]:
         svg = render_mermaid_to_svg(f"flowchart {direction}\nA -->|validate| B\nB -->|retry| A")
@@ -349,7 +390,12 @@ def test_geist_document_controls(
         filename = editor.locator(".cm-code-filename")
         expect(filename).to_have_text("main.py")
         assert filename.evaluate("element => element.scrollWidth <= element.clientWidth")
-        expect(code_line.get_by_text('"test"', exact=True)).to_have_css("color", "rgb(21, 128, 61)")
+        # Only callouts keep their semantic colour under the monochrome accent.
+        string = code_line.get_by_text('"test"', exact=True)
+        expect(string).to_have_css("color", re.compile(r"color\(srgb ([\d.]+) \1 \1\)"))
+        page.evaluate("document.documentElement.dataset.accent = 'blue'")
+        expect(string).to_have_css("color", "rgb(21, 128, 61)")
+        page.evaluate("document.documentElement.dataset.accent = 'monochrome'")
         expect(editor.locator(".cm-code-highlighted")).to_have_attribute("data-code-line", "11")
         expect(editor.locator(".cm-code-removed")).to_have_text("-old")
         expect(editor.locator(".cm-code-added")).to_have_text("+new")

@@ -1,7 +1,7 @@
 from mardas_folio.appearance import PALETTES_ORDER
 from mardas_folio.markdown import render_markdown
 from mardas_folio.renderer import PdfOptions, build_html
-from mardas_folio.typeset.canvas import mix
+from mardas_folio.typeset.canvas import hex_color, mix
 from mardas_folio.typeset.document import theme_for
 from mardas_folio.typeset.theme import css_hex
 from tests._paths import ROOT
@@ -102,14 +102,31 @@ def test_palette_overrides_are_emitted_for_every_palette(tmp_path):
                 mode="light",
             ),
         )
-        # A note callout is drawn in the palette's accent, as in the PDF.
         theme = _theme(md, input_path, style="modern", palette=palette, mode="light")
         accent = css_hex(theme.accent)
         assert f"--folio-accent: {accent};" in html
-        assert f"--folio-note: {accent};" in html
-        assert f"--folio-note-fill: {css_hex(mix(theme.background, theme.accent, 0.055))};" in html
+        note = hex_color("#0969da") if theme.monochrome else theme.accent
+        assert f"--folio-note: {css_hex(note)};" in html
+        assert f"--folio-note-fill: {css_hex(mix(theme.background, note, 0.055))};" in html
         accents.add(accent)
     assert len(accents) == len(PALETTES_ORDER)
+
+
+def test_neutral_callouts_keep_distinct_colours_in_both_modes(tmp_path):
+    from mardas_folio.markdown import CALLOUT_KIND_ALIASES
+    from mardas_folio.typeset.theme import callout_style
+
+    kinds = set(CALLOUT_KIND_ALIASES.values())
+    styles = {callout_style(["callout", f"callout-{kind}"]) for kind in kinds}
+    assert styles == {"note", "tip", "important", "warning", "caution", "quotation"}
+    assert callout_style(["blockquote"]) is None
+    for mode in ("light", "dark"):
+        theme = _theme("# Example", tmp_path / "report.md", palette="neutral", mode=mode)
+        assert theme.monochrome
+        colours = [theme.callout_colors(kind) for kind in styles - {"quotation"}]
+        for channel in zip(*colours, strict=True):
+            assert len(set(channel)) == 5
+            assert all(len(set(rgb)) > 1 for rgb in channel)
 
 
 def test_all_appearance_combinations_emit_clean_palette_css(tmp_path):
