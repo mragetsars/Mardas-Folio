@@ -776,6 +776,8 @@ def _template_theme(result: Any, options: Any, direction: str, lang: str) -> The
     family, rtl_family = resume_fonts(options, theme.direction)
 
     def margin(name: str, current: float) -> float:
+        if name in getattr(options, "explicit_options", ()):
+            return current
         value = getattr(options, name, None)
         return MARGIN_PT if value is None or value == _field_default(options, name) else current
 

@@ -86,7 +86,9 @@ def _author_names(metadata: dict[str, Any]) -> list[str]:
 def _document_watermark(options: PdfOptions) -> PublishedWatermark | None:
     """The export's own watermark, as the PDF draws it: an image at its width, or words."""
     width = length_pt(options.watermark_width, 105 * MM) / MM
-    opacity = float(options.watermark_opacity or 0.065)
+    opacity = float(options.watermark_opacity)
+    if opacity == 0:
+        return None
     image = None
     if options.watermark_image:
         path = Path(options.watermark_image)
@@ -100,7 +102,7 @@ def _document_watermark(options: PdfOptions) -> PublishedWatermark | None:
     words = str(options.watermark_text or "")
     if image is None and not words:
         return None
-    return PublishedWatermark(image, words, opacity, round(width))
+    return PublishedWatermark(image, words, opacity, width)
 
 
 def _simple_title(metadata: dict[str, Any], title: str, base: text.Direction) -> str:
@@ -253,7 +255,7 @@ def build_latex(
     math = bool(re.search(r"\\\(|\\\[|\\begin\{(?:equation|align|gather|multline)", body))
     numbering = result.page_numbers
     running = sheet is None and not options.no_header_footer and numbering != "never"
-    if watermark is None and not resume and sheet is None:
+    if watermark is None:
         watermark = _document_watermark(options)
     setup = [
         "% !TeX program = xelatex",
@@ -318,6 +320,12 @@ def build_latex(
                 image=path,
                 opacity=watermark.opacity,
                 width_mm=watermark.width_mm,
+                relative_width=(
+                    float(options.watermark_width[:-1]) / 100
+                    if watermark is not result.publication_watermark
+                    and options.watermark_width.endswith("%")
+                    else None
+                ),
             )
         )
     warnings = set(writer.warnings | assets.warnings)

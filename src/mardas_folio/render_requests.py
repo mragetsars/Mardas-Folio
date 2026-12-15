@@ -28,6 +28,7 @@ OPTION_FIELDS = {
         "cancelled",
         "protected_inputs",
         "project_typography",
+        "explicit_options",
         "output_create_only",
         "output_pdf_only",
     }
@@ -233,6 +234,7 @@ def pdf_options_from_request(
         progress=progress,
         cancelled=cancelled,
         output_pdf_only=replace_existing,
+        explicit_options=frozenset(merged),
         project_typography=project_typography,
         protected_inputs=(("project configuration", config.path),)
         if config.path is not None

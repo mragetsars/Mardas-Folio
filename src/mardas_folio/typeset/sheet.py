@@ -223,7 +223,7 @@ class SheetPlan:
                 node = nodes.get(cell.id)
                 if node is None:
                     continue
-                look = sheet.appearance_for(cell, sheet_page)
+                look = sheet.publication_appearance(cell, sheet_page, options)
                 x, cell_width = span(columns, cell.column, cell.column_span)
                 y, cell_height = span(rows, cell.row, cell.row_span)
                 pad = look.padding_mm if look.padding_mm is not None else DEFAULT_PADDING_MM
@@ -286,7 +286,7 @@ class SheetPlan:
         placed = self.pages[index]
         theme = placed.theme
         for box in placed.empty_boxes:
-            page.rect(*box, stroke=theme.line_strong, line_width=0.75)
+            page.rect(*box, stroke=theme.grid_line, line_width=0.75)
         drawn: list[tuple[PlacedCell, CellFit]] = []
         for cell in placed.cells:
             fitted = self.fit(placed, cell)
@@ -304,7 +304,7 @@ class SheetPlan:
                     cell.top,
                     cell.width,
                     cell.height,
-                    stroke=theme.line_strong,
+                    stroke=theme.grid_line,
                     line_width=0.75,
                 )
             layout = fitted.layout

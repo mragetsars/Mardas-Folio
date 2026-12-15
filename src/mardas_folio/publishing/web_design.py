@@ -124,9 +124,13 @@ def tokens_css(theme: Theme, options: Any, *, resume: bool = False, selector: st
     background = theme.background
     serif = "Libertinus" in theme.family or "Naskh" in theme.family or theme.family == "Caladea"
     generic = "serif" if serif else "sans-serif"
-    align = {"start": "start", "left": "start", "right": "end", "center": "center"}.get(
-        theme.align, "justify"
-    )
+    align = {
+        "start": "start",
+        "end": "end",
+        "left": "start",
+        "right": "end",
+        "center": "center",
+    }.get(theme.align, "justify")
     values: dict[str, str] = {
         "--folio-page": css_hex(background),
         "--folio-ink": css_hex(theme.ink),
@@ -134,6 +138,7 @@ def tokens_css(theme: Theme, options: Any, *, resume: bool = False, selector: st
         "--folio-muted": css_hex(theme.muted),
         "--folio-line": css_hex(theme.line),
         "--folio-line-strong": css_hex(theme.line_strong),
+        "--folio-grid-line": css_hex(theme.grid_line),
         "--folio-soft": css_hex(theme.soft),
         "--folio-panel": css_hex(theme.panel),
         "--folio-code": css_hex(theme.code),

@@ -1319,7 +1319,7 @@ html:lang(fa) .md2pdf-article ol {
 
 .md2pdf-watermark--image img {
   inline-size: var(--watermark-width, 60%);
-  max-inline-size: 80vw;
+  max-inline-size: 100%;
 }
 
 /* ---- screens ------------------------------------------------------------------------- */

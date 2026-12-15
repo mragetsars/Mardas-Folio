@@ -514,6 +514,12 @@ class LayoutBuilder:
             self.list_item(node, ctx, "•", 0)
         elif name == "blockquote":
             self.quote(node, ctx, classes)
+        elif name == "pre" and "folio-note" in classes:
+            # Plain text preserves its lines but uses the publication's body typography.
+            auto = node.get("dir") == "auto"
+            for line in node.get_text().expandtabs(4).splitlines():
+                direction = (first_strong(line) if auto else None) or ctx.direction
+                self.lines([(line or "\u00a0", ctx.style)], ctx, direction=direction)
         elif name == "pre":
             self.code(node, ctx)
         elif name == "table":

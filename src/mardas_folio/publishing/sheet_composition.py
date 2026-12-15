@@ -33,7 +33,7 @@ _SHEET_CSS = """
   min-inline-size: 0;
   min-block-size: 0;
 }
-.folio-sheet-slot { border: 1px solid var(--folio-line-strong); }
+.folio-sheet-slot { border: 1px solid var(--folio-grid-line); }
 .folio-sheet-cell {
   box-sizing: border-box;
   min-inline-size: 0;
@@ -124,7 +124,7 @@ def _cell_style(appearance: SheetAppearance) -> str:
     if appearance.vertical_align is not None:
         declarations.append(f"--sheet-vertical-align:{appearance.vertical_align}")
     if appearance.border is not None:
-        border = "1px solid var(--folio-line-strong, currentColor)" if appearance.border else "none"
+        border = "1px solid var(--folio-grid-line, currentColor)" if appearance.border else "none"
         declarations.append(f"--sheet-border:{border}")
     return ";".join(declarations)
 
@@ -222,7 +222,7 @@ def compose_sheet(sheet: Sheet, options: PdfOptions) -> MarkdownRenderResult:
                 )
                 for item in result.diagnostics
             )
-            appearance = sheet.appearance_for(cell, page)
+            appearance = sheet.publication_appearance(cell, page, options)
             fit = appearance.fit or "shrink"
             minimum = appearance.min_font_size_pt or DEFAULT_MIN_FONT_PT
             position = (

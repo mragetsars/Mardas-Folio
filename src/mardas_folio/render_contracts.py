@@ -103,6 +103,8 @@ class PdfOptions:
     heading_font: str | None = None
     type_scale: str | None = None
     accent_color: str | None = None
+    # Distinguish an intentional export setting from an equal template default.
+    explicit_options: frozenset[str] = frozenset()
     project_typography: frozenset[str] = frozenset()
     font_dir: Path | None = None
     # Legacy browser settings: accepted from older projects and requests, and ignored.

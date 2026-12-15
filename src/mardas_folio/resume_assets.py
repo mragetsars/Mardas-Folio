@@ -62,7 +62,7 @@ class PublishedWatermark:
     image: ResumeImage | None
     text: str
     opacity: float
-    width_mm: int
+    width_mm: float
 
 
 def parse_artwork(

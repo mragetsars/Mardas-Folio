@@ -183,6 +183,23 @@ def preview_design(
         colors["mode"] = appearance.mode
     return {
         "appearance": colors,
+        "settings": {
+            "accent_color": options.accent_color,
+            "page_size": options.page_size,
+            "cover": options.cover,
+            "toc": options.toc,
+            "toc_depth": options.toc_depth,
+            "branding": options.branding,
+            "cover_logo_enabled": options.cover_logo_enabled,
+            "watermark_text": bool(options.watermark_text),
+            "watermark_image": bool(options.watermark_image),
+            "watermark_width": options.watermark_width,
+            "watermark_opacity": options.watermark_opacity,
+            "quality_profile": options.quality_profile,
+            "no_mathjax": options.no_mathjax,
+            "citations_enabled": options.citations_enabled,
+            "references_enabled": options.references_enabled,
+        },
         "typography": {
             key: {"value": getattr(options, key), "from_project": key in options.project_typography}
             for key in BODY_TYPOGRAPHY_FIELDS
@@ -486,6 +503,8 @@ def _resolve_cover_branding(
     )
     metadata_brand_logo = _metadata_path(logo_value, base_dir)
     logo = options.brand_logo or metadata_brand_logo or options.cover_logo
+    if "cover_logo" in options.explicit_options and options.cover_logo:
+        logo = options.cover_logo
 
     has_user_brand = bool(
         _stringify_metadata_value(brand_name) or _stringify_metadata_value(brand_footer) or logo
@@ -1002,6 +1021,8 @@ class DocumentComposition:
     lang: str
     document_direction: str
     title: str
+    author: str
+    description: str
     body_classes: str
     appearance_classes: str
     font_faces_css: str
@@ -1161,6 +1182,8 @@ def compose_document(
         lang=str(lang),
         document_direction=document_direction,
         title=str(title),
+        author=_stringify_metadata_value(author),
+        description=_stringify_metadata_value(description),
         body_classes=body_classes,
         appearance_classes=appearance_body_classes(appearance),
         font_faces_css=font_faces,
@@ -1221,12 +1244,18 @@ def build_html(
             f"img-src {image_sources}; font-src data:; base-uri 'none'; form-action 'none'\">"
         )
 
+    metadata_tags = "\n  ".join(
+        f'<meta name="{key}" content="{html.escape(value)}">'
+        for key, value in (("author", composed.author), ("description", composed.description))
+        if value
+    )
     return f"""<!doctype html>
 <html lang="{html.escape(composed.lang)}" dir="{html.escape(composed.document_direction)}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   {policy}
+  {metadata_tags}
   <title>{html.escape(composed.title)}</title>
   <style>{composed.font_faces_css}</style>
   <style>{composed.pygments_css}</style>

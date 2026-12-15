@@ -243,10 +243,12 @@ def _footer(
 # Watermark ------------------------------------------------------------------------
 def _watermark(result: Any, options: Any, theme: Theme, composer: Composer):
     publication = getattr(result, "publication_watermark", None)
-    opacity = float(getattr(options, "watermark_opacity", 0.065) or 0.065)
+    opacity = float(getattr(options, "watermark_opacity", 0.065))
     text = str(getattr(options, "watermark_text", "") or "")
     image: Image | None = None
-    width = length_pt(getattr(options, "watermark_width", "105mm"), 105 * MM)
+    width = length_pt(
+        getattr(options, "watermark_width", "105mm"), 105 * MM, relative_to=theme.page_width
+    )
     if publication is not None:
         opacity = float(publication.opacity)
         width = float(publication.width_mm) * MM
@@ -261,7 +263,7 @@ def _watermark(result: Any, options: Any, theme: Theme, composer: Composer):
             image = load_image_file(Path(options.watermark_image))
         except (ImageError, OSError):
             image = None
-    if image is None and not text:
+    if opacity == 0 or (image is None and not text):
         return None
     center_x = theme.page_width / 2
     center_y = theme.page_height / 2

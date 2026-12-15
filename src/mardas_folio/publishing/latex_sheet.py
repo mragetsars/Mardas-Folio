@@ -125,7 +125,7 @@ def build_sheet_pages(
 
         def frame(left: float, top: float, width: float, height: float) -> None:
             positions.append(
-                rf"\put({_mm(left)},{_mm(-(top + height))}){{\framebox({_mm(width)},{_mm(height)}){{}}}}"
+                rf"\put({_mm(left)},{_mm(-(top + height))}){{\color{{foliogridline}}\framebox({_mm(width)},{_mm(height)}){{}}}}"
             )
 
         def place(
@@ -179,7 +179,7 @@ def build_sheet_pages(
         for slot, (cell, cell_tag) in enumerate(zip(page.cells, cells, strict=True), start=1):
             left, width = _position(cell.column, cell.column_span, columns, layout.gap_mm)
             top, height = _position(cell.row, cell.row_span, rows, layout.gap_mm)
-            appearance = sheet.appearance_for(cell, page)
+            appearance = sheet.publication_appearance(cell, page, options)
             lines.append(
                 f"% Cell {cell.id} at row {cell.row}, column {cell.column}, spans {cell.row_span} x {cell.column_span}"
             )

@@ -11,6 +11,7 @@ from uuid import uuid4
 from .document_store import MAX_DOCUMENT_BYTES
 from .engine_errors import EngineError
 from .page_geometry import _css_length_mm, _css_page_size, validate_page_size
+from .render_contracts import PdfOptions
 
 SHEET_TYPE = "mardas-folio-sheet"
 SHEET_VERSION = 1
@@ -107,6 +108,21 @@ class Sheet:
     def appearance_for(self, cell: SheetCell, page: SheetPage | None = None) -> SheetAppearance:
         """Sheet values, then the page's, then the cell's own; an explicit value always wins."""
         return replace(self.page_appearance(page), **_overrides(cell.appearance))
+
+    def publication_appearance(
+        self, cell: SheetCell, page: SheetPage, options: PdfOptions
+    ) -> SheetAppearance:
+        """Scale the sheet's type hierarchy without changing the saved cell styles."""
+        look = self.appearance_for(cell, page)
+        explicit = options.explicit_options
+        return replace(
+            look,
+            font_size_pt=look.font_size_pt * (options.body_size_pt / 11)
+            if look.font_size_pt
+            else None,
+            align=options.paragraph_align if "paragraph_align" in explicit else look.align,
+            line_height=options.body_leading if "body_leading" in explicit else look.line_height,
+        )
 
     def empty_slots(self, page: SheetPage) -> list[tuple[int, int]]:
         """Unoccupied grid positions that still need a border, excluding merged cells."""

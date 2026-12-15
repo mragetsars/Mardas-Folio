@@ -128,8 +128,10 @@ _LENGTH_RE = re.compile(r"^\s*(-?\d+(?:\.\d+)?)\s*(mm|cm|in|pt|px|pc)?\s*$", re.
 _UNITS = {"mm": MM, "cm": 10 * MM, "in": 72.0, "pt": 1.0, "px": 0.75, "pc": 12.0, None: 1.0}
 
 
-def length_pt(value: Any, fallback: float) -> float:
-    """A CSS absolute length such as ``18mm`` in points."""
+def length_pt(value: Any, fallback: float, *, relative_to: float | None = None) -> float:
+    """Resolve CSS lengths in points, with an explicit reference for percentages."""
+    if relative_to is not None and (match := re.fullmatch(r"(\d+(?:\.\d+)?)%", str(value))):
+        return relative_to * float(match.group(1)) / 100
     match = _LENGTH_RE.match(str(value or ""))
     if not match:
         return fallback
@@ -192,6 +194,10 @@ class Theme:
     @property
     def rtl(self) -> bool:
         return self.direction == "rtl"
+
+    @property
+    def grid_line(self) -> Color:
+        return self.line_strong if self.monochrome else self.accent_line
 
     def heading_size(self, level: int) -> float:
         return (
@@ -299,7 +305,7 @@ def build_theme(
     size = min(30.0, max(7.0, float(getattr(options, "body_size_pt", 11.0) or 11.0)))
     leading = min(2.5, max(1.0, float(getattr(options, "body_leading", 1.6) or 1.6)))
     align = str(getattr(options, "paragraph_align", "justify") or "justify").strip().lower()
-    if align not in ("justify", "start", "left", "right", "center"):
+    if align not in ("justify", "start", "end", "left", "right", "center"):
         align = "justify"
 
     width = page_width_mm * MM

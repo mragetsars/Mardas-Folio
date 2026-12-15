@@ -117,6 +117,7 @@ class LatexDesign:
             "foliomuted": theme.muted,
             "folioline": theme.line,
             "foliolinestrong": theme.line_strong,
+            "foliogridline": theme.grid_line,
             "foliosoft": theme.soft,
             "foliopanel": theme.panel,
             "foliocodebg": theme.code,
@@ -290,7 +291,8 @@ class LatexDesign:
         small = theme.small_size
         para = theme.paragraph_space
         align = {
-            "start": r"\raggedright",
+            "start": r"\raggedleft" if self.base == "rtl" else r"\raggedright",
+            "end": r"\raggedright" if self.base == "rtl" else r"\raggedleft",
             "left": r"\raggedright",
             "right": r"\raggedleft",
             "center": r"\centering",
@@ -899,11 +901,23 @@ class LatexDesign:
         )
 
     # Watermark -------------------------------------------------------------------------
-    def watermark(self, *, words: str, image: str | None, opacity: float, width_mm: float) -> str:
+    def watermark(
+        self,
+        *,
+        words: str,
+        image: str | None,
+        opacity: float,
+        width_mm: float,
+        relative_width: float | None = None,
+    ) -> str:
         """The native watermark: an image at its width, or words along the page's diagonal."""
         theme = self.theme
         if image is not None:
-            mark = rf"\includegraphics[width={width_mm:g}mm]{{{image}}}"
+            width = f"{width_mm:g}mm"
+            # Evaluate at shipout because a sheet may mix different paper sizes.
+            if relative_width is not None:
+                width = rf"{relative_width:g}\pdfpagewidth"
+            mark = rf"\includegraphics[width={width}]{{{image}}}"
             angle = 0.0
         else:
             diagonal = math.hypot(theme.page_width, theme.page_height)
