@@ -29,7 +29,9 @@ def serialized_file_write(function: Callable[_P, _R]) -> Callable[_P, _R]:
     return locked
 
 
-def open_atomic_output(path: Path, *, mode: int | None = None) -> tuple[int, Path]:
+def open_atomic_output(
+    path: Path, *, mode: int | None = None, staged_suffix: str = ".tmp"
+) -> tuple[int, Path]:
     """Allocate a sibling temporary file without changing the process umask."""
     path = Path(path)
     if mode is None:
@@ -40,7 +42,7 @@ def open_atomic_output(path: Path, *, mode: int | None = None) -> tuple[int, Pat
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
     flags |= getattr(os, "O_BINARY", 0)
     for _attempt in range(100):
-        temporary = path.parent / f".{path.name}.{secrets.token_hex(8)}.tmp"
+        temporary = path.parent / f".{path.name}.{secrets.token_hex(8)}{staged_suffix}"
         try:
             descriptor = os.open(temporary, flags, 0o666)
         except FileExistsError:
@@ -82,6 +84,8 @@ def atomic_write_bytes(
     *,
     mode: int | None = None,
     before_replace: Callable[[], None] | None = None,
+    validate_staged: Callable[[Path], None] | None = None,
+    staged_suffix: str = ".tmp",
     create_only: bool = False,
     preserve_leaf: bool = False,
 ) -> os.stat_result:
@@ -91,6 +95,8 @@ def atomic_write_bytes(
         lambda stream: stream.write(payload),
         mode=mode,
         before_replace=before_replace,
+        validate_staged=validate_staged,
+        staged_suffix=staged_suffix,
         create_only=create_only,
         preserve_leaf=preserve_leaf,
     )
@@ -102,20 +108,23 @@ def atomic_write_stream(
     *,
     mode: int | None = None,
     before_replace: Callable[[], None] | None = None,
+    validate_staged: Callable[[Path], None] | None = None,
+    staged_suffix: str = ".tmp",
     create_only: bool = False,
     preserve_leaf: bool = False,
 ) -> os.stat_result:
     """Commit a complete file, preserving permissions and returning the written revision.
 
     The caller owns conflict policy and locking. ``before_replace`` runs after
-    flushing the temporary file so it can reject a stale write before commit.
+    flushing and validating the temporary file so it can reject a stale write
+    before commit. Validators receive the flushed path and may need its suffix.
     Metadata is captured from that file, never by rereading a possibly changed
     destination. Failed writes, including cancellation, leave no temporary file.
     """
     path = Path(path).expanduser()
     path = path.parent.resolve() / path.name if preserve_leaf else path.resolve(strict=False)
     path.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, temporary = open_atomic_output(path, mode=mode)
+    descriptor, temporary = open_atomic_output(path, mode=mode, staged_suffix=staged_suffix)
     handle = None
     try:
         handle = os.fdopen(descriptor, "wb")
@@ -124,6 +133,8 @@ def atomic_write_stream(
             handle.flush()
             os.fsync(handle.fileno())
             written_stat = os.fstat(handle.fileno())
+        if validate_staged is not None:
+            validate_staged(temporary)
         if before_replace is not None:
             before_replace()
         if create_only and os.name == "nt":

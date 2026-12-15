@@ -5,14 +5,14 @@ from __future__ import annotations
 import hashlib
 import os
 import stat
-import tempfile
+from codecs import BOM_UTF8
 from pathlib import Path
 from typing import Callable
 
 from ..citations import load_bibliography
 from ..config import CONFIG_FILENAME, tomllib
 from ..diagnostics import has_errors
-from ..file_io import FILE_WRITE_LOCK, atomic_write_text, sync_directory
+from ..file_io import FILE_WRITE_LOCK, atomic_write_bytes, atomic_write_text
 from .discovery import _kind_for_path, _safe_workspace_file
 from .models import ProjectWorkspace, WorkspaceError
 
@@ -112,14 +112,7 @@ def _write_workspace_file_locked(
                 code="invalid_project_config",
                 status=422,
             ) from exc
-    current = _read_bytes(path)
-    try:
-        original_mode = stat.S_IMODE(path.stat().st_mode)
-    except OSError as exc:
-        raise WorkspaceError(
-            "Project file metadata could not be read before saving.",
-            code="project_file_unreadable",
-        ) from exc
+    current, current_stat = _read_file_snapshot(path)
     current_hash = _file_hash(current)
     if not expected_sha256 or expected_sha256 != current_hash:
         raise WorkspaceError(
@@ -128,41 +121,50 @@ def _write_workspace_file_locked(
             status=409,
         )
 
-    descriptor, temporary_name = tempfile.mkstemp(
-        prefix=f".{path.stem}.", suffix=path.suffix, dir=path.parent
+    sources = tuple(workspace.config.values.get("bibliography_sources") or ())
+    suffix = path.suffix.lower()
+    bibliography = suffix in {".bib", ".json"} and (
+        suffix == ".bib"
+        or any(Path(source).expanduser().resolve(strict=False) == path for source in sources)
     )
-    temporary = Path(temporary_name)
-    try:
-        with os.fdopen(descriptor, "wb") as handle:
-            handle.write(data)
-            handle.flush()
-            os.fsync(handle.fileno())
-            written_stat = os.fstat(handle.fileno())
-        sources = tuple(workspace.config.values.get("bibliography_sources") or ())
-        is_bibliography = path.suffix.lower() == ".bib" or any(
-            Path(source).expanduser().resolve(strict=False) == path for source in sources
-        )
-        if is_bibliography and path.suffix.lower() in {".bib", ".json"}:
-            _, diagnostics = load_bibliography([temporary])
-            if has_errors(diagnostics):
-                raise WorkspaceError(
-                    "Bibliography is invalid. Correct it before saving.",
-                    code="invalid_project_bibliography",
-                    status=422,
-                    diagnostics=diagnostics,
-                )
-        os.chmod(temporary, original_mode)
-        if _file_hash(_read_bytes(path)) != expected_sha256:
+
+    def validate_bibliography(temporary: Path) -> None:
+        _, diagnostics = load_bibliography([temporary])
+        if has_errors(diagnostics):
+            raise WorkspaceError(
+                "Bibliography is invalid. Correct it before saving.",
+                code="invalid_project_bibliography",
+                status=422,
+                diagnostics=diagnostics,
+            )
+
+    def check_revision() -> None:
+        if (
+            _safe_workspace_file(workspace, relative_path) != path
+            or _file_hash(_read_bytes(path)) != expected_sha256
+        ):
             raise WorkspaceError(
                 "Project file changed on disk while saving. Reload before saving.",
                 code="project_file_changed",
                 status=409,
             )
-        os.replace(temporary, path)
-        sync_directory(path.parent)
-    except Exception:
-        temporary.unlink(missing_ok=True)
-        raise
+
+    if not bibliography and data == current.removeprefix(BOM_UTF8):
+        # project.read removes the UTF-8 BOM. Saving its own unedited buffer
+        # should keep the original bytes and the revision that describes them.
+        check_revision()
+        data = current
+        written_stat = current_stat
+    else:
+        written_stat = atomic_write_bytes(
+            path,
+            data,
+            mode=stat.S_IMODE(current_stat.st_mode),
+            before_replace=check_revision,
+            validate_staged=validate_bibliography if bibliography else None,
+            staged_suffix=suffix if bibliography else ".tmp",
+            preserve_leaf=True,
+        )
     return {
         "path": path.relative_to(workspace.root).as_posix(),
         "kind": _kind_for_path(path),

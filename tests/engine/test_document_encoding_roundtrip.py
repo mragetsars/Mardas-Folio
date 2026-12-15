@@ -1,3 +1,4 @@
+from codecs import BOM_UTF8
 from pathlib import Path
 
 import pytest
@@ -33,3 +34,21 @@ def test_mixed_newlines_preserved_on_noop_and_normalized_after_edit(tmp_path: Pa
     assert path.read_bytes() == original
     application.save_document(path, content + "four\n", expected_revision=saved["revision"])
     assert path.read_bytes() == b"one\ntwo\nthree\nfour\n"
+
+
+def test_project_unchanged_buffer_preserves_bom_and_mixed_newlines(tmp_path, engine_service):
+    config = tmp_path / "mardas.toml"
+    config.write_text('schema_version = 1\n[project]\ntitle = "Encoding"\n', encoding="utf-8")
+    path = tmp_path / "سند.md"
+    original = BOM_UTF8 + b"First\r\nSecond\n"
+    path.write_bytes(original)
+    request = {"project_path": str(config), "relative_path": path.name}
+    opened = engine_service.dispatch("project.read", request)
+
+    saved = engine_service.dispatch(
+        "project.save",
+        {**request, "content": opened["content"], "expected_sha256": opened["sha256"]},
+    )
+    assert path.read_bytes() == original
+    assert saved["sha256"] == opened["sha256"]
+    assert saved["revision"] == opened["revision"]
