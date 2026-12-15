@@ -528,8 +528,11 @@ def test_geist_document_controls(
         expect(context_menu.locator('[data-context-action="copyHtml"] svg')).to_be_visible()
         page.keyboard.press("End")
         expect(context_menu.locator('[data-context-action="reveal"]')).to_be_focused()
-        page.keyboard.press("Escape")
+        page.keyboard.press("ArrowDown")
+        expect(context_menu.locator("button:enabled").first).to_be_focused()
+        page.keyboard.press("Tab")
         expect(context_menu).to_be_hidden()
+        expect(editor.locator(".cm-content")).to_be_focused()
 
         expect(page.locator("#editor-preview-toggle, #preview-pane")).to_have_count(0)
         expect(editor.locator(".cm-document-disclosure details")).to_have_count(1)

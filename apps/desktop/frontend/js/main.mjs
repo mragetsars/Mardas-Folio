@@ -117,6 +117,7 @@ import { documentNavigationEntries } from "./core/document-navigation.mjs";
 import { createEditorToolbar } from "./features/workspace/editor-toolbar.mjs";
 import { createEditorCommandActions } from "./features/workspace/editor-command-actions.mjs";
 import { createModalManager, focusableElements } from "./ui/modal-manager.mjs";
+import { bindMenuKeyboard } from "./ui/menu-keyboard.mjs";
 import { createPageDeck } from "./preview/page-deck.mjs";
 import { HTML_VIEWPORTS, createPublicationView } from "./preview/publication-view.mjs";
 import { typesetPreviewMath } from "./preview/math.mjs";
@@ -4587,67 +4588,6 @@ function togglePopoverMenu(menuSelector, buttonSelector, force, origin = null) {
   menu.querySelector("button:not(:disabled)")?.focus({ preventScroll: true });
 }
 
-function bindEditorMenuKeys(menu, trigger, close) {
-  $(trigger).addEventListener("keydown", (event) => {
-    if (event.isComposing || !["ArrowDown", "ArrowUp"].includes(event.key)) return;
-    event.preventDefault();
-    close(true);
-    const items = [...menu.querySelectorAll("button:enabled")].filter(
-      (item) => item.getClientRects().length,
-    );
-    items.at(event.key === "ArrowUp" ? -1 : 0)?.focus();
-  });
-  let search = "";
-  let lastKey = 0;
-  menu.addEventListener("keydown", (event) => {
-    if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      const fromLine = menu.id === "insert-menu" && insertOrigin;
-      close(false);
-      if (fromLine) focusDocument();
-      else focusToolbarControl(trigger);
-      return;
-    }
-    const items = [...menu.querySelectorAll("button:enabled")].filter(
-      (item) => item.getClientRects().length,
-    );
-    const current = items.indexOf(document.activeElement);
-    if (!items.length || current < 0) return;
-    const movement = {
-      Home: 0,
-      End: items.length - 1,
-      ArrowDown: (current + 1) % items.length,
-      ArrowUp: (current + items.length - 1) % items.length,
-    }[event.key];
-    if (typeof movement === "number") {
-      event.preventDefault();
-      items[movement].focus();
-    } else if (event.key.length === 1 && event.key.trim()) {
-      event.preventDefault();
-      const now = performance.now();
-      search = (now - lastKey < 600 ? search : "") + event.key.toLocaleLowerCase();
-      lastKey = now;
-      const ordered = [...items.slice(current + 1), ...items.slice(0, current + 1)];
-      ordered
-        .find((item) =>
-          (item.getAttribute("aria-label") || item.textContent)
-            .trim()
-            .toLocaleLowerCase()
-            .startsWith(search),
-        )
-        ?.focus();
-    }
-  });
-  menu.addEventListener("focusout", ({ relatedTarget }) => {
-    if (!relatedTarget || menu.contains(relatedTarget)) return;
-    queueMicrotask(() => {
-      if (!menu.contains(document.activeElement)) close(false);
-    });
-  });
-}
-
 function positionToolbarPopover(menu, anchor) {
   positionHeaderPopup(menu, anchor, { end: menu.id === "writing-appearance" });
 }
@@ -5685,24 +5625,12 @@ function bindEvents() {
     event.stopPropagation();
     toggleFormatOverflowMenu();
   });
-  $("#editor-context-menu").addEventListener("keydown", (event) => {
-    if (event.key === "Escape" || event.key === "Tab") {
-      event.preventDefault();
+  bindMenuKeyboard($("#editor-context-menu"), {
+    dismissOnTab: true,
+    dismiss: (reason) => {
       closeEditorContextMenu();
-      focusDocument();
-      return;
-    }
-    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
-    event.preventDefault();
-    const items = [...event.currentTarget.querySelectorAll("button:not([disabled])")];
-    const index = items.indexOf(document.activeElement);
-    const next =
-      event.key === "Home"
-        ? 0
-        : event.key === "End"
-          ? items.length - 1
-          : (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
-    items[next]?.focus();
+      if (reason !== "focusout") focusDocument();
+    },
   });
   const toggleFind = () => {
     if ($("#find-bar").classList.contains("hidden")) openFind({ replace: false });
@@ -5721,7 +5649,17 @@ function bindEvents() {
     ["#insert-menu", "#insert-menu-button", toggleInsertMenu],
     ["#format-overflow-menu", "#format-overflow-button", toggleFormatOverflowMenu],
   ]) {
-    bindEditorMenuKeys($(selector), trigger, close);
+    bindMenuKeyboard($(selector), {
+      trigger: $(trigger),
+      open: () => close(true),
+      dismiss: (reason) => {
+        const fromLine = selector === "#insert-menu" && insertOrigin;
+        close(false);
+        if (reason !== "escape") return;
+        if (fromLine) focusDocument();
+        else focusToolbarControl(trigger);
+      },
+    });
   }
   document.addEventListener("pointerdown", (event) => {
     const target = event.target instanceof Element ? event.target : null;
