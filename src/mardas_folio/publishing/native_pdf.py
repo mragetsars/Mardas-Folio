@@ -18,7 +18,7 @@ from ..typeset.document import render_document
 from ..typeset.fonts import library_for
 from ..typeset.resume import render_resume_document
 from ..typeset.sheet import render_sheet_document
-from .html_document import FooterContext
+from .design_context import FooterContext
 from .pdf_output import _copy_pdf_with_metadata
 from .quality import _check_cancel, _enforce_quality_issue
 from .remote_images import embed_remote_images
@@ -27,7 +27,7 @@ PRODUCER = "Mardas Folio Typesetter + pypdf"
 
 
 def is_resume(result: MarkdownRenderResult) -> bool:
-    return result.layout.startswith("resume:")
+    return result.is_resume
 
 
 def render_native_pdf(

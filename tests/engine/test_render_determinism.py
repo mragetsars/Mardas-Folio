@@ -107,3 +107,16 @@ def test_class_attributes_are_never_built_from_set_iteration_order() -> None:
         assert "list(set(" not in source, (
             f"{name} builds a list from set iteration order; use _add_classes or sorted()"
         )
+
+
+def test_pdf_does_not_write_document_defaults_back_to_the_request(tmp_path):
+    from mardas_folio.render_contracts import PdfOptions
+    from mardas_folio.renderer import convert
+
+    source = tmp_path / "sample.md"
+    source.write_text("---\npalette: rose\n---\n# Sample\n", encoding="utf-8")
+    options = PdfOptions(source, tmp_path / "sample.pdf", cover=False)
+    convert(options)
+    assert options.output_path.is_file()
+    assert options.palette is None
+    assert options.quality_log.events

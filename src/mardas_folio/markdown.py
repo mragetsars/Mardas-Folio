@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Sequence
 from urllib.parse import quote, unquote, urlparse
 
-from .markup.highlight import inline_highlight
 from .markup.bidi import (
     ARABIC_DIGIT_RE as ARABIC_DIGIT_RE,
 )
@@ -237,6 +236,7 @@ from .markup.frontmatter import (
 from .markup.frontmatter import (
     extract_frontmatter as extract_frontmatter,
 )
+from .markup.highlight import inline_highlight
 from .markup.math import (
     DISPLAY_MATH_FENCE_RE as DISPLAY_MATH_FENCE_RE,
 )
@@ -435,6 +435,11 @@ class MarkdownRenderResult:
     # "always" or "never".
     fit_single_page: bool = False
     page_numbers: str = ""
+
+    @property
+    def is_resume(self) -> bool:
+        kind, _, profile = self.layout.partition(":")
+        return kind == "resume" and bool(profile)
 
     @property
     def fixed_sheet_pages(self) -> int:

@@ -63,7 +63,7 @@ class _HTTPHandler(urllib.request.HTTPHandler):
 
 class _HTTPSHandler(urllib.request.HTTPSHandler):
     def https_open(self, req):  # type: ignore[override]
-        return self.do_open(_KeepOpenHTTPS, req, context=self._context)
+        return self.do_open(_KeepOpenHTTPS, req, context=getattr(self, "_context"))
 
 
 # Built on the first download, never at import: its HTTPS handler makes a TLS context, and a

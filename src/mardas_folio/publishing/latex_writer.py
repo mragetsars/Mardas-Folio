@@ -454,8 +454,18 @@ class LatexWriter:
         self._timeline_index += 1
         index = self._timeline_index
         before, after = node.find_previous_sibling(), node.find_next_sibling()
-        previous = index - 1 if before and "folio-resume-timeline" in before.get("class", []) else 0
-        following = index + 1 if after and "folio-resume-timeline" in after.get("class", []) else 0
+        previous = (
+            index - 1
+            if isinstance(before, Tag)
+            and "folio-resume-timeline" in before.get_attribute_list("class")
+            else 0
+        )
+        following = (
+            index + 1
+            if isinstance(after, Tag)
+            and "folio-resume-timeline" in after.get_attribute_list("class")
+            else 0
+        )
         return (
             f"\n\\begin{{FolioResumeTimeline}}{{{date_label}}}"
             f"{{{index}}}{{{previous}}}{{{following}}}\n" + body + "\n\\end{FolioResumeTimeline}\n"

@@ -23,7 +23,7 @@ from ..typeset.paragraph import Composer
 from ..typeset.theme import MM, Theme, length_pt
 from . import latex_resume, web_design
 from . import latex_text as text
-from .html_document import _footer_context
+from .design_context import footer_context
 from .latex_assets import AssetStore, DiagramRenderer
 from .latex_design import LatexDesign, logo_asset, syntax_definitions
 from .latex_preamble import PREAMBLE_MACROS
@@ -172,7 +172,7 @@ def build_latex(
     }
     title = options.title or result.title
     sample = body_soup.get_text()
-    resume = result.layout.startswith("resume:")
+    resume = result.is_resume
     resume_root = body_soup.select_one(".folio-resume") if resume else None
     base = document_direction(
         result,
@@ -181,7 +181,7 @@ def build_latex(
         composition_direction=resume_root.get("dir") if resume_root is not None else None,
     )
     lang = "fa" if base == "rtl" else "en"
-    context = _footer_context(result, options, title)
+    context = footer_context(result, options, title)
     theme = web_design.design_theme(result, options, direction=base, lang=lang)
     cover = None
     if options.cover and sheet is None and not resume:

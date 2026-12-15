@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import tempfile
+from dataclasses import replace
 from pathlib import Path
 
 from .appearance import Appearance as Appearance  # noqa: F401 - compatibility facade
@@ -346,12 +347,14 @@ def convert_render_result(
 ) -> Path:
     """Render an already parsed Markdown result with the standard PDF pipeline."""
     progress = options.progress
-    options.input_path = Path(options.input_path)
-    options.output_path = Path(options.output_path)
-    options.debug_html = Path(options.debug_html) if options.debug_html else None
-    options.quality_report = Path(options.quality_report) if options.quality_report else None
-    options.protected_inputs = tuple(options.protected_inputs) + tuple(
-        ("document image", path) for path in result.source_assets
+    options = replace(
+        options,
+        input_path=Path(options.input_path),
+        output_path=Path(options.output_path),
+        debug_html=Path(options.debug_html) if options.debug_html else None,
+        quality_report=Path(options.quality_report) if options.quality_report else None,
+        protected_inputs=tuple(options.protected_inputs)
+        + tuple(("document image", path) for path in result.source_assets),
     )
     _resolve_quality_options(options)
     _validate_conversion_paths(options)
@@ -426,11 +429,11 @@ def convert(options: PdfOptions, *, session: RenderSession | None = None) -> Pat
     _report_progress(progress, "Reading document", 0.03)
 
     options, content = prepare_document_source(options)
-    options.input_path = Path(options.input_path)
+    options = replace(options, input_path=Path(options.input_path))
     result = compose_source(options, content)
     _check_cancel(options)
     if has_errors(result.diagnostics):
         raise MarkdownInputError("\n".join(format_diagnostic(item) for item in result.diagnostics))
     if not options.bibliography_sources and result.bibliography_sources:
-        options.bibliography_sources = result.bibliography_sources
+        options = replace(options, bibliography_sources=result.bibliography_sources)
     return convert_render_result(result, options, session=session)

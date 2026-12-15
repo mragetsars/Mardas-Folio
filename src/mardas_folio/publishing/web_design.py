@@ -30,7 +30,7 @@ _BASE_TEXT = (
 
 
 def is_resume(result: Any) -> bool:
-    return str(getattr(result, "layout", "") or "").startswith("resume")
+    return result.is_resume
 
 
 def design_theme(result: Any, options: Any, *, direction: str, lang: str) -> Theme:
@@ -57,7 +57,7 @@ def resume_markup(content: str, result: Any, options: Any, *, direction: str, la
         return content
     measured = web_layout(result, options, direction=direction, lang=lang)
     if not measured["role_inline"]:
-        root["class"] = [*root.get_attribute_list("class"), "folio-resume-role-apart"]
+        root["class"] = " ".join([*root.get_attribute_list("class"), "folio-resume-role-apart"])
     blocks = soup.find_all("div", class_="folio-resume-columns")
     for node, (widths, equal) in zip(blocks, measured["columns"], strict=False):
         if not widths:
@@ -257,10 +257,12 @@ def page_text(*parts: str) -> str:
 
 @lru_cache(maxsize=48)
 def _subset(face: Any, text: str) -> tuple[str, str]:
-    request = hb.SubsetInput()
+    # The binding exposes subsetting at runtime, but older stubs omit it.
+    harfbuzz: Any = hb
+    request = harfbuzz.SubsetInput()
     request.unicode_set.update(ord(char) for char in text)
-    request.flags = hb.SubsetFlags.NO_HINTING
-    result = hb.subset(face.hb_face, request)
+    request.flags = harfbuzz.SubsetFlags.NO_HINTING
+    result = harfbuzz.subset(face.hb_face, request)
     data = bytes(result.blob.data) if result is not None else b""
     data = data or face.data
     kind = "opentype" if face.is_cff else "truetype"

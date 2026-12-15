@@ -67,6 +67,7 @@ def compose_source(options: PdfOptions, content: str | None = None) -> MarkdownR
     if kind != "article":
         if content is None:
             content = read_text_document(options.input_path)["content"]
+        assert content is not None
         kind = document_type(options, content)
         if kind == "note":
             title = options.title or ""
