@@ -20,7 +20,6 @@ export function resetProjectSession(state) {
   state.bibliographySequence = (Number(state.bibliographySequence) || 0) + 1;
   state.assetSequence = (Number(state.assetSequence) || 0) + 1;
   state.validationSequence = (Number(state.validationSequence) || 0) + 1;
-  state.previewSequence = (Number(state.previewSequence) || 0) + 1;
   state.documentActivationSequence = (Number(state.documentActivationSequence) || 0) + 1;
   state.bookOutputPath = null;
 
@@ -58,6 +57,5 @@ export function applyProjectSession(state, project) {
   state.bibliographySequence += 1;
   state.assetSequence += 1;
   state.validationSequence += 1;
-  state.previewSequence += 1;
   state.projectDiagnostics = Array.isArray(project.diagnostics) ? project.diagnostics : [];
 }

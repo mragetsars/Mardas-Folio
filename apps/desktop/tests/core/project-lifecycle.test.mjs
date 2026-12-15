@@ -29,7 +29,6 @@ test("closing a project detaches open documents but keeps their buffers and dirt
     bibliographySequence: 3,
     assetSequence: 5,
     validationSequence: 8,
-    previewSequence: 11,
     documentActivationSequence: 12,
     bookOutputPath: "/books/novel/dist/book.pdf",
   };
@@ -85,7 +84,6 @@ test("a refreshed manifest reattaches files without changing dirty buffers or re
     bibliographySequence: 3,
     assetSequence: 4,
     validationSequence: 5,
-    previewSequence: 6,
   };
   const project = {
     path: "c:/books/thesis/",
@@ -100,9 +98,8 @@ test("a refreshed manifest reattaches files without changing dirty buffers or re
       state.bibliographySequence,
       state.assetSequence,
       state.validationSequence,
-      state.previewSequence,
     ],
-    [3, 4, 5, 6, 7],
+    [3, 4, 5, 6],
   );
   assert.deepEqual(state.projectDiagnostics, project.diagnostics);
   assert.equal(chapter.content, "Unsaved edits");
