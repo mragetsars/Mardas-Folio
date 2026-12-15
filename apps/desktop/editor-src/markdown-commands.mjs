@@ -24,6 +24,7 @@ import { isolateHistory } from "@codemirror/commands";
 import { EditorSelection } from "@codemirror/state";
 import { syntaxTree } from "@codemirror/language";
 import { openMathEditor, updateMath } from "./math-editor.mjs";
+import { MARKDOWN_KEY_BINDINGS } from "../frontend/js/core/keyboard-shortcuts.mjs";
 
 /** Line prefixes that identify each block command, for toggling off. */
 const BLOCK_PATTERNS = Object.freeze({
@@ -451,28 +452,7 @@ export function runMarkdownCommand(view, name) {
  * Ctrl/Cmd+S is deliberately absent: the platform meaning is Save, and the
  * application owns it.
  */
-export const MARKDOWN_KEY_BINDINGS = Object.freeze([
-  { key: "Mod-b", command: "bold" },
-  { key: "Mod-i", command: "italic" },
-  { key: "Mod-k", command: "link" },
-  { key: "Mod-Shift-x", command: "strike" },
-  { key: "Mod-e", command: "code" },
-  { key: "Mod-Shift-8", command: "bullet-list" },
-  { key: "Mod-Shift-7", command: "ordered-list" },
-  { key: "Mod-Shift-9", command: "task-list" },
-  { key: "Mod-Shift-.", command: "quote" },
-  { key: "Mod-Shift-c", command: "code-block" },
-  { key: "Mod-Shift-t", command: "table" },
-  { key: "Mod-Shift-h", command: "rule" },
-  { key: "Mod-Shift-Enter", command: "toggle-task" },
-  { key: "Mod-Alt-0", command: "paragraph" },
-  { key: "Mod-Alt-1", command: "heading-1" },
-  { key: "Mod-Alt-2", command: "heading-2" },
-  { key: "Mod-Alt-3", command: "heading-3" },
-  { key: "Mod-Alt-4", command: "heading-4" },
-  { key: "Mod-Alt-5", command: "heading-5" },
-  { key: "Mod-Alt-6", command: "heading-6" },
-]);
+export { MARKDOWN_KEY_BINDINGS };
 
 /**
  * An empty list item or quote line, and nothing else on it.

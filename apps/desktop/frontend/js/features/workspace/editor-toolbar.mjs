@@ -37,7 +37,13 @@ function readPreferences(storage) {
   return { order: [], visible: {} };
 }
 
-export function createEditorToolbar({ t, modalManager, syncToolbarTabStop, dismiss }) {
+export function createEditorToolbar({
+  t,
+  insertLabelKey,
+  modalManager,
+  syncToolbarTabStop,
+  dismiss,
+}) {
   const $ = (selector) => document.querySelector(selector);
   const storage = optionalLocalStorage();
   let saved = readPreferences(storage);
@@ -55,7 +61,7 @@ export function createEditorToolbar({ t, modalManager, syncToolbarTabStop, dismi
     const command = item.dataset.editorCommand;
     if (format.querySelector('[data-tool="' + command + '"]')) continue;
     const button = document.createElement("button");
-    const label = item.querySelector("[data-i18n]").dataset.i18n;
+    const label = insertLabelKey(command);
     Object.assign(button.dataset, {
       editorCommand: command,
       tool: command,

@@ -114,6 +114,7 @@ import { readWorkspaceLayout } from "./features/workspace/workspace-layout.mjs";
 import { createNewTabPage } from "./features/workspace/new-tab.mjs";
 import { documentNavigationEntries } from "./core/document-navigation.mjs";
 import { createEditorToolbar } from "./features/workspace/editor-toolbar.mjs";
+import { createEditorCommandActions } from "./features/workspace/editor-command-actions.mjs";
 import { createModalManager, focusableElements } from "./ui/modal-manager.mjs";
 import { createPageDeck } from "./preview/page-deck.mjs";
 import { HTML_VIEWPORTS, createPublicationView } from "./preview/publication-view.mjs";
@@ -269,6 +270,11 @@ let markdownEditorFactory = null;
 let sharedEditorOptions = null;
 let editorToolbar;
 const structuredView = createStructuredViewSession({ onLeave: clearStructuredHit });
+const editorCommands = createEditorCommandActions({
+  t,
+  readContext: editorCommandContext,
+  execute: runEditorCommand,
+});
 
 /** Sheet cells use the document Markdown editor for both reading and writing. */
 function sheetCellEditor(textarea, { onChange, label, placeholder }) {
@@ -1073,8 +1079,6 @@ function onboardingBack() {
 function commandDefinitions() {
   const hasDocument = document.body.dataset.view === "workspace" && Boolean(activeDocument());
   const canRender = hasDocument && isMarkdownModel(activeDocument());
-  const canEdit = hasDocument && canFormatText();
-  const history = editorAdapter?.getHistoryAvailability?.();
   return [
     ...[
       ["library", "shelfTitle", "library", "library shelf books کتابخانه قفسه"],
@@ -1105,56 +1109,7 @@ function commandDefinitions() {
       enabled: hasDocument && !state.preferences.focusMode,
       run: () => $("#workspace-library").click(),
     },
-    ...[
-      ["bold", "bold", "format-bold"],
-      ["italic", "italic", "format-italic"],
-      ["strike", "strikethrough", "format-strike"],
-      ["link", "insertLinkAction", "link"],
-      ["code", "code", "format-code"],
-      ["highlight", "insertHighlight", "highlight"],
-      ["bullet-list", "bulletList", "contents"],
-      ["ordered-list", "orderedList", "list-ordered"],
-      ["task-list", "taskList", "list-task"],
-      ["quote", "blockQuote", "quote"],
-      ["table", "insertTable", "table"],
-      ["citation", "insertCitation", "quote"],
-      ["code-block", "codeBlock", "source"],
-      ["callout", "insertCallout", "callout"],
-      ["rule", "horizontalRule", "rule"],
-    ].map(([command, label, symbol]) => ({
-      id: `format-${command}`,
-      symbol,
-      label: t(label),
-      keywords: `${command} markdown insert درج قالب بندی ${
-        {
-          link: "لینک پیوند",
-          table: "جدول insert table درج جدول",
-          citation: "ارجاع استناد منبع citation reference",
-          highlight: "برجسته مشخص کردن رنگی",
-        }[command] || ""
-      }`,
-      priority: 45,
-      enabled: canEdit,
-      run: () => editorCommand(command),
-    })),
-    ...[1, 2, 3, 4, 5, 6].map((level) => ({
-      id: `format-heading-${level}`,
-      symbol: "format-heading",
-      label: `${t("heading")} ${level}`,
-      keywords: `heading h${level} عنوان`,
-      priority: 43,
-      enabled: canEdit,
-      run: () => editorCommand(`heading-${level}`),
-    })),
-    {
-      id: "insert-image",
-      symbol: "image",
-      label: t("insertImage"),
-      keywords: "image photo تصویر عکس",
-      priority: 45,
-      enabled: canEdit,
-      run: insertEditorImage,
-    },
+    ...editorCommands.paletteEntries(),
     {
       id: "quick-open",
       symbol: "folder",
@@ -1211,16 +1166,6 @@ function commandDefinitions() {
       enabled: hasDocument,
       run: () => openFind({ replace: true }),
     },
-    ...["undo", "redo"].map((command) => ({
-      id: command,
-      symbol: command,
-      label: t(command),
-      keywords: command === "undo" ? "undo واگرد بازگشت" : "redo ازنو انجام دوباره",
-      shortcut: command === "undo" ? "Ctrl Z" : "Ctrl Shift Z",
-      priority: 62,
-      enabled: hasDocument && documentEditable() && Boolean(history?.[command]),
-      run: () => editorCommand(command),
-    })),
     {
       id: "files-pane",
       enabled: hasDocument,
@@ -1253,7 +1198,7 @@ function commandDefinitions() {
       label: t("toggleFormatting"),
       keywords: "format toolbar tools قالب بندی",
       priority: 38,
-      enabled: canEdit,
+      enabled: hasDocument && canFormatText(),
       run: () => toggleWorkspacePane("formatting"),
     },
     ...[
@@ -1411,44 +1356,6 @@ function commandDefinitions() {
         openSettings("settings-updates");
         setTimeout(() => checkUpdates(), 0);
       },
-    },
-    // The constructs with no button of their own, so the palette can reach
-    // them by name as well as the Insert menu by picture.
-    {
-      id: "insert-footnote",
-      symbol: "footnote",
-      label: t("insertFootnote"),
-      keywords: "footnote note reference پانویس",
-      priority: 46,
-      enabled: canEdit,
-      run: () => editorCommand("footnote"),
-    },
-    {
-      id: "insert-math-inline",
-      symbol: "maths",
-      label: t("insertMathInline"),
-      keywords: "math formula equation latex فرمول ریاضی",
-      priority: 45,
-      enabled: canEdit,
-      run: () => editorCommand("math-inline"),
-    },
-    {
-      id: "insert-math-block",
-      symbol: "maths-block",
-      label: t("insertMathBlock"),
-      keywords: "math display block equation فرمول",
-      priority: 44,
-      enabled: canEdit,
-      run: () => editorCommand("math-block"),
-    },
-    {
-      id: "insert-diagram",
-      symbol: "diagram",
-      label: t("insertDiagram"),
-      keywords: "mermaid diagram graph chart نمودار",
-      priority: 43,
-      enabled: canEdit,
-      run: () => editorCommand("mermaid"),
     },
     {
       id: "view-write",
@@ -2731,9 +2638,8 @@ function updateEditorMetrics() {
 }
 
 function updateFormattingState() {
-  const flags =
-    activeCellWriter()?.formattingState?.() || editorAdapter?.getFormattingState?.() || {};
-  const history = editorAdapter?.getHistoryAvailability?.();
+  const context = editorCommandContext();
+  const { flags } = context;
   const headingButton = $("#heading-menu-button");
   const heading = flags.heading
     ? `${t("heading")} ${new Intl.NumberFormat(state.locale).format(flags.heading)}`
@@ -2741,15 +2647,7 @@ function updateFormattingState() {
   headingButton.setAttribute("aria-label", heading);
   headingButton.title = heading;
   headingButton.querySelector(".paragraph-style-label").textContent = heading;
-  for (const button of $$("[data-editor-command]")) {
-    const command = button.dataset.editorCommand;
-    if ((command === "undo" || command === "redo") && history) {
-      button.disabled = !documentEditable() || !history[command];
-    }
-    if (Object.hasOwn(flags, command) && ["boolean", "string"].includes(typeof flags[command]))
-      button.setAttribute("aria-pressed", String(flags[command]));
-    else button.removeAttribute("aria-pressed");
-  }
+  editorCommands.updateControls($$("[data-editor-command]"), context);
 }
 
 function renderOutline(model) {
@@ -3049,8 +2947,19 @@ function canFormatText() {
   return documentEditable() && (isMarkdownModel(activeDocument()) || Boolean(activeCellWriter()));
 }
 
-function insertEditorImage() {
-  return activeCellWriter() ? editorCommand("image") : importAsset();
+function editorCommandContext() {
+  const document = activeDocument();
+  const writer = activeCellWriter();
+  const inWorkspace = $("body").dataset.view === "workspace";
+  const editable = inWorkspace && documentEditable();
+  return {
+    document,
+    surface: writer || structuredView.current || currentEditor(),
+    editable,
+    canFormat: editable && (isMarkdownModel(document) || Boolean(writer)),
+    history: editorAdapter?.getHistoryAvailability?.(),
+    flags: writer?.formattingState?.() || editorAdapter?.getFormattingState?.() || {},
+  };
 }
 
 function syncEditingTools() {
@@ -3058,11 +2967,8 @@ function syncEditingTools() {
   const canFormat = canFormatText();
   if (structuredView.current === sheetView) updateCellCursor();
   $("#workspace-view").toggleAttribute("data-cell-editing", Boolean(writer));
-  for (const button of $$(
-    "[data-editor-command], #workspace-import-asset, #heading-menu-button, #insert-menu-button",
-  )) {
-    if (!button.closest(".document-history")) button.disabled = !canFormat;
-  }
+  for (const button of $$("#heading-menu-button, #insert-menu-button"))
+    button.disabled = !canFormat;
   $("#workspace-toggle-formatting").hidden = !canFormat;
   updateFormattingState();
   editorToolbar?.schedule();
@@ -3169,8 +3075,9 @@ function bindEditorHistoryShortcuts(adapter) {
   adapter.element.addEventListener(
     "keydown",
     (event) => {
+      if (editorAdapter !== adapter || structuredView.current) return;
       const command = historyShortcut(event);
-      const succeeded = command ? adapter.runCommand(command) : false;
+      const succeeded = command && editorCommands.run(command, { preserveFocus: true });
       if (succeeded) {
         event.preventDefault();
         event.stopPropagation();
@@ -4520,24 +4427,26 @@ function insertAtCursor(value) {
  * the keyboard. Only the plain-textarea fallback needs the string surgery
  * below, and it covers the subset that fallback can express.
  */
-function editorCommand(command, trigger) {
-  const model = activeDocument();
+function runEditorCommand(command, { trigger, preserveFocus = false } = {}) {
   if (command === "undo" || command === "redo") {
-    if (!documentEditable()) return;
-    if (structuredView.current) structuredView.current.changeHistory(command);
-    else if (currentEditor().runCommand?.(command)) focusDocument();
-    return;
+    if (structuredView.current) {
+      structuredView.current.changeHistory(command);
+      return true;
+    }
+    const changed = Boolean(currentEditor().runCommand?.(command));
+    if (changed && !preserveFocus) focusDocument();
+    return changed;
   }
   const writer = activeCellWriter();
-  if (writer && documentEditable()) {
+  if (writer) {
     const origin = trigger?.closest("#format-bar") ? trigger : $("#format-bar [data-tool=table]");
     writer.run(command, origin);
-    return;
+    return true;
   }
-  if (!documentEditable() || !isMarkdownModel(model)) return;
+  if (command === "image") return importAsset();
   if (editorAdapter?.runCommand?.(command)) {
     onEditorInput();
-    return;
+    return true;
   }
   const editor = currentEditor();
   let result;
@@ -4609,15 +4518,6 @@ function editorCommand(command, trigger) {
     );
   if (command === "quote")
     result = prefixSelectedLines(editor.value, editor.selectionStart, editor.selectionEnd, "> ");
-  if (command === "image")
-    result = wrapSelection(
-      editor.value,
-      editor.selectionStart,
-      editor.selectionEnd,
-      "![",
-      "](assets/image.png)",
-      "alt text",
-    );
   if (command === "rule")
     result = replaceSelection(editor.value, editor.selectionStart, editor.selectionEnd, "\n---\n");
   if (command === "code-block") {
@@ -4639,7 +4539,9 @@ function editorCommand(command, trigger) {
       "\n| A | B |\n| --- | --- |\n|  |  |\n",
     );
   }
-  if (result) applyEditorResult(result);
+  if (!result) return false;
+  applyEditorResult(result);
+  return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -4922,7 +4824,6 @@ function editorContextActions(href) {
   const editor = textCommandTarget();
   if (!editor) return [];
   const markdown = isMarkdownModel(model) || Boolean(activeCellWriter());
-  const editable = canFormatText();
   const hasSelection = editor.selectionStart !== editor.selectionEnd;
 
   return [
@@ -4959,27 +4860,10 @@ function editorContextActions(href) {
       run: pasteAsPlainText,
     },
     { separator: true },
-    {
-      key: "image",
-      label: t("insertImage"),
-      enabled: editable,
-      run: insertEditorImage,
+    ...["image", "citation", "table"].map((command) => ({
+      ...editorCommands.describe(command),
       hidden: !markdown,
-    },
-    {
-      key: "citation",
-      label: t("insertCitation"),
-      enabled: editable,
-      run: () => editorCommand("citation"),
-      hidden: !markdown,
-    },
-    {
-      key: "table",
-      label: t("insertTable"),
-      enabled: editable,
-      run: () => editorCommand("table"),
-      hidden: !markdown,
-    },
+    })),
     { separator: true, hidden: !markdown },
     {
       key: "validate",
@@ -5008,9 +4892,6 @@ function openEditorContextMenu(event, href) {
     copyHtml: "source",
     copyPlain: "file",
     paste: "insert",
-    image: "image",
-    citation: "citation",
-    table: "table",
     validate: "quality",
     export: "export",
     reveal: "folder",
@@ -5036,7 +4917,7 @@ function openEditorContextMenu(event, href) {
     const label = document.createElement("span");
     label.textContent = item.label;
     button.tabIndex = -1;
-    button.append(spriteIcon(icons[item.key]), label);
+    button.append(spriteIcon(item.symbol || icons[item.key]), label);
     button.disabled = !item.enabled;
     button.addEventListener("click", () => {
       closeEditorContextMenu();
@@ -5149,6 +5030,7 @@ async function engineHealth() {
 function bindEvents() {
   editorToolbar = createEditorToolbar({
     t,
+    insertLabelKey: editorCommands.insertLabelKey,
     modalManager,
     syncToolbarTabStop,
     dismiss: () => {
@@ -5647,7 +5529,6 @@ function bindEvents() {
     items[to]?.focus();
   });
 
-  $("#workspace-import-asset").addEventListener("click", insertEditorImage);
   $("#workspace-toggle-sidebar").addEventListener("click", () => {
     toggleWorkspaceLayoutMenu(false);
     toggleWorkspacePane("sidebar");
@@ -5784,14 +5665,11 @@ function bindEvents() {
     updateFindMatches();
     $("#find-query").focus();
   });
-  $$("[data-editor-command]").forEach((button) =>
-    button.addEventListener("click", () => {
-      if (button.closest("#heading-menu")) toggleHeadingMenu(false);
-      if (button.closest("#insert-menu")) toggleInsertMenu(false);
-      if (button.closest("#format-overflow-menu")) toggleFormatOverflowMenu(false);
-      editorCommand(button.dataset.editorCommand, button);
-    }),
-  );
+  editorCommands.bindControls(document, (button) => {
+    if (button.closest("#heading-menu")) toggleHeadingMenu(false);
+    if (button.closest("#insert-menu")) toggleInsertMenu(false);
+    if (button.closest("#format-overflow-menu")) toggleFormatOverflowMenu(false);
+  });
   $("#heading-menu-button").addEventListener("click", (event) => {
     event.stopPropagation();
     toggleHeadingMenu();
@@ -5799,10 +5677,6 @@ function bindEvents() {
   $("#insert-menu-button").addEventListener("click", (event) => {
     event.stopPropagation();
     toggleInsertMenu();
-  });
-  $("#insert-image").addEventListener("click", () => {
-    toggleInsertMenu(false);
-    insertEditorImage();
   });
   $("#format-overflow-button").addEventListener("click", (event) => {
     event.stopPropagation();
@@ -5975,7 +5849,7 @@ function bindEvents() {
     }
     const key = authoringShortcutKey(event);
     if (!key) return;
-    if (modalManager.hasOpenModal()) return;
+    if (modalManager.hasOpenModal() || document.querySelector("dialog[open]")) return;
     if (key === "p" && !event.altKey && !event.isComposing) {
       event.preventDefault();
       openCommandPalette(event.shiftKey ? "commands" : "files");
@@ -6000,7 +5874,13 @@ function bindEvents() {
       event.target.closest?.(".cm-table-cell-editor, .cm-table-cell-input") &&
       ["s", "f", "h", "p", "o", "n", "\\", "+", "=", "-", "0"].includes(key);
     const structuredSave = key === "s" && structuredView.current;
-    if (formControl && !tableEditorShortcut && !structuredSave) return;
+    if (
+      formControl &&
+      !tableEditorShortcut &&
+      !structuredSave &&
+      event.target !== textCommandTarget()
+    )
+      return;
     if (
       $("#workspace-view").classList.contains("active") &&
       !event.altKey &&
@@ -6035,16 +5915,11 @@ function bindEvents() {
       event.preventDefault();
       openNewTab();
     } else if (
-      ["b", "i", "k"].includes(key) &&
-      $("#workspace-view").classList.contains("active") &&
-      // Inside the editor these are the editor's own bindings. Handling them
-      // here as well ran the command twice against a selection CodeMirror had
-      // already changed.
-      !(event.target instanceof Element && event.target.closest(".editor-surface, .cm-editor")) &&
-      canFormatText()
+      // CodeMirror owns shortcuts on its editing surface.
+      !event.target.closest?.(".cm-editor") &&
+      editorCommands.runOutsideEditorShortcut(key, event)
     ) {
       event.preventDefault();
-      editorCommand(key === "b" ? "bold" : key === "i" ? "italic" : "link");
     }
   });
 

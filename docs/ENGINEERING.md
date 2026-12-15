@@ -96,7 +96,13 @@ into shared UI components. Book creation owns its modal request lifetime;
 book operations own save preparation, the exclusive task guard, cancellation
 handoff, validation, review and output. They receive document saving and project
 application as callbacks. Keep task factories lazy: claiming the guard must precede
-any picker, confirmation or save. Workspace project navigation/search owns its
+any picker, confirmation or save. The workspace editor command catalog supplies the toolbar, insert and context
+menus, and Command Palette. It rechecks permissions and the active editor surface
+when a saved menu action runs. Built-in Markdown key bindings use the same
+command IDs as the catalog. CodeMirror owns keys on its own surface, while
+structured views retain their own history and selection. Workspace overlays
+outside the workspace section share the same delegated click binding.
+Workspace project navigation/search owns its
 request generations and result UI. Project membership and session invalidation
 belong to `core/project-lifecycle.mjs`. Applying/clearing a project and opening a
 project file still coordinate document buffers, image grants, previews, focus and
