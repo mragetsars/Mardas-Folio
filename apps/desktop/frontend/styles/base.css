@@ -1563,15 +1563,6 @@ kbd {
   align-items: center;
 }
 
-.command-search input {
-  width: 100%;
-  border: 1px solid var(--ui-border);
-  border-radius: 11px;
-  padding: 10px 12px;
-  background: var(--ui-panel-soft);
-  color: inherit;
-}
-
 .help-card {
   width: min(760px, 100%);
 }
@@ -1619,109 +1610,6 @@ kbd {
 
 .shortcut-table b {
   font-size: var(--ui-text-xs);
-}
-
-.command-modal {
-  place-items: start center;
-  padding-top: min(16vh, 130px);
-}
-
-.command-card {
-  width: min(650px, calc(100vw - 36px));
-  padding: 10px;
-  overflow: hidden;
-}
-
-.command-search {
-  display: grid;
-  grid-template-columns: 34px 1fr;
-  align-items: center;
-  border-bottom: 1px solid var(--ui-border);
-  padding: 4px 6px 10px;
-}
-
-.command-search > span {
-  display: grid;
-  place-items: center;
-  color: var(--ui-muted);
-  font-size: var(--ui-text-xl);
-}
-
-.command-search input {
-  border: 0 !important;
-  outline: 0 !important;
-  font-size: var(--ui-text-lg);
-  background: transparent !important;
-}
-
-.command-list {
-  max-height: 380px;
-  overflow: auto;
-  padding: 6px 0;
-}
-
-.command-item {
-  width: 100%;
-  display: grid;
-  grid-template-columns: 32px 1fr auto;
-  align-items: center;
-  gap: 9px;
-  border: 0;
-  border-radius: 9px;
-  padding: 9px 10px;
-  background: transparent;
-  color: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
-.command-item:hover,
-.command-item.active {
-  background: var(--ui-panel-muted);
-}
-
-.command-item > i {
-  font-style: normal;
-  text-align: center;
-  color: var(--ui-accent-hover);
-}
-
-.command-item span {
-  display: grid;
-  gap: 2px;
-}
-
-.command-item small {
-  color: var(--ui-muted);
-  font-size: var(--ui-text-2xs);
-}
-
-.command-item kbd {
-  font-size: var(--ui-text-3xs);
-}
-
-.command-empty {
-  padding: 30px;
-  text-align: center;
-  color: var(--ui-muted);
-}
-
-.command-card > footer {
-  display: flex;
-  gap: 18px;
-  padding: 8px 9px 2px;
-  border-top: 1px solid var(--ui-border);
-  color: var(--ui-muted);
-}
-
-.command-card > footer span {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.command-card > footer small {
-  font-size: var(--ui-text-3xs);
 }
 
 html[data-reduced-motion="reduce"] *,

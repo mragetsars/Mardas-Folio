@@ -2,7 +2,12 @@ import { foldForFilter } from "./persian.mjs";
 import { documentDirty, pathKey } from "./documents.mjs";
 
 /** Open buffers take precedence over their on-disk counterparts. */
-export function documentNavigationEntries(documents = [], project = null, recents = []) {
+export function documentNavigationEntries(
+  documents = [],
+  project = null,
+  recents = [],
+  library = [],
+) {
   const knownPaths = new Set(
     documents.filter((item) => item.path).map((item) => pathKey(item.path)),
   );
@@ -25,6 +30,21 @@ export function documentNavigationEntries(documents = [], project = null, recent
       relativePath: file.path,
       label: file.chapter_title || file.path.split(/[\\/]/).at(-1),
       detail: file.path,
+    });
+  }
+  // Respect the same title and privacy choices as the shelf. An open buffer
+  // or project file still has its own existing navigation target.
+  for (const item of library) {
+    if (!item.path) continue;
+    const key = pathKey(item.path);
+    if (knownPaths.has(key)) continue;
+    knownPaths.add(key);
+    if (item.appearance?.privacy === "hidden") continue;
+    entries.push({
+      id: "library:" + item.id,
+      libraryItem: item,
+      label: item.appearance?.label || item.title || item.path.split(/[\\/]/).at(-1),
+      detail: item.path,
     });
   }
   for (const { path } of recents) {

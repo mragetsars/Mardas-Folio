@@ -326,7 +326,7 @@ html[dir="rtl"] .toggle input:checked + i::after {
   padding-top: 18px;
 }
 
-:root body :is(.popover-menu, .context-menu, .modal-card, .command-card) {
+:root body :is(.popover-menu, .context-menu, .modal-card) {
   background: var(--ui-surface-floating);
   --ui-control-hover: var(--ui-panel-active);
 }

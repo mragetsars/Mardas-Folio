@@ -591,7 +591,6 @@ body[data-view="workspace"] .document-toolbar #format-bar {
 :is(
   #workspace-save,
   #workspace-export,
-  #editor-commands,
   .document-toolbar #insert-menu-button,
   .insert-menu .insert-choice
 ) {
@@ -640,15 +639,6 @@ body[data-view="workspace"] .document-toolbar #format-bar {
   flex: 1 0 100%;
   margin: 0 0 4px;
   color: var(--ui-warning);
-}
-.command-scopes {
-  display: flex;
-  gap: 6px;
-  padding: 6px 12px;
-}
-.command-scopes [aria-pressed="true"] {
-  background: var(--ui-selected-bg);
-  color: var(--ui-selected-text);
 }
 @container document-tools (min-width: 15rem) {
   body[data-view="workspace"] #resume-tools .resume-add-section > span {

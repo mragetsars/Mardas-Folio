@@ -77,9 +77,9 @@ def check_scroll_sync(page, output: Path, locale: str, theme: str):
     assert first["line"] == 3, first  # One source line spans many visual rows.
     assert first["active"] == first["expected"] == 1, first
     page.keyboard.press("Control+Shift+o")
-    page.locator("#navigation-query").fill("Next section")
+    page.locator("#command-query").fill("Next section")
     page.keyboard.press("Enter")
-    expect(page.locator("#navigation-modal")).to_be_hidden()
+    expect(page.locator("#command-popup")).to_be_hidden()
     page.wait_for_timeout(250)
     page.locator(".cm-scroller").evaluate("""node => {
       const heading = [...node.querySelectorAll('.cm-line')].find(line => line.textContent === '## Next section');

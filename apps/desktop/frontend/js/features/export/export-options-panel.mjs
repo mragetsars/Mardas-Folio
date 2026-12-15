@@ -6,6 +6,7 @@ import {
   fieldIsActive,
   inactiveReason,
   modifiedCountsByGroup,
+  optionSearchText,
   searchOptions,
   validateOptionValue,
 } from "./render-options.mjs";
@@ -878,19 +879,49 @@ export function createExportOptionsPanel({
     if (focus) documentRef.getElementById("option-category-title")?.focus({ preventScroll: true });
   }
 
+  function focusField(field) {
+    const group = OPTION_GROUP_BY_KEY[field.key];
+    if (field.expert || group.expert) {
+      showExpertOptions = true;
+      $("#show-expert").checked = true;
+    }
+    showGroup(group.id);
+    const row = $(`[data-option-key="${field.key}"]`);
+    if (!row) return;
+    const target = row.querySelector(
+      '[aria-checked="true"]:enabled, input:enabled, select:enabled, textarea:enabled, button:enabled:not(.option-reset):not([role="radio"])',
+    );
+    if (!target) row.tabIndex = -1;
+    (target || row).focus({ preventScroll: true });
+    row.scrollIntoView({ block: "nearest" });
+  }
+
+  function searchEntries(reveal) {
+    return OPTION_GROUPS.flatMap((group) =>
+      group.fields
+        .filter((field) => !field.legacy && optionApplies(field.key, group.id))
+        .map((field) => ({
+          id: "export-" + field.key,
+          label: t("opt." + field.key),
+          detail: t("publishArea") + " · " + t(group.labelKey),
+          keywords: optionSearchText(field, group, t),
+          symbol: "export",
+          priority: 40,
+          run() {
+            reveal();
+            focusField(field);
+          },
+        })),
+    );
+  }
+
   return {
     render: renderAdvancedOptions,
+    searchEntries,
     showGroup,
     focusInvalidOption() {
       const [field] = invalidOptions();
-      if (!field) return;
-      const group = OPTION_GROUP_BY_KEY[field.key];
-      if (field.expert || group.expert) {
-        showExpertOptions = true;
-        $("#show-expert").checked = true;
-      }
-      showGroup(group.id);
-      documentRef.getElementById(advancedControlId(field.key))?.focus();
+      if (field) focusField(field);
     },
     reset,
     effectiveValues,

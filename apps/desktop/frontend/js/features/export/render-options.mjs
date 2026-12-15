@@ -697,6 +697,17 @@ export function modifiedCountsByGroup(values = {}) {
   return counts;
 }
 
+export function optionSearchText(field, group, translate) {
+  return [
+    field.key,
+    field.key.replaceAll("_", " "),
+    translate(`opt.${field.key}`),
+    field.helpKey ? translate(field.helpKey) : "",
+    translate(group.labelKey),
+    ...(field.choices || []).flatMap((choice) => [choice, translate(choice)]),
+  ].join(" ");
+}
+
 /**
  * Find options by free text.
  *
@@ -712,16 +723,7 @@ export function searchOptions(query, translate = (key) => key) {
   for (const group of OPTION_GROUPS) {
     for (const field of group.fields) {
       if (field.legacy) continue;
-      const haystack = searchKey(
-        [
-          field.key,
-          field.key.replaceAll("_", " "),
-          translate(`opt.${field.key}`),
-          field.helpKey ? translate(field.helpKey) : "",
-          translate(group.labelKey),
-          ...(field.choices || []).flatMap((choice) => [choice, translate(choice)]),
-        ].join(" "),
-      );
+      const haystack = searchKey(optionSearchText(field, group, translate));
       if (words.every((word) => haystack.includes(word))) matches.push({ group, field });
     }
   }

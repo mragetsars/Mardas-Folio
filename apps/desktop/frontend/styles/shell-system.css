@@ -340,12 +340,17 @@ body[data-view="workspace"] .document-toolbar-actions {
   padding: 4px;
 }
 .workspace-layout-menu {
-  width: 240px;
+  width: 260px;
   max-height: calc(100dvh - var(--ui-bar-title) - 12px);
   padding: 6px;
   overflow-y: auto;
   overscroll-behavior: contain;
   z-index: 90;
+}
+.workspace-layout-menu .popover-divider {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--ui-border);
 }
 .workspace-layout-menu h2 {
   margin: 4px 8px 6px;

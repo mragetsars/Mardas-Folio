@@ -26,7 +26,7 @@ export function createModalManager(documentRef = globalThis.document) {
   function updateBackground() {
     const active = openStack.length > 0;
     // Keep the native window controls available while the editor is inert.
-    for (const selector of [".shell", "#window-titlebar > #editor-actions"]) {
+    for (const selector of [".shell", "#editor-actions", "#command-center"]) {
       const background = documentRef?.querySelector?.(selector);
       if (!background) continue;
       background.inert = active;

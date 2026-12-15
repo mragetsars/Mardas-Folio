@@ -291,7 +291,7 @@ def test_frontend_is_modular_and_workflow_focused(authored_frontend_sources) -> 
         "onboarding-modal",
         "settings-modal",
         "help-modal",
-        "command-modal",
+        "command-center",
         "command-query",
         "save-support-bundle",
         "check-updates",
@@ -808,11 +808,15 @@ def test_desktop_accessibility_contracts_cover_navigation_and_modals() -> None:
     assert soup.select_one("#toast-status[role='status'][aria-atomic='true']") is not None
     assert soup.select_one("#toast-alert[role='alert'][aria-atomic='true']") is not None
 
+    assert soup.select_one(
+        "#window-titlebar #command-query[role=combobox][aria-controls=command-list]"
+    )
+    assert soup.select_one("#command-popup[hidden] #command-list[role=listbox]")
+    assert not soup.select_one("#command-modal, #navigation-modal")
     modal_ids = {
         "onboarding-modal",
         "settings-modal",
         "help-modal",
-        "command-modal",
         "book-project-modal",
         "chapter-modal",
         "recovery-modal",
@@ -872,7 +876,7 @@ def test_desktop_ux_is_offline_and_exposes_guided_entry_points() -> None:
     assert "saveSupportBundle" in main
     assert '"system.support_bundle"' in main
     assert 'event.key === "F1"' in main
-    assert 'key === "p" && event.shiftKey' in main
+    assert 'openCommandPalette(event.shiftKey ? "commands" : "files")' in main
     assert 'data-reduced-motion="reduce"' in styles
     assert 'data-theme="dark"' in tokens
     assert "https://" not in index

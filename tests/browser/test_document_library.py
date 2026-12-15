@@ -686,11 +686,11 @@ def test_library_specimens_pointer_reorder_and_live_appearance(
         assert rail.bounding_box()["x"] == 0
         assert page.locator("#app-main").bounding_box()["x"] >= rail.bounding_box()["width"]
         rail.locator("#workspace-quick-open").click()
-        expect(page.locator("#navigation-modal")).to_be_visible()
+        expect(page.locator("#command-popup")).to_be_visible()
         page.keyboard.press("Escape")
         for button, modal in [
             ("#help-button", "#help-modal"),
-            ("#command-button", "#command-modal"),
+            ("#command-button", "#command-popup"),
         ]:
             more = rail.locator("#app-utilities summary")
             more.click()

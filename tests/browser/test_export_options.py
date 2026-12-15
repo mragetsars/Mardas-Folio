@@ -82,6 +82,13 @@ def test_export_setup_shortcuts_and_error_recovery(
             "پیش‌نمایش وب" if locale == "fa" else "Web preview"
         )
         page.locator('#output-format input[value="pdf"]').check()
+        query = page.locator("#command-query")
+        query.click()
+        query.fill("margin_top")
+        page.locator('[data-command-id="export-margin_top"]').click()
+        expect(page.locator("#adv-margin-top")).to_be_focused()
+        expect(page.locator("#command-popup")).to_be_hidden()
+        page.locator("#export-close-settings").click()
         page_group = page.locator('[data-export-group="page"]')
         page_group.click()
         expect(page.locator("#option-category-title")).to_be_focused()

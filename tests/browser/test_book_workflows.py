@@ -120,6 +120,7 @@ def test_book_creation_and_review_preserve_editor_focus_and_publication_scope(bo
     before = page.locator("#markdown-editor").input_value()
     mode = page.locator("#workspace-view").get_attribute("data-view-mode")
     if not page.locator("#author-sidebar").is_visible():
+        page.locator("#workspace-layout-button").click()
         page.locator("#workspace-toggle-sidebar").click()
     page.locator('[data-sidebar="book"]').click()
     expect(page.locator("#workspace-export")).to_have_text(
@@ -182,6 +183,7 @@ def test_project_search_cancellation_rejects_late_results_and_keeps_navigation(b
     submit_book_and_open_card(page)
     expect(page.locator("#markdown-editor")).to_have_value("# فصل One\\n\\nEnglish and فارسی\\n")
     if not page.locator("#author-sidebar").is_visible():
+        page.locator("#workspace-layout-button").click()
         page.locator("#workspace-toggle-sidebar").click()
     page.locator('[data-sidebar="project"]').click()
     page.evaluate("globalThis.holdSearch = true")

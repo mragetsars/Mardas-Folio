@@ -1,4 +1,7 @@
-/* Keep the physical caption separate from the bidi workspace and its overlays. */
+/* Shared title row. Native controls are reserved only where Folio owns the caption. */
+body[data-chrome] {
+  --caption-height: 36px;
+}
 body[data-chrome] .shell {
   height: calc(100% - var(--caption-height));
 }
@@ -18,10 +21,12 @@ body[data-chrome] #settings-modal .settings-card {
 body[data-chrome] .activity-brand {
   display: none;
 }
-#window-titlebar:not([hidden]) {
+#window-titlebar {
   position: relative;
   z-index: 301;
-  display: flex;
+  --search-width: min(40vw, 540px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--search-width) minmax(max-content, 1fr);
   height: var(--caption-height);
   background: var(--ui-panel-soft);
   box-shadow: inset 0 -1px var(--ui-border);
@@ -30,7 +35,6 @@ body[data-chrome] .activity-brand {
   user-select: none;
 }
 .window-caption {
-  flex: 1;
   min-width: 0;
   display: flex;
   align-items: center;
@@ -62,11 +66,15 @@ body[data-chrome] .activity-brand {
   pointer-events: none;
 }
 body[data-chrome="macos"] .window-caption {
-  justify-content: center;
-  padding-inline: 88px;
+  padding-inline-start: 88px;
 }
-body[data-chrome="macos"][data-view="workspace"] .window-caption {
-  padding-inline-end: var(--ui-space-4);
+.window-tools {
+  display: flex;
+  padding-inline-start: var(--ui-space-2);
+}
+.window-drag-space {
+  flex: 1;
+  -webkit-app-region: drag;
 }
 /* The caption remains draggable up to the document controls. */
 #editor-actions {
@@ -106,25 +114,36 @@ html:not([data-focus-mode="true"])
 #window-titlebar #editor-actions {
   margin-inline-end: var(--ui-space-2);
 }
-body[data-chrome="windows"] #editor-actions::after,
-.tab-strip-tools #editor-actions::before {
+body[data-chrome="windows"] #editor-actions::after {
   content: "";
   height: 16px;
   width: 1px;
+  margin-inline-start: var(--ui-space-2);
   background: var(--ui-border-strong);
 }
-body[data-chrome="windows"] #editor-actions::after {
-  margin-inline-start: var(--ui-space-2);
-}
-.tab-strip-tools #editor-actions::before {
-  margin-inline: var(--ui-space-1);
-}
-@media (max-width: 600px) {
-  body[data-view="workspace"] #window-brand {
+@media (max-width: 840px) {
+  #window-brand {
     display: none;
   }
-  body[data-chrome="windows"] .window-caption {
+  .window-caption {
     padding-inline: var(--ui-space-2);
+  }
+}
+@media (max-width: 610px) {
+  body[data-chrome="windows"] #window-titlebar {
+    --search-width: 36vw;
+  }
+  body[data-chrome="windows"] #window-context {
+    display: none;
+  }
+}
+@media (max-width: 420px) {
+  #window-context,
+  .window-caption img {
+    display: none;
+  }
+  #window-titlebar {
+    --search-width: 48vw;
   }
 }
 .window-controls:not([hidden]) {

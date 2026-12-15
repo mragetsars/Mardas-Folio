@@ -11,14 +11,9 @@ export function createWindowChrome(t, host = globalThis) {
   const windows = platform === "windows";
   const report = (error) => console.error("Window controls", error);
 
-  if (windows || platform === "macos") {
-    document.body.dataset.chrome = platform;
-    document.body.style.setProperty("--caption-height", height + "px");
-    bar.style.setProperty("--caption-button-width", buttonWidth + "px");
-    // Use the same buttons beside the tabs when the system owns the title bar.
-    bar.querySelector(".window-controls").before(document.getElementById("editor-actions"));
-    bar.hidden = false;
-  }
+  document.body.dataset.chrome = platform;
+  document.body.style.setProperty("--caption-height", height + "px");
+  bar.style.setProperty("--caption-button-width", buttonWidth + "px");
 
   if (windows) {
     bar.querySelector(".window-controls").hidden = false;

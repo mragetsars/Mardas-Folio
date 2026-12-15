@@ -36,3 +36,22 @@ test("Persian titles can be found with Arabic keyboard variants and multiword qu
   assert.equal(filterNavigationEntries(entries, "يادداشت پژوهش")[0].id, "a");
   assert.equal(filterNavigationEntries(entries, "طرح پژوهش")[0].id, "a");
 });
+
+test("global file search uses shelf labels, omits private entries and deduplicates paths", () => {
+  const recent = [{ path: "/a.md" }, { path: "/private.md" }];
+  const shelf = [
+    { path: "/a.md", id: "a", appearance: { label: "My report" } },
+    { path: "/private.md", id: "b", appearance: { privacy: "hidden" } },
+  ];
+  const entries = documentNavigationEntries([], null, recent, shelf);
+  assert.deepEqual(
+    entries.map((row) => row.label),
+    ["My report"],
+  );
+  assert.equal(entries[0].libraryItem, shelf[0]);
+  const open = createDocument({ path: "/a.md", content: "draft" });
+  assert.deepEqual(
+    documentNavigationEntries([open], null, recent, shelf).map((row) => row.documentId),
+    [open.id],
+  );
+});

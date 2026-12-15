@@ -109,7 +109,6 @@ import { templateContent, templateList } from "./core/templates.mjs";
 import { readWorkspaceLayout } from "./features/workspace/workspace-layout.mjs";
 import { createNewTabPage } from "./features/workspace/new-tab.mjs";
 import { documentNavigationEntries } from "./core/document-navigation.mjs";
-import { createNavigationPicker } from "./ui/navigation-picker.mjs";
 import { createEditorToolbar } from "./features/workspace/editor-toolbar.mjs";
 import { createModalManager, focusableElements } from "./ui/modal-manager.mjs";
 import { createPageDeck } from "./preview/page-deck.mjs";
@@ -200,7 +199,6 @@ let outlineNavigator = null;
 let outlineLocale = null;
 const documentMetrics = createDocumentMetrics();
 let modalManager = null;
-let navigationPicker = null;
 const documentImageScopes = new WeakMap();
 const onlineImageOrigins = new WeakMap();
 let imageScopeTimer = null;
@@ -213,7 +211,6 @@ const t = (key) => translator.t(key);
 const windowChrome = createWindowChrome(t);
 
 function renderWindowTitle() {
-  if (!windowChrome) return;
   const view = document.body.dataset.view;
   const context =
     view === "workspace"
@@ -221,7 +218,8 @@ function renderWindowTitle() {
       : view === "export"
         ? basename(state.sourcePath) || t("publishArea")
         : t("shelfTitle");
-  windowChrome.setContext(context);
+  if (windowChrome) windowChrome.setContext(context);
+  else $("#window-context").textContent = context;
 }
 
 const structuredOptions = {
@@ -305,24 +303,67 @@ const { updateUi, initializeUpdater, checkUpdates, installAvailableUpdate } = cr
   save: (model) => saveCoordinator.save(model, () => persistDocumentModel(model)),
   refreshAuthoring: () => updateAuthoringMode(activeDocument()),
 });
-const { openSettings, closeSettings, submitSettings, resetSettings } = createSettingsController({
-  state,
+const { openSettings, closeSettings, submitSettings, resetSettings, settingEntries } =
+  createSettingsController({
+    state,
+    query: $,
+    getModalManager: () => modalManager,
+    applyInterfacePreferences,
+    setLocale,
+    t,
+    toast,
+  });
+const { openCommandPalette, closeCommandPalette } = createCommandPalette({
   query: $,
-  getModalManager: () => modalManager,
-  applyInterfacePreferences,
-  setLocale,
-  t,
-  toast,
-});
-const {
-  renderCommandPalette,
-  openCommandPalette,
-  closeCommandPalette,
-  commandKeydown,
-  resetCommandSelection,
-} = createCommandPalette({
-  query: $,
-  queryAll: $$,
+  settingEntries: () => {
+    const items = settingEntries();
+    if (document.body.dataset.view === "export") {
+      items.push(
+        ...exportOptions.searchEntries(() => {
+          setExportPane("setup");
+          setExportSettingsOpen(true, { focus: false });
+        }),
+      );
+    }
+    return items;
+  },
+  canSearchHeadings: () =>
+    document.body.dataset.view === "workspace" &&
+    Boolean(activeDocument()) &&
+    isMarkdownModel(activeDocument()),
+  getEntries: (scope) =>
+    scope === "headings"
+      ? extractOutline(activeDocument()?.content || "").map((item) => ({
+          id: `heading:${item.line}`,
+          label: item.title,
+          detail: `${t("lineShort")} ${item.line}`,
+          line: item.line,
+          level: item.level,
+          documentId: activeDocument()?.id,
+          contentVersion: activeDocument()?.contentVersion,
+        }))
+      : documentNavigationEntries(state.documents, state.project, state.recents, library.items()),
+  onChoose: async (entry, scope) => {
+    if (scope === "headings") {
+      if (
+        entry.documentId === activeDocument()?.id &&
+        entry.contentVersion === activeDocument()?.contentVersion
+      )
+        goToLine(entry.line);
+      else focusDocument();
+    } else {
+      if (!commitAuthoringDrafts()) return;
+      if (entry.libraryItem) {
+        showView("library");
+        await library.openItem(entry.libraryItem);
+        return;
+      }
+      showView("workspace");
+      if (entry.documentId) await activateDocument(entry.documentId);
+      else if (entry.recentPath) await openAuthoringPaths([entry.recentPath]);
+      else await openProjectRelativeFile(entry.relativePath);
+    }
+  },
   getModalManager: () => modalManager,
   commandDefinitions,
   t,
@@ -665,11 +706,12 @@ function setLocale(value) {
   renderAdvancedOptions();
   renderSummary();
   retranslateExportPreview();
-  if (modalManager?.isOpen($("#command-modal"))) renderCommandPalette();
+  closeCommandPalette();
 }
 
 let exportReturnArea = "library";
 function showView(name) {
+  closeCommandPalette();
   dismissFind();
   closeTabPopup();
   toggleWorkspaceLayoutMenu(false);
@@ -1041,6 +1083,35 @@ function commandDefinitions() {
   const history = editorAdapter?.getHistoryAvailability?.();
   return [
     ...[
+      ["library", "shelfTitle", "library", "library shelf books کتابخانه قفسه"],
+      ["workspace", "editorArea", "pencil", "editor workspace ویرایشگر"],
+      ["export", "publishArea", "export", "publish studio pdf html latex انتشار خروجی"],
+    ].map(([area, label, symbol, keywords]) => ({
+      id: "area-" + area,
+      label: t(label),
+      symbol,
+      keywords,
+      priority: 62,
+      enabled: document.body.dataset.view !== area,
+      run: () => $('.area-nav [data-area="' + area + '"]').click(),
+    })),
+    {
+      id: "layout",
+      symbol: "layout",
+      label: t("workspaceLayout"),
+      keywords: "layout workspace panels چیدمان پنل",
+      enabled: hasDocument && !state.preferences.focusMode,
+      run: () => toggleWorkspaceLayoutMenu(true),
+    },
+    {
+      id: "membership",
+      symbol: "bookmark",
+      label: $("#workspace-library").getAttribute("aria-label"),
+      keywords: "bookmark library نشانک کتابخانه",
+      enabled: hasDocument && !state.preferences.focusMode,
+      run: () => $("#workspace-library").click(),
+    },
+    ...[
       ["bold", "bold", "format-bold"],
       ["italic", "italic", "format-italic"],
       ["strike", "strikethrough", "format-strike"],
@@ -1097,7 +1168,7 @@ function commandDefinitions() {
       keywords: "switch file document فایل سند",
       shortcut: "Ctrl P",
       priority: 94,
-      run: () => navigationPicker.open("files"),
+      run: () => openCommandPalette("files"),
     },
     {
       id: "go-heading",
@@ -1107,7 +1178,7 @@ function commandDefinitions() {
       shortcut: "Ctrl Shift O",
       priority: 59,
       enabled: canRender,
-      run: () => navigationPicker.open("headings"),
+      run: () => openCommandPalette("headings"),
     },
     {
       id: "show-outline",
@@ -1116,7 +1187,13 @@ function commandDefinitions() {
       keywords: "document outline contents ساختار سند فهرست عناوین",
       priority: 68,
       enabled: canRender || visibleStructuredView === resumeView,
-      run: () => $("#workspace-show-outline").click(),
+      run: () => {
+        if (visibleStructuredView === resumeView) $("#workspace-show-outline").click();
+        else {
+          activateNavigator("outline");
+          $("#navigator-tab-outline").focus({ preventScroll: true });
+        }
+      },
     },
     {
       id: "show-metadata",
@@ -1152,19 +1229,21 @@ function commandDefinitions() {
     })),
     {
       id: "files-pane",
+      enabled: hasDocument,
       symbol: "panel-left",
       label: t("toggleFiles"),
       keywords: "files explorer navigator فایل",
       priority: 38,
-      run: () => toggleWorkspacePane("files"),
+      run: () => $("#workspace-toggle-files").click(),
     },
     {
       id: "inspector-pane",
+      enabled: hasDocument,
       symbol: "outline",
       label: t("toggleSidebar"),
       keywords: "inspector properties tools ابزارها",
       priority: 38,
-      run: () => toggleWorkspacePane("sidebar"),
+      run: () => $("#workspace-toggle-sidebar").click(),
     },
     {
       id: "customize-toolbar",
@@ -1182,6 +1261,26 @@ function commandDefinitions() {
       priority: 38,
       enabled: canEdit,
       run: () => toggleWorkspacePane("formatting"),
+    },
+    ...[
+      ["article", "shelfNewArticle", "markdown article مقاله مارک‌داون"],
+      ["note", "shelfNewNote", "note text یادداشت متن"],
+      ["sheet", "shelfNewSheet", "sheet grid برگه شیت شبکه"],
+      ["resume", "shelfNewResume", "resume cv رزومه"],
+    ].map(([type, label, aliases]) => ({
+      id: "new-" + type,
+      label: t(label),
+      symbol: "plus",
+      keywords: "new create ساخت جدید " + aliases,
+      priority: 52,
+      run: () => startDocument(type),
+    })),
+    {
+      id: "import-resume",
+      symbol: "file",
+      label: t("resumeImportReference"),
+      keywords: "import json resume cv وارد کردن رزومه",
+      run: importReferenceResumeDraft,
     },
     {
       id: "new",
@@ -1270,7 +1369,7 @@ function commandDefinitions() {
       label: t("commandExport"),
       keywords: "pdf publish render خروجی",
       priority: 85,
-      enabled: document.body.dataset.view !== "export",
+      enabled: hasDocument && canPublishWorkspaceDocument(activeDocument()),
       run: openWorkspaceExport,
     },
     {
@@ -1402,6 +1501,7 @@ function commandDefinitions() {
     },
     {
       id: "document-zoom-in",
+      enabled: hasDocument,
       symbol: "zoom-in",
       label: t("increaseDocumentText"),
       keywords: "zoom text font larger اندازه متن بزرگ",
@@ -1411,6 +1511,7 @@ function commandDefinitions() {
     },
     {
       id: "document-zoom-out",
+      enabled: hasDocument,
       symbol: "zoom-out",
       label: t("decreaseDocumentText"),
       keywords: "zoom text font smaller اندازه متن کوچک",
@@ -1420,20 +1521,13 @@ function commandDefinitions() {
     },
     {
       id: "document-zoom-reset",
+      enabled: hasDocument,
       symbol: "zoom-in",
       label: t("resetDocumentZoom"),
       keywords: "zoom text font reset اندازه متن",
       shortcut: "Ctrl 0",
       priority: 37,
       run: () => changeDocumentZoom(0),
-    },
-    {
-      id: "document-width",
-      symbol: "settings",
-      label: t("writingWidth"),
-      keywords: "document width full canvas عرض تمام",
-      priority: 37,
-      run: () => openSettings("settings-writing", "#setting-writing-width"),
     },
     {
       id: "help",
@@ -3324,6 +3418,11 @@ async function activateDocument(id, { focus = "editor" } = {}) {
   if (model.path) refreshAssets();
 }
 
+function startDocument(type) {
+  if (type === "book") return openNewBookModal();
+  if (commitAuthoringDrafts()) return activateNewDraft(createTypedDraft(type));
+}
+
 function createUntitledDocument() {
   return activateNewDraft(createDocument({ content: "" }));
 }
@@ -5063,7 +5162,7 @@ function bindEvents() {
   const layoutTrigger = $("#workspace-layout-button");
   layoutTrigger.addEventListener("click", () => toggleWorkspaceLayoutMenu());
   layoutMenu.addEventListener("keydown", (event) => {
-    const items = [...layoutMenu.querySelectorAll("button:not(:disabled)")];
+    const items = [...layoutMenu.querySelectorAll("button:not(:disabled):not([hidden])")];
     const index = items.indexOf(document.activeElement);
     const leavesGroup =
       event.key === "Tab" && (event.shiftKey ? index === 0 : index === items.length - 1);
@@ -5192,7 +5291,7 @@ function bindEvents() {
   });
   $("#command-button").addEventListener("click", () => {
     closeUtilities({ focus: true });
-    openCommandPalette();
+    openCommandPalette("commands");
   });
   $("#help-button").addEventListener("click", () => {
     closeUtilities({ focus: true });
@@ -5291,9 +5390,18 @@ function bindEvents() {
   $("#open-pdf").addEventListener("click", () => openResult(false));
   $("#reveal-pdf").addEventListener("click", () => openResult(true));
 
-  $("#workspace-toggle-files")?.addEventListener("click", () =>
-    toggleWorkspacePane("files", { keepFocus: true }),
-  );
+  $("#workspace-toggle-files").addEventListener("click", () => {
+    if (
+      workspacePaneOpen("files") &&
+      state.workspaceLayout.navigatorTab === "outline" &&
+      isMarkdownModel(activeDocument())
+    )
+      activateNavigator("files");
+    else {
+      state.workspaceLayout.navigatorTab = "files";
+      toggleWorkspacePane("files", { keepFocus: true });
+    }
+  });
   $("#workspace-toggle-formatting")?.addEventListener("click", () =>
     toggleWorkspacePane("formatting"),
   );
@@ -5386,7 +5494,6 @@ function bindEvents() {
   $("#writing-width")?.addEventListener("input", (event) =>
     updateDocumentView({ autoWidth: false, writingWidth: Number(event.target.value) }),
   );
-  $("#editor-commands").addEventListener("click", () => openCommandPalette());
   $("#editor-problem-status").addEventListener("click", () => {
     activateSidebar("problems");
     $("#sidebar-tab-problems").focus({ preventScroll: true });
@@ -5395,12 +5502,15 @@ function bindEvents() {
     activateNavigator("outline");
     $("#navigator-tab-outline").focus({ preventScroll: true });
   };
-  $("#workspace-show-outline").addEventListener("click", (event) => {
-    if (visibleStructuredView === resumeView) resumeView.openOutline(event.currentTarget);
+  $("#workspace-show-outline").addEventListener("click", () => {
+    toggleWorkspaceLayoutMenu(false);
+    if (visibleStructuredView === resumeView) resumeView.openOutline(layoutTrigger);
+    else if (workspacePaneOpen("files") && state.workspaceLayout.navigatorTab === "outline")
+      toggleWorkspacePane("files");
     else revealOutline();
   });
   $("#editor-section-status").addEventListener("click", revealOutline);
-  $("#workspace-quick-open")?.addEventListener("click", () => navigationPicker.open("files"));
+  $("#workspace-quick-open")?.addEventListener("click", () => openCommandPalette("files"));
   $("#navigator-new")?.addEventListener("click", createUntitledDocument);
   bindDocumentTabs();
   $("#tab-new-document")?.addEventListener("click", openNewTab);
@@ -5514,7 +5624,8 @@ function bindEvents() {
 
   $("#workspace-import-asset").addEventListener("click", insertEditorImage);
   $("#workspace-toggle-sidebar").addEventListener("click", () => {
-    toggleWorkspacePane("sidebar", { keepFocus: true });
+    toggleWorkspaceLayoutMenu(false);
+    toggleWorkspacePane("sidebar");
     if (workspacePaneOpen("sidebar")) {
       $("#author-sidebar [role=tab][aria-selected=true]")?.focus({ preventScroll: true });
       if (state.activeSidebar === "citations") void refreshBibliography();
@@ -5777,20 +5888,6 @@ function bindEvents() {
       setOnboardingStep(1);
     }),
   );
-  for (const button of $$("[data-command-scope]")) {
-    if (button.dataset.commandScope === "commands") continue;
-    button.addEventListener("click", () => {
-      const query = $("#command-query").value;
-      closeCommandPalette();
-      navigationPicker.open(button.dataset.commandScope, query);
-    });
-  }
-  $("#command-query").addEventListener("input", () => {
-    resetCommandSelection();
-    renderCommandPalette();
-  });
-  $("#command-query").addEventListener("keydown", commandKeydown);
-
   document.addEventListener("keydown", (event) => {
     if (event.target.closest?.(".cm-editor-dialog")) return;
     if (event.key === "Escape") {
@@ -5852,6 +5949,22 @@ function bindEvents() {
     const key = authoringShortcutKey(event);
     if (!key) return;
     if (modalManager.hasOpenModal()) return;
+    if (key === "p" && !event.altKey && !event.isComposing) {
+      event.preventDefault();
+      openCommandPalette(event.shiftKey ? "commands" : "files");
+      return;
+    }
+    if (
+      key === "o" &&
+      event.shiftKey &&
+      document.body.dataset.view === "workspace" &&
+      activeDocument()
+    ) {
+      event.preventDefault();
+      if (visibleStructuredView === resumeView) $("#workspace-show-outline").click();
+      else if (isMarkdownModel(activeDocument())) openCommandPalette("headings");
+      return;
+    }
     const formControl =
       event.target instanceof Element &&
       event.target.matches("input,textarea,select,[contenteditable]") &&
@@ -5868,16 +5981,6 @@ function bindEvents() {
     ) {
       event.preventDefault();
       changeDocumentZoom(key === "0" ? 0 : key === "-" ? -1 : 1);
-    } else if (key === "p" && event.shiftKey) {
-      event.preventDefault();
-      openCommandPalette();
-    } else if (key === "p") {
-      event.preventDefault();
-      navigationPicker.open("files");
-    } else if (key === "o" && event.shiftKey) {
-      event.preventDefault();
-      if (visibleStructuredView === resumeView) $("#workspace-show-outline").click();
-      else if (isMarkdownModel(activeDocument())) navigationPicker.open("headings");
     } else if (key === "\\") {
       event.preventDefault();
       toggleWorkspacePane("files");
@@ -6133,10 +6236,7 @@ const newTabPage = createNewTabPage($("#new-tab-page"), {
     state.recents = writeRecents(removeRecent(state.recents, path));
     newTabPage.render();
   },
-  create(type) {
-    if (type === "book") openNewBookModal();
-    else activateNewDraft(createTypedDraft(type));
-  },
+  create: startDocument,
   showLibrary: () => {
     showView("library");
     library.focusNew();
@@ -6145,38 +6245,6 @@ const newTabPage = createNewTabPage($("#new-tab-page"), {
 
 async function boot() {
   modalManager = createModalManager(document);
-  navigationPicker = createNavigationPicker({
-    manager: modalManager,
-    t,
-    openCommands: openCommandPalette,
-    getEntries: (scope) =>
-      scope === "headings"
-        ? extractOutline(activeDocument()?.content || "").map((item) => ({
-            id: `heading:${item.line}`,
-            label: item.title,
-            detail: `${t("lineShort")} ${item.line}`,
-            line: item.line,
-            level: item.level,
-            documentId: activeDocument()?.id,
-            contentVersion: activeDocument()?.contentVersion,
-          }))
-        : documentNavigationEntries(state.documents, state.project, state.recents),
-    onChoose: async (entry, scope) => {
-      if (scope === "headings") {
-        if (
-          entry.documentId === activeDocument()?.id &&
-          entry.contentVersion === activeDocument()?.contentVersion
-        )
-          goToLine(entry.line);
-        else focusDocument();
-      } else {
-        showView("workspace");
-        if (entry.documentId) await activateDocument(entry.documentId);
-        else if (entry.recentPath) await openAuthoringPaths([entry.recentPath]);
-        else await openProjectRelativeFile(entry.relativePath);
-      }
-    },
-  });
   applyInterfacePreferences();
   applyWorkspaceLayout();
   for (const query of ["(prefers-color-scheme: dark)", "(prefers-reduced-motion: reduce)"]) {

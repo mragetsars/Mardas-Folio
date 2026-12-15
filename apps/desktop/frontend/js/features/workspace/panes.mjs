@@ -47,7 +47,6 @@ export function createWorkspacePanes({
     }
     const sidebarButton = $("#workspace-toggle-sidebar");
     const sidebarResizer = $("#sidebar-resizer");
-    $("#workspace-toggle-files")?.setAttribute("aria-pressed", String(layout.filesOpen));
     $("#workspace-toggle-formatting")?.setAttribute("aria-pressed", String(layout.formattingOpen));
     $("#workspace-toggle-formatting")?.setAttribute("aria-expanded", String(layout.formattingOpen));
     $("#file-resizer")?.setAttribute("aria-valuenow", String(fitted.filesWidth));
@@ -55,11 +54,7 @@ export function createWorkspacePanes({
     $("#author-sidebar").inert = !layout.sidebarOpen;
     sidebarButton?.setAttribute("aria-pressed", String(layout.sidebarOpen));
     if (sidebarResizer) sidebarResizer.setAttribute("aria-valuenow", String(fitted.sidebarWidth));
-    for (const [id, open] of [
-      ["files", layout.filesOpen],
-      ["sidebar", layout.sidebarOpen],
-    ])
-      $("#workspace-toggle-" + id)?.setAttribute("aria-expanded", String(open));
+    sidebarButton?.setAttribute("aria-expanded", String(layout.sidebarOpen));
     applyNavigatorContext();
   }
 
@@ -67,6 +62,14 @@ export function createWorkspacePanes({
     const model = activeDocument();
     const markdown = Boolean(model && isMarkdownModel(model));
     const tab = markdown ? state.workspaceLayout.navigatorTab : "files";
+    for (const [name, id] of [
+      ["files", "#workspace-toggle-files"],
+      ["outline", "#workspace-show-outline"],
+    ]) {
+      const shown = workspacePaneOpen("files") && tab === name;
+      $(id)?.setAttribute("aria-pressed", String(shown));
+      $(id)?.setAttribute("aria-expanded", String(shown));
+    }
     for (const button of $$("[data-navigator-tab]")) {
       const active = button.dataset.navigatorTab === tab;
       button.setAttribute("aria-selected", String(active));

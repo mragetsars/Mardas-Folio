@@ -84,26 +84,6 @@ body[data-view="workspace"] .view {
   color: var(--ui-text-soft);
 }
 
-.command-card .command-item:hover,
-.command-card .command-item.active {
-  background: var(--ui-panel-muted);
-}
-
-.command-card .command-item > i {
-  color: var(--ui-muted);
-}
-
-.command-card .command-item:hover > i,
-.command-card .command-item.active > i {
-  color: var(--ui-text);
-}
-
-.command-card kbd {
-  border-color: var(--ui-border-strong);
-  background: var(--ui-panel-soft);
-  color: var(--ui-text-soft);
-}
-
 .workspace-view {
   --tab-sidebar-offset: var(--sidebar-width);
   --tab-preview-offset: clamp(340px, var(--preview-width), 42vw);
@@ -685,15 +665,6 @@ html[data-pane-resizing] * {
 
 .document-tab .tab-activate {
   gap: 8px;
-}
-
-.command-card {
-  border: 1px solid var(--ui-border);
-}
-
-.command-card .command-search input {
-  border-color: var(--ui-border);
-  color: var(--ui-text);
 }
 
 @media (max-width: 1320px) {
@@ -2716,8 +2687,6 @@ html[dir="rtl"] .ui-icon-directional {
   transform: scaleX(-1);
 }
 
-.command-item > i,
-.command-search > span,
 .template-card > i,
 .action-glyph,
 .book-chapter-handle,
@@ -2725,12 +2694,6 @@ html[dir="rtl"] .ui-icon-directional {
 .book-chapter-actions button {
   display: grid;
   place-items: center;
-}
-
-.command-item > i .ui-icon,
-.command-search > span .ui-icon {
-  width: 16px;
-  height: 16px;
 }
 
 .template-card > i .ui-icon {
@@ -3423,54 +3386,6 @@ html[dir="rtl"] .launcher-heading {
 
 .help-grid p {
   font-size: var(--ui-text-sm);
-}
-
-.command-card {
-  padding: 12px;
-  border-radius: var(--ui-radius-lg);
-  background: var(--ui-panel);
-}
-
-.command-card .command-search input {
-  min-height: 44px;
-  font-size: var(--ui-text-lg);
-  background: var(--ui-panel-soft);
-  border-radius: var(--ui-radius-pill);
-}
-
-.command-item {
-  min-height: 48px;
-  padding: 10px 12px;
-  border-radius: var(--ui-radius-sm);
-}
-
-.command-item.active {
-  background: var(--ui-selected-bg);
-}
-
-.command-item small {
-  font-size: var(--ui-text-xs);
-}
-
-.command-card {
-  padding: 8px;
-}
-.command-card .command-search {
-  padding: 4px 4px 8px;
-}
-.command-card .command-search:focus-within {
-  border-bottom-color: var(--ui-accent);
-}
-.command-card .command-list {
-  max-height: min(380px, calc(100vh - 240px));
-}
-.command-card .command-item {
-  min-height: 40px;
-  padding: 8px 10px;
-}
-.command-card > footer {
-  flex-wrap: wrap;
-  gap: 8px 18px;
 }
 
 .popover-menu,
@@ -4399,76 +4314,6 @@ body[data-view="workspace"] .editor-status {
 }
 .focus-exit {
   display: none;
-}
-body[data-view="workspace"] .navigation-card {
-  display: flex;
-  flex-direction: column;
-  width: min(640px, calc(100vw - 32px));
-  max-height: min(640px, calc(100vh - 64px));
-  padding: 20px;
-}
-.navigation-card #navigation-query {
-  flex: 0 0 auto;
-  width: 100%;
-  min-height: 40px;
-  margin-block: 4px 10px;
-  padding: 9px 12px;
-  border: 1px solid var(--ui-border-strong);
-  border-radius: var(--ui-radius-sm);
-  background: var(--ui-panel-soft);
-  color: var(--ui-text);
-  font-size: var(--ui-text-sm);
-}
-.navigation-card .navigation-list,
-.navigation-card .command-list {
-  min-height: 0;
-  overflow: auto;
-}
-.navigation-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  width: 100%;
-  padding: 11px 12px;
-  border: 1px solid transparent;
-  border-radius: var(--ui-radius-sm);
-  background: transparent;
-  color: var(--ui-text);
-  text-align: start;
-  cursor: pointer;
-}
-.navigation-item[aria-selected="true"],
-.navigation-item:hover {
-  border-color: var(--ui-border);
-  background: var(--ui-panel-muted);
-}
-.navigation-item > span {
-  min-width: 0;
-  display: grid;
-  gap: 4px;
-}
-.navigation-item strong {
-  font-size: var(--ui-text-sm);
-}
-.navigation-item small {
-  color: var(--ui-muted);
-  font-size: var(--ui-text-2xs);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.navigation-card .command-footer {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding-top: 12px;
-  color: var(--ui-muted);
-  font-size: var(--ui-text-2xs);
-}
-.navigation-card .command-footer > span {
-  flex: 1;
-  min-width: 0;
 }
 html[data-focus-mode="true"] body[data-view="workspace"] .workspace-view.active {
   grid-template-rows: minmax(0, 1fr) 28px;

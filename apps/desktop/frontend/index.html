@@ -33,8 +33,9 @@
   <link rel="stylesheet" href="./styles/note-editor.css">
   <link rel="stylesheet" href="./styles/new-tab.css">
   <link rel="stylesheet" href="./styles/window-chrome.css">
+  <link rel="stylesheet" href="./styles/command-center.css">
 </head>
-<body data-view="library">
+<body data-view="library" data-chrome="browser">
 <a class="skip-link" href="#app-main" data-i18n="skipToContent">رفتن به محتوای اصلی</a>
 <svg class="ui-icon-sprite" id="mardas-ui-icons" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
   <symbol id="icon-home" viewBox="0 0 24 24"><path d="M3.5 10.5 12 3.8l8.5 6.7v8.2a1.5 1.5 0 0 1-1.5 1.5h-4.8v-6.1H9.8v6.1H5a1.5 1.5 0 0 1-1.5-1.5z"/></symbol>
@@ -125,22 +126,47 @@
   <symbol id="icon-layout" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M9 4v16m6-11v11M9 9h11.5"/></symbol>
   <symbol id="icon-preview" viewBox="0 0 24 24"><path d="M2.5 12s3.5-7 9.5-7 9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
 </svg>
-<header id="window-titlebar" dir="ltr" hidden>
+<header id="window-titlebar" dir="ltr">
   <div class="window-caption" data-tauri-drag-region="deep">
     <img src="./assets/workspace-mark.svg" alt="" draggable="false" width="20" height="20">
     <strong id="window-brand">Mardas Folio</strong>
     <bdi id="window-context"></bdi>
   </div>
-  <div class="window-controls" hidden>
-    <button type="button" id="window-minimize" data-i18n-title="windowMinimize" aria-label="Minimize">
-      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 6.5h10"/></svg>
-    </button>
-    <button type="button" id="window-maximize" data-i18n-title="windowMaximize" aria-label="Maximize">
-      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 1.5h9v9h-9z"/><path d="M3.5 3.5v-2h7v7h-2m-7-5h7v7h-7z"/></svg>
-    </button>
-    <button type="button" id="window-close" data-i18n-title="windowClose" aria-label="Close window">
-      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1l10 10M1 11 11 1"/></svg>
-    </button>
+  <div id="command-center" role="search" data-i18n-aria-label="globalSearch" aria-label="Search">
+    <label class="command-field">
+      <svg class="ui-icon" aria-hidden="true"><use href="#icon-search"></use></svg>
+      <input id="command-query" type="search" autocomplete="off" spellcheck="false" dir="auto" role="combobox" aria-autocomplete="list" aria-controls="command-list" aria-expanded="false" aria-keyshortcuts="Control+Shift+P Meta+Shift+P" data-i18n-aria-label="globalSearch" aria-label="Search" data-i18n-placeholder="globalSearchHint">
+      <kbd dir="ltr" aria-hidden="true">Ctrl Shift P</kbd>
+    </label>
+    <div id="command-popup" hidden>
+      <div class="command-scopes" role="group" data-i18n-aria-label="commandScope" aria-label="Search scope">
+        <button type="button" data-command-scope="all" aria-pressed="true" data-i18n="searchAll">All</button>
+        <button type="button" data-command-scope="commands" aria-pressed="false" data-i18n="commandsShort">Commands</button>
+        <button type="button" data-command-scope="settings" aria-pressed="false" data-i18n="settings">Settings</button>
+        <button type="button" data-command-scope="files" aria-pressed="false" data-i18n="files">Files</button>
+        <button type="button" data-command-scope="headings" aria-pressed="false" data-i18n="outline">Outline</button>
+      </div>
+      <div id="command-list" role="listbox" data-i18n-aria-label="globalSearch" aria-label="Search"></div>
+      <div id="command-empty" role="status" hidden></div>
+    </div>
+  </div>
+  <div class="window-tools">
+    <div class="window-drag-space" data-tauri-drag-region></div>
+    <div id="editor-actions" role="group" data-i18n-aria-label="editorArea" aria-label="Editor">
+      <button class="activity-button library-membership" id="workspace-library" type="button" aria-haspopup="dialog" data-member="false" data-i18n-title="libraryAdd" data-i18n-aria-label="libraryAdd" title="Add to library…" aria-label="Add to library…"><svg class="ui-icon" aria-hidden="true"><use href="#icon-bookmark"></use></svg></button>
+      <button class="activity-button" id="workspace-layout-button" type="button" aria-controls="workspace-layout-menu" aria-expanded="false" data-i18n-title="workspaceLayout" data-i18n-aria-label="workspaceLayout" aria-label="چیدمان"><svg class="ui-icon" aria-hidden="true"><use href="#icon-layout"></use></svg></button>
+    </div>
+    <div class="window-controls" hidden>
+      <button type="button" id="window-minimize" data-i18n-title="windowMinimize" aria-label="Minimize">
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 6.5h10"/></svg>
+      </button>
+      <button type="button" id="window-maximize" data-i18n-title="windowMaximize" aria-label="Maximize">
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 1.5h9v9h-9z"/><path d="M3.5 3.5v-2h7v7h-2m-7-5h7v7h-7z"/></svg>
+      </button>
+      <button type="button" id="window-close" data-i18n-title="windowClose" aria-label="Close window">
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1l10 10M1 11 11 1"/></svg>
+      </button>
+    </div>
   </div>
 </header>
 <div class="shell">
@@ -390,13 +416,6 @@
           <div class="tab-strip-tools">
             <button class="toolbar-icon-button" type="button" id="open-tabs-button" aria-haspopup="dialog" aria-expanded="false" aria-controls="open-tabs-popup" data-i18n-title="openTabs" data-i18n-aria-label="openTabs"><svg class="ui-icon" aria-hidden="true"><use href="#icon-chevron-down"></use></svg></button>
             <button class="toolbar-icon-button" type="button" id="tab-actions-button" aria-haspopup="menu" aria-expanded="false" aria-controls="tab-actions-popup" data-i18n-title="tabActions" data-i18n-aria-label="tabActions"><svg class="ui-icon" aria-hidden="true"><use href="#icon-more"></use></svg></button>
-            <div id="editor-actions" role="group" data-i18n-aria-label="editorArea" aria-label="Editor">
-              <button type="button" class="activity-button" id="workspace-toggle-sidebar" aria-pressed="false" aria-expanded="false" aria-controls="author-sidebar" data-i18n-title="toggleDocumentTools" data-i18n-aria-label="documentTools"><svg class="ui-icon" aria-hidden="true"><use href="#icon-panel-right"></use></svg></button>
-              <button class="activity-button library-membership" id="workspace-library" type="button" aria-haspopup="dialog" data-member="false" data-i18n-title="libraryAdd" data-i18n-aria-label="libraryAdd" title="Add to library…" aria-label="Add to library…"><svg class="ui-icon" aria-hidden="true"><use href="#icon-bookmark"></use></svg></button>
-              <button class="activity-button" id="editor-commands" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+Shift+P Meta+Shift+P" data-i18n-title="commandPalette" data-i18n-aria-label="commandPalette"><svg class="ui-icon" aria-hidden="true"><use href="#icon-command"></use></svg></button>
-              <button class="activity-button" id="workspace-layout-button" type="button" aria-controls="workspace-layout-menu" aria-expanded="false" data-i18n-title="workspaceLayout" data-i18n-aria-label="workspaceLayout" aria-label="چیدمان"><svg class="ui-icon" aria-hidden="true"><use href="#icon-layout"></use></svg></button>
-              <button class="activity-button" id="workspace-show-outline" aria-controls="sidebar-panel-outline" type="button" data-i18n-title="documentOutline" data-i18n-aria-label="documentOutline"><svg class="ui-icon" aria-hidden="true"><use href="#icon-outline"></use></svg></button>
-            </div>
           </div>
         </div>
       </div>
@@ -426,15 +445,24 @@
         <button class="toolbar-icon-button layout-menu-item" id="workspace-toggle-files" type="button" aria-controls="file-navigator" aria-pressed="false" aria-expanded="false" data-i18n-title="toggleFiles">
           <svg class="ui-icon" aria-hidden="true"><use href="#icon-panel-left"></use></svg><span data-i18n="files">فایل‌ها</span><svg class="ui-icon layout-check" aria-hidden="true"><use href="#icon-check"></use></svg>
         </button>
+        <button class="toolbar-icon-button layout-menu-item" id="workspace-show-outline" type="button" aria-controls="sidebar-panel-outline" aria-expanded="false" aria-pressed="false">
+          <svg class="ui-icon" aria-hidden="true"><use href="#icon-outline"></use></svg><span data-i18n="documentOutline">ساختار سند</span><svg class="ui-icon layout-check" aria-hidden="true"><use href="#icon-check"></use></svg>
+        </button>
+        <button class="toolbar-icon-button layout-menu-item" id="workspace-toggle-sidebar" type="button" aria-controls="author-sidebar" aria-expanded="false" aria-pressed="false">
+          <svg class="ui-icon" aria-hidden="true"><use href="#icon-panel-right"></use></svg><span data-i18n="documentTools">مشخصات و ابزارها</span><svg class="ui-icon layout-check" aria-hidden="true"><use href="#icon-check"></use></svg>
+        </button>
+        <button class="toolbar-icon-button layout-menu-item" id="workspace-toggle-formatting" type="button" aria-controls="format-bar" aria-expanded="false" aria-pressed="false">
+          <svg class="ui-icon" aria-hidden="true"><use href="#icon-format-text"></use></svg><span data-i18n="formattingTools">ابزارهای قالب‌بندی</span><svg class="ui-icon layout-check" aria-hidden="true"><use href="#icon-check"></use></svg>
+        </button>
         <div class="popover-divider" role="separator"></div>
-        <button type="button" class="toolbar-icon-button layout-menu-item" id="document-mode-help" aria-haspopup="dialog" data-i18n-title="viewGuide" data-i18n-aria-label="viewGuide" title="راهنمای نماها"><svg class="ui-icon" aria-hidden="true"><use href="#icon-help"></use></svg><span data-i18n="viewGuide">View guide</span></button>
-        <button class="toolbar-icon-button layout-menu-item formatting-toggle" id="workspace-toggle-formatting" type="button" aria-controls="format-bar" aria-expanded="false" aria-pressed="false" data-i18n-title="format" data-i18n-aria-label="toggleFormatting" title="نمایش ابزارهای قالب‌بندی" aria-label="نمایش ابزارهای قالب‌بندی"><svg class="ui-icon" aria-hidden="true"><use href="#icon-format-text"></use></svg><span data-i18n="formattingTools">قالب‌بندی</span></button>
         <button class="toolbar-icon-button layout-menu-item" id="workspace-focus" type="button" aria-pressed="false" data-i18n-title="focusModeHelp">
           <svg class="ui-icon" aria-hidden="true"><use href="#icon-focus"></use></svg><span data-i18n="focusMode">حالت تمرکز</span>
         </button>
         <button type="button" class="toolbar-icon-button layout-menu-item" id="toolbar-customize">
           <svg class="ui-icon" aria-hidden="true"><use href="#icon-settings"></use></svg><span data-i18n="customizeToolbar">شخصی‌سازی نوار ابزار</span>
         </button>
+        <button type="button" class="toolbar-icon-button layout-menu-item" id="document-mode-help" aria-haspopup="dialog" data-i18n-title="viewGuide" data-i18n-aria-label="viewGuide" title="راهنمای نماها"><svg class="ui-icon" aria-hidden="true"><use href="#icon-help"></use></svg><span data-i18n="viewGuide">View guide</span></button>
+        <div class="popover-divider" role="separator"></div>
         <button class="toolbar-icon-button layout-menu-item" id="workspace-reset-layout" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#icon-layout"></use></svg><span data-i18n="resetLayoutOnly">Reset layout</span></button>
         <button class="toolbar-icon-button layout-menu-item" id="workspace-reset-panel-sizes" type="button" data-i18n-title="resetWorkspacePaneSizesHelp">
           <svg class="ui-icon" aria-hidden="true"><use href="#icon-refresh"></use></svg><span data-i18n="resetWorkspacePaneSizes">بازنشانی اندازهٔ پنل‌ها</span>
@@ -770,7 +798,7 @@
       <div class="settings-sections" id="settings-sections">
         <section class="settings-section" id="settings-appearance" aria-labelledby="settings-appearance-title">
           <h3 id="settings-appearance-title" data-i18n="appearance">ظاهر</h3>
-          <div class="settings-row" data-settings-terms="theme system light dark تم پوسته روشن تیره">
+          <div class="settings-row" data-settings-terms="theme system light dark mode تم پوسته روشن تیره تاریک حالت شب">
             <span class="settings-label" id="setting-theme-label" data-i18n="interfaceTheme">پوستهٔ برنامه</span>
             <div class="settings-control theme-switcher" id="setting-theme" role="radiogroup" aria-labelledby="setting-theme-label">
               <label data-i18n-title="followSystem"><input class="sr-only" type="radio" name="theme" value="system" data-i18n-aria-label="followSystem" aria-label="System" checked><span><svg class="ui-icon" aria-hidden="true"><use href="#icon-system-theme"></use></svg></span></label>
@@ -801,7 +829,7 @@
         </section>
         <section class="settings-section" id="settings-writing" aria-labelledby="settings-writing-title" hidden>
           <h3 id="settings-writing-title" data-i18n="writingSettings">نوشتن</h3>
-          <div class="settings-row" data-settings-terms="width column عرض ستون">
+          <div class="settings-row" data-settings-terms="document text width column writing تمام عرض متن سند ستون">
             <label class="settings-label" for="setting-writing-width" data-i18n="writingWidth">عرض نوشتن</label>
             <div class="settings-control settings-width">
               <input type="range" id="setting-writing-width" min="25" max="100" step="1" value="75">
@@ -829,7 +857,7 @@
         </section>
         <section class="settings-section" id="settings-language" aria-labelledby="settings-language-title" hidden>
           <h3 id="settings-language-title" data-i18n="languageAndHelp">زبان و راهنما</h3>
-          <div class="settings-row" data-settings-terms="language locale فارسی انگلیسی">
+          <div class="settings-row" data-settings-terms="language locale english persian زبان فارسی انگلیسی">
             <label class="settings-label" for="setting-locale" data-i18n="interfaceLanguage">زبان رابط</label>
             <select class="settings-control" id="setting-locale">
               <option value="fa" lang="fa">فارسی</option>
@@ -946,20 +974,6 @@
       <span><kbd>F1</kbd><b data-i18n="help">راهنما</b></span>
     </div>
     <div class="modal-actions"><button class="button primary" id="help-done" type="button" data-i18n="close">بستن</button></div>
-  </div>
-</div>
-
-<div class="modal hidden command-modal" id="command-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="command-title">
-  <div class="modal-card command-card">
-    <h2 class="sr-only" id="command-title" data-i18n="commandPalette">فرمان‌ها</h2>
-    <label class="command-search"><span aria-hidden="true"><svg class="ui-icon" aria-hidden="true"><use href="#icon-command"></use></svg></span><input id="command-query" type="search" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="command-list" aria-expanded="false" data-i18n-aria-label="commandPalette" aria-label="فرمان‌ها" data-i18n-placeholder="typeACommand" placeholder="یک فرمان بنویس..."></label>
-    <div class="command-scopes" role="group" data-i18n-aria-label="commandScope" aria-label="Search scope">
-      <button type="button" class="button secondary compact" data-command-scope="commands" aria-pressed="true" data-i18n="commandsShort">Commands</button>
-      <button type="button" class="button secondary compact" data-command-scope="files" aria-pressed="false" data-i18n="files">Files</button>
-      <button type="button" class="button secondary compact" data-command-scope="headings" aria-pressed="false" data-i18n="outline">Outline</button>
-    </div>
-    <div class="command-list" id="command-list" role="listbox" data-i18n-aria-label="commandPalette" aria-label="فرمان‌ها"></div>
-    <footer><span><kbd>↑</kbd><kbd>↓</kbd> <small data-i18n="navigate">حرکت</small></span><span><kbd>Enter</kbd> <small data-i18n="runCommand">اجرا</small></span><span><kbd>Esc</kbd> <small data-i18n="close">بستن</small></span></footer>
   </div>
 </div>
 

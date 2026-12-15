@@ -260,7 +260,7 @@ def run_audit(
         )
 
         page.keyboard.press("Control+Shift+P")
-        checks["command_palette_visible"] = _visible(page, "#command-modal")
+        checks["command_palette_visible"] = _visible(page, "#command-popup")
         page.locator("#command-query").fill("help")
         page.keyboard.press("Enter")
         checks["help_visible"] = _visible(page, "#help-modal")

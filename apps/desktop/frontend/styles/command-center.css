@@ -1,0 +1,190 @@
+/* The field owns focus while the listbox below it owns the selection. */
+#command-center {
+  align-self: center;
+  min-width: 0;
+  -webkit-app-region: no-drag;
+}
+html[dir="rtl"] #command-center {
+  direction: rtl;
+}
+.command-field {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding-inline: var(--ui-space-2);
+  gap: var(--ui-space-2);
+  border: 1px solid var(--ui-border);
+  background: var(--ui-panel);
+  border-radius: var(--ui-radius-sm);
+  color: var(--ui-muted);
+  cursor: text;
+}
+.command-field:hover {
+  border-color: var(--ui-border-strong);
+}
+#command-center:focus-within .command-field {
+  border-color: var(--ui-accent);
+  color: var(--ui-text);
+}
+.command-field .ui-icon {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+#command-query {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  border: none;
+  padding: 0;
+  color: var(--ui-text);
+  background: transparent;
+  outline: none;
+  box-shadow: none;
+  text-overflow: ellipsis;
+  font: 400 var(--ui-text-xs)/1.4 var(--app-font);
+  user-select: text;
+  -webkit-user-select: text;
+}
+#command-query:placeholder-shown {
+  direction: inherit;
+}
+#command-query::placeholder {
+  color: var(--ui-muted);
+}
+#command-center kbd {
+  font: 500 var(--ui-text-2xs)/1.4 var(--app-font);
+  white-space: nowrap;
+  color: var(--ui-muted);
+  padding: 1px 5px;
+  border: 1px solid var(--ui-border);
+  background: var(--ui-panel-soft);
+  border-radius: var(--ui-radius-xs);
+}
+#command-center:focus-within .command-field kbd {
+  display: none;
+}
+#command-popup:not([hidden]) {
+  position: fixed;
+  top: calc(var(--caption-height) + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  width: min(max(var(--search-width), 404px), calc(100vw - 16px));
+  max-height: min(460px, calc(100dvh - var(--caption-height) - 16px));
+  background: var(--ui-panel);
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius);
+  box-shadow: var(--ui-shadow-float);
+  padding: var(--ui-space-1);
+  overflow: hidden;
+}
+.command-scopes {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding-block-end: var(--ui-space-1);
+  margin-block-end: var(--ui-space-1);
+  border-block-end: 1px solid var(--ui-border);
+}
+.command-scopes button {
+  min-height: 28px;
+  padding-inline: var(--ui-space-2);
+  font: 500 var(--ui-text-xs)/1.4 var(--app-font);
+  color: var(--ui-muted);
+  background: transparent;
+  border: none;
+  border-radius: var(--ui-radius-xs);
+  cursor: pointer;
+}
+.command-scopes button:hover {
+  color: var(--ui-text);
+  background: var(--ui-control-hover);
+}
+.command-scopes button[aria-pressed="true"] {
+  color: var(--ui-selected-text);
+  background: var(--ui-selected-bg);
+}
+#command-list {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.command-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 34px;
+  gap: 10px;
+  padding: 6px 9px;
+  background: transparent;
+  color: var(--ui-text);
+  border: none;
+  border-radius: var(--ui-radius-sm);
+  font: 400 var(--ui-text-sm)/1.4 var(--app-font);
+  text-align: start;
+  cursor: pointer;
+}
+.command-item > .ui-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--ui-muted);
+}
+.command-item > span {
+  flex: 1;
+  min-width: 0;
+}
+.command-item strong,
+.command-item small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.command-item strong {
+  font-weight: 500;
+}
+.command-item.dirty strong::before {
+  content: "● ";
+}
+.command-item small,
+#command-empty {
+  color: var(--ui-muted);
+  font-size: var(--ui-text-xs);
+}
+.command-item[aria-selected="true"] {
+  background: var(--ui-selected-bg);
+  color: var(--ui-selected-text);
+}
+.command-item[aria-selected="true"] :is(small, .ui-icon) {
+  color: inherit;
+}
+#command-empty {
+  padding: var(--ui-space-4);
+  text-align: center;
+}
+@media (max-width: 890px) {
+  .command-field kbd {
+    display: none;
+  }
+}
+@media (max-width: 400px) {
+  .command-scopes {
+    flex-wrap: wrap;
+  }
+  .command-scopes button {
+    padding-inline: 5px;
+  }
+}
+@media (forced-colors: active) {
+  .command-item[aria-selected="true"],
+  .command-scopes button[aria-pressed="true"],
+  #command-center:focus-within .command-field {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

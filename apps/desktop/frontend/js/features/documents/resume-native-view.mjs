@@ -167,7 +167,7 @@ export function createResumeDocumentView(
 
   function target(key) {
     if (!key) return null;
-    if (key === "resume-outline") return document.getElementById("workspace-show-outline");
+    if (key === "resume-outline") return document.getElementById("workspace-layout-button");
     const selector = `[data-resume-focus="${CSS.escape(key)}"]`;
     return surface.querySelector(selector) || toolbar.querySelector(selector);
   }
@@ -232,7 +232,7 @@ export function createResumeDocumentView(
     if (!mounted) return;
     if (!dialog.open) {
       modalOrigin =
-        trigger?.id === "workspace-show-outline"
+        trigger?.id === "workspace-layout-button"
           ? "resume-outline"
           : trigger?.dataset.resumeFocus || document.activeElement?.dataset.resumeFocus;
       modalChanged = false;

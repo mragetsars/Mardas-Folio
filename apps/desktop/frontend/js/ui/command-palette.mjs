@@ -1,128 +1,233 @@
 import { filterCommands } from "../core/command-palette.mjs";
+import { filterNavigationEntries } from "../core/document-navigation.mjs";
+import { compactDocumentLocation, displayFilePath } from "../core/path-display.mjs";
 import { spriteIcon } from "./icons.mjs";
-/** Owns this feature's DOM interactions; cross-feature actions are injected. */
+
+/** One non-modal combobox for the app, including file and heading shortcuts. */
 export function createCommandPalette({
   query: $,
-  queryAll: $$,
   getModalManager,
   commandDefinitions,
+  settingEntries,
+  getEntries,
+  onChoose,
+  canSearchHeadings,
   t,
   toast,
   errorText,
 }) {
-  const state = { commandIndex: 0, visibleCommands: [] };
-  function resetCommandSelection() {
-    state.commandIndex = 0;
+  const root = $("#command-center");
+  const input = $("#command-query");
+  const popup = $("#command-popup");
+  const list = $("#command-list");
+  const empty = $("#command-empty");
+  const narrow = matchMedia("(max-width: 720px)");
+  function idleHint() {
+    return t(narrow.matches ? "globalSearch" : "globalSearchHint");
   }
-  function highlightCommand(index) {
-    const length = state.visibleCommands.length;
-    if (!length) {
-      state.commandIndex = 0;
-      return;
+  narrow.addEventListener("change", () => {
+    if (popup.hidden || scope === "all") input.placeholder = idleHint();
+  });
+  const scopes = [...root.querySelectorAll("[data-command-scope]")];
+  let scope = "all";
+  let index = 0;
+  let results = [];
+  let previousFocus;
+  const sources = new Map();
+
+  function entries(kind) {
+    if (!sources.has(kind)) {
+      let items;
+      if (kind === "commands") items = commandDefinitions();
+      else if (kind === "settings") items = settingEntries();
+      else
+        items = getEntries(kind).map((entry) => ({
+          ...entry,
+          detail: entry.detail || t("unsavedDocument"),
+          symbol: kind === "headings" ? "outline" : "file",
+          keywords: entry.detail,
+          run: () => onChoose(entry, kind),
+        }));
+      sources.set(
+        kind,
+        items.map((item) => ({ ...item, kind })),
+      );
     }
-    state.commandIndex = Math.max(0, Math.min(length - 1, Number(index) || 0));
-    $$("#command-list .command-item").forEach((item, itemIndex) => {
-      const active = itemIndex === state.commandIndex;
-      item.classList.toggle("active", active);
-      item.setAttribute("aria-selected", String(active));
-    });
-    const active = $("#command-list .command-item.active");
-    if (active) $("#command-query").setAttribute("aria-activedescendant", active.id);
-    else $("#command-query").removeAttribute("aria-activedescendant");
-    $("#command-list .command-item.active")?.scrollIntoView?.({ block: "nearest" });
+    return sources.get(kind);
   }
 
-  function renderCommandPalette() {
-    const query = $("#command-query")?.value || "";
-    state.visibleCommands = filterCommands(commandDefinitions(), query, 12);
-    state.commandIndex = Math.max(
-      0,
-      Math.min(state.commandIndex, Math.max(0, state.visibleCommands.length - 1)),
+  function search(query) {
+    if (scope === "files" || scope === "headings")
+      return filterNavigationEntries(entries(scope), query);
+    if (scope !== "all") return filterCommands(entries(scope), query, 100);
+    if (!query.trim()) {
+      return [
+        ...filterCommands(entries("commands"), "", 5),
+        ...entries("files").slice(0, 3),
+        ...entries("settings").slice(0, 3),
+      ];
+    }
+    const items = [...entries("commands"), ...entries("settings")];
+    items.push(...filterNavigationEntries(entries("files"), query, 12));
+    if (canSearchHeadings()) items.push(...filterNavigationEntries(entries("headings"), query, 12));
+    return filterCommands(items, query, 60);
+  }
+
+  function highlight(next, scroll = true) {
+    const current = list.children[index];
+    current?.setAttribute("aria-selected", "false");
+    index = (next + results.length) % (results.length || 1);
+    const active = list.children[index];
+    if (!active) {
+      input.removeAttribute("aria-activedescendant");
+      return;
+    }
+    active.setAttribute("aria-selected", "true");
+    input.setAttribute("aria-activedescendant", active.id);
+    if (scroll) active.scrollIntoView({ block: "nearest" });
+  }
+
+  function render() {
+    results = search(input.value);
+    empty.hidden = results.length > 0;
+    empty.textContent = results.length ? "" : t("noSearchResults");
+    list.replaceChildren();
+    const kinds = {
+      commands: "commandsShort",
+      settings: "settings",
+      files: "files",
+      headings: "outline",
+    };
+    results.forEach((result, position) => {
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = "command-item";
+      row.tabIndex = -1;
+      row.id = "command-option-" + position;
+      row.dataset.commandId = result.id;
+      row.dataset.kind = result.kind;
+      row.setAttribute("role", "option");
+      row.setAttribute("aria-selected", "false");
+      const title = document.createElement("strong");
+      title.dir = "auto";
+      title.textContent = result.label;
+      const text = document.createElement("span");
+      text.append(title);
+      if (result.detail && result.detail !== result.label) {
+        const detail = document.createElement("small");
+        detail.dir = "auto";
+        detail.textContent =
+          result.kind === "files"
+            ? compactDocumentLocation(result.detail) || displayFilePath(result.detail)
+            : result.detail;
+        text.append(detail);
+        row.title = result.label + "\n" + result.detail;
+      }
+      row.append(spriteIcon(result.symbol || "file"), text);
+      if (result.dirty) row.classList.add("dirty");
+      if (result.shortcut || (scope === "all" && result.kind !== "commands")) {
+        const hint = document.createElement(result.shortcut ? "kbd" : "small");
+        hint.textContent = result.shortcut || t(kinds[result.kind]);
+        if (result.shortcut) hint.dir = "ltr";
+        row.append(hint);
+      }
+      row.addEventListener("pointermove", () => highlight(position, false));
+      row.addEventListener("click", () => runCommand(result));
+      list.append(row);
+    });
+    list.scrollTop = 0;
+    highlight(0, false);
+  }
+
+  function selectScope(kind) {
+    const headings = canSearchHeadings();
+    scope = kind === "headings" && !headings ? "all" : kind;
+    for (const button of scopes) {
+      button.hidden = button.dataset.commandScope === "headings" && !headings;
+      button.setAttribute("aria-pressed", String(button.dataset.commandScope === scope));
+    }
+    input.placeholder = t(
+      {
+        all: narrow.matches ? "globalSearch" : "globalSearchHint",
+        commands: "typeACommand",
+        settings: "searchSettings",
+        files: "searchOpenFiles",
+        headings: "searchHeadings",
+      }[scope],
     );
-    const container = $("#command-list");
-    container.replaceChildren();
-    if (!state.visibleCommands.length) {
-      $("#command-query").removeAttribute("aria-activedescendant");
-      const empty = document.createElement("div");
-      empty.className = "command-empty";
-      empty.textContent = t("noCommands");
-      container.append(empty);
-      return;
+    render();
+  }
+
+  function openCommandPalette(kind = "all", origin = document.activeElement) {
+    if (getModalManager()?.hasOpenModal() || document.querySelector("dialog:modal")) return;
+    if (popup.hidden) {
+      previousFocus = origin;
+      popup.hidden = false;
+      input.setAttribute("aria-expanded", "true");
     }
-    state.visibleCommands.forEach((command, index) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = `command-item${index === state.commandIndex ? " active" : ""}`;
-      button.dataset.commandId = command.id;
-      button.id = `command-option-${command.id}`;
-      button.setAttribute("role", "option");
-      button.tabIndex = -1;
-      button.setAttribute("aria-selected", String(index === state.commandIndex));
-      button.innerHTML = "<i></i><span><strong></strong></span><kbd></kbd>";
-      button.querySelector("i").replaceChildren(spriteIcon(command.symbol || "file"));
-      button.querySelector("strong").textContent = command.label;
-      const shortcut = button.querySelector("kbd");
-      shortcut.textContent = command.shortcut || "";
-      shortcut.classList.toggle("hidden", !command.shortcut);
-      button.addEventListener("mouseenter", () => highlightCommand(index));
-      button.addEventListener("click", () => runCommand(command));
-      container.append(button);
-    });
-    container.querySelector(".command-item.active")?.scrollIntoView?.({ block: "nearest" });
-    const active = container.querySelector(".command-item.active");
-    if (active) $("#command-query").setAttribute("aria-activedescendant", active.id);
+    selectScope(kind);
+    input.focus({ preventScroll: true });
   }
 
-  function openCommandPalette(initialQuery = "") {
-    if (getModalManager().hasOpenModal()) return;
-    state.commandIndex = 0;
-    $("#command-query").value = initialQuery;
-    renderCommandPalette();
-    $("#command-query").setAttribute("aria-expanded", "true");
-    getModalManager().open($("#command-modal"), {
-      initialFocus: "#command-query",
-      onClose: resetCommandPaletteA11y,
-    });
+  function closeCommandPalette(restore = false) {
+    input.placeholder = idleHint();
+    if (popup.hidden) return;
+    popup.hidden = true;
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant");
+    input.value = "";
+    list.replaceChildren();
+    sources.clear();
+    results = [];
+    if (restore) {
+      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+      if (root.contains(document.activeElement)) input.blur();
+    }
+    previousFocus = null;
   }
 
-  function resetCommandPaletteA11y() {
-    $("#command-query").setAttribute("aria-expanded", "false");
-    $("#command-query").removeAttribute("aria-activedescendant");
-  }
-
-  function closeCommandPalette() {
-    getModalManager().close($("#command-modal"));
-  }
-
-  async function runCommand(command = state.visibleCommands[state.commandIndex]) {
+  async function runCommand(command) {
     if (!command) return;
-    closeCommandPalette();
+    closeCommandPalette(true);
     try {
-      await command.run?.();
+      await command.run();
     } catch (error) {
       toast(errorText(error), "error");
     }
   }
 
-  function commandKeydown(event) {
-    if (event.isComposing) return;
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      const direction = event.key === "ArrowDown" ? 1 : -1;
-      const length = state.visibleCommands.length;
-      if (length) highlightCommand((state.commandIndex + direction + length) % length);
-      return;
-    }
-    if (event.key === "Enter") {
-      event.preventDefault();
-      runCommand();
-    }
+  input.addEventListener("focus", (event) => {
+    if (popup.hidden) openCommandPalette("all", event.relatedTarget);
+  });
+  input.addEventListener("click", () => {
+    if (popup.hidden) openCommandPalette();
+  });
+  input.addEventListener("input", render);
+  for (const button of scopes) {
+    button.addEventListener("click", () => openCommandPalette(button.dataset.commandScope));
   }
-  return {
-    renderCommandPalette,
-    openCommandPalette,
-    closeCommandPalette,
-    commandKeydown,
-    resetCommandSelection,
-  };
+  root.addEventListener("keydown", (event) => {
+    if (event.isComposing) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closeCommandPalette(true);
+    } else if (event.target === input && ["ArrowDown", "ArrowUp", "Enter"].includes(event.key)) {
+      event.preventDefault();
+      if (event.key === "Enter") void runCommand(results[index]);
+      else highlight(index + (event.key === "ArrowDown" ? 1 : -1));
+    }
+  });
+  popup.addEventListener("mousedown", (event) => event.preventDefault());
+  root.addEventListener("focusout", (event) => {
+    if (!root.contains(event.relatedTarget)) closeCommandPalette();
+  });
+  document.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (!root.contains(event.target)) closeCommandPalette();
+    },
+    true,
+  );
+  return { openCommandPalette, closeCommandPalette };
 }

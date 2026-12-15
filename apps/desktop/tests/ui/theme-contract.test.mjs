@@ -143,7 +143,7 @@ test("the trial accent fills are available alongside the monochrome default", ()
 test("Go to file keeps recent titles and locations distinct in the global picker", () => {
   const html = readFileSync(new URL("../../frontend/index.html", import.meta.url), "utf8");
   const picker = readFileSync(
-    new URL("../../frontend/js/ui/navigation-picker.mjs", import.meta.url),
+    new URL("../../frontend/js/ui/command-palette.mjs", import.meta.url),
     "utf8",
   );
   assert.match(html.slice(0, html.indexOf('<main id="app-main"')), /id="workspace-quick-open"/);
@@ -168,7 +168,12 @@ test("settings scrolling and preview anchors are deliberately constrained", () =
 test("workspace chrome distinguishes the active tab and command search", () => {
   assert.match(workspaceStyles, /\.document-tab\.active \{[\s\S]*?box-shadow:/);
   assert.match(workspaceStyles, /\.sidebar-tabs button\.active \.sidebar-tab-icon,/);
-  assert.match(workspaceStyles, /\.command-card \.command-search input \{/);
+  const styles = readFileSync(
+    new URL("../../frontend/styles/command-center.css", import.meta.url),
+    "utf8",
+  );
+  assert.match(styles, /#command-center:focus-within \.command-field \{/);
+  assert.match(styles, /\.command-item\[aria-selected="true"\]/);
 });
 
 test("book and export workflows expose durable result and active-chapter affordances", () => {

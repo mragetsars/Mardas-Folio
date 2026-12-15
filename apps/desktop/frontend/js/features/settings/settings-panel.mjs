@@ -14,15 +14,47 @@ export function createSettingsPanel(form) {
   }));
   let activeSection = "settings-appearance";
 
+  function rowKeywords(row, heading) {
+    const choices = [...row.querySelectorAll("input[type=radio]")].map((radio) =>
+      radio.getAttribute("aria-label"),
+    );
+    return [heading.textContent, row.dataset.settingsTerms, row.textContent, ...choices].join(" ");
+  }
+
+  // Both searches use the translated rows and their aliases, including radio choices.
+  function searchEntries(openSettings) {
+    return sections.flatMap(({ section, heading, rows }) =>
+      rows.map((row) => {
+        const control = row.querySelector(
+          '[role="radiogroup"], select, input, button, .settings-value',
+        );
+        return {
+          id: control.id,
+          label: row.querySelector(".settings-label")?.textContent || heading.textContent,
+          detail: heading.textContent,
+          symbol: "settings",
+          keywords: rowKeywords(row, heading),
+          priority: 50,
+          run() {
+            if (control.matches(".settings-value")) control.tabIndex = -1;
+            const target = control.matches('[role="radiogroup"]')
+              ? "#" + control.id + " input:checked"
+              : control;
+            openSettings(section.id, target);
+            row.scrollIntoView({ block: "nearest" });
+          },
+        };
+      }),
+    );
+  }
+
   function render() {
     const terms = foldForFilter(search.value).split(/\s+/).filter(Boolean);
     const searching = terms.length > 0;
     let hasMatch = false;
     for (const { section, heading, rows } of sections) {
       for (const row of rows) {
-        const searchableText = foldForFilter(
-          `${heading.textContent} ${row.dataset.settingsTerms || ""} ${row.textContent} ${[...row.querySelectorAll("input[type=radio]")].map((radio) => radio.getAttribute("aria-label")).join(" ")}`,
-        );
+        const searchableText = foldForFilter(rowKeywords(row, heading));
         row.hidden = searching && !terms.every((term) => searchableText.includes(term));
       }
       const show = searching ? rows.some((row) => !row.hidden) : section.id === activeSection;
@@ -67,5 +99,5 @@ export function createSettingsPanel(form) {
     true,
   );
 
-  return { showSection };
+  return { showSection, searchEntries };
 }

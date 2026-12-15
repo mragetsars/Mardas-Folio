@@ -232,26 +232,20 @@ html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view > .edit
 html[data-focus-mode="true"] body[data-view="workspace"] #workspace-view.active {
   grid-template-rows: 0 0 minmax(0, 1fr) auto;
 }
-#workspace-layout-menu .layout-menu-item[aria-pressed="false"] {
-  color: var(--ui-text);
+#workspace-layout-menu .layout-menu-item[hidden] {
+  display: none;
+}
+#workspace-layout-menu .layout-menu-item {
   background: transparent;
+  color: var(--ui-text);
   box-shadow: none;
 }
-#workspace-layout-menu .layout-menu-item[aria-pressed="false"]:hover {
-  background: transparent;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-#workspace-layout-menu .layout-menu-item[aria-pressed="true"] {
-  background: var(--ui-panel-muted);
-  color: var(--ui-text);
+#workspace-layout-menu .layout-menu-item:hover {
+  background: var(--ui-control-hover);
 }
 #workspace-layout-menu .layout-menu-item:focus-visible {
   outline: 2px solid var(--ui-accent, currentColor);
   outline-offset: -2px;
-}
-#workspace-layout-menu .layout-menu-item[aria-pressed="false"] .layout-check {
-  visibility: hidden;
 }
 .json-document[hidden],
 .sheet-document[hidden],

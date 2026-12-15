@@ -46,9 +46,9 @@ def test_title_bar_editor_actions(
               window:{getCurrentWindow:()=>({listen:noop,setTitle:noop,setTheme:noop,isMaximized:async()=>false})}};"""
         )
         page.goto(frontend_url)
-        actions = page.locator("#window-titlebar > #editor-actions")
+        actions = page.locator("#window-titlebar #editor-actions")
         expect(actions).to_be_visible()
-        expect(actions.locator("button:visible")).to_have_count(5)
+        expect(actions.locator("button:visible")).to_have_count(2)
         expect(page.locator(".shell #editor-actions")).to_have_count(0)
         layout = actions.locator("#workspace-layout-button")
         for width in (1440, 480):
@@ -77,13 +77,51 @@ def test_title_bar_editor_actions(
             page.keyboard.press("Escape")
             expect(layout).to_be_focused()
 
-        commands = actions.locator("#editor-commands")
-        commands.click()
-        expect(page.locator("#command-query")).to_be_focused()
+        query = page.locator("#command-query")
+        popup = page.locator("#command-popup")
+        expect(query).to_have_css("direction", "rtl" if locale == "fa" else "ltr")
+        layout.focus()
+        page.keyboard.press("Control+Shift+P")
+        expect(query).to_be_focused()
+        expect(popup).to_be_visible()
+        assert (
+            popup.bounding_box()["y"] >= query.bounding_box()["y"] + query.bounding_box()["height"]
+        )
+        assert not actions.evaluate("el => el.inert")
+        page.keyboard.press("Escape")
+        expect(layout).to_be_focused()
+        expect(query).to_have_attribute("aria-expanded", "false")
+        query.press("Control+p")
+        expect(page.locator('[data-command-scope="files"]')).to_have_attribute(
+            "aria-pressed", "true"
+        )
+        query.fill("notes.md")
+        result = page.locator("#command-list [data-kind=files]")
+        expect(result).to_have_count(1)
+        expect(result.locator("small")).to_contain_text(tmp_path.name)
+        assert str(source) in result.get_attribute("title")
+        query.fill("no-result-here-981")
+        expect(page.locator("#command-empty")).to_be_visible()
+        assert query.get_attribute("aria-activedescendant") is None
+        query.press("Escape")
+        page.keyboard.press("Control+Shift+o")
+        expect(page.locator('[data-command-scope="headings"]')).to_have_attribute(
+            "aria-pressed", "true"
+        )
+        query.fill("Heading")
+        expect(page.locator("#command-list [data-kind=headings]")).to_have_count(1)
+        query.press("Escape")
+        query.click()
+        query.fill("زبان" if locale == "fa" else "language")
+        expect(page.locator("#command-list [aria-selected=true]")).to_have_attribute(
+            "data-command-id", "setting-locale"
+        )
+        query.press("Enter")
+        expect(page.locator("#setting-locale")).to_be_focused()
+        expect(popup).to_be_hidden()
         assert actions.evaluate("el => el.inert")
         assert not page.locator(".window-controls").evaluate("el => el.inert")
         page.keyboard.press("Escape")
-        expect(commands).to_be_focused()
         layout.click()
         page.locator("#workspace-focus").click()
         expect(actions).to_be_hidden()
@@ -91,6 +129,22 @@ def test_title_bar_editor_actions(
         expect(actions).to_be_visible()
         page.locator("#open-library").click()
         expect(actions).to_be_hidden()
+        expect(query).to_be_visible()
+        query.click()
+        query.fill("theme")
+        page.locator('[data-command-scope="settings"]').click()
+        expect(query).to_have_value("theme")
+        page.locator('[data-command-id="setting-theme"]').click()
+        expect(page.locator("#setting-theme input:checked")).to_be_focused()
+        page.keyboard.press("Escape")
+        page.set_viewport_size({"width": 1280, "height": 720})
+        query.click()
+        query.fill("new sheet")
+        expect(page.locator('[data-command-id="new-sheet"]')).to_be_visible()
+        page.locator(".window-caption").click()
+        expect(popup).to_be_hidden()
+        field = page.locator(".command-field").bounding_box()
+        assert field["x"] + field["width"] / 2 == pytest.approx(640, abs=1)
 
 
 @pytest.mark.parametrize("locale", ["en", "fa"])
@@ -162,7 +216,7 @@ def test_document_header(component_browser, frontend_url, tmp_path: Path, monkey
             assert page.evaluate("""() => {
                 const [tabs, tools, surface] = ['.editor-header', '.document-toolbar', '.editor-surface']
                     .map(s => document.querySelector(s).getBoundingClientRect());
-                return tabs.top === 0 && tabs.bottom === tools.top && tools.bottom === surface.top
+                return tabs.top === document.querySelector("#window-titlebar").offsetHeight && tabs.bottom === tools.top && tools.bottom === surface.top
                     && tools.height === 40 && document.querySelector('#workspace-save')
                         .getBoundingClientRect().top >= tools.top
                     && !document.querySelector('.editor-header button:not(.tab-bar button)');
@@ -597,13 +651,14 @@ def test_editor_retains_actions_when_panels_compete_for_space(
         menu.click()
         page.locator("#workspace-toggle-files").click()
         page.keyboard.press("Escape")
+        menu.click()
         page.locator("#workspace-toggle-sidebar").click()
         expect(page.locator("#preview-pane, #editor-preview-toggle")).to_have_count(0)
         expect(page.locator(".editor-header > :not(.tab-bar)")).to_have_count(0)
         for action in ("#workspace-save", "#workspace-export"):
             expect(page.locator(f".document-toolbar {action}")).to_be_visible()
         for action in ("#workspace-toggle-sidebar", "#workspace-show-outline"):
-            expect(page.locator(f".tab-strip-tools #editor-actions {action}")).to_be_visible()
+            expect(page.locator(f"#workspace-layout-menu {action}")).to_have_count(1)
 
         title = page.locator("#frontmatter-form input[name=title]")
         expect(page.locator("#frontmatter-form input[name=author]")).to_be_disabled()
@@ -646,14 +701,14 @@ def test_editor_retains_actions_when_panels_compete_for_space(
                 ), (size, width)
             page.keyboard.press("Escape")
             expect(appearance).to_be_focused()
-        page.locator("#editor-commands").click()
+        page.locator("#command-query").click()
         page.locator("#command-query").fill("درج جدول" if locale == "fa" else "insert table")
         expect(page.locator("#command-list .command-item").first).to_have_attribute(
             "data-command-id", "format-table"
         )
         page.locator("#command-query").fill("Heading")
         page.locator('[data-command-scope="headings"]').click()
-        expect(page.locator("#navigation-query")).to_have_value("Heading")
-        expect(page.locator("#navigation-list .navigation-item")).to_contain_text("Heading")
-        page.locator('#navigation-scopes [data-scope="commands"]').click()
+        expect(page.locator("#command-query")).to_have_value("Heading")
+        expect(page.locator("#command-list .command-item")).to_contain_text("Heading")
+        page.locator('[data-command-scope="commands"]').click()
         expect(page.locator("#command-query")).to_have_value("Heading")

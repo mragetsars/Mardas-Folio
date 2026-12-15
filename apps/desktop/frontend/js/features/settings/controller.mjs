@@ -86,5 +86,11 @@ export function createSettingsController({
     fillSettingsForm(DEFAULT_PREFERENCES);
     settingsPanel.showSection();
   }
-  return { openSettings, closeSettings, submitSettings, resetSettings };
+  return {
+    openSettings,
+    closeSettings,
+    submitSettings,
+    resetSettings,
+    settingEntries: () => settingsPanel.searchEntries(openSettings),
+  };
 }

@@ -42,10 +42,10 @@ test("command palette delegates every close path to shared ARIA cleanup", () => 
     new URL("../../frontend/js/ui/command-palette.mjs", import.meta.url),
     "utf8",
   );
-  const start = palette.indexOf("function openCommandPalette");
+  const start = palette.indexOf("function closeCommandPalette");
   const end = palette.indexOf("async function runCommand", start);
   const implementation = palette.slice(start, end);
-  assert.match(implementation, /onClose: resetCommandPaletteA11y/);
+  assert.match(implementation, /popup.hidden = true/);
   assert.match(implementation, /aria-expanded["'], ["']false/);
   assert.match(implementation, /removeAttribute\(["']aria-activedescendant/);
 });

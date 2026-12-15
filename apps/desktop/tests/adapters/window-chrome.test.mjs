@@ -17,9 +17,6 @@ function setup(platform) {
         },
       },
       querySelector: element,
-      before(sibling) {
-        this.previousElementSibling = sibling;
-      },
       setAttribute(key, value) {
         this[key] = value;
       },
@@ -53,12 +50,8 @@ test("preview, GTK and macOS never get duplicate window controls", () => {
   assert.equal(createWindowChrome(null, {}), null);
   for (const platform of ["linux", "macos"]) {
     const { chrome, element, calls } = setup(platform);
-    assert.equal(element("window-titlebar").hidden, platform === "linux");
+    assert.equal(element("body").dataset.chrome, platform);
     assert.equal(element(".window-controls").hidden, true);
-    assert.equal(
-      element(".window-controls").previousElementSibling,
-      platform === "macos" ? element("editor-actions") : undefined,
-    );
     chrome.setContext("فصل ۱.md");
     chrome.setContext("فصل ۱.md");
     chrome.setTheme("dark");
@@ -77,7 +70,6 @@ test("the Windows caption follows external resize, language and native hover eve
   const button = element("window-maximize");
   await Promise.resolve();
   assert.equal(element(".window-controls").hidden, false);
-  assert.equal(element(".window-controls").previousElementSibling, element("editor-actions"));
   assert.equal(button["aria-label"], "Maximize");
   events["caption-maximize"]({ payload: "hover" });
   assert.equal(button.dataset.pointer, "hover");

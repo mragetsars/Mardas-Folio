@@ -195,11 +195,13 @@ The former textarea editor has been replaced by CodeMirror 6 behind the tested e
 
 ### Editor header and tabs
 
-With a document open, the title bar groups the inspector, library bookmark, command palette, layout and outline buttons. On Linux and in the browser preview, look beside the tabs. The outline is available for Markdown documents and résumés.
+Search Folio in the middle of the title bar from the Library, Editor or Publishing Studio. Type a command, setting or file name. Select a setting to jump to its control. In Publishing Studio the results also include options for the current output. Use **Ctrl+Shift+P** for commands, **Ctrl+P** for files and **Ctrl+Shift+O** for Markdown headings. Choose with the arrow keys and **Enter**, or press **Esc** to return.
+
+With a document open, choose **Workspace layout** beside the bookmark to show or hide files, the inspector and formatting tools. The same menu opens the outline for Markdown documents and résumés, switches to focus mode and resets the layout.
 
 **+** (**Ctrl+T**) opens a new tab: open a recent or another document, start a document of any type, or go to the Library. What you open or start takes the new tab's place, and closing the new tab returns to the tab you left. Use **Open tabs** to search open document names and full paths. Tabs with the same file name show the folders that distinguish them. Hover a tab for its full name and path. Drag a tab along the strip to move it, or press **Ctrl+Shift+Left/Right** on a focused tab. **Tab actions** closes the selected tab or a group of tabs. **Ctrl+Tab** and **Ctrl+Shift+Tab** follow the strip order. **Ctrl+W** closes the current tab. Each open document keeps its **Document** or **Source** view. Use **Ctrl+F** to find text and **Ctrl+H** to show replacement. In a résumé, search finds fields. In a sheet, it searches cell text across pages. Press **Esc** to edit the match. Use **Source** for replacement in JSON. Switch to **Source** to replace syntax, code or equations.
 
-**Commands** (**Ctrl+Shift+P**) finds actions such as Insert table, Replace in document and Open document outline. You can also search files or headings. On an empty Markdown line, click **+** to open **Insert** at the caret or type `/` to search common blocks. Read and edit formatted Markdown in **Document**. Use **Source** to see the Markdown syntax. The top row is for tabs. The second row keeps shared actions such as Undo, Find, Save and Export in the same places across documents.
+On an empty Markdown line, click **+** to open **Insert** at the caret or type `/` to search common blocks. Read and edit formatted Markdown in **Document**. Use **Source** to see the Markdown syntax. The top row is for tabs. The second row keeps shared actions such as Undo, Find, Save and Export in the same places across documents.
 
 In a note or plain text document, hover beside a line to reveal its grip. Drag it or focus the grip and press **Up** or **Down**. Wrapped text moves as one line. In a JSON document, edit values in place and use **Ctrl+F** to find keys or values. Use **Source** to change the structure or type of a field.
 
