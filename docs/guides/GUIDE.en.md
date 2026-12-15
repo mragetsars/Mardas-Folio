@@ -905,7 +905,11 @@ The English and Persian guides explicitly use `branding.mode: full` because they
 
 # Appearance
 
-Each document type has one template. Publishing Studio shows its name under the output format. Start with **Neutral** for a black-and-white document or select a palette. Set the body font and size alongside the palette. Drag **Font scale** or use its arrow keys for fine adjustments. The size field and slider stay in sync. At 100%, the body size is 11 pt.
+Each document type has one template. Publishing Studio shows its name under the output format. Start with **Neutral** for a black-and-white document or select a palette. Set the body font and size alongside the palette. Drag **Font scale** or use its arrow keys for fine adjustments. The size field and slider stay in sync. At 100%, the body size is 11 pt. For a plain Note, a coloured palette tints the text itself.
+
+On a Sheet, the scale also adjusts sizes saved in the grid. For example, 150% turns a 10 pt cell into a 15 pt cell. A cell set to shrink may still reduce the size to fit. Changes made here leave the saved grid intact.
+
+Margins accept a number in millimetres or a length such as `1.5cm`. In **Watermark**, choose text or an image, then adjust opacity. At 0% the mark disappears. Image width accepts a length or a percentage of the page width.
 
 **PDF** uses pure white paper in Light mode and pure black paper in Dark mode. Use the settings below the font controls for page size, margins and the options available for your document.
 
