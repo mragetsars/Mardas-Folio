@@ -56,6 +56,7 @@ def compose_source(options: PdfOptions, content: str | None = None) -> MarkdownR
             if alignment not in {"start", "end", "left", "right", "center", "justify"}:
                 alignment = "start"
             return MarkdownRenderResult(
+                layout="note",
                 body_html=(
                     f'{heading}<pre class="folio-note" dir="{direction}">'
                     f"<span>{html.escape(content)}</span></pre>"

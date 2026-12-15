@@ -191,6 +191,9 @@ def test_note_controls_change_the_rendered_page(tmp_path: Path) -> None:
             return hashlib.sha256(pdf[0].render(scale=1).to_pil().tobytes()).digest()
 
     plain = pixels("plain")
+    assert pixels("neutral", palette="neutral") == plain
+    assert pixels("emerald", palette="emerald") != plain
+    assert pixels("custom", accent_color="#eb0066") != plain
     assert pixels("font", body_font="serif") != plain
     assert pixels("end", paragraph_align="end") != plain
     assert pixels("size", body_size_pt=14) != plain

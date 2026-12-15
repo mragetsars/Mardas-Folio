@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -55,7 +55,7 @@ def theme_for(result: Any, options: Any, *, direction: str, lang: str) -> Theme:
 
     appearance = _resolved_appearance(result.metadata, options)
     geometry = page_geometry(options)
-    return build_theme(
+    theme = build_theme(
         options,
         palette=appearance.palette,
         mode=appearance.mode,
@@ -65,6 +65,15 @@ def theme_for(result: Any, options: Any, *, direction: str, lang: str) -> Theme:
         page_width_mm=float(geometry["width_mm"]),
         page_height_mm=float(geometry["height_mm"]),
     )
+    if getattr(result, "layout", "") == "note" and not theme.monochrome:
+        # Plain notes often have no headings, links or rules to carry the accent.
+        # Keep most of the paper's normal ink even for very bright custom colours.
+        return replace(
+            theme,
+            ink=mix(theme.ink, theme.accent, 0.3),
+            heading=mix(theme.heading, theme.accent, 0.45),
+        )
+    return theme
 
 
 def render_document(result: Any, options: Any, *, title: str, footer: Any) -> NativeDocument:
@@ -373,8 +382,6 @@ def cover_content(result: Any, options: Any, title: str, context: Any) -> CoverC
     except Exception:
         logo = None
     if logo and not options.cover_logo:
-        from dataclasses import replace
-
         cover_options = replace(options, cover_logo=logo)
     branding = _resolve_cover_branding(metadata, cover_options, base_dir)
     summary_text = _stringify_metadata_value(description, item_separator="\n")
