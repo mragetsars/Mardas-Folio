@@ -7,7 +7,13 @@ from dataclasses import fields
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
-from .config import RENDER_OPTION_SPECS, ConfigValueError, LoadedProjectConfig, load_project_config
+from .config import (
+    RENDER_OPTION_SPECS,
+    ConfigValueError,
+    LoadedProjectConfig,
+    load_project_config,
+    merge_project_options,
+)
 from .diagnostics import has_errors
 from .engine_errors import EngineError, EngineValidationError
 from .page_geometry import page_geometry
@@ -48,6 +54,13 @@ _CONFIG_ALIASES = {
     "no_cover_logo": ("cover_logo_enabled", lambda value: not bool(value)),
     "watermark": ("watermark_text", lambda value: value),
 }
+
+
+def publication_option_names(destinations: set[str]) -> frozenset[str]:
+    """Map CLI/config destination names to public publication option names."""
+    aliases = {key: value[0] for key, value in _CONFIG_ALIASES.items()}
+    return frozenset(aliases.get(dest, dest) for dest in destinations).intersection(OPTION_FIELDS)
+
 
 _OPTION_SPEC_FIELDS = frozenset(RENDER_OPTION_SPECS)
 if _OPTION_SPEC_FIELDS != OPTION_FIELDS:
@@ -218,15 +231,12 @@ def pdf_options_from_request(
     )
     assert target is not None
 
-    merged = _config_option_values(config)
+    project_values = _config_option_values(config)
     requested = _validate_option_values(dict(options or {}))
     project_typography = frozenset(
-        key for key in BODY_TYPOGRAPHY_FIELDS if key in merged and key not in requested
+        key for key in BODY_TYPOGRAPHY_FIELDS if key in project_values and key not in requested
     )
-    # An explicit palette replaces the project's custom accent for this export.
-    if requested.get("palette"):
-        merged.pop("accent_color", None)
-    merged.update(requested)
+    merged = merge_project_options(project_values, requested)
     normalized = _normalize_option_values(merged, base_dir=base_dir)
     resolved = PdfOptions(
         input_path=source,

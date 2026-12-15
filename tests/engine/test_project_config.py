@@ -537,3 +537,65 @@ report = "build/quality.json"
     assert result.config.values["quality_profile"] == "strict-publication"
     assert result.config.values["required_fonts"] == ("Vazirmatn", "JetBrains Mono")
     assert result.config.values["quality_report"] == (tmp_path / "build/quality.json").resolve()
+
+
+@pytest.mark.parametrize(
+    ("choices", "accent", "align", "leading"),
+    [
+        ({}, "#ab3322", "center", 1.2),
+        ({"palette": "rose"}, None, "center", 1.2),
+        ({"palette": "rose", "accent_color": "#102030"}, "#102030", "center", 1.2),
+        ({"paragraph_align": "justify", "body_leading": 1.6}, "#ab3322", "justify", 1.6),
+        ({"paragraph_align": "end", "body_leading": 2.0}, "#ab3322", "end", 2.0),
+    ],
+)
+def test_cli_and_desktop_resolve_sheet_publication_choices(
+    tmp_path, monkeypatch, choices, accent, align, leading
+):
+    from mardas_folio.render_requests import pdf_options_from_request
+    from mardas_folio.sheet import parse_sheet
+
+    source = tmp_path / "choices.sheet.json"
+    text = json.dumps(
+        {
+            "type": "mardas-folio-sheet",
+            "version": 1,
+            "id": "sheet",
+            "pages": [
+                {
+                    "id": "p",
+                    "cells": [
+                        {
+                            "id": "c",
+                            "appearance": {
+                                "align": "center",
+                                "line_height": 1.2,
+                            },
+                        }
+                    ],
+                }
+            ],
+        }
+    )
+    source.write_text(text, encoding="utf-8")
+    (tmp_path / "mardas.toml").write_text(
+        'schema_version = 1\n[appearance]\naccent_color = "#ab3322"\n', encoding="utf-8"
+    )
+    cli_options = []
+
+    def capture(options):
+        cli_options.append(options)
+        return options.output_path
+
+    monkeypatch.setattr("mardas_folio.cli.convert", capture)
+    args = [str(source), "--progress", "off"]
+    for name, value in choices.items():
+        args.extend(("--" + name.replace("_", "-"), str(value)))
+    assert main(args) == 0
+    desktop = pdf_options_from_request(input_path=source, options=choices)
+    sheet = parse_sheet(text)
+    page = sheet.pages[0]
+    for options in (cli_options[0], desktop):
+        assert options.accent_color == accent
+        appearance = sheet.publication_appearance(page.cells[0], page, options)
+        assert (appearance.align, appearance.line_height) == (align, leading)

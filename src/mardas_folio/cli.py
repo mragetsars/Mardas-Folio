@@ -27,6 +27,8 @@ from .diagnostics import format_diagnostic, has_errors
 from .project_commands import PROJECT_COMMANDS, run_project_command
 from .publishing.publication import requested_format
 from .quality import ERROR_POLICIES, QUALITY_PROFILES
+from .render_contracts import BODY_TYPOGRAPHY_FIELDS
+from .render_requests import publication_option_names
 from .renderer import (
     BRANDING_MODES,
     PdfOptions,
@@ -579,7 +581,7 @@ def _conversion_main(argv: list[str]) -> int:
     if not input_path.is_file():
         parser.error(f"Input path is not a regular file: {input_path}")
 
-    config, _sources = _load_config_for_namespace(
+    config, sources = _load_config_for_namespace(
         parser, args, input_path=input_path, explicit_destinations=explicit
     )
     _validate_asset_arguments(parser, args)
@@ -597,6 +599,10 @@ def _conversion_main(argv: list[str]) -> int:
     options = PdfOptions(
         input_path=input_path,
         output_path=output_path,
+        explicit_options=publication_option_names(explicit | sources.keys()),
+        project_typography=frozenset(
+            key for key in BODY_TYPOGRAPHY_FIELDS if key in sources and key not in explicit
+        ),
         protected_inputs=(("project configuration", config.path),)
         if config.path is not None
         else (),
