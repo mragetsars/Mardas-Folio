@@ -52,6 +52,7 @@ from .engine_errors import (
     EngineValidationError as EngineValidationError,
 )
 from .file_io import atomic_write_text as _atomic_write_text
+from .file_io import paths_refer_to_same_file as _paths_refer_to_same_file
 from .library import delete_source, read_index, write_index
 from .markdown import MarkdownInputError, MarkdownRenderResult
 from .pdf_preview import (
@@ -143,21 +144,6 @@ CancellationCallback = Callable[[], bool]
 # résumé print measurement (resume.measure), and the HTML and LaTeX an export would write
 # (preview.publication).
 ENGINE_API_VERSION = "1.9.0"
-
-
-def _paths_refer_to_same_file(left: Path, right: Path) -> bool:
-    """Detect textual aliases, symlinks, hardlinks, and case-folded path aliases."""
-
-    left = Path(left).expanduser()
-    right = Path(right).expanduser()
-    try:
-        if left.exists() and right.exists() and os.path.samefile(left, right):
-            return True
-    except OSError:
-        pass
-    return os.path.normcase(str(left.resolve(strict=False))) == os.path.normcase(
-        str(right.resolve(strict=False))
-    )
 
 
 def resolve_markdown_link(

@@ -14,6 +14,7 @@ from pypdf import PdfReader, PdfWriter
 from pypdf.generic import BooleanObject, DictionaryObject, NameObject, TextStringObject
 
 from ..file_io import atomic_write_bytes, atomic_write_stream
+from ..file_io import paths_refer_to_same_file as _paths_refer_to_same_file
 from ..markdown import MarkdownRenderResult
 from ..pdf_navigation import (
     NamedDestinationMap,
@@ -37,12 +38,12 @@ from ..render_contracts import (
     PdfOptions,
     begin_publication_commit,
 )
-from .html_document import (
+from .design_context import (
     RTL_LANG_PREFIXES,
-    _first_metadata_value,
-    _metadata_items,
-    _stringify_metadata_value,
+    first_metadata_value,
+    metadata_items,
     normalize_language,
+    stringify_metadata_value,
 )
 from .quality import _write_quality_report
 
@@ -78,10 +79,10 @@ def _pdf_date(value: datetime | None = None) -> str:
 
 
 def _keywords_metadata(metadata: dict[str, Any]) -> str:
-    value = _first_metadata_value(metadata, "keywords", "tags")
+    value = first_metadata_value(metadata, "keywords", "tags")
     if isinstance(value, (list, tuple, set)):
-        return ", ".join(_metadata_items(value))
-    return _stringify_metadata_value(value, item_separator=", ")
+        return ", ".join(metadata_items(value))
+    return stringify_metadata_value(value, item_separator=", ")
 
 
 def _pdf_date_to_iso(value: str) -> str:
@@ -172,12 +173,12 @@ def _pdf_metadata(result: MarkdownRenderResult, options: PdfOptions, title: str)
     author = (
         options.author
         if options.author is not None
-        else _first_metadata_value(source, "authors", "author")
+        else first_metadata_value(source, "authors", "author")
     )
     description = (
         options.description
         if options.description is not None
-        else _first_metadata_value(source, "description", "summary", "subject")
+        else first_metadata_value(source, "description", "summary", "subject")
     )
     data = {
         "/Title": str(title or result.title or "Document"),
@@ -186,10 +187,10 @@ def _pdf_metadata(result: MarkdownRenderResult, options: PdfOptions, title: str)
         "/CreationDate": _pdf_date(),
         "/ModDate": _pdf_date(),
     }
-    author_text = _stringify_metadata_value(author)
+    author_text = stringify_metadata_value(author)
     if author_text:
         data["/Author"] = author_text
-    subject_text = _stringify_metadata_value(description)
+    subject_text = stringify_metadata_value(description)
     if subject_text:
         data["/Subject"] = subject_text
     keywords_text = _keywords_metadata(source)
@@ -205,7 +206,7 @@ def _outline_source_entries(result: MarkdownRenderResult) -> list[OutlineSourceE
         if len(entry) < 3:
             continue
         level = max(1, min(int(entry[0]), 6))
-        title = _stringify_metadata_value(entry[1]).strip()
+        title = stringify_metadata_value(entry[1]).strip()
         heading_id = str(entry[2] or "").strip()
         if title and heading_id:
             entries.append((level, title, heading_id))
@@ -232,18 +233,6 @@ def _add_pdf_page_labels(
 def _path_identity_key(path: Path) -> str:
     """Return a normalized path key for non-existent path comparisons."""
     return os.path.normcase(str(path.expanduser().resolve(strict=False)))
-
-
-def _paths_refer_to_same_file(left: Path, right: Path) -> bool:
-    """Detect textual aliases, symlinks, hardlinks, and case-folded path aliases."""
-    left = Path(left)
-    right = Path(right)
-    try:
-        if left.exists() and right.exists() and os.path.samefile(left, right):
-            return True
-    except OSError:
-        pass
-    return _path_identity_key(left) == _path_identity_key(right)
 
 
 def _validate_conversion_paths(options: PdfOptions) -> None:

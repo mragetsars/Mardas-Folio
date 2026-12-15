@@ -78,6 +78,20 @@ def sync_directory(path: Path) -> None:
             pass
 
 
+def paths_refer_to_same_file(left: Path, right: Path) -> bool:
+    """Compare path spellings and existing filesystem aliases."""
+    left = Path(left).expanduser()
+    right = Path(right).expanduser()
+    try:
+        if os.path.samefile(left, right):
+            return True
+    except OSError:
+        pass
+    return os.path.normcase(str(left.resolve(strict=False))) == os.path.normcase(
+        str(right.resolve(strict=False))
+    )
+
+
 def atomic_write_bytes(
     path: Path,
     payload: bytes,
