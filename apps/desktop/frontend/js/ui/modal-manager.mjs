@@ -22,15 +22,17 @@ export function createModalManager(documentRef = globalThis.document) {
   const openStack = [];
   const previousFocus = new WeakMap();
   const optionsByModal = new WeakMap();
-  const shell = () => documentRef?.querySelector?.(".shell");
 
   function updateBackground() {
-    const background = shell();
-    if (!background) return;
     const active = openStack.length > 0;
-    background.inert = active;
-    if (active) background.setAttribute?.("aria-hidden", "true");
-    else background.removeAttribute?.("aria-hidden");
+    // Keep the native window controls available while the editor is inert.
+    for (const selector of [".shell", "#window-titlebar > #editor-actions"]) {
+      const background = documentRef?.querySelector?.(selector);
+      if (!background) continue;
+      background.inert = active;
+      if (active) background.setAttribute?.("aria-hidden", "true");
+      else background.removeAttribute?.("aria-hidden");
+    }
   }
 
   /**

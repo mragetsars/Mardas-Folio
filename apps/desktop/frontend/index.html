@@ -154,13 +154,6 @@
       <button class="activity-button" type="button" data-area="workspace" data-i18n-title="editorArea" data-i18n-aria-label="editorArea" aria-label="Editor"><svg class="ui-icon" aria-hidden="true"><use href="#icon-pencil"></use></svg></button>
       <button class="activity-button" type="button" data-area="export" data-i18n-title="publishArea" data-i18n-aria-label="publishArea" aria-label="Publishing"><svg class="ui-icon" aria-hidden="true"><use href="#icon-export"></use></svg></button>
     </nav>
-    <div class="editor-rail">
-      <button type="button" class="activity-button" id="workspace-toggle-sidebar" aria-pressed="false" aria-expanded="false" aria-controls="author-sidebar" data-i18n-title="toggleDocumentTools" data-i18n-aria-label="documentTools"><svg class="ui-icon" aria-hidden="true"><use href="#icon-panel-right"></use></svg></button>
-      <button class="activity-button library-membership" id="workspace-library" type="button" aria-haspopup="dialog" data-member="false" data-i18n-title="libraryAdd" data-i18n-aria-label="libraryAdd" title="Add to library…" aria-label="Add to library…"><svg class="ui-icon" aria-hidden="true"><use href="#icon-bookmark"></use></svg></button>
-      <button class="activity-button" id="editor-commands" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+Shift+P Meta+Shift+P" data-i18n-title="commandPalette" data-i18n-aria-label="commandPalette"><svg class="ui-icon" aria-hidden="true"><use href="#icon-command"></use></svg></button>
-      <button class="activity-button layout-toggle" id="workspace-layout-button" type="button" aria-controls="workspace-layout-menu" aria-expanded="false" data-i18n-title="workspaceLayout" data-i18n-aria-label="workspaceLayout" aria-label="چیدمان"><svg class="ui-icon" aria-hidden="true"><use href="#icon-layout"></use></svg></button>
-      <button class="activity-button" id="workspace-show-outline" aria-controls="sidebar-panel-outline" type="button" data-i18n-title="documentOutline" data-i18n-aria-label="documentOutline"><svg class="ui-icon" aria-hidden="true"><use href="#icon-outline"></use></svg></button>
-    </div>
     <div class="activity-actions">
       <span class="engine" id="engine-state" data-state="checking" data-i18n-title="engineChecking" role="status" aria-live="polite"><i></i><span class="sr-only" data-i18n="engineChecking">در حال بررسی موتور</span></span>
       <details class="app-utilities" id="app-utilities">
@@ -397,6 +390,13 @@
           <div class="tab-strip-tools">
             <button class="toolbar-icon-button" type="button" id="open-tabs-button" aria-haspopup="dialog" aria-expanded="false" aria-controls="open-tabs-popup" data-i18n-title="openTabs" data-i18n-aria-label="openTabs"><svg class="ui-icon" aria-hidden="true"><use href="#icon-chevron-down"></use></svg></button>
             <button class="toolbar-icon-button" type="button" id="tab-actions-button" aria-haspopup="menu" aria-expanded="false" aria-controls="tab-actions-popup" data-i18n-title="tabActions" data-i18n-aria-label="tabActions"><svg class="ui-icon" aria-hidden="true"><use href="#icon-more"></use></svg></button>
+            <div id="editor-actions" role="group" data-i18n-aria-label="editorArea" aria-label="Editor">
+              <button type="button" class="activity-button" id="workspace-toggle-sidebar" aria-pressed="false" aria-expanded="false" aria-controls="author-sidebar" data-i18n-title="toggleDocumentTools" data-i18n-aria-label="documentTools"><svg class="ui-icon" aria-hidden="true"><use href="#icon-panel-right"></use></svg></button>
+              <button class="activity-button library-membership" id="workspace-library" type="button" aria-haspopup="dialog" data-member="false" data-i18n-title="libraryAdd" data-i18n-aria-label="libraryAdd" title="Add to library…" aria-label="Add to library…"><svg class="ui-icon" aria-hidden="true"><use href="#icon-bookmark"></use></svg></button>
+              <button class="activity-button" id="editor-commands" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+Shift+P Meta+Shift+P" data-i18n-title="commandPalette" data-i18n-aria-label="commandPalette"><svg class="ui-icon" aria-hidden="true"><use href="#icon-command"></use></svg></button>
+              <button class="activity-button" id="workspace-layout-button" type="button" aria-controls="workspace-layout-menu" aria-expanded="false" data-i18n-title="workspaceLayout" data-i18n-aria-label="workspaceLayout" aria-label="چیدمان"><svg class="ui-icon" aria-hidden="true"><use href="#icon-layout"></use></svg></button>
+              <button class="activity-button" id="workspace-show-outline" aria-controls="sidebar-panel-outline" type="button" data-i18n-title="documentOutline" data-i18n-aria-label="documentOutline"><svg class="ui-icon" aria-hidden="true"><use href="#icon-outline"></use></svg></button>
+            </div>
           </div>
         </div>
       </div>

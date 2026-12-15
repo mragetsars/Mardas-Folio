@@ -12,6 +12,87 @@ from mardas_folio.application import EngineService
 SOURCE = "# Heading\n\nneedle needle کار‌بر كار‌بر\n\nFormula $q^2$.\n"
 
 
+@pytest.mark.parametrize(
+    ("platform", "locale"), [("windows", "en"), ("windows", "fa"), ("macos", "fa")]
+)
+def test_title_bar_editor_actions(
+    component_browser, frontend_url, engine_service, tmp_path, monkeypatch, platform, locale
+):
+    monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "library"))
+    source = tmp_path / ("عنوان طولانی " * 6 + "notes.md")
+    source.write_text(SOURCE, encoding="utf-8")
+
+    def native(command, args):
+        if command == "take_launch_files":
+            return [str(source)]
+        if command == "sidecar_request":
+            if args["method"] == "system.health":
+                return engine_service.health()
+            if args["method"] == "system.capabilities":
+                return engine_service.capabilities()
+            return engine_service.dispatch(args["method"], args.get("params", {}))
+        return None
+
+    with component_browser.new_page() as page:
+        page.set_default_timeout(6000)
+        page.expose_function("nativeInvoke", native)
+        page.add_init_script(
+            f"localStorage.setItem('mardas.desktop.locale', '{locale}');"
+            f"globalThis.__FOLIO_CHROME__={{platform:'{platform}',height:36,buttonWidth:46,brand:'Mardas Folio Trial'}};"
+            """localStorage.setItem('mardas.desktop.preferences.v1',JSON.stringify({
+              onboardingComplete:true,autoPreview:false,theme:'dark'}));
+            const noop = async () => {};
+            globalThis.__TAURI__={core:{invoke:(c,a={})=>nativeInvoke(c,a)}, event:{listen:noop},
+              window:{getCurrentWindow:()=>({listen:noop,setTitle:noop,setTheme:noop,isMaximized:async()=>false})}};"""
+        )
+        page.goto(frontend_url)
+        actions = page.locator("#window-titlebar > #editor-actions")
+        expect(actions).to_be_visible()
+        expect(actions.locator("button:visible")).to_have_count(5)
+        expect(page.locator(".shell #editor-actions")).to_have_count(0)
+        layout = actions.locator("#workspace-layout-button")
+        for width in (1440, 480):
+            page.set_viewport_size({"width": width, "height": 400})
+            assert actions.evaluate("""group => {
+                const controls = group.nextElementSibling;
+                const end = controls.hidden ? innerWidth : controls.getBoundingClientRect().left;
+                const caption = document.querySelector('.window-caption');
+                return group.getBoundingClientRect().right <= end &&
+                  caption.scrollWidth <= caption.clientWidth &&
+                  !group.closest('[data-tauri-drag-region]') &&
+                  [...group.children].every(button => {
+                    const {x,y,width,height} = button.getBoundingClientRect();
+                    return width >= 24 && height >= 24 &&
+                      button.contains(document.elementFromPoint(x+width/2,y+height/2));
+                  });
+            }""")
+            layout.press("Enter")
+            menu = page.locator("#workspace-layout-menu")
+            expect(menu).to_be_visible()
+            rect = menu.bounding_box()
+            assert rect["y"] >= 36 and rect["y"] + rect["height"] <= 400
+            button = layout.bounding_box()
+            assert rect["x"] >= 0 and rect["x"] + rect["width"] <= width
+            assert rect["x"] + rect["width"] == pytest.approx(button["x"] + button["width"], abs=1)
+            page.keyboard.press("Escape")
+            expect(layout).to_be_focused()
+
+        commands = actions.locator("#editor-commands")
+        commands.click()
+        expect(page.locator("#command-query")).to_be_focused()
+        assert actions.evaluate("el => el.inert")
+        assert not page.locator(".window-controls").evaluate("el => el.inert")
+        page.keyboard.press("Escape")
+        expect(commands).to_be_focused()
+        layout.click()
+        page.locator("#workspace-focus").click()
+        expect(actions).to_be_hidden()
+        page.keyboard.press("Escape")
+        expect(actions).to_be_visible()
+        page.locator("#open-library").click()
+        expect(actions).to_be_hidden()
+
+
 @pytest.mark.parametrize("locale", ["en", "fa"])
 def test_document_header(component_browser, frontend_url, tmp_path: Path, monkeypatch, locale):
     monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "library"))
@@ -522,7 +603,7 @@ def test_editor_retains_actions_when_panels_compete_for_space(
         for action in ("#workspace-save", "#workspace-export"):
             expect(page.locator(f".document-toolbar {action}")).to_be_visible()
         for action in ("#workspace-toggle-sidebar", "#workspace-show-outline"):
-            expect(page.locator(f".editor-rail {action}")).to_be_visible()
+            expect(page.locator(f".tab-strip-tools #editor-actions {action}")).to_be_visible()
 
         title = page.locator("#frontmatter-form input[name=title]")
         expect(page.locator("#frontmatter-form input[name=author]")).to_be_disabled()

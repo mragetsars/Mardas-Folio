@@ -65,6 +65,68 @@ body[data-chrome="macos"] .window-caption {
   justify-content: center;
   padding-inline: 88px;
 }
+body[data-chrome="macos"][data-view="workspace"] .window-caption {
+  padding-inline-end: var(--ui-space-4);
+}
+/* The caption remains draggable up to the document controls. */
+#editor-actions {
+  display: none;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  -webkit-app-region: no-drag;
+}
+html:not([data-focus-mode="true"])
+  body[data-view="workspace"]:has(#workspace-view[data-empty="false"])
+  #editor-actions {
+  display: flex;
+}
+#editor-actions .activity-button {
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: var(--ui-radius-sm);
+}
+#editor-actions .activity-button[hidden] {
+  display: none;
+}
+#editor-actions .ui-icon {
+  width: 17px;
+  height: 17px;
+}
+#editor-actions :is([aria-pressed="true"], [aria-expanded="true"], [data-member="true"]) {
+  background: var(--ui-selected-bg);
+  color: var(--ui-selected-text);
+}
+#editor-actions button:focus-visible {
+  outline-offset: -2px;
+}
+#editor-actions[inert] {
+  opacity: 0.5;
+}
+#window-titlebar #editor-actions {
+  margin-inline-end: var(--ui-space-2);
+}
+body[data-chrome="windows"] #editor-actions::after,
+.tab-strip-tools #editor-actions::before {
+  content: "";
+  height: 16px;
+  width: 1px;
+  background: var(--ui-border-strong);
+}
+body[data-chrome="windows"] #editor-actions::after {
+  margin-inline-start: var(--ui-space-2);
+}
+.tab-strip-tools #editor-actions::before {
+  margin-inline: var(--ui-space-1);
+}
+@media (max-width: 600px) {
+  body[data-view="workspace"] #window-brand {
+    display: none;
+  }
+  body[data-chrome="windows"] .window-caption {
+    padding-inline: var(--ui-space-2);
+  }
+}
 .window-controls:not([hidden]) {
   display: flex;
   flex: none;
@@ -106,7 +168,7 @@ body[data-chrome="macos"] .window-caption {
 /* A half-height Snap zone still needs all navigation and settings actions. */
 @media (max-height: 470px) {
   .activity-rail,
-  .activity-rail :is(.area-nav, .activity-actions, .editor-rail) {
+  .activity-rail :is(.area-nav, .activity-actions) {
     gap: 2px;
     padding-block: 3px;
   }

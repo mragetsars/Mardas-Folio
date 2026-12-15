@@ -307,7 +307,7 @@ def test_resume_document_editing_round_trips_source(
         control("section-kind").select_option("skills")
         page.keyboard.press("Escape")
         expect(second.locator("h3")).to_have_text("Tools")
-        page.locator(".editor-rail #workspace-show-outline").click()
+        page.locator(".tab-strip-tools #editor-actions #workspace-show-outline").click()
         # The outline opens beside its button without blocking the document, as a hierarchy.
         assert not dialog.evaluate("node => node.matches(':modal')")
         expect(dialog.locator('[data-outline-level="1"]').first).to_be_visible()

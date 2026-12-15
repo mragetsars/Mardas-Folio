@@ -114,15 +114,6 @@ body[data-view="workspace"] .author-toolbar .toolbar-icon-button {
   height: 28px;
   min-height: 28px;
 }
-body[data-view="workspace"] .author-toolbar .layout-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: auto;
-  gap: 6px;
-  padding-inline: 8px;
-  white-space: nowrap;
-}
 body[data-view="workspace"] .quick-open-button {
   min-height: 28px;
   height: 28px;
@@ -645,13 +636,6 @@ body .shell .document-toolbar .toolbar-icon-button {
   }
 }
 @media (max-width: 760px) {
-  body[data-view="workspace"] .author-toolbar .layout-toggle {
-    width: 28px;
-    padding-inline: 4px;
-  }
-  .layout-toggle > span {
-    display: none;
-  }
   body[data-view="workspace"] .topbar {
     padding-inline: 4px;
     gap: 3px;

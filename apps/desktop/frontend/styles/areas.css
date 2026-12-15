@@ -47,32 +47,6 @@ html[data-focus-mode="true"] body[data-view="workspace"] .activity-rail {
 html[dir="rtl"] .activity-rail {
   grid-column: 2;
 }
-.editor-rail {
-  display: none;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding-block-start: 10px;
-  border-block-start: 1px solid var(--ui-border);
-}
-body[data-view="workspace"]:has(#workspace-view[data-empty="false"]) .editor-rail {
-  display: flex;
-}
-.editor-rail .activity-button {
-  inline-size: 36px;
-  block-size: 36px;
-}
-.editor-rail .activity-button[hidden] {
-  display: none;
-}
-.editor-rail .activity-button > .ui-icon {
-  width: 17px;
-  height: 17px;
-}
-.editor-rail :is([aria-pressed="true"], [aria-expanded="true"], [data-member="true"]) {
-  background: var(--ui-selected-bg);
-  color: var(--ui-selected-text);
-}
 @media (max-height: 570px) {
   .activity-rail :is(.activity-button, .activity-brand) {
     block-size: 30px;
@@ -1119,7 +1093,7 @@ button.sheet-slot:is(:hover, :focus-visible) {
   overscroll-behavior: contain;
 }
 @media (max-width: 760px) {
-  .editor-header .workspace-navigation :is(kbd, .layout-toggle span, .quick-open-button span) {
+  .editor-header .workspace-navigation :is(kbd, .quick-open-button span) {
     display: none;
   }
 }

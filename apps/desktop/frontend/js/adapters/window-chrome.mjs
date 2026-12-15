@@ -15,6 +15,8 @@ export function createWindowChrome(t, host = globalThis) {
     document.body.dataset.chrome = platform;
     document.body.style.setProperty("--caption-height", height + "px");
     bar.style.setProperty("--caption-button-width", buttonWidth + "px");
+    // Use the same buttons beside the tabs when the system owns the title bar.
+    bar.querySelector(".window-controls").before(document.getElementById("editor-actions"));
     bar.hidden = false;
   }
 
