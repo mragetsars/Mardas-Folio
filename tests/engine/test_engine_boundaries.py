@@ -117,6 +117,7 @@ def test_configuration_does_not_load_document_parsers_or_browser_runtime(module)
     [
         ("markup", {"markdown", "renderer", "workspace", "application", "sidecar"}),
         ("publishing", {"renderer", "workspace", "application", "sidecar"}),
+        ("typeset", {"publishing.html_document"}),
         (
             "projects",
             {"workspace", "project_commands", "cli", "application", "sidecar", "renderer"},

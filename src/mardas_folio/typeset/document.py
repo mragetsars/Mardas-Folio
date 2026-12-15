@@ -14,6 +14,15 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
+from ..publishing.design_context import (
+    first_metadata_value,
+    localized_labels,
+    metadata_items,
+    metadata_path,
+    resolve_cover_branding,
+    resolved_appearance,
+    stringify_metadata_value,
+)
 from .canvas import Page, mix
 from .flow import draw_flow_page, page_of_names, paginate
 from .fonts import library_for
@@ -51,9 +60,8 @@ class CoverContent:
 
 def theme_for(result: Any, options: Any, *, direction: str, lang: str) -> Theme:
     from ..page_geometry import page_geometry
-    from ..publishing.html_document import _resolved_appearance
 
-    appearance = _resolved_appearance(result.metadata, options)
+    appearance = resolved_appearance(result.metadata, options)
     geometry = page_geometry(options)
     theme = build_theme(
         options,
@@ -311,32 +319,23 @@ def _watermark(result: Any, options: Any, theme: Theme, composer: Composer):
 
 # Cover ----------------------------------------------------------------------------
 def cover_content(result: Any, options: Any, title: str, context: Any) -> CoverContent:
-    from ..publishing.html_document import (
-        _first_metadata_value,
-        _localized_labels,
-        _metadata_items,
-        _metadata_path,
-        _resolve_cover_branding,
-        _stringify_metadata_value,
-    )
-
     metadata = result.metadata
-    labels = _localized_labels(context.lang)
+    labels = localized_labels(context.lang)
     author = (
         options.author
         if options.author is not None
-        else _first_metadata_value(metadata, "authors", "author")
+        else first_metadata_value(metadata, "authors", "author")
     )
     description = (
         options.description
         if options.description is not None
-        else _first_metadata_value(metadata, "description", "summary")
+        else first_metadata_value(metadata, "description", "summary")
     )
     details: list[tuple[str, list[str]]] = []
-    authors = _metadata_items(author)
+    authors = metadata_items(author)
     if authors:
         details.append((labels["authors"] if len(authors) > 1 else labels["author"], authors))
-    date = _stringify_metadata_value(_first_metadata_value(metadata, "date"))
+    date = stringify_metadata_value(first_metadata_value(metadata, "date"))
     if date:
         details.append((labels["date"], [date]))
     for label, *keys in (
@@ -350,20 +349,20 @@ def cover_content(result: Any, options: Any, title: str, context: Any) -> CoverC
         (labels["status"], "status"),
         (labels["keywords"], "keywords", "tags"),
     ):
-        value = _first_metadata_value(metadata, *keys)
+        value = first_metadata_value(metadata, *keys)
         if value in (None, ""):
             continue
         if isinstance(value, (list, tuple, set)) and label != labels["keywords"]:
-            items = _metadata_items(value)
+            items = metadata_items(value)
         else:
             separator = "، " if context.document_direction == "rtl" else ", "
-            items = [_stringify_metadata_value(value, item_separator=separator)]
+            items = [stringify_metadata_value(value, item_separator=separator)]
         items = [item for item in items if item]
         if items:
             details.append((label, items))
     eyebrow = (
-        _stringify_metadata_value(
-            _first_metadata_value(
+        stringify_metadata_value(
+            first_metadata_value(
                 metadata,
                 "cover_label",
                 "cover_eyebrow",
@@ -378,19 +377,19 @@ def cover_content(result: Any, options: Any, title: str, context: Any) -> CoverC
     base_dir = Path(options.input_path).resolve().parent
     cover_options = options
     try:
-        logo = _metadata_path(_first_metadata_value(metadata, "cover_logo", "logo"), base_dir)
+        logo = metadata_path(first_metadata_value(metadata, "cover_logo", "logo"), base_dir)
     except Exception:
         logo = None
     if logo and not options.cover_logo:
         cover_options = replace(options, cover_logo=logo)
-    branding = _resolve_cover_branding(metadata, cover_options, base_dir)
-    summary_text = _stringify_metadata_value(description, item_separator="\n")
+    branding = resolve_cover_branding(metadata, cover_options, base_dir)
+    summary_text = stringify_metadata_value(description, item_separator="\n")
     summary = [
         part.strip() for part in summary_text.replace("\r", "").split("\n\n") if part.strip()
     ]
     return CoverContent(
         title=str(title),
-        subtitle=_stringify_metadata_value(_first_metadata_value(metadata, "subtitle", "subject")),
+        subtitle=stringify_metadata_value(first_metadata_value(metadata, "subtitle", "subject")),
         eyebrow=eyebrow,
         summary=summary,
         details=details,

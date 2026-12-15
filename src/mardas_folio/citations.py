@@ -14,7 +14,7 @@ from urllib.parse import quote, urlparse
 from bs4 import BeautifulSoup, NavigableString, Tag
 
 from .diagnostics import Diagnostic
-from .markdown import language_family, ui_label
+from .markup.bidi import language_family, ui_label
 
 CITATION_STYLES = ("author-date", "numeric")
 MAX_BIBLIOGRAPHY_SOURCES = 32

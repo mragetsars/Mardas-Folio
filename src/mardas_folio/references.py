@@ -10,7 +10,7 @@ from typing import Iterable
 from bs4 import BeautifulSoup, NavigableString, Tag
 
 from .diagnostics import Diagnostic
-from .markdown import dominant_direction, normalize_language, ui_label
+from .markup.bidi import dominant_direction, normalize_language, ui_label
 
 REFERENCE_KINDS = ("fig", "tbl", "eq", "lst")
 REFERENCE_SCOPE_VALUES = ("global", "chapter")
