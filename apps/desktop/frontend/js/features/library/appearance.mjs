@@ -1,4 +1,5 @@
 import { createColorInput } from "../../ui/color-input.mjs";
+import { bindRadioGroup } from "../../ui/radio-group.mjs";
 import { enableDialogBackdrop } from "../../ui/dialog-backdrop.mjs";
 import { element, libraryIcon, inkOn, mark, shelfObject, useHandwriting } from "./objects.mjs";
 import {
@@ -307,31 +308,14 @@ export function editAppearance(
     group.append(legend, row);
     return group;
   }
-  function pressColors(key, selected, list, colorInput) {
-    for (const button of list.querySelectorAll("button"))
-      button.setAttribute("aria-pressed", String(button.value === selected.toLowerCase()));
-    colorInput.setValue(selected);
-    const { input } = colorInput;
-    input.parentElement.style.setProperty("--swatch", selected);
-    const active = list.querySelector('button[aria-pressed="true"]');
-    const tabStop = active ?? list.querySelector("button");
-    for (const button of list.querySelectorAll("button"))
-      button.tabIndex = button === tabStop ? 0 : -1;
-    input.parentElement.toggleAttribute("data-selected", !active);
-    input.parentElement.style.setProperty("--swatch-ink", inkOn(selected));
-    input.title = t("shelfCustomColor") + " · " + selected;
-    input.setAttribute("aria-label", input.title);
-    if (key === "color") {
-      for (const chip of body.querySelectorAll(".library-texture-chip"))
-        chip.style.backgroundColor = selected;
-    }
-  }
   function colors(fieldLabel, key) {
     const a = { ...defaults(type), ...values };
     const isNote = type === "note";
 
     const group = element("fieldset", "library-appearance-choices wide");
     const list = element("div", "library-swatches");
+    const presets = element("div", "library-color-presets");
+    presets.setAttribute("aria-label", fieldLabel);
     const colorInput = createColorInput(list.ownerDocument, {
       inputClass: "library-custom-color",
       outputClass: "library-color-value",
@@ -342,31 +326,50 @@ export function editAppearance(
     input.setAttribute("aria-label", input.title);
     function select(color) {
       change(key, color);
-      pressColors(key, color, list, colorInput);
+      updateColor(color);
     }
     const paper = isNote && key !== "pinColor";
     const colors = paper ? notePalette : palette;
     const names = t(paper ? "shelfPaperPalette" : "shelfPalette").split("|");
-    for (const [index, color] of colors.entries()) {
+    const swatches = colors.map((color, index) => {
       const button = element("button", "library-swatch");
       button.type = "button";
       button.value = color;
       button.title = names[index] + " · " + color;
       button.setAttribute("aria-label", fieldLabel + " · " + button.title);
       button.style.setProperty("--swatch", color);
-      button.addEventListener("click", () => select(color));
-      list.append(button);
-    }
+      return button;
+    });
+    presets.append(...swatches);
+    const radioGroup = bindRadioGroup(presets, {
+      buttons: swatches,
+      selectedIndex: -1,
+      onSelect(index) {
+        select(colors[index]);
+        swatches[index].focus();
+      },
+    });
     input.addEventListener("input", () => select(input.value));
     const picker = element("label", "library-color-picker");
     picker.title = input.title;
     picker.append(libraryIcon("eyedropper"), input);
-    list.append(picker, colorInput.output);
-    pressColors(
-      key,
+    list.append(presets, picker, colorInput.output);
+    function updateColor(selected) {
+      const index = colors.indexOf(selected.toLowerCase());
+      radioGroup.setSelectedIndex(index);
+      colorInput.setValue(selected);
+      picker.style.setProperty("--swatch", selected);
+      picker.style.setProperty("--swatch-ink", inkOn(selected));
+      picker.toggleAttribute("data-selected", index < 0);
+      input.title = t("shelfCustomColor") + " · " + selected;
+      input.setAttribute("aria-label", input.title);
+      if (key === "color") {
+        for (const chip of body.querySelectorAll(".library-texture-chip"))
+          chip.style.backgroundColor = selected;
+      }
+    }
+    updateColor(
       key === "pinColor" ? a.pinColor || defaultPinColor : isNote ? noteColor(a) : a.color,
-      list,
-      colorInput,
     );
     group.append(element("legend", "", fieldLabel), list);
     return group;

@@ -2,10 +2,15 @@
 export function bindRadioGroup(group, { buttons, selectedIndex, onSelect }) {
   const documentRef = group.ownerDocument;
   group.setAttribute("role", "radiogroup");
+  function setSelectedIndex(next) {
+    buttons.forEach((button, index) => {
+      button.setAttribute("aria-checked", String(index === next));
+      button.tabIndex = index === Math.max(0, next) ? 0 : -1;
+    });
+  }
+  setSelectedIndex(selectedIndex);
   buttons.forEach((button, index) => {
     button.setAttribute("role", "radio");
-    button.setAttribute("aria-checked", String(index === selectedIndex));
-    button.tabIndex = index === Math.max(0, selectedIndex) ? 0 : -1;
     button.addEventListener("click", () => onSelect(index));
     button.addEventListener("keydown", (event) => {
       const rtl = documentRef.documentElement.dir === "rtl";
@@ -28,4 +33,5 @@ export function bindRadioGroup(group, { buttons, selectedIndex, onSelect }) {
       onSelect((index + offset + buttons.length) % buttons.length);
     });
   });
+  return { setSelectedIndex };
 }
