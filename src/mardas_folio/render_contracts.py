@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from threading import Lock
 from typing import Callable
@@ -152,3 +154,15 @@ class PdfOptions:
     protected_inputs: tuple[tuple[str, Path], ...] = field(default_factory=tuple, repr=False)
     output_create_only: bool = False
     output_pdf_only: bool = False
+
+
+@contextmanager
+def publication_execution(request: PdfOptions) -> Iterator[PdfOptions]:
+    """Give each invocation a fresh report while preserving its cancellation controller."""
+    execution = replace(request, quality_log=RenderQualityLog())
+    try:
+        yield execution
+    finally:
+        # Legacy Python callers read the last completed attempt from the request.
+        # Rebind it instead of changing a report another request may still hold.
+        request.quality_log = execution.quality_log

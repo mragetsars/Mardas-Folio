@@ -362,3 +362,32 @@ def test_preview_reuse_ignores_prose_that_only_mentions_paths(
     request = {"input_path": str(source), "options": {"cover": False}}
     engine_service.dispatch("preview.pdf", request)
     assert engine_service.dispatch("preview.pdf", request)["reused"] is True
+
+
+def test_pdf_preview_does_not_change_publication_destinations(tmp_path):
+    pytest.importorskip("pypdfium2")
+    from mardas_folio.pdf_preview import PdfPreview
+    from mardas_folio.renderer import PdfOptions, RenderSession
+
+    source = tmp_path / "note.md"
+    source.write_text("# Preview\n", encoding="utf-8")
+    options = PdfOptions(
+        source,
+        tmp_path / "output.pdf",
+        debug_html=tmp_path / "debug.html",
+        quality_report=tmp_path / "quality.json",
+        cover=False,
+    )
+    preview = PdfPreview()
+    with RenderSession() as session:
+        try:
+            first = preview.render(options, session=session)
+            assert preview.render(options, session=session)["pdf_id"] == first["pdf_id"]
+        finally:
+            preview.close()
+
+    assert options.output_path == tmp_path / "output.pdf"
+    assert options.debug_html == tmp_path / "debug.html"
+    assert options.quality_report == tmp_path / "quality.json"
+    assert not options.quality_log.events
+    assert list(tmp_path.iterdir()) == [source]

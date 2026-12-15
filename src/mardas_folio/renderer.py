@@ -291,6 +291,7 @@ from .publishing.render_session import RenderSession as RenderSession
 from .quality import FontValidationError as FontValidationError  # noqa: F401 - compatibility facade
 from .quality import MathJaxRenderError as MathJaxRenderError
 from .quality import RenderQualityError as RenderQualityError
+from .quality import RenderQualityLog
 from .quality import handle_quality_issue as handle_quality_issue
 from .quality import profile_policy as profile_policy
 from .quality import validate_quality_profile as validate_quality_profile
@@ -321,6 +322,7 @@ from .render_contracts import (
 from .render_contracts import (
     RenderCancelledError as RenderCancelledError,
 )
+from .render_contracts import publication_execution
 from .render_contracts import (
     validate_branding_mode as validate_branding_mode,
 )
@@ -346,6 +348,11 @@ def convert_render_result(
     session: RenderSession | None = None,
 ) -> Path:
     """Render an already parsed Markdown result with the standard PDF pipeline."""
+    with publication_execution(options) as execution:
+        return _render_pdf_result(result, execution)
+
+
+def _render_pdf_result(result: MarkdownRenderResult, options: PdfOptions) -> Path:
     progress = options.progress
     options = replace(
         options,
@@ -424,6 +431,20 @@ def convert_render_result(
 
 
 def convert(options: PdfOptions, *, session: RenderSession | None = None) -> Path:
+    output, _ = render_pdf(options, session=session)
+    return output
+
+
+def render_pdf(
+    options: PdfOptions, *, session: RenderSession | None = None
+) -> tuple[Path, RenderQualityLog]:
+    """Return the published file and the report owned by this particular invocation."""
+    with publication_execution(options) as execution:
+        output = _render_pdf_source(execution)
+        return output, execution.quality_log
+
+
+def _render_pdf_source(options: PdfOptions) -> Path:
     progress = options.progress
     _check_cancel(options)
     _report_progress(progress, "Reading document", 0.03)
@@ -436,4 +457,4 @@ def convert(options: PdfOptions, *, session: RenderSession | None = None) -> Pat
         raise MarkdownInputError("\n".join(format_diagnostic(item) for item in result.diagnostics))
     if not options.bibliography_sources and result.bibliography_sources:
         options = replace(options, bibliography_sources=result.bibliography_sources)
-    return convert_render_result(result, options, session=session)
+    return _render_pdf_result(result, options)

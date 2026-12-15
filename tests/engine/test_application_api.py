@@ -11,7 +11,6 @@ import pytest
 from mardas_folio import application, file_io
 from mardas_folio.application import EngineError, EngineService
 from mardas_folio.diagnostics import Diagnostic
-from mardas_folio.quality import RenderQualityLog
 from mardas_folio.renderer import PdfOptions
 
 
@@ -231,26 +230,72 @@ def test_health_reports_the_native_typesetter_and_no_browser() -> None:
     assert not [key for key in (*payload, *payload["runtime"]) if "chromium" in key]
 
 
-def test_render_document_returns_structured_result(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_render_document_returns_structured_result(tmp_path: Path) -> None:
     source = tmp_path / "doc.md"
     target = tmp_path / "doc.pdf"
     source.write_text("# Test", encoding="utf-8")
     options = PdfOptions(input_path=source, output_path=target)
-    options.quality_log = RenderQualityLog()
-    options.quality_log.record("render", "passed", "ok")
 
-    def fake_convert(received: PdfOptions, *, session=None) -> Path:
-        assert received is options
-        target.write_bytes(b"%PDF-fake")
-        return target
-
-    monkeypatch.setattr(application, "convert", fake_convert)
     result = application.render_document(options)
     assert result["output_path"] == str(target)
-    assert result["size_bytes"] == len(b"%PDF-fake")
+    assert result["size_bytes"] == target.stat().st_size
     assert result["quality"]["ok"] is True
+    assert result["quality"]["events"][-1]["category"] == "render"
+
+
+def test_publication_results_keep_their_own_quality_evidence(tmp_path: Path) -> None:
+    from dataclasses import replace
+
+    source = tmp_path / "note.md"
+    source.write_text("# Same source\n", encoding="utf-8")
+    first = PdfOptions(input_path=source, output_path=tmp_path / "first.pdf", cover=False)
+    other = replace(first, output_path=tmp_path / "second.pdf")
+    assert first.quality_log is other.quality_log
+
+    first_result = application.render_document(first)
+    second_result = application.render_document(other)
+    assert first.quality_log is not other.quality_log
+
+    for result, opts in ((first_result, first), (second_result, other)):
+        published = [
+            event for event in result["quality"]["events"] if event["category"] == "render"
+        ]
+        assert [event["details"]["output"] for event in published] == [str(opts.output_path)]
+
+    # A caller can keep or edit the response independently of both runs.
+    first_result["quality"]["events"][-1]["details"]["output"] = "changed"
+    assert first.quality_log.events[-1]["details"]["output"] == str(first.output_path)
+    assert other.quality_log.events[-1]["details"]["output"] == str(other.output_path)
+
+
+def test_concurrent_publications_return_their_own_report(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier, current_thread
+
+    source = tmp_path / "note.md"
+    source.write_text("# Shared request", encoding="utf-8")
+    target = tmp_path / "result.pdf"
+    target.write_bytes(b"existing publication")
+    request = PdfOptions(input_path=source, output_path=target, cover=False)
+    both_rendering = Barrier(2)
+
+    def render(_result, options, **_kwargs):
+        options.quality_log.record("test-thread", "passed", current_thread().name)
+        both_rendering.wait(timeout=10)
+
+    monkeypatch.setattr("mardas_folio.renderer.render_native_pdf", render)
+    with ThreadPoolExecutor(max_workers=2) as threads:
+        jobs = [threads.submit(application.render_document, request) for _ in range(2)]
+        reports = [job.result()["quality"] for job in jobs]
+
+    markers = [
+        [event["message"] for event in report["events"] if event["category"] == "test-thread"]
+        for report in reports
+    ]
+    assert all(len(group) == 1 for group in markers)
+    assert markers[0] != markers[1]
 
 
 def test_validate_and_preview_document_without_chromium(tmp_path: Path) -> None:

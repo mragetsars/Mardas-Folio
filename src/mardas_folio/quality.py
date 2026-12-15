@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import warnings
+from copy import deepcopy
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -28,7 +29,7 @@ class PdfNavigationError(RenderQualityError):
 
 @dataclass(slots=True)
 class RenderQualityLog:
-    """Structured evidence collected across browser rendering and PDF post-processing."""
+    """Structured evidence collected during one publication run."""
 
     profile: str = "standard"
     events: list[dict[str, Any]] = field(default_factory=list)
@@ -51,8 +52,9 @@ class RenderQualityLog:
         self.events.append(event)
 
     def payload(self) -> dict[str, Any]:
+        events = deepcopy(self.events)
         counts = {"passed": 0, "warning": 0, "ignored": 0, "error": 0, "info": 0}
-        for event in self.events:
+        for event in events:
             status = str(event.get("status") or "info")
             counts[status] = counts.get(status, 0) + 1
         return {
@@ -60,7 +62,7 @@ class RenderQualityLog:
             "profile": self.profile,
             "ok": counts.get("error", 0) == 0,
             "summary": counts,
-            "events": self.events,
+            "events": events,
         }
 
     def write(self, path: Path) -> None:

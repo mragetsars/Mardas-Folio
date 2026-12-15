@@ -118,6 +118,17 @@ explicit palette and its accent. Keep the provenance of explicit controls. A
 CLI flag equal to a default still overrides the corresponding Sheet cell value.
 Reuse the shared design context when adding support across output formats.
 
+A document publication creates a quality report for that invocation. The
+application returns that report directly so concurrent renders cannot read one
+another's evidence. Python callers of the renderer can still read the last
+completed attempt from `options.quality_log`. Read it after each attempt, because a
+later invocation assigns a new report. A cancellation controller supplied to
+the renderer belongs to one job. Each sidecar publication receives its own
+controller, including the final commit guard. PDF preview only writes in
+its private temporary directory and leaves caller options and report intact.
+The legacy Chromium path, sandbox and timeout settings are accepted for old
+projects and requests. Native PDF publication ignores them.
+
 ### Desktop document type and file access
 
 The document model keeps the file's storage kind. The document-type module

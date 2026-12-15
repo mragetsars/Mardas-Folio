@@ -231,10 +231,10 @@ class PdfPreview:
     def render(self, options: PdfOptions, *, session: RenderSession) -> dict[str, Any]:
         import pypdfium2
 
-        options = document_options(options)
         # Preview writes only to its own temporary directory.
-        options.debug_html = None
-        options.quality_report = None
+        options = dataclasses.replace(
+            document_options(options), debug_html=None, quality_report=None
+        )
         fingerprint = preview_fingerprint(options)
         if (
             fingerprint is not None

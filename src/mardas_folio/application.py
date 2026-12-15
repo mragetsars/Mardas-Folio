@@ -71,6 +71,7 @@ from .publishing.publication import (
 from .publishing.resume_measure import resume_layout_request
 from .publishing.sheet_measure import sheet_layout_request
 from .quality import RenderQualityError
+from .render_contracts import publication_execution
 from .render_requests import (
     OPTION_FIELDS as _OPTION_FIELDS,
 )
@@ -87,9 +88,9 @@ from .renderer import (
     PdfOptions,
     RenderSession,
     build_html,
-    convert,
     preview_appearance_payload,
     preview_page_payload,
+    render_pdf,
 )
 from .request_validation import (
     mapping as _mapping,
@@ -245,15 +246,17 @@ def render_document(options: PdfOptions, *, session: RenderSession | None = None
     try:
         output_format = requested_format(options)
         if output_format == "pdf":
-            output = convert(options, session=session)
+            output, quality = render_pdf(options, session=session)
         else:
-            options, content = prepare_document_source(options)
-            options = replace(options, unsafe_html=False)
-            composed = compose_source(options, content)
-            if has_errors(composed.diagnostics):
-                raise EngineValidationError("Document validation failed.", composed.diagnostics)
-            output, warnings = publish_text(composed, options)
-            diagnostics = composed.diagnostics + warnings
+            with publication_execution(options) as execution:
+                effective, content = prepare_document_source(execution)
+                effective = replace(effective, unsafe_html=False)
+                composed = compose_source(effective, content)
+                if has_errors(composed.diagnostics):
+                    raise EngineValidationError("Document validation failed.", composed.diagnostics)
+                output, warnings = publish_text(composed, effective)
+                diagnostics = composed.diagnostics + warnings
+                quality = execution.quality_log
     except OutputExistsError as exc:
         raise EngineError(str(exc), code="MARDAS-OUTPUT-EXISTS") from exc
     except OutputSidecarUnsupportedError as exc:
@@ -272,7 +275,7 @@ def render_document(options: PdfOptions, *, session: RenderSession | None = None
     result: dict[str, Any] = {
         "output_path": str(output),
         "size_bytes": output.stat().st_size,
-        "quality": options.quality_log.payload(),
+        "quality": quality.payload(),
     }
     if options.debug_html is not None and Path(options.debug_html).is_file():
         result["debug_html"] = str(options.debug_html)
