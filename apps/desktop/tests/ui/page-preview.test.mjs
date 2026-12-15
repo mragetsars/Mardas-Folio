@@ -274,15 +274,6 @@ test("the preview stands down gracefully on an engine that predates it", () => {
   assert.match(main, /previewEngineOutdated/);
 });
 
-test("an engine that cannot describe itself is not assumed to be broken", () => {
-  const main = readFileSync(new URL("../../frontend/js/main.mjs", import.meta.url), "utf8");
-  const start = main.indexOf("function engineSupports");
-  assert.match(
-    main.slice(start, start + 200),
-    /!state\.engineMethods \|\| state\.engineMethods\.has/,
-  );
-});
-
 test("the deck restores itself if the webview replaces the frame document", () => {
   // Writing into the initial about:blank is the standard way to own a frame's
   // document, but WebView2, WKWebView and WebKitGTK do not sequence that load

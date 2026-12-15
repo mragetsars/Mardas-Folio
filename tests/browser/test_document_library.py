@@ -960,6 +960,11 @@ def test_sheet_canvas_checks_print_fit_continues_and_copies_cells(
     def native(command, args):
         if command == "sidecar_request":
             method, params = args["method"], args.get("params", {})
+            if method == "system.health":
+                return engine_service.health()
+            if method == "system.capabilities":
+                return engine_service.capabilities()
+
             if method in {"preview.pdf", "preview.document_page"}:
                 raise RuntimeError("This test draws no printed preview.")
             if method.startswith("sheet."):

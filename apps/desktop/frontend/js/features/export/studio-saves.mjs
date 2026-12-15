@@ -53,6 +53,9 @@ export function createStudioSaves({ persist, onSaved, onError, delay = 350 }) {
       const source = sources.get(key);
       if (source?.failed && !source.running) sources.delete(key);
     },
+    pendingDocuments() {
+      return [...sources.values()].map(({ model }) => model);
+    },
     pendingModel(path) {
       return sources.get(pathKey(path))?.model ?? null;
     },

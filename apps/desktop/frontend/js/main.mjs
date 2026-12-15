@@ -1,3 +1,5 @@
+import { readEngineCapabilities } from "./core/engine-capabilities.mjs";
+import { createStructuredViewSession } from "./features/documents/structured-view-session.mjs";
 import { DEFAULT_WORKSPACE_LAYOUT as cleanLayout } from "./features/workspace/workspace-layout.mjs";
 import { createJsonView } from "./features/documents/json-view.mjs";
 import { createResumeDocumentView } from "./features/documents/resume-native-view.mjs";
@@ -41,6 +43,7 @@ import { optionAppliesTo } from "./features/export/render-options.mjs";
 import { createExportOptionsPanel } from "./features/export/export-options-panel.mjs";
 import { createDocumentDesign } from "./features/export/document-design.mjs";
 import { createStudioSaves } from "./features/export/studio-saves.mjs";
+import { createStudioDesignController } from "./features/export/studio-design-controller.mjs";
 import { documentType } from "./features/documents/document-type.mjs";
 import {
   addRecent,
@@ -187,7 +190,7 @@ const state = {
   compactDrawer: null,
   onboardingStep: 0,
   onboardingIntent: null,
-  engineMethods: null,
+  engineCapabilities: null,
   updateStatus: null,
   updateCheck: null,
   updateInstalling: false,
@@ -265,8 +268,7 @@ const sheetView = createSheetView($("#sheet-document"), {
 let markdownEditorFactory = null;
 let sharedEditorOptions = null;
 let editorToolbar;
-let visibleStructuredView = null;
-let visibleStructuredModel = null;
+const structuredView = createStructuredViewSession({ onLeave: clearStructuredHit });
 
 /** Sheet cells use the document Markdown editor for both reading and writing. */
 function sheetCellEditor(textarea, { onChange, label, placeholder }) {
@@ -575,17 +577,11 @@ function currentEditor() {
 }
 
 function commitAuthoringDrafts() {
-  return (
-    visibleStructuredView?.commitPendingDrafts?.() !== false &&
-    editorAdapter?.commitPendingDrafts?.() !== false
-  );
+  return structuredView.commitPendingDrafts() && editorAdapter?.commitPendingDrafts?.() !== false;
 }
 
 function releaseStructuredView() {
-  clearStructuredHit();
-  visibleStructuredView?.deactivate?.();
-  visibleStructuredView = null;
-  visibleStructuredModel = null;
+  structuredView.unmount();
 }
 
 function requestId(prefix) {
@@ -616,7 +612,7 @@ function effectiveViewMode() {
 function focusDocument() {
   if (document.body.dataset.view === "library") library.focusNew();
   else if (!activeDocument()) newTabPage.focus();
-  else if (visibleStructuredView?.focus) visibleStructuredView.focus();
+  else if (structuredView.current?.focus) structuredView.current.focus();
   else if (!$("#sheet-document").hidden) $("#sheet-tools").querySelector("select,button")?.focus();
   else if (!$("#resume-document").hidden)
     (
@@ -713,6 +709,7 @@ function setLocale(value) {
 }
 
 let exportReturnArea = "library";
+let studioPickerGeneration = 0;
 function showView(name) {
   closeCommandPalette();
   dismissFind();
@@ -720,6 +717,7 @@ function showView(name) {
   toggleWorkspaceLayoutMenu(false);
   toggleWorkspaceExportMenu(false);
   if (name !== "export" && document.body.dataset.view === "export") {
+    studioPickerGeneration += 1;
     // The engine keeps its one printed preview for a while after the Studio closes: it
     // reuses it when the same source and settings come back, and replaces it otherwise.
     // An idle timer returns the memory and temporary file if neither happens.
@@ -873,14 +871,7 @@ function applyViewMode() {
     else if (resume) documentView = resumeView;
     else if (structured) documentView = jsonView;
   }
-  if (visibleStructuredView !== documentView || visibleStructuredModel !== model) {
-    releaseStructuredView();
-    if (documentView) {
-      visibleStructuredView = documentView;
-      visibleStructuredModel = model;
-    }
-  }
-  if (documentView) documentView.render(model, state.locale);
+  structuredView.mount(documentView, model, state.locale);
   $(".editor-surface").inert = !model;
   $(".editor-surface").classList.toggle("structured-buffer", structured);
   $(".editor-surface").classList.toggle(
@@ -1189,9 +1180,9 @@ function commandDefinitions() {
       label: t("showDocumentOutline"),
       keywords: "document outline contents ساختار سند فهرست عناوین",
       priority: 68,
-      enabled: canRender || visibleStructuredView === resumeView,
+      enabled: canRender || structuredView.current === resumeView,
       run: () => {
-        if (visibleStructuredView === resumeView) $("#workspace-show-outline").click();
+        if (structuredView.current === resumeView) $("#workspace-show-outline").click();
         else {
           activateNavigator("outline");
           $("#navigator-tab-outline").focus({ preventScroll: true });
@@ -1634,7 +1625,6 @@ const documentDesign = createDocumentDesign($("#export-document-design"), {
     supports: (method) => engineSupports(method),
   },
 });
-let studioDesignSequence = 0;
 const studioSaves = createStudioSaves({
   persist(model) {
     const studioSource = !state.documents.includes(model);
@@ -1649,87 +1639,28 @@ const studioSaves = createStudioSaves({
   onError: (error) => toast(errorText(error), "error"),
 });
 
-async function renderStudioDesign() {
-  const sequence = ++studioDesignSequence;
-  const path = state.sourcePath;
-  if (!/\.json$/i.test(path)) {
-    documentDesign.show(null);
-    return;
-  }
-  const isCurrent = () =>
-    sequence === studioDesignSequence &&
-    state.sourcePath === path &&
-    document.body.dataset.view === "export" &&
-    !state.activeRequestId;
-  const open = state.documents.find((item) => item.path && pathKey(item.path) === pathKey(path));
-  if (open && open.id !== state.activeDocumentId) {
-    // Open in another tab: design that document, so the Editor and the file stay one.
-    await activateDocument(open.id, { focus: "background" });
-    if (!isCurrent()) return;
-    if (state.activeDocumentId !== open.id) {
-      documentDesign.show(null);
-      return;
-    }
-  }
-  let target;
-  if (open && open.id === state.activeDocumentId) {
-    target = {
-      model: open,
+const { render: renderStudioDesign } = createStudioDesignController({
+  panel: documentDesign,
+  currentPath: () =>
+    document.body.dataset.view === "export" && !state.activeRequestId ? state.sourcePath : null,
+  getLocale: () => state.locale,
+  getOptions: exportOverrides,
+  async openDocument(path) {
+    const model = findDocumentByPath(state.documents, path);
+    if (!model) return null;
+    if (model !== activeDocument()) await activateDocument(model.id, { focus: "background" });
+    if (model !== activeDocument()) return false;
+    return {
+      model,
       editable: documentEditable(),
-      apply(next, isolate) {
-        if (
-          !isCurrent() ||
-          activeDocument() !== open ||
-          applyStructuredContent(next, isolate) === false
-        )
-          return false;
-        queueStudioDesignSave(open);
-        return true;
-      },
+      apply: (next, isolate) => model === activeDocument() && applyStructuredContent(next, isolate),
     };
-  } else {
-    // Not the document in the Editor: design the saved file itself.
-    try {
-      let model = studioSaves.pendingModel(path);
-      if (!model) {
-        const file = await readPublicationSource(path);
-        if (!isCurrent()) return;
-        model = createDocument({
-          path: file.path || path,
-          content: file.content,
-          kind: file.kind || "json",
-          revision: file.revision,
-          readOnly: file.read_only,
-        });
-      }
-      target = {
-        model,
-        editable: !model.readOnly && Boolean(model.revision),
-        apply(next) {
-          if (!isCurrent() || documentDesign.model !== model) return false;
-          updateDocumentContent(model, next);
-          queueStudioDesignSave(model);
-          return true;
-        },
-      };
-    } catch {
-      if (isCurrent()) {
-        setStudioSourceType("json");
-        documentDesign.show(null);
-      }
-      return;
-    }
-  }
-  if (!isCurrent()) return;
-  const { type: kind } = documentType(target.model);
-  setStudioSourceType(kind);
-  documentDesign.show(
-    kind === "sheet" || kind === "resume"
-      ? { ...target, kind, context: JSON.stringify(exportOverrides()) }
-      : null,
-    state.locale,
-  );
-}
+  },
+  readSource: readPublicationSource,
+  pendingDocument: studioSaves.pendingModel,
+  queueSave: queueStudioDesignSave,
+  onType: setStudioSourceType,
+});
 
 function queueStudioDesignSave(model) {
   invalidateExportStatus();
@@ -1886,7 +1817,7 @@ async function cancelExportPreviewRequest() {
 async function releasePreviewCache() {
   const id = printedPreviewId;
   printedPreviewId = null;
-  if (id && state.engineMethods?.has("preview.pdf_release")) {
+  if (id && engineSupports("preview.pdf_release")) {
     try {
       await invoke("sidecar_request", {
         request_id: requestId("preview-release"),
@@ -2208,7 +2139,7 @@ async function drawExportPreview() {
       void paintPublicationPreview(deck, result, sequence);
       return;
     }
-    if (state.outputFormat === "pdf" && state.engineMethods?.has("preview.pdf")) {
+    if (state.outputFormat === "pdf" && engineSupports("preview.pdf")) {
       result = await previewPdf({ path, options, requestId: id });
       printedPreviewId = result.pdf_id;
       printedPreviewRevision = sequence;
@@ -2430,7 +2361,7 @@ function showExportResult(path) {
 }
 
 function outputAvailable(format) {
-  return format === "pdf" || state.engineFormats?.has(format);
+  return format === "pdf" || state.engineCapabilities?.offers(format);
 }
 
 function openExportFormat(selectFormat, { book = false, returnFocus } = {}) {
@@ -2546,7 +2477,7 @@ function renderExportFiles() {
   label.textContent = t(label.dataset.i18n);
   const previewLabel = $("#export-preview-title span");
   previewLabel.dataset.i18n = {
-    pdf: state.engineMethods?.has("preview.pdf") ? "exportPrintPreview" : "exportLayoutPreview",
+    pdf: engineSupports("preview.pdf") ? "exportPrintPreview" : "exportLayoutPreview",
     html: "exportWebPreview",
     latex: "preview",
   }[state.outputFormat];
@@ -2583,6 +2514,7 @@ function openExportSource(path, format = state.outputFormat, draft = null) {
   const changed = state.sourcePath !== path || state.outputFormat !== format;
   hideExportResult();
   if (changed) {
+    studioPickerGeneration += 1;
     exportPreviewSequence += 1;
     setExportPreviewState("");
     renderPreviewNote(null);
@@ -2617,15 +2549,24 @@ function openExportSource(path, format = state.outputFormat, draft = null) {
   schedulePdfPreview(0);
 }
 
+function studioPickerIsCurrent(generation) {
+  return (
+    generation === studioPickerGeneration &&
+    document.body.dataset.view === "export" &&
+    !state.activeRequestId
+  );
+}
+
 async function chooseExportSource(event) {
+  const generation = ++studioPickerGeneration;
   try {
     const fromPreview = event.currentTarget.id === "preview-choose-source";
     const path = await invoke("pick_publication_source");
-    if (!path || state.activeRequestId || document.body.dataset.view !== "export") return;
+    if (!path || !studioPickerIsCurrent(generation)) return;
     openExportSource(path);
     $(fromPreview ? "#export-preview-title" : "#choose-source").focus({ preventScroll: true });
   } catch (error) {
-    toast(errorText(error), "error");
+    if (studioPickerIsCurrent(generation)) toast(errorText(error), "error");
   }
 }
 
@@ -2634,18 +2575,19 @@ async function chooseExportOutput() {
     toast(t("selectSourceFirst"), "error");
     return;
   }
+  const generation = ++studioPickerGeneration;
   try {
     const { sourcePath, outputFormat } = state;
     const path = await invoke(outputPicker(outputFormat), {
       suggested_path: state.outputPath || defaultOutputPath(sourcePath, outputFormat),
     });
-    if (path && sourcePath === state.sourcePath && outputFormat === state.outputFormat) {
+    if (path && studioPickerIsCurrent(generation)) {
       state.outputPath = path;
       renderExportFiles();
       invalidateExportStatus();
     }
   } catch (error) {
-    toast(errorText(error), "error");
+    if (studioPickerIsCurrent(generation)) toast(errorText(error), "error");
   }
 }
 
@@ -2781,7 +2723,7 @@ function updateEditorMetrics() {
   section.title = positionLabel;
   cursor.hidden = structured || Boolean(heading);
   cursor.textContent = positionLabel;
-  if (visibleStructuredView === sheetView) updateCellCursor();
+  if (structuredView.current === sheetView) updateCellCursor();
   $("#word-status").textContent =
     `${number.format(metrics.words)} ${t("wordsLabel")} · ${number.format(metrics.characters)} ${t("charactersLabel")}`;
   outlineNavigator?.setActiveLine(metrics.line, { scroll: true });
@@ -3094,13 +3036,13 @@ function updateWorkspaceExportLabel(model) {
 }
 
 function activeCellWriter() {
-  return visibleStructuredView === sheetView ? sheetView.activeWriter() : null;
+  return structuredView.current === sheetView ? sheetView.activeWriter() : null;
 }
 
 // Source transactions always use currentEditor(). Text commands belong to
 // the visible surface and must never target a structured document's JSON.
 function textCommandTarget() {
-  return visibleStructuredView ? activeCellWriter()?.editor : currentEditor();
+  return structuredView.current ? activeCellWriter()?.editor : currentEditor();
 }
 
 function canFormatText() {
@@ -3114,7 +3056,7 @@ function insertEditorImage() {
 function syncEditingTools() {
   const writer = activeCellWriter();
   const canFormat = canFormatText();
-  if (visibleStructuredView === sheetView) updateCellCursor();
+  if (structuredView.current === sheetView) updateCellCursor();
   $("#workspace-view").toggleAttribute("data-cell-editing", Boolean(writer));
   for (const button of $$(
     "[data-editor-command], #workspace-import-asset, #heading-menu-button, #insert-menu-button",
@@ -3153,7 +3095,7 @@ function updateAuthoringMode(model) {
   applySidebarContext();
   if (markdown) loadFrontMatterForm(activeDocument());
   $("#workspace-view")?.classList.toggle("plain-text-mode", hasDocument && !markdown);
-  $("#workspace-show-outline").hidden = !(markdown || visibleStructuredView === resumeView);
+  $("#workspace-show-outline").hidden = !(markdown || structuredView.current === resumeView);
   $("#toolbar-customize").hidden = !hasDocument;
   syncEditingTools();
   editorAdapter?.setReadOnly?.(!editable);
@@ -3997,7 +3939,7 @@ function onEditorInput(content = currentEditor().value) {
   if (model.saveState !== "saving") model.saveState = null;
   const dirty = documentDirty(model);
   setSaveState(model.saveState || (dirty ? "dirty" : "saved"));
-  if (visibleStructuredView) {
+  if (structuredView.current) {
     if (wasDirty !== dirty) renderDocumentTabs();
     scheduleStructuredMetrics();
   } else {
@@ -4299,7 +4241,7 @@ function clearStructuredHit() {
 function findSnapshot() {
   // A single-line search cannot cross a field boundary. Offsets in this
   // projection must never be applied to the backing JSON.
-  const fields = visibleStructuredView?.findFields?.();
+  const fields = structuredView.current?.findFields?.();
   return {
     documentId: activeDocument()?.id,
     fields,
@@ -4322,7 +4264,7 @@ function updateFindMatches(options = {}) {
   $("#find-bar").dataset.noResults = String(Boolean(query) && !matches.length);
   $("#find-previous").disabled = $("#find-next").disabled = !matches.length;
   const current = matches[index];
-  if (visibleStructuredView) {
+  if (structuredView.current) {
     $("#replace-one").disabled = $("#replace-all").disabled = true;
     $("#find-scope").textContent = t("findStructuredHelp");
     $("#find-open-source").hidden = false;
@@ -4359,7 +4301,7 @@ function selectFindMatch(index, { direction = null } = {}) {
     let offset = 0;
     for (const field of snapshot.fields) {
       if (match.start < offset + field.text.length) {
-        structuredHit = visibleStructuredView.revealMatch(
+        structuredHit = structuredView.current.revealMatch(
           field,
           match.start - offset,
           match.end - offset,
@@ -4433,11 +4375,11 @@ function openFind({ replace = false } = {}) {
   $("#format-find").setAttribute("aria-expanded", "true");
   showFindReplacement(replace);
   const editor = currentEditor();
-  const selected = visibleStructuredView
+  const selected = structuredView.current
     ? ""
     : editor.value.slice(editor.selectionStart, editor.selectionEnd);
   if (selected && !selected.includes("\n")) $("#find-query").value = selected;
-  if (updateFindMatches({ reset: true }).length && visibleStructuredView) selectFindMatch(0);
+  if (updateFindMatches({ reset: true }).length && structuredView.current) selectFindMatch(0);
   $("#find-query").focus();
   $("#find-query").select();
 }
@@ -4467,7 +4409,7 @@ function replaceableFindRange({ start, end }) {
 }
 
 function replaceCurrentMatch() {
-  if (visibleStructuredView || !documentEditable()) return;
+  if (structuredView.current || !documentEditable()) return;
   const previousFocus = document.activeElement?.matches?.("#find-query,#replace-query")
     ? document.activeElement
     : null;
@@ -4484,7 +4426,7 @@ function replaceCurrentMatch() {
 }
 
 function replaceAllMatches() {
-  if (visibleStructuredView || !documentEditable()) return;
+  if (structuredView.current || !documentEditable()) return;
   const query = $("#find-query").value;
   if (!query) return;
   const replacement = $("#replace-query").value;
@@ -4582,7 +4524,7 @@ function editorCommand(command, trigger) {
   const model = activeDocument();
   if (command === "undo" || command === "redo") {
     if (!documentEditable()) return;
-    if (visibleStructuredView) visibleStructuredView.changeHistory(command);
+    if (structuredView.current) structuredView.current.changeHistory(command);
     else if (currentEditor().runCommand?.(command)) focusDocument();
     return;
   }
@@ -5166,20 +5108,15 @@ async function engineCapabilities() {
       method: "system.capabilities",
       params: {},
     });
-    state.engineMethods = new Set(
-      Array.isArray(capabilities?.methods) ? capabilities.methods.map(String) : [],
-    );
-    state.engineFormats = new Set(capabilities?.output_formats || ["pdf"]);
+    state.engineCapabilities = readEngineCapabilities(capabilities);
     renderExportFiles();
   } catch {
-    // An engine that cannot describe itself is assumed to support everything;
-    // the individual call will fail on its own terms if it does not.
-    state.engineMethods = null;
+    state.engineCapabilities = null;
   }
 }
 
 function engineSupports(method) {
-  return !state.engineMethods || state.engineMethods.has(method);
+  return state.engineCapabilities?.supports(method) ?? false;
 }
 
 async function engineHealth() {
@@ -5592,7 +5529,7 @@ function bindEvents() {
   };
   $("#workspace-show-outline").addEventListener("click", () => {
     toggleWorkspaceLayoutMenu(false);
-    if (visibleStructuredView === resumeView) resumeView.openOutline(layoutTrigger);
+    if (structuredView.current === resumeView) resumeView.openOutline(layoutTrigger);
     else if (workspacePaneOpen("files") && state.workspaceLayout.navigatorTab === "outline")
       toggleWorkspacePane("files");
     else revealOutline();
@@ -5913,7 +5850,7 @@ function bindEvents() {
     const target = event.target instanceof Element ? event.target : null;
     if (
       !target?.closest("#find-bar, #format-find") &&
-      (visibleStructuredView || target?.closest(".editor-header, .document-toolbar"))
+      (structuredView.current || target?.closest(".editor-header, .document-toolbar"))
     )
       dismissFind();
     if (!target?.closest("#workspace-layout-menu, #workspace-layout-button"))
@@ -6051,7 +5988,7 @@ function bindEvents() {
       activeDocument()
     ) {
       event.preventDefault();
-      if (visibleStructuredView === resumeView) $("#workspace-show-outline").click();
+      if (structuredView.current === resumeView) $("#workspace-show-outline").click();
       else if (isMarkdownModel(activeDocument())) openCommandPalette("headings");
       return;
     }
@@ -6062,7 +5999,7 @@ function bindEvents() {
     const tableEditorShortcut =
       event.target.closest?.(".cm-table-cell-editor, .cm-table-cell-input") &&
       ["s", "f", "h", "p", "o", "n", "\\", "+", "=", "-", "0"].includes(key);
-    const structuredSave = key === "s" && visibleStructuredView;
+    const structuredSave = key === "s" && structuredView.current;
     if (formControl && !tableEditorShortcut && !structuredSave) return;
     if (
       $("#workspace-view").classList.contains("active") &&
@@ -6156,6 +6093,12 @@ function bindEvents() {
       event.returnValue = "";
     }
     for (const model of state.documents) if (documentDirty(model)) saveRecovery(model);
+    for (const model of studioSaves.pendingDocuments()) {
+      if (documentDirty(model) && !saveRecovery(model).ok) {
+        event.preventDefault();
+        event.returnValue = "";
+      }
+    }
   });
 
   const formatBar = document.querySelector(".format-bar");
@@ -6399,7 +6342,7 @@ async function boot() {
     onLeaveEditor: moveFocusOutOfEditor,
     onChange: onEditorInput,
     onSelectionChange: () => {
-      if (visibleStructuredView) return;
+      if (structuredView.current) return;
       updateEditorMetrics();
     },
     onScroll: (scrollTop) => {
