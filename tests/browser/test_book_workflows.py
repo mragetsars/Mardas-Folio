@@ -21,7 +21,7 @@ globalThis.__TAURI__ = {
   core: {invoke: async (command, args = {}) => {
     calls.push({command, ...args});
     if (command === "take_launch_files") return [];
-    if (command === "pick_project_directory") return "/fixtures";
+    if (command === "pick_project_directory") return globalThis.selectedProject || "/fixtures";
     if (command === "sidecar_cancel") return {cancel_requested: true};
     if (command !== "sidecar_request") return null;
     switch (args.method) {
@@ -47,7 +47,15 @@ globalThis.__TAURI__ = {
         }
         return {matches: [{path: "one.md", line: 3, column: 1, preview: args.params.query}],
           truncated: true, truncated_lines: 1, regex_line_limit: 2000};
-      case "book.preview": return {html: '<html lang="fa" dir="rtl"><head><style>body{display:none}</style></head><body dir="rtl"><article class="md2pdf-article"><section class="md2pdf-cover">COVER_ONLY</section><div class="md2pdf-watermark">WATERMARK_ONLY</div><a href="#one">فهرست</a><h1 id="one">فصل One</h1><p>Book review متن</p><script>window.previewExecuted=true</script></article></body></html>'};
+      case "book.preview":
+        if (globalThis.holdReview) {
+          globalThis.holdReview = false;
+          await new Promise(resolve => {globalThis.finishReview = resolve;});
+          return {html: '<article class="md2pdf-article"><p>Old review</p></article>'};
+        }
+        if (args.params.project_path === "/fixtures/replacement")
+          return {html: '<article class="md2pdf-article"><p>Replacement chapters</p></article>'};
+        return {html: '<html lang="fa" dir="rtl"><head><style>body{display:none}</style></head><body dir="rtl"><article class="md2pdf-article"><section class="md2pdf-cover">COVER_ONLY</section><div class="md2pdf-watermark">WATERMARK_ONLY</div><a href="#one">فهرست</a><h1 id="one">فصل One</h1><p>Book review متن</p><script>window.previewExecuted=true</script></article></body></html>'};
       case "bibliography.index": return {entries: [], diagnostics: []};
       case "document.assets": return {assets: []};
       case "validate.document_text": return {valid: true, diagnostics: []};
@@ -215,6 +223,50 @@ def test_project_search_cancellation_rejects_late_results_and_keeps_navigation(b
     results.locator("button").click()
     expect(page.locator("#markdown-editor")).to_have_value("# فصل One\\n\\nEnglish and فارسی\\n")
     expect(page.locator(".cm-content")).to_be_focused()
+
+
+def test_closing_project_discards_pending_book_review_before_opening_another(book_page):
+    page, _ = book_page
+    fill_book_form(page)
+    submit_book_and_open_card(page)
+    editor = page.locator("#markdown-editor")
+    expect(editor).to_have_value("# فصل One\\n\\nEnglish and فارسی\\n")
+    if not page.locator("#author-sidebar").is_visible():
+        page.locator("#workspace-layout-button").click()
+        page.locator("#workspace-toggle-sidebar").click()
+    page.locator('[data-sidebar="book"]').click()
+    page.evaluate("window.holdReview = true")
+    page.locator("#book-preview").click()
+    page.wait_for_function("() => typeof window.finishReview === 'function'")
+    page.locator("#close-book-project").click()
+    expect(page.locator("#sidebar-open-project")).to_be_focused()
+    expect(editor).to_have_value("# فصل One\\n\\nEnglish and فارسی\\n")
+    assert page.evaluate("""() => {
+      const review = calls.find(call => call.method === 'book.preview');
+      return calls.some(call => call.command === 'sidecar_cancel' &&
+                                call.request_id === review.request_id);
+    }""")
+    page.evaluate("""() => {
+      window.selectedProject = '/fixtures/replacement';
+      window.project = {
+        ...window.project,
+        path: window.selectedProject,
+        name: 'Replacement',
+        book: {...window.project.book, title: 'Replacement', chapter_count: 2},
+      };
+    }""")
+    page.locator("#sidebar-open-project").click()
+    page.evaluate("window.finishReview()")
+    page.locator('[data-sidebar="book"]').click()
+    expect(page.locator("#book-chapter-count")).to_have_text("2")
+    modal = page.locator("#book-review-modal")
+    expect(modal).to_be_hidden()
+    page.locator("#book-preview").click()
+    expect(modal).to_be_visible()
+    expect(modal).to_contain_text("Replacement chapters")
+    expect(modal).not_to_contain_text("Old review")
+    page.keyboard.press("Escape")
+    expect(modal).to_be_hidden()
 
 
 def test_workspace_controls_fit_one_row_with_the_document_canvas(book_page):

@@ -25,7 +25,12 @@ def test_tool_choices_follow_the_writer_across_documents(
         if command == "take_launch_files":
             return list(map(str, paths))
         if command == "sidecar_request":
-            return engine_service.dispatch(args["method"], args.get("params", {}))
+            method = args["method"]
+            if method == "system.health":
+                return engine_service.health()
+            if method == "system.capabilities":
+                return engine_service.capabilities()
+            return engine_service.dispatch(method, args.get("params", {}))
         return None
 
     with component_browser.new_context(viewport={"width": 840, "height": 680}) as context:
@@ -46,6 +51,9 @@ def test_tool_choices_follow_the_writer_across_documents(
         )
         page.goto(frontend_url)
         tabs = page.locator("#document-tabs [role=tab]")
+        expect(page.locator("#engine-state")).to_have_attribute(
+            "data-state", "ready", timeout=15000
+        )
         expect(tabs).to_have_count(4)
 
         def choose(path):
