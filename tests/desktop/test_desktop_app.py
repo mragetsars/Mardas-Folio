@@ -312,7 +312,8 @@ def test_frontend_is_modular_and_workflow_focused(authored_frontend_sources) -> 
     assert "desktop-open-files" in main
     assert "createProjectSearch(" in main
     assert "projectSearch.clear()" in main
-    assert 't("searchResultsLimited")' in project_search
+    assert '"searchResultsLimited"' in project_search
+    assert "searchResultsLimited:" in authored_frontend_sources["core/messages/project-search.mjs"]
     for method in (
         "document.read",
         "document.save",

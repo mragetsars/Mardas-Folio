@@ -15,12 +15,20 @@ export function createProjectSearch({
   let activeRequestId = null;
   let generation = 0;
 
+  function localizedText(key, element = document.createElement("span")) {
+    element.dataset.i18n = key;
+    element.textContent = t(key);
+    return element;
+  }
+
   function renderProjectSearchResults(result) {
     const list = $("#project-search-results");
     list.replaceChildren();
     const matches = Array.isArray(result?.matches) ? result.matches : [];
     if (!matches.length) {
-      list.innerHTML = `<div class="tool-empty">${t("noSearchResults")}</div>`;
+      const empty = document.createElement("div");
+      empty.className = "tool-empty";
+      list.append(localizedText("noSearchResults", empty));
     }
     for (const match of matches) {
       const button = document.createElement("button");
@@ -38,13 +46,18 @@ export function createProjectSearch({
     if (result?.truncated) {
       const notice = document.createElement("div");
       notice.className = "tool-empty search-limit-notice";
-      notice.textContent = t("searchResultsLimited");
-      list.append(notice);
+      list.append(localizedText("searchResultsLimited", notice));
     }
     if (Number(result?.truncated_lines) > 0) {
       const notice = document.createElement("div");
       notice.className = "tool-empty search-limit-notice";
-      notice.textContent = `${t("regexLongLineLimit")} ${result.regex_line_limit || 2000} · ${t("regexLimitedLines")}: ${result.truncated_lines}. ${t("useLiteralSearch")}`;
+      notice.append(
+        localizedText("regexLongLineLimit"),
+        ` ${result.regex_line_limit || 2000} · `,
+        localizedText("regexLimitedLines"),
+        `: ${result.truncated_lines}. `,
+        localizedText("useLiteralSearch"),
+      );
       list.append(notice);
     }
   }

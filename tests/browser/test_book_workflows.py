@@ -371,6 +371,55 @@ def test_project_search_cancellation_rejects_late_results_and_keeps_navigation(b
     expect(page.locator(".cm-content")).to_be_focused()
 
 
+def test_project_search_notices_follow_interface_language(book_page):
+    page, locale = book_page
+    other_locale = "fa" if locale == "en" else "en"
+    fill_book_form(page)
+    submit_book_and_open_card(page)
+    if not page.locator("#author-sidebar").is_visible():
+        page.locator("#workspace-layout-button").click()
+        page.locator("#workspace-toggle-sidebar").click()
+    page.locator('[data-sidebar="project"]').click()
+
+    def change_language(value):
+        page.locator("#app-utilities > summary").click()
+        page.locator("#settings-button").click()
+        page.locator('[aria-controls="settings-language"]').click()
+        page.locator("#setting-locale").select_option(value)
+        page.locator("#settings-form button[type=submit]").click()
+        expect(page.locator("html")).to_have_attribute("lang", value)
+
+    result_label = {"en": "Only the first results are shown", "fa": "فقط نخستین نتایج"}
+    regex_label = {"en": "Regex character limit per line", "fa": "حد بررسی عبارت منظم"}
+    no_results = {"en": "No matches found", "fa": "نتیجه‌ای پیدا نشد"}
+    query = page.locator("#project-search-query")
+    button = page.locator("#run-project-search")
+    results = page.locator("#project-search-results")
+    notices = results.locator(".search-limit-notice")
+
+    query.fill("English فارسی")
+    page.locator("#project-search-regex").check()
+    button.click()
+    expect(notices.first).to_contain_text(result_label[locale])
+    expect(notices.last).to_contain_text(regex_label[locale])
+    results.locator("button").evaluate("(row) => { window.originalSearchRow = row; }")
+
+    change_language(other_locale)
+    expect(notices.first).to_contain_text(result_label[other_locale])
+    expect(notices.last).to_contain_text(regex_label[other_locale])
+    expect(notices.last).to_contain_text("2000")
+    expect(results.locator(".match-preview")).to_have_text("English فارسی")
+    assert results.locator("button").evaluate("(row) => row === window.originalSearchRow")
+    assert page.evaluate("calls.filter(call => call.method === 'project.search').length") == 1
+
+    query.fill("")
+    button.click()
+    expect(results).to_have_text(no_results[other_locale])
+    change_language(locale)
+    expect(results).to_have_text(no_results[locale])
+    assert page.evaluate("calls.filter(call => call.method === 'project.search').length") == 1
+
+
 def test_bibliography_ignores_a_replaced_query_during_debounce(book_page):
     page, _ = book_page
     fill_book_form(page)

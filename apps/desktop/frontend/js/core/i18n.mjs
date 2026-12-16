@@ -1,9 +1,11 @@
 import { documentSearchMessages } from "./messages/document-search.mjs";
+import { projectSearchMessages } from "./messages/project-search.mjs";
 import { updateMessages } from "./messages/updater.mjs";
 
 const fa = {
   ...updateMessages.fa,
   ...documentSearchMessages.fa,
+  ...projectSearchMessages.fa,
   engineChecking: "در حال بررسی موتور",
   engineReady: "موتور آماده است",
   engineUnavailable: "موتور در دسترس نیست",
@@ -134,20 +136,11 @@ const fa = {
   openProject: "باز کردن پروژه",
   projectWorkspace: "پروژه",
   projectFiles: "فایل‌های پروژه",
-  projectSearch: "جست‌وجوی پروژه",
-  searchProject: "جست‌وجو در همه فایل‌ها",
-  regularExpression: "عبارت منظم",
-  caseSensitive: "حساس به بزرگی حروف",
   noProject: "پروژه‌ای باز نیست.",
   chooseProjectHelp: "پوشه‌ای را انتخاب کن که mardas.toml دارد.",
   projectOpened: "پروژه باز شد.",
   projectRefreshed: "پروژه بازخوانی شد.",
-  noSearchResults: "نتیجه‌ای پیدا نشد.",
-  cancelSearch: "لغو جست‌وجو",
   searchCancelled: "جست‌وجو لغو شد.",
-  searchResultsLimited:
-    "فقط نخستین نتایج نمایش داده شده‌اند. برای نتیجه دقیق‌تر، عبارت جست‌وجو را محدودتر کن.",
-  searchTooComplex: "عبارت جست‌وجو بیش از حد پیچیده است.",
   bibliographyLibrary: "کتابخانه منابع",
   searchReferences: "جست‌وجوی عنوان، نویسنده، سال یا کلید",
   noBibliography: "منبعی در پروژه پیکربندی نشده است.",
@@ -268,6 +261,7 @@ const fa = {
 const en = {
   ...updateMessages.en,
   ...documentSearchMessages.en,
+  ...projectSearchMessages.en,
   engineChecking: "Checking engine",
   engineReady: "Engine ready",
   engineUnavailable: "Engine unavailable",
@@ -398,20 +392,11 @@ const en = {
   openProject: "Open project",
   projectWorkspace: "Project",
   projectFiles: "Project files",
-  projectSearch: "Project search",
-  searchProject: "Search all project files",
-  regularExpression: "Regular expression",
-  caseSensitive: "Case sensitive",
   noProject: "No project is open.",
   chooseProjectHelp: "Choose a folder containing mardas.toml.",
   projectOpened: "Project opened.",
   projectRefreshed: "Project refreshed.",
-  noSearchResults: "No results found.",
-  cancelSearch: "Cancel search",
   searchCancelled: "Search cancelled.",
-  searchResultsLimited:
-    "Only the first results are shown. Refine the search to narrow the result set.",
-  searchTooComplex: "The search expression is too complex.",
   bibliographyLibrary: "Bibliography library",
   searchReferences: "Search title, author, year, or key",
   noBibliography: "No bibliography is configured for this project.",
@@ -903,9 +888,6 @@ export function supportedLocale(value) {
     : "en";
 }
 Object.assign(fa, {
-  regexLongLineLimit: "حد بررسی عبارت منظم در هر خط (نویسه):",
-  regexLimitedLines: "خط‌های بلند با بررسی محدود",
-  useLiteralSearch: "برای جست‌وجوی کامل پاراگراف‌ها، عبارت منظم را خاموش کن.",
   studioKicker: "فضای نوشتن و انتشار",
   studioWelcome: "سند بعدی‌ات از اینجا شروع می‌شود.",
   studioDescription: "بنویس، فصل‌ها را مرتب کن و خروجی آماده انتشار بساز.",
@@ -913,9 +895,6 @@ Object.assign(fa, {
     "مشخصات ساختاریافته را در نمای سورس ویرایش کن؛ این فرم آن‌ها را حفظ می‌کند.",
 });
 Object.assign(en, {
-  regexLongLineLimit: "Regex character limit per line:",
-  regexLimitedLines: "Long lines with limited search",
-  useLiteralSearch: "Turn off regular expressions to search complete paragraphs.",
   studioKicker: "Writing & publishing studio",
   studioWelcome: "Your next document starts here.",
   studioDescription: "Write, organize your chapters, and create a publication ready to share.",
