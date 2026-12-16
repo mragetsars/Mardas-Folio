@@ -12,8 +12,9 @@ const stateFor = (doc) =>
   });
 const directionsFor = (state, ranges = [{ from: 0, to: state.doc.length }]) => {
   // The headless EditorState has no view plugin to finish parsing after its initial budget.
-  assert.ok(ensureSyntaxTree(state, ranges.at(-1).to, 1000));
-  return sourceBlockDirections(state, ranges);
+  const tree = ensureSyntaxTree(state, ranges.at(-1).to, 1000);
+  assert.ok(tree);
+  return sourceBlockDirections(state.doc, tree, ranges);
 };
 const directionAt = (state, directions, number) => directions.get(state.doc.line(number).from);
 

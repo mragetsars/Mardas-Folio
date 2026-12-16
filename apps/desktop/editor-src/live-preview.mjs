@@ -842,22 +842,20 @@ const sourceBlockRtl = Decoration.line({
  * presentation: fences, whitespace and cursor offsets remain raw Markdown.
  * Only visible lines receive decorations, even when a code block is very long.
  */
-export function sourceBlockDirections(state, visibleRanges) {
+export function sourceBlockDirections(doc, tree, visibleRanges) {
   const directions = new Map();
   for (const { from, to } of visibleRanges) {
-    syntaxTree(state).iterate({
+    tree.iterate({
       from,
       to,
       enter(node) {
         const code = node.name === "FencedCode" || node.name === "CodeBlock";
         if (!code && node.name !== "Table") return;
-        const direction = code
-          ? "ltr"
-          : tableContentDirection(state.doc.sliceString(node.from, node.to));
-        const first = state.doc.lineAt(Math.max(from, node.from)).number;
-        const last = state.doc.lineAt(Math.min(to, node.to)).number;
+        const direction = code ? "ltr" : tableContentDirection(doc.sliceString(node.from, node.to));
+        const first = doc.lineAt(Math.max(from, node.from)).number;
+        const last = doc.lineAt(Math.min(to, node.to)).number;
         for (let number = first; number <= last; number += 1) {
-          directions.set(state.doc.line(number).from, direction);
+          directions.set(doc.line(number).from, direction);
         }
         return false;
       },
@@ -885,7 +883,11 @@ const autoDirectionPlugin = ViewPlugin.fromClass(
 
     build(view) {
       const builder = new RangeSetBuilder();
-      const blocks = sourceBlockDirections(view.state, view.visibleRanges);
+      const blocks = sourceBlockDirections(
+        view.state.doc,
+        syntaxTree(view.state),
+        view.visibleRanges,
+      );
       for (const { from, to } of view.visibleRanges) {
         for (let pos = from; pos <= to;) {
           const line = view.state.doc.lineAt(pos);
