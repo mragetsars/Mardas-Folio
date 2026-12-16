@@ -3,11 +3,13 @@ from __future__ import annotations
 import json
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 from threading import Thread
 
 import pytest
 
 from mardas_folio import gui
+from mardas_folio.render_requests import pdf_options_from_request
 
 
 @pytest.mark.parametrize(
@@ -107,3 +109,53 @@ def test_studio_rejects_invalid_payload_fields(field: str, value: object, code: 
         gui._validate_studio_payload(payload)
     assert error.value.status == 400
     assert error.value.code == code
+
+
+def test_studio_form_options_keep_explicit_values_and_preserve_legacy_defaults(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "source.md"
+    source.write_text("# Report", encoding="utf-8")
+    (tmp_path / "mardas.toml").write_text(
+        'schema_version = 1\n[appearance]\npalette = "forest"\n', encoding="utf-8"
+    )
+    target = tmp_path / "result.pdf"
+    form = {
+        "pageSize": "A4",
+        "toc": False,
+        "tocDepth": "6",
+        "direction": " ",
+        "noCover": True,
+        "watermarkOpacity": 0,
+        "palette": "rose",
+        "requiredFonts": "Noto Sans, Noto Sans",
+    }
+    resolved = gui._studio_pdf_options(
+        tmp=tmp_path,
+        md_path=source,
+        output_path=target,
+        options=form,
+        render_options=gui._validated_render_options(form),
+    )
+    expected = pdf_options_from_request(
+        input_path=source,
+        output_path=target,
+        discover_config=False,
+        options={
+            "page_size": "A4",
+            "toc": False,
+            "toc_depth": 6,
+            "cover": False,
+            "palette": "rose",
+            "watermark_opacity": 0,
+            "required_fonts": ["Noto Sans"],
+        },
+    )
+    assert resolved.explicit_options == expected.explicit_options
+    for name in expected.explicit_options:
+        assert getattr(resolved, name) == getattr(expected, name)
+    assert resolved.h1_page_break
+    assert resolved.toc_page_break
+    assert resolved.document_direction is None
+    assert resolved.quality_report == tmp_path / "quality-report.json"
+    assert not resolved.protected_inputs

@@ -23,15 +23,17 @@ from urllib.parse import parse_qs, quote, urlsplit
 
 from . import __version__
 from .appearance import (
-    code_style_for_appearance,
     validate_mode_name,
     validate_palette_name,
     validate_style_name,
 )
 from .brand_assets import asset_content_type, gui_brand_asset_filename, packaged_asset_path
-from .markdown import MarkdownInputError, render_markdown_file
+from .config import LoadedProjectConfig
+from .engine_errors import EngineError
+from .markdown import MarkdownInputError
 from .quality import validate_error_policy, validate_quality_profile
 from .render_pool import RenderQueueFullError
+from .render_requests import pdf_options_from_project
 from .renderer import (
     NAMED_PAGE_DIMENSIONS,
     DocumentAssetError,
@@ -43,6 +45,7 @@ from .renderer import (
     validate_branding_mode,
     validate_page_size,
 )
+from .source_documents import compose_source
 from .studio_jobs import StudioExportJob, StudioExportJobError, StudioExportManager
 from .workspace import (
     ProjectWorkspace,
@@ -532,7 +535,7 @@ def _validated_render_options(options: dict[str, Any]) -> dict[str, Any]:
             label="h1PageBreak",
         ),
         "page_size": page_size,
-        "direction": direction or None,
+        "document_direction": direction or None,
         "cover": not _json_bool(
             options.get("noCover"), default=False, code="invalid_no_cover", label="noCover"
         ),
@@ -784,37 +787,63 @@ def _studio_pdf_options(
                 code="invalid_brand_logo",
             )
 
-    return PdfOptions(
-        input_path=md_path,
-        output_path=output_path,
-        title=(str(options.get("title") or "").strip() or None),
-        author=(str(options.get("author") or "").strip() or None),
-        description=(str(options.get("description") or "").strip() or None),
-        toc=render_options["toc"],
-        toc_depth=render_options["toc_depth"],
-        toc_page_break=render_options["toc_page_break"],
-        h1_page_break=render_options["h1_page_break"],
-        page_size=render_options["page_size"],
-        document_direction=render_options["direction"],
-        style=render_options["style"],
-        palette=render_options["palette"],
-        mode=render_options["mode"],
-        cover=render_options["cover"],
-        branding=render_options["branding"],
-        brand_name=(str(options.get("brandName") or "").strip() or None),
-        brand_logo=brand_logo_path,
-        brand_footer=(str(options.get("brandFooter") or "").strip() or None),
-        watermark_text=(str(options.get("watermark") or "").strip() or None),
-        watermark_opacity=render_options["watermark_opacity"],
-        no_header_footer=render_options["no_header_footer"],
-        no_mathjax=render_options["no_mathjax"],
-        quality_profile=render_options["quality_profile"],
-        math_error_policy=render_options["math_error_policy"],
-        font_error_policy=render_options["font_error_policy"],
-        navigation_error_policy=render_options["navigation_error_policy"],
-        required_fonts=render_options["required_fonts"],
-        quality_report=tmp / "quality-report.json",
-    )
+    # Studio keeps its historical form defaults. Only supplied controls become
+    # request overrides, including false, zero, and an explicitly selected default.
+    defaults = {
+        **render_options,
+        "title": str(options.get("title") or "").strip() or None,
+        "author": str(options.get("author") or "").strip() or None,
+        "description": str(options.get("description") or "").strip() or None,
+        "brand_name": str(options.get("brandName") or "").strip() or None,
+        "brand_logo": brand_logo_path,
+        "brand_footer": str(options.get("brandFooter") or "").strip() or None,
+        "watermark_text": str(options.get("watermark") or "").strip() or None,
+        "quality_report": tmp / "quality-report.json",
+    }
+    request_values = {**defaults, "brand_logo": str(brand_logo_path) if brand_logo_path else None}
+    overrides = {}
+    for control, field in (
+        ("title", "title"),
+        ("author", "author"),
+        ("description", "description"),
+        ("toc", "toc"),
+        ("tocDepth", "toc_depth"),
+        ("tocPageBreak", "toc_page_break"),
+        ("h1PageBreak", "h1_page_break"),
+        ("pageSize", "page_size"),
+        ("direction", "document_direction"),
+        ("style", "style"),
+        ("palette", "palette"),
+        ("mode", "mode"),
+        ("noCover", "cover"),
+        ("branding", "branding"),
+        ("brandName", "brand_name"),
+        ("brandLogo", "brand_logo"),
+        ("brandFooter", "brand_footer"),
+        ("watermark", "watermark_text"),
+        ("watermarkOpacity", "watermark_opacity"),
+        ("noHeaderFooter", "no_header_footer"),
+        ("noMathjax", "no_mathjax"),
+        ("qualityProfile", "quality_profile"),
+        ("mathErrorPolicy", "math_error_policy"),
+        ("fontErrorPolicy", "font_error_policy"),
+        ("navigationErrorPolicy", "navigation_error_policy"),
+        ("requiredFonts", "required_fonts"),
+    ):
+        value = options.get(control)
+        if value is not None and (not isinstance(value, str) or value.strip()):
+            overrides[field] = request_values[field]
+    try:
+        # The temporary upload is independent of any configuration on the server.
+        return pdf_options_from_project(
+            LoadedProjectConfig(None, tmp, {}),
+            source=md_path,
+            target=output_path,
+            defaults=defaults,
+            options=overrides,
+        )
+    except EngineError as exc:
+        raise StudioRequestError(str(exc), code="invalid_options") from exc
 
 
 def _studio_preview_page_dimensions(page_size: str | None) -> tuple[str, str]:
@@ -1040,22 +1069,15 @@ def _render_studio_html_payload(payload: dict[str, Any]) -> str:
             options=options,
             render_options=render_options,
         )
-        result = render_markdown_file(
-            md_path,
-            toc=render_options["toc"],
-            toc_depth=render_options["toc_depth"],
-            code_style=code_style_for_appearance(render_options["style"], render_options["mode"]),
-            unsafe_html=False,
-            allow_remote_images=False,
-        )
+        result = compose_source(pdf_options)
         html_text = build_html(
             result,
             pdf_options,
-            include_cover=render_options["cover"],
+            include_cover=bool(pdf_options.cover),
             include_content=True,
             include_watermark=True,
         )
-        html_text = _inject_studio_preview_css(html_text, page_size=render_options["page_size"])
+        html_text = _inject_studio_preview_css(html_text, page_size=pdf_options.page_size)
         html_path.write_text(html_text, encoding="utf-8")
         return html_text
 

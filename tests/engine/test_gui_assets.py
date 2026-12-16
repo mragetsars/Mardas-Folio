@@ -1254,14 +1254,74 @@ def test_studio_supports_fast_accurate_preview_and_debug_html_export():
     assert "Debug HTML downloaded" in html
 
 
-def test_studio_backend_exposes_renderer_html_endpoint_contract():
-    source = (GUI_HTML.parents[1] / "gui.py").read_text(encoding="utf-8")
+def test_studio_backend_exposes_renderer_html_endpoint_contract(tmp_path, engine_service):
+    import json
 
-    assert '"/api/render-html"' in source
-    assert "def _render_studio_html_payload" in source
-    assert "build_html(" in source
-    assert "render_markdown_file(" in source
-    assert "code_style_for_appearance" in source
+    from bs4 import BeautifulSoup
+
+    from mardas_folio import gui
+
+    markdown = "# Sample\n\n## Code\n\n```python\nx = 1\n```\n"
+    source = tmp_path / "source.md"
+    source.write_text(markdown, encoding="utf-8")
+    sidecar = engine_service.dispatch(
+        "preview.publication",
+        {
+            "input_path": str(source),
+            "content": markdown,
+            "format": "html",
+            "options": {
+                "document_direction": "rtl",
+                "cover": False,
+                "toc": False,
+                "mode": "dark",
+            },
+        },
+    )
+    server = ThreadingHTTPServer(("127.0.0.1", 0), gui.GuiRequestHandler)
+    server.studio_bind_host = "127.0.0.1"  # type: ignore[attr-defined]
+    server.studio_csrf_token = "test-studio-preview"  # type: ignore[attr-defined]
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    connection = HTTPConnection("127.0.0.1", server.server_port, timeout=10)
+    try:
+        connection.request(
+            "POST",
+            "/api/render-html",
+            json.dumps(
+                {
+                    "markdown": markdown,
+                    "options": {
+                        "direction": "rtl",
+                        "noCover": True,
+                        "toc": False,
+                        "mode": "dark",
+                    },
+                }
+            ),
+            {
+                "Content-Type": "application/json",
+                "Origin": f"http://127.0.0.1:{server.server_port}",
+                "X-Mardas-Studio-Token": "test-studio-preview",
+            },
+        )
+        response = connection.getresponse()
+        rendered = response.read().decode("utf-8")
+        assert response.status == 200
+        assert response.getheader("Content-Type").startswith("text/html")
+    finally:
+        connection.close()
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=10)
+
+    web_doc = BeautifulSoup(rendered, "html.parser")
+    sidecar_doc = BeautifulSoup(sidecar["content_html"], "html.parser")
+    assert web_doc.html["dir"] == sidecar["direction"] == "rtl"
+    assert web_doc.select_one("h2#code").get_text(strip=True) == "Code#"
+    assert web_doc.select_one("pre") == sidecar_doc.select_one("pre")
+    assert not web_doc.select(".md2pdf-toc")
+    assert web_doc.select_one("#mardas-studio-preview-css")
 
 
 def test_studio_exposes_command_palette_and_professional_shortcuts():
