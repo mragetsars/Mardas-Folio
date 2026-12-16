@@ -5,7 +5,10 @@ import { documentType } from "../../frontend/js/features/documents/document-type
 import { editableSheet } from "../../frontend/js/features/documents/sheet-source.mjs";
 
 const sourceCases = JSON.parse(
-  readFileSync(new URL("../../../../tests/fixtures/document_sources.json", import.meta.url), "utf8"),
+  readFileSync(
+    new URL("../../../../tests/fixtures/document_sources.json", import.meta.url),
+    "utf8",
+  ),
 );
 
 for (const example of sourceCases) {
