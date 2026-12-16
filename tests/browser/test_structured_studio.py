@@ -210,6 +210,112 @@ def test_studio_retains_the_current_artifact_and_takes_new_saved_content(
         assert not errors, errors
 
 
+def test_resume_preview_ignores_old_document_after_locale_change(
+    component_browser, frontend_url, tmp_path, monkeypatch, engine_service
+):
+    monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "shelf"))
+    documents = [("old", "Previous writer", "en"), ("active", "ویراستار فعلی", "fa")]
+    records = []
+    for identifier, name, language in documents:
+        source = tmp_path / f"{identifier}.resume.json"
+        source.write_text(
+            json.dumps(
+                {"kind": "mardas-resume", "version": 1, "lang": language, "basics": {"name": name}},
+                ensure_ascii=False,
+            ),
+            encoding="utf-8",
+        )
+        records.append(
+            {
+                "id": identifier,
+                "path": str(source),
+                "type": "resume",
+                "title": name,
+                "appearance": {},
+            }
+        )
+    engine_service.dispatch("library.write", {"expected_revision": 0, "items": records})
+    raster_ids: list[str] = []
+
+    def native(command, args):
+        if command == "take_launch_files":
+            return []
+        if command != "sidecar_request":
+            return None
+        method = args["method"]
+        params = args.get("params", {})
+        if method == "system.health":
+            return engine_service.health()
+        if method == "system.capabilities":
+            return {
+                "methods": [
+                    "preview.pdf",
+                    "preview.pdf_page",
+                    "preview.pdf_release",
+                    "preview.document_page",
+                ],
+                "output_formats": ["pdf"],
+            }
+        if method == "preview.pdf":
+            return {"pdf_id": Path(params["input_path"]).stem, "page_count": 1, "page": {}}
+        if method == "preview.pdf_page":
+            raster_ids.append(params["pdf_id"])
+            return {
+                "png_base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklE"
+                "QVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg=="
+            }
+        if method == "preview.pdf_release":
+            return {"released": True}
+        return engine_service.dispatch(method, params)
+
+    with component_browser.new_page(viewport={"width": 1380, "height": 900}) as page:
+        page.expose_function("nativeInvoke", native)
+        page.add_init_script(
+            """localStorage.setItem('mardas.desktop.locale', 'en');
+            localStorage.setItem('mardas.desktop.preferences.v1',
+              JSON.stringify({onboardingComplete:true, autoPreview:false}));
+            window.__TAURI__={core:{invoke:async(c,a={})=>{
+              if(c==='sidecar_request' && a.method==='preview.pdf' &&
+                 a.params.input_path.endsWith('old.resume.json') && !window.releaseOldPreview)
+                await new Promise(resolve => { window.releaseOldPreview=resolve; });
+              return nativeInvoke(c,a);
+            }},event:{listen:async()=>()=>{}}};"""
+        )
+        page.goto(frontend_url)
+        expect(page.locator("#engine-state")).to_have_attribute("data-state", "ready")
+        open_area = page.locator('.area-nav [data-area="export"]')
+        page.locator('.library-item[data-id="active"] .library-open').click()
+        expect(page.locator("#resume-document .resume-doc-paper")).to_have_attribute("lang", "fa")
+        page.locator("#open-library").click()
+        page.locator('.library-item[data-id="old"] .library-open').click()
+        expect(page.locator("#resume-document .resume-doc-paper")).to_have_attribute("lang", "en")
+        open_area.click()
+        page.wait_for_function("() => typeof window.releaseOldPreview === 'function'")
+
+        page.locator("#app-utilities > summary").click()
+        page.locator("#settings-button").click()
+        page.locator('[aria-controls="settings-language"]').click()
+        page.locator("#setting-locale").select_option("fa")
+        page.locator("#settings-form button[type=submit]").click()
+        expect(page.locator("html")).to_have_attribute("dir", "rtl")
+
+        page.locator('.area-nav [data-area="workspace"]').click()
+        page.locator("#document-tabs .tab-activate").filter(has_text="active.resume.json").click()
+        expect(page.locator("#resume-document .resume-doc-paper")).to_have_attribute("lang", "fa")
+        expect(page.locator('#resume-document [data-resume-focus="name"]')).to_have_text(
+            "ویراستار فعلی"
+        )
+        open_area.click()
+        expect(page.locator("#export-source-name")).to_have_text("active.resume.json")
+        page.evaluate("window.releaseOldPreview()")
+        raster = page.frame_locator("#export-preview iframe").locator(".pv-pdf-image")
+        expect(raster).to_be_visible(timeout=15000)
+        expect(page.locator("#export-preview-state")).to_have_text("")
+        assert raster_ids and set(raster_ids) == {"active.resume"}
+        previous = json.loads((tmp_path / "old.resume.json").read_text(encoding="utf-8"))
+        assert previous["basics"]["name"] == "Previous writer"
+
+
 @pytest.mark.parametrize(
     ("kind", "outcome"),
     [
