@@ -127,6 +127,7 @@ import {
 } from "./core/project-lifecycle.mjs";
 import {
   importDocumentAsset,
+  pickDocumentAsset,
   previewDocumentPage,
   previewPdf,
   previewPdfPage,
@@ -1661,17 +1662,26 @@ async function prepareStudioSource(path) {
 }
 
 async function importStudioResumeAsset(model) {
-  if (!model?.path) return null;
-  const source = await invoke("pick_document_asset");
-  if (
-    !source ||
-    documentDesign.model !== model ||
-    pathKey(model.path) !== pathKey(state.sourcePath)
-  )
+  const path = model?.path;
+  if (!path) return null;
+  const generation = ++studioPickerGeneration;
+  const current = () =>
+    studioPickerIsCurrent(generation) &&
+    documentDesign.model === model &&
+    model.path === path &&
+    pathKey(path) === pathKey(state.sourcePath);
+  if (!current()) return null;
+
+  try {
+    const source = await pickDocumentAsset();
+    if (!source || !current()) return null;
+    if (!/\.(?:png|jpe?g)$/i.test(source)) throw new Error("Unsupported résumé image type.");
+    const asset = await importDocumentAsset(path, source);
+    return current() ? asset.relative_path : null;
+  } catch (error) {
+    if (current()) throw error;
     return null;
-  if (!/\.(?:png|jpe?g)$/i.test(source)) throw new Error("Unsupported résumé image type.");
-  const asset = await importDocumentAsset(model.path, source);
-  return documentDesign.model === model ? asset.relative_path : null;
+  }
 }
 
 function renderAdvancedOptions() {

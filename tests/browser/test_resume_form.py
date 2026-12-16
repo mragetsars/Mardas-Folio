@@ -81,8 +81,17 @@ def test_resume_document_editing_round_trips_source(
             "localStorage.setItem('mardas.desktop.preferences.v1',"
             + json.dumps(json.dumps(preferences))
             + ");"
-            """globalThis.__TAURI__={core:{invoke:(c,a={})=>nativeInvoke(c,a)},
-            event:{listen:async()=>()=>{}}};"""
+            """window.assetImports = 0;
+            globalThis.__TAURI__={core:{invoke:(c,a={})=>{
+              if (c === 'pick_document_asset' && window.holdResumeAsset) {
+                window.holdResumeAsset = false;
+                return new Promise(resolve => { window.finishResumeAsset = resolve; });
+              }
+              if (c === 'sidecar_request' && a.method === 'document.import_asset') {
+                window.assetImports += 1;
+              }
+              return nativeInvoke(c,a);
+            }}, event:{listen:async()=>()=>{}}};"""
         )
         page.goto(frontend_url)
         page.locator('.library-item[data-id="current"] .library-open').click()
@@ -356,6 +365,24 @@ def test_resume_document_editing_round_trips_source(
         design.get_by_text(
             "Include profile photo" if locale == "en" else "نمایش عکس پروفایل", exact=True
         ).click()
+        page.evaluate("window.holdResumeAsset = true")
+        studio("choose-photo").click()
+        page.wait_for_function("() => typeof window.finishResumeAsset === 'function'")
+        page.locator('.area-nav [data-area="library"]').click()
+        page.evaluate(
+            """async path => {
+                finishResumeAsset(path);
+                await new Promise(requestAnimationFrame);
+                await new Promise(requestAnimationFrame);
+            }""",
+            str(asset),
+        )
+        assert page.evaluate("window.assetImports") == 0
+        assert not (tmp_path / "assets" / asset.name).exists()
+        page.locator('.area-nav [data-area="export"]').click()
+        if design.get_attribute("open") is None:
+            design.locator("summary").first.click()
+        expect(studio("photo-path")).to_have_value("")
         studio("choose-photo").click()
         expect(studio("photo-path")).to_have_value("assets/fictional-headshot.png")
         # Studio changes are saved to the document, which the preview reads.
