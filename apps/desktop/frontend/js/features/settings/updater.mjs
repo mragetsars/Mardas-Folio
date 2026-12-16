@@ -26,7 +26,11 @@ export function createUpdater({
     if (!configured) {
       $("#update-state").dataset.state = "disabled";
       $("#update-state").textContent = t("updatesUnavailable");
-      $("#update-detail").textContent = t("updatesUnavailableHelp");
+      $("#update-detail").textContent = t(
+        status?.reason === "trial_disabled"
+          ? "updatesTrialUnavailableHelp"
+          : "updatesUnavailableHelp",
+      );
       return;
     }
     if (state.updateInstalling) {

@@ -1,4 +1,7 @@
+import { updateMessages } from "./messages/updater.mjs";
+
 const fa = {
+  ...updateMessages.fa,
   engineChecking: "در حال بررسی موتور",
   engineReady: "موتور آماده است",
   engineUnavailable: "موتور در دسترس نیست",
@@ -261,6 +264,7 @@ const fa = {
   "opt.debug_html": "خروجی HTML اشکال\u200cزدایی",
 };
 const en = {
+  ...updateMessages.en,
   engineChecking: "Checking engine",
   engineReady: "Engine ready",
   engineUnavailable: "Engine unavailable",
@@ -620,7 +624,6 @@ Object.assign(fa, {
   settingsQuickTour: "راهنمای شروع",
   restartOnboarding: "اجرای دوبارهٔ راهنما",
   noSettingsMatch: "تنظیمی با این عبارت پیدا نشد.",
-  settingsUpdates: "به‌روزرسانی",
   clearSettingsSearch: "پاک‌کردن جست‌وجو",
   resetSettings: "بازنشانی تنظیمات",
   saveSettings: "ذخیره تنظیمات",
@@ -662,28 +665,6 @@ Object.assign(fa, {
   supportBundleSaved: "بسته پشتیبانی ذخیره شد.",
   supportBundleCancelled: "ذخیره بسته پشتیبانی لغو شد.",
   supportPrivacy: "این بسته محتوای سندها و مسیر فایل‌های شخصی را جمع‌آوری نمی‌کند.",
-  softwareUpdates: "بروزرسانی نرم‌افزار",
-  currentVersion: "نسخه فعلی",
-  updateChannel: "کانال انتشار",
-  updatesReady: "آماده بررسی",
-  updatesManualHelp: "بررسی بروزرسانی فقط با درخواست شما به GitHub Releases متصل می‌شود.",
-  checkForUpdates: "بررسی بروزرسانی",
-  installUpdate: "نصب بروزرسانی",
-  updateSecurityHelp: "فقط بسته‌های امضاشده با کلید رسمی Mardas Folio نصب می‌شوند.",
-  updatesUnavailable: "بروزرسانی خودکار در این build فعال نیست",
-  updatesUnavailableHelp:
-    "این نسخه بدون کلید عمومی updater ساخته شده است. می‌توانی همچنان نسخه جدید را از GitHub Releases نصب کنی.",
-  checkingUpdates: "در حال بررسی بروزرسانی",
-  checkingUpdatesHelp: "فقط اطلاعات نسخه از endpoint رسمی دریافت می‌شود.",
-  upToDate: "آخرین نسخه نصب است.",
-  updateAvailable: "نسخه جدید آماده است",
-  updateVersion: "نسخه",
-  noReleaseNotes: "برای این نسخه توضیح انتشار ثبت نشده است.",
-  updateInstalling: "در حال دریافت و نصب بروزرسانی",
-  updateInstalled: "بروزرسانی نصب شد. در macOS و Linux برنامه را دوباره اجرا کن.",
-  updateCheckFailed: "بررسی بروزرسانی ناموفق بود",
-  updateInstallFailed: "نصب بروزرسانی ناموفق بود",
-  commandCheckUpdates: "بررسی بروزرسانی نرم‌افزار",
   lineShort: "خط",
   columnShort: "ستون",
   wordsLabel: "واژه",
@@ -812,7 +793,6 @@ Object.assign(en, {
   settingsQuickTour: "Quick tour",
   restartOnboarding: "Run tour again",
   noSettingsMatch: "No settings match this search.",
-  settingsUpdates: "Updates",
   clearSettingsSearch: "Clear search",
   resetSettings: "Reset settings",
   saveSettings: "Save settings",
@@ -856,30 +836,6 @@ Object.assign(en, {
   supportBundleSaved: "Support bundle saved.",
   supportBundleCancelled: "Support bundle save was cancelled.",
   supportPrivacy: "This bundle does not collect document contents or personal file paths.",
-  softwareUpdates: "Software updates",
-  currentVersion: "Current version",
-  updateChannel: "Release channel",
-  updatesReady: "Ready to check",
-  updatesManualHelp:
-    "Mardas Folio contacts GitHub Releases only when you ask it to check for an update.",
-  checkForUpdates: "Check for updates",
-  installUpdate: "Install update",
-  updateSecurityHelp:
-    "Only packages signed with the official Mardas Folio update key are installed.",
-  updatesUnavailable: "Automatic updates are not enabled in this build",
-  updatesUnavailableHelp:
-    "This build was produced without an updater public key. You can still install a newer version from GitHub Releases.",
-  checkingUpdates: "Checking for updates",
-  checkingUpdatesHelp: "Only version metadata is requested from the configured release endpoint.",
-  upToDate: "You already have the latest version.",
-  updateAvailable: "A new version is available",
-  updateVersion: "Version",
-  noReleaseNotes: "No release notes were provided for this version.",
-  updateInstalling: "Downloading and installing update",
-  updateInstalled: "Update installed. Restart Mardas Folio on macOS or Linux.",
-  updateCheckFailed: "Update check failed",
-  updateInstallFailed: "Update installation failed",
-  commandCheckUpdates: "Check for software updates",
   lineShort: "Ln",
   columnShort: "Col",
   wordsLabel: "words",
@@ -1540,24 +1496,6 @@ Object.assign(en, {
 });
 
 // Drawn by the editor, translated by the application.
-Object.assign(fa, {
-  updateSavingDocuments: "در حال ذخیرهٔ سندها پیش از بروزرسانی",
-  updateSaveDocuments: "ذخیرهٔ سندها پیش از بروزرسانی",
-  updateSaveDocumentsHelp:
-    "نصب بروزرسانی ممکن است برنامه را ببندد. ابتدا تغییرهای همهٔ سندهای باز را در فایل ذخیره کن.",
-  saveAndInstallUpdate: "ذخیره و نصب بروزرسانی",
-  updatePostponed: "نصب انجام نشد؛ سندهای باز را ذخیره کن و دوباره اقدام کن.",
-  updateFinishTasks: "ابتدا عملیات جاری را تمام یا لغو کن، سپس بروزرسانی را نصب کن.",
-});
-Object.assign(en, {
-  updateSavingDocuments: "Saving documents before update",
-  updateSaveDocuments: "Save documents before updating",
-  updateSaveDocumentsHelp:
-    "Installing an update may close the app. Save changes in all open documents to files first.",
-  saveAndInstallUpdate: "Save and install update",
-  updatePostponed: "Installation postponed. Save your open documents, then try again.",
-  updateFinishTasks: "Finish or cancel the current operation before installing an update.",
-});
 Object.assign(fa, {
   imageNotFound: "تصویر پیدا نشد",
   remoteImageNotLoaded: "تصویر آنلاین بارگیری نشده",
