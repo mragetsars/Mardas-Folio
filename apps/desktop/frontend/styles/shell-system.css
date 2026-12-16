@@ -113,6 +113,8 @@ body[data-view="workspace"] .author-toolbar .toolbar-icon-button {
   width: 28px;
   height: 28px;
   min-height: 28px;
+  border: 0;
+  background: transparent;
 }
 body[data-view="workspace"] .quick-open-button {
   min-height: 28px;
@@ -309,9 +311,6 @@ body[data-view="workspace"] .document-toolbar-actions {
 }
 .document-toolbar-actions .toolbar-icon-button {
   flex: 0 0 28px;
-  width: 28px;
-  height: 28px;
-  min-height: 28px;
   padding: 4px;
 }
 .workspace-layout-menu {

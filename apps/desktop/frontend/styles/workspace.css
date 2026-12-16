@@ -3656,13 +3656,6 @@ body[data-view="workspace"] .author-toolbar .button.compact:hover:not(:disabled)
   background: var(--ui-panel-muted);
   color: var(--ui-text);
 }
-body[data-view="workspace"] .author-toolbar .toolbar-icon-button {
-  width: 32px;
-  height: 32px;
-  min-height: 32px;
-  border: 0;
-  background: transparent;
-}
 .document-actions {
   position: relative;
 }
@@ -4212,9 +4205,6 @@ body[data-view="workspace"] .tab-new-document {
   direction: ltr;
 }
 .document-toolbar .toolbar-icon-button {
-  width: 30px;
-  min-height: 30px;
-  height: 30px;
   padding: 0;
   border: 0;
   border-radius: var(--ui-radius-pill);
@@ -4398,11 +4388,6 @@ html[data-focus-mode="true"]
   .document-export-button > span {
     display: none;
   }
-  body[data-view="workspace"] .author-toolbar .toolbar-icon-button {
-    width: 30px;
-    height: 30px;
-    min-height: 30px;
-  }
   body[data-view="workspace"] .toolbar-publish-actions {
     gap: 1px;
   }
@@ -4423,9 +4408,6 @@ html[data-focus-mode="true"]
   }
   .document-toolbar-actions {
     gap: 0;
-  }
-  .document-toolbar .toolbar-icon-button {
-    width: 26px;
   }
   .document-toolbar .formatting-toggle {
     width: 26px;
