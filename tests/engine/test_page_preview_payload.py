@@ -138,6 +138,27 @@ def test_the_running_footer_matches_the_one_chromium_prints(tmp_path: Path) -> N
     assert disabled["footer"]["enabled"] is False
 
 
+@pytest.mark.parametrize(
+    ("explicit_mode", "expected_mode", "color"),
+    [(None, "dark", "#cbd5e1"), ("light", "light", "#64748b")],
+)
+def test_preview_footer_follows_resolved_appearance(
+    tmp_path: Path, explicit_mode: str | None, expected_mode: str, color: str
+) -> None:
+    options = _options(tmp_path, cover=True, mode=explicit_mode)
+    result = render_markdown_text(
+        "---\nappearance:\n  mode: dark\n---\n\n# Report\n", source_path=options.input_path
+    )
+
+    payload = renderer.preview_page_payload(result, options)
+
+    assert payload["appearance"]["mode"] == expected_mode
+    assert f"md2pdf-mode-{expected_mode}" in payload["body_classes"]
+    assert f"md2pdf-mode-{expected_mode}" in payload["cover"]["body_classes"]
+    assert f"color:{color};" in payload["footer"]["html"]
+    assert options.mode == explicit_mode
+
+
 def test_the_watermark_travels_with_the_page(tmp_path: Path) -> None:
     payload = _payload(tmp_path, watermark_text="DRAFT")
     assert "DRAFT" in payload["watermark_html"]

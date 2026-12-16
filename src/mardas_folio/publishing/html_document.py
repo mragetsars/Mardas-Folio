@@ -62,6 +62,7 @@ from .design_context import (
 from .design_context import (
     _metadata_nested_value as _metadata_nested_value,
 )
+from .design_context import appearance_options
 from .design_context import apply_resolved_appearance as _apply_resolved_appearance  # noqa: F401
 from .design_context import (
     default_logo_path as _default_logo_path,
@@ -211,10 +212,14 @@ def _style_css(appearance: Appearance) -> str:
 
 
 def preview_design(
-    options: PdfOptions, metadata: dict[str, Any], *, web: bool = False
+    options: PdfOptions,
+    metadata: dict[str, Any],
+    *,
+    web: bool = False,
+    appearance: Appearance | None = None,
 ) -> dict[str, Any]:
     """Expose the effective shared controls for every preview, including inherited values."""
-    appearance = _resolved_appearance(metadata, options)
+    appearance = appearance or _resolved_appearance(metadata, options)
     colors = {"palette": appearance.palette}
     if not web:
         colors["mode"] = appearance.mode
@@ -253,9 +258,7 @@ def preview_appearance_payload(result: MarkdownRenderResult, options: PdfOptions
     of the theme the PDF is set with, so the preview is the real appearance.
     """
     appearance = _resolved_appearance(result.metadata, options)
-    options = replace(
-        options, style=appearance.style, palette=appearance.palette, mode=appearance.mode
-    )
+    options = appearance_options(options, appearance)
     raw_lang = _stringify_metadata_value(options.document_language or result.metadata.get("lang"))
     direction = _resolved_document_direction(result, options, raw_lang)
     lang = raw_lang or ("fa" if direction == "rtl" else "en")
@@ -287,9 +290,11 @@ def preview_page_payload(
     waiting for it instead of pretending to typeset them.
     """
 
+    appearance = _resolved_appearance(result.metadata, options)
     content = compose_document(
         result,
         options,
+        appearance=appearance,
         include_cover=False,
         include_content=True,
         include_watermark=True,
@@ -299,6 +304,7 @@ def preview_page_payload(
         compose_document(
             result,
             options,
+            appearance=appearance,
             include_cover=True,
             include_content=False,
             include_watermark=False,
@@ -314,7 +320,7 @@ def preview_page_payload(
         "lang": content.lang,
         "direction": content.document_direction,
         "page": page_geometry(options),
-        **preview_design(options, result.metadata),
+        **preview_design(options, result.metadata, appearance=appearance),
         "css": {
             "fonts": content.font_faces_css,
             "pygments": content.pygments_css,
@@ -334,7 +340,7 @@ def preview_page_payload(
         },
         "footer": {
             "enabled": result.sheet is None and not options.no_header_footer,
-            "html": _footer_template(footer_context, options.style, options.mode),
+            "html": _footer_template(footer_context, appearance.style, appearance.mode),
             "page_label": _footer_page_label(footer_context.lang),
         },
         "math": {
@@ -376,9 +382,11 @@ def html_publication_payload(result: MarkdownRenderResult, options: PdfOptions) 
     desktop typesets the same expressions with its own copy of the component.
     """
 
+    appearance = _resolved_appearance(result.metadata, options)
     composed = compose_document(
         result,
         options,
+        appearance=appearance,
         include_cover=True,
         include_content=True,
         include_watermark=True,
@@ -388,7 +396,7 @@ def html_publication_payload(result: MarkdownRenderResult, options: PdfOptions) 
     )
     return {
         "format": "html",
-        **preview_design(options, result.metadata, web=True),
+        **preview_design(options, result.metadata, web=True, appearance=appearance),
         "title": composed.title,
         "lang": composed.lang,
         "direction": composed.document_direction,
@@ -730,18 +738,17 @@ def compose_document(
     include_mathjax: bool | None = None,
     embed_fonts: bool = False,
     web: bool = False,
+    appearance: Appearance | None = None,
 ) -> DocumentComposition:
     """Assemble every part of the published page for one document."""
 
     if include_mathjax is not None:
         options = replace(options, no_mathjax=not include_mathjax)
     del embed_fonts  # the page's fonts are always embedded, subset to what it shows
-    appearance = _resolved_appearance(result.metadata, options)
+    appearance = appearance or _resolved_appearance(result.metadata, options)
     if web:
         appearance = replace(appearance, mode="light")
-    options = replace(
-        options, style=appearance.style, palette=appearance.palette, mode=appearance.mode
-    )
+    options = appearance_options(options, appearance)
     metadata = result.metadata
     title = options.title or _stringify_metadata_value(metadata.get("title")) or result.title
     author = (
@@ -892,6 +899,7 @@ def build_html(
     include_mathjax: bool | None = None,
     portable: bool = False,
     web: bool = False,
+    appearance: Appearance | None = None,
 ) -> str:
     """Compose the document as one HTML file.
 
@@ -908,6 +916,7 @@ def build_html(
         include_mathjax=include_mathjax,
         embed_fonts=portable,
         web=web,
+        appearance=appearance,
     )
     policy = ""
     if portable:

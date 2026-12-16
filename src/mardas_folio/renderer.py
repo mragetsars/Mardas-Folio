@@ -55,6 +55,7 @@ from .pdf_navigation import (
     rewrite_pdf_link_annotation_destinations as _rewrite_pdf_link_annotation_destinations,  # noqa: F401 - compatibility facade
 )
 from .print_layout import layout_css as _build_layout_css  # noqa: F401 - compatibility facade
+from .publishing.design_context import appearance_options, resolved_appearance
 from .publishing.html_document import (
     _MATH_SPAN_RE as _MATH_SPAN_RE,  # noqa: F401 - compatibility facade
 )
@@ -378,7 +379,8 @@ def _render_pdf_result(result: MarkdownRenderResult, options: PdfOptions) -> Pat
         raise OutputExistsError(
             f"The output PDF already exists. Choose a different output file: {options.output_path}"
         )
-    _apply_resolved_appearance(result.metadata, options)
+    appearance = resolved_appearance(result.metadata, options)
+    options = appearance_options(options, appearance)
     _check_cancel(options)
     _report_progress(progress, "Markdown parsed", 0.16)
 
@@ -393,6 +395,7 @@ def _render_pdf_result(result: MarkdownRenderResult, options: PdfOptions) -> Pat
         full_debug_html = build_html(
             result,
             options,
+            appearance=appearance,
             include_cover=True,
             include_content=True,
             include_watermark=True,

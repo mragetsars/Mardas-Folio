@@ -7,7 +7,7 @@ import mimetypes
 import re
 import stat
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -44,6 +44,12 @@ def resolved_appearance(metadata: dict[str, Any], options: PdfOptions) -> Appear
         style=options.style or metadata_appearance.style,
         palette=options.palette or metadata_appearance.palette,
         mode=options.mode or metadata_appearance.mode,
+    )
+
+
+def appearance_options(options: PdfOptions, appearance: Appearance) -> PdfOptions:
+    return replace(
+        options, style=appearance.style, palette=appearance.palette, mode=appearance.mode
     )
 
 
