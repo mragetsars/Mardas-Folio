@@ -573,11 +573,13 @@ class LatexDesign:
             r"\par\endgroup}"
         )
         lines.append(rf"\newcommand{{\foliolistend}}{{\par\vspace{{{_pt(para * 0.5)}}}}}")
-        # The contents link in the ink; links in the text stay in the accent.
+        # Section titles mark their own language runs. Ignore Polyglossia's saved
+        # language switches while reading the contents so every row follows the document.
+        toc_language = r"\RenewDocumentCommand\selectlanguage{s O{} m}{}" if self.rtl_text else ""
         lines.append(
             r"\makeatletter\let\folio@toc\tableofcontents"
             r"\renewcommand{\tableofcontents}{\begingroup\hypersetup{linkcolor=folioink}"
-            r"\folio@toc\endgroup}\makeatother"
+            rf"{toc_language}\folio@toc\endgroup}}\makeatother"
         )
         return "\n".join(lines)
 

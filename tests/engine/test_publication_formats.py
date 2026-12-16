@@ -751,9 +751,9 @@ def test_persian_latex_contents_keeps_page_digits_after_english_title(tmp_path: 
     render_document(PdfOptions(source, tex, toc=True, cover=False))
     _, log = _compile(tmp_path, tex)
     assert "Missing character" not in log
-    contents = PdfReader(tex.with_suffix(".pdf")).pages[0].extract_text()
-    assert "Runtime" in contents
-    assert "۷" in contents
+    contents = PdfReader(tex.with_suffix(".pdf")).pages[0].extract_text(extraction_mode="layout")
+    mixed_entry = next(line for line in contents.splitlines() if "Runtime" in line)
+    assert mixed_entry.strip().startswith("۷")
 
 
 @pytest.mark.skipif(
