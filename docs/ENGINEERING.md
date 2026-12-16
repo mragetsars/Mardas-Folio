@@ -114,9 +114,12 @@ is the existing persistence boundary, not permission to put native commands in c
 Use the native/storage adapters for environment access and inject native actions
 into shared UI components. Book creation owns its modal request lifetime;
 book operations own save preparation, the exclusive task guard, cancellation
-handoff, validation, review and output. They receive document saving and project
-application as callbacks. Keep task factories lazy: claiming the guard must precede
-any picker, confirmation or save. The workspace editor command catalog supplies the toolbar, insert and context
+handoff, validation, review and the last book output. They receive document saving
+and project application as callbacks. The shell delegates progress to the owner
+of the request. The updater checks whether the book controller is still busy,
+including preparation and the cancellation handoff. Keep task factories lazy so
+claiming the guard precedes any picker, confirmation or save. The workspace editor
+command catalog supplies the toolbar, insert and context
 menus, and Command Palette. It rechecks permissions and the active editor surface
 when a saved menu action runs. Built-in Markdown key bindings use the same
 command IDs as the catalog. CodeMirror owns keys on its own surface, while
