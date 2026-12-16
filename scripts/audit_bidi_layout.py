@@ -158,6 +158,8 @@ def run(dist: Path, output: Path) -> dict:
                     )
                     code = page.locator(".cm-md-inline-code")
                     expect(code).to_be_visible()
+                    # Wait for the wrapped inline code to be in the viewport before measuring.
+                    code.scroll_into_view_if_needed()
                     point = code.evaluate(
                         """(code,offset)=>{
                       const walker=document.createTreeWalker(code,NodeFilter.SHOW_TEXT),node=walker.nextNode();
