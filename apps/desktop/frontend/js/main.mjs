@@ -1,4 +1,4 @@
-import { readEngineCapabilities } from "./core/engine-capabilities.mjs";
+import { createEngineRuntime } from "./features/settings/engine-runtime.mjs";
 import { createStructuredViewSession } from "./features/documents/structured-view-session.mjs";
 import { DEFAULT_WORKSPACE_LAYOUT as cleanLayout } from "./features/workspace/workspace-layout.mjs";
 import { createJsonView } from "./features/documents/json-view.mjs";
@@ -185,7 +185,6 @@ const state = {
   compactDrawer: null,
   onboardingStep: 0,
   onboardingIntent: null,
-  engineCapabilities: null,
   updateStatus: null,
   updateCheck: null,
   updateInstalling: false,
@@ -301,6 +300,12 @@ function sheetCellEditor(textarea, { onChange, label, placeholder }) {
   return adapter;
 }
 const { toast } = createNotifications({ query: $, t });
+const engine = createEngineRuntime({
+  query: $,
+  t,
+  onCapabilities: renderExportFiles,
+  onError: (error) => toast(errorText(error), "error"),
+});
 const documentMetadata = createMetadataForm({
   query: $,
   getDocument: activeDocument,
@@ -1578,7 +1583,7 @@ const documentDesign = createDocumentDesign($("#export-document-design"), {
         cellId,
         options: exportOverrides(),
       }),
-    supports: (method) => engineSupports(method),
+    supports: engine.supports,
   },
 });
 const studioSaves = createStudioSaves({
@@ -1732,7 +1737,7 @@ const exportPreview = createExportPreviewSession({
     }
   },
   release: async (id) => {
-    if (!engineSupports("preview.pdf_release")) return;
+    if (!engine.supports("preview.pdf_release")) return;
     try {
       await invoke("sidecar_request", {
         request_id: requestId("preview-release"),
@@ -2026,7 +2031,7 @@ async function drawExportPreview() {
       void paintPublicationPreview(deck, result, sequence);
       return;
     }
-    if (state.outputFormat === "pdf" && state.engineCapabilities?.pdfPreview) {
+    if (state.outputFormat === "pdf" && engine.pdfPreview) {
       result = await previewPdf({ path, options, requestId: id });
       exportPreview.rememberPrint(result.pdf_id, sequence);
     } else {
@@ -2035,7 +2040,7 @@ async function drawExportPreview() {
       const content = await readExportSource(path);
       if (!exportPreviewIsCurrent(sequence)) return;
       const request = { path, content, options, requestId: id };
-      result = engineSupports("preview.document_page")
+      result = engine.supports("preview.document_page")
         ? await previewDocumentPage(request)
         : pagePayloadFromBodyPreview(await previewDocumentText(request));
     }
@@ -2076,7 +2081,7 @@ async function readExportSource(path) {
  */
 function exportPreviewKind() {
   const format = state.outputFormat;
-  if ((format === "html" || format === "latex") && engineSupports("preview.publication"))
+  if ((format === "html" || format === "latex") && engine.supports("preview.publication"))
     return format;
   return "pages";
 }
@@ -2247,7 +2252,7 @@ function showExportResult(path) {
 }
 
 function outputAvailable(format) {
-  return format === "pdf" || state.engineCapabilities?.offers(format);
+  return format === "pdf" || engine.offers(format);
 }
 
 function openExportFormat(selectFormat, { book = false, returnFocus } = {}) {
@@ -2363,7 +2368,7 @@ function renderExportFiles() {
   label.textContent = t(label.dataset.i18n);
   const previewLabel = $("#export-preview-title span");
   previewLabel.dataset.i18n = {
-    pdf: state.engineCapabilities?.pdfPreview ? "exportPrintPreview" : "exportLayoutPreview",
+    pdf: engine.pdfPreview ? "exportPrintPreview" : "exportLayoutPreview",
     html: "exportWebPreview",
     latex: "preview",
   }[state.outputFormat];
@@ -4251,60 +4256,6 @@ async function readyDocumentForExport(model, current) {
 // ---------------------------------------------------------------------------
 // Runtime lifecycle and event wiring
 // ---------------------------------------------------------------------------
-/**
- * Ask the engine what it can do, once.
- *
- * The interface and the engine ship together, but they do not always run
- * together: a desktop build carries a compiled sidecar, and a rebuilt front end
- * on an unrebuilt runtime is a normal state during development and after a
- * partial update. Knowing which methods exist lets a feature stand down
- * gracefully instead of putting a protocol error on screen.
- */
-async function engineCapabilities() {
-  try {
-    const capabilities = await invoke("sidecar_request", {
-      request_id: requestId("capabilities"),
-      method: "system.capabilities",
-      params: {},
-    });
-    state.engineCapabilities = readEngineCapabilities(capabilities);
-    renderExportFiles();
-  } catch {
-    state.engineCapabilities = null;
-  }
-}
-
-function engineSupports(method) {
-  return state.engineCapabilities?.supports(method) ?? false;
-}
-
-async function engineHealth() {
-  const element = $("#engine-state");
-  try {
-    const health = await invoke("sidecar_request", {
-      request_id: requestId("health"),
-      method: "system.health",
-      params: {},
-    });
-    element.dataset.state = "ready";
-    element.querySelector("span").dataset.i18n = "engineReady";
-    element.querySelector("span").textContent = t("engineReady");
-    element.dataset.i18nTitle = "engineReady";
-    element.title = t("engineReady");
-    $("#runtime-detail").textContent =
-      `${health.engine_version || ""} · ${health.runtime?.platform || t("localRuntime")}`;
-    await engineCapabilities();
-  } catch (error) {
-    element.dataset.state = "error";
-    element.querySelector("span").dataset.i18n = "engineUnavailable";
-    element.querySelector("span").textContent = t("engineUnavailable");
-    element.dataset.i18nTitle = "engineUnavailable";
-    element.title = t("engineUnavailable");
-    $("#runtime-detail").textContent = t("sidecarUnavailableDetail");
-    toast(errorText(error), "error");
-  }
-}
-
 function bindEvents() {
   editorToolbar = createEditorToolbar({
     t,
@@ -5498,7 +5449,7 @@ async function boot() {
   } catch (error) {
     toast(errorText(error), "error");
   }
-  await engineHealth();
+  await engine.check();
   await initializeUpdater();
   const drafts = readRecoveries().filter((item) => !item.path);
   let restoredDrafts = 0;

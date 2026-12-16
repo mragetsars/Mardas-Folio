@@ -264,10 +264,12 @@ test("the preview stands down gracefully on an engine that predates it", () => {
   // unrebuilt runtime is a normal state — and answering it with the raw string
   // "Unknown method: preview.document_page" in the panel is not.
   const main = readFileSync(new URL("../../frontend/js/main.mjs", import.meta.url), "utf8");
-  assert.match(main, /async function engineCapabilities/);
-  assert.match(main, /system\.capabilities/);
-  assert.match(main, /function engineSupports/);
-  assert.match(main, /engineSupports\("preview\.document_page"\)/);
+  const runtime = readFileSync(
+    new URL("../../frontend/js/features/settings/engine-runtime.mjs", import.meta.url),
+    "utf8",
+  );
+  assert.match(runtime, /sidecarRequest\("system\.capabilities"/);
+  assert.match(main, /engine\.supports\("preview\.document_page"\)/);
   assert.match(main, /function pagePayloadFromBodyPreview/);
   // The fallback says what it is assuming rather than pretending to be exact.
   assert.match(main, /payload\?\.degraded/);
