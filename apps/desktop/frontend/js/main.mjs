@@ -72,7 +72,7 @@ import {
   extractOutline,
   textMetrics,
 } from "./core/markdown-analysis.mjs";
-import { prefixSelectedLines, replaceSelection, wrapSelection } from "./core/editor-commands.mjs";
+import { replaceSelection } from "./core/editor-commands.mjs";
 import { createDocumentAssetsPanel } from "./features/documents/document-assets-panel.mjs";
 import { createDocumentImageScope } from "./features/documents/document-image-scope.mjs";
 import { createMetadataForm } from "./features/documents/metadata-form.mjs";
@@ -2801,6 +2801,7 @@ function editorCommandContext() {
     editable,
     canFormat: editable && (isMarkdownModel(document) || Boolean(writer)),
     history: editorAdapter?.getHistoryAvailability?.(),
+    supportsCommand: writer ? undefined : editorAdapter?.supportsCommand,
     flags: writer?.formattingState?.() || editorAdapter?.getFormattingState?.() || {},
   };
 }
@@ -2810,8 +2811,8 @@ function syncEditingTools() {
   const canFormat = canFormatText();
   if (structuredView.current === sheetView) updateCellCursor();
   $("#workspace-view").toggleAttribute("data-cell-editing", Boolean(writer));
-  for (const button of $$("#heading-menu-button, #insert-menu-button"))
-    button.disabled = !canFormat;
+  $("#heading-menu-button").disabled = !editorCommands.describe("heading-1").enabled;
+  $("#insert-menu-button").disabled = !canFormat;
   $("#workspace-toggle-formatting").hidden = !canFormat;
   updateFormattingState();
   editorToolbar?.schedule();
@@ -3579,14 +3580,7 @@ function insertAtCursor(value) {
   );
 }
 
-/**
- * Run a formatting command, wherever it was asked for.
- *
- * The professional editor owns the whole command vocabulary — toggling,
- * multi-line block edits, heading levels — and shares one undo history with
- * the keyboard. Only the plain-textarea fallback needs the string surgery
- * below, and it covers the subset that fallback can express.
- */
+/** Route formatting and history to the active editor surface. */
 function runEditorCommand(command, { trigger, preserveFocus = false } = {}) {
   if (command === "undo" || command === "redo") {
     if (structuredView.current) {
@@ -3604,104 +3598,7 @@ function runEditorCommand(command, { trigger, preserveFocus = false } = {}) {
     return true;
   }
   if (command === "image") return documentAssets.importArticle();
-  if (editorAdapter?.runCommand?.(command)) {
-    onEditorInput();
-    return true;
-  }
-  const editor = currentEditor();
-  let result;
-  if (command === "bold")
-    result = wrapSelection(
-      editor.value,
-      editor.selectionStart,
-      editor.selectionEnd,
-      "**",
-      "**",
-      "bold text",
-    );
-  if (command === "italic")
-    result = wrapSelection(
-      editor.value,
-      editor.selectionStart,
-      editor.selectionEnd,
-      "_",
-      "_",
-      "italic text",
-    );
-  if (command === "link")
-    result = wrapSelection(
-      editor.value,
-      editor.selectionStart,
-      editor.selectionEnd,
-      "[",
-      "](https://)",
-      "link text",
-    );
-  if (command === "code")
-    result = wrapSelection(
-      editor.value,
-      editor.selectionStart,
-      editor.selectionEnd,
-      "`",
-      "`",
-      "code",
-    );
-  if (command === "heading")
-    result = prefixSelectedLines(editor.value, editor.selectionStart, editor.selectionEnd, "## ");
-  if (command === "citation")
-    result = replaceSelection(
-      editor.value,
-      editor.selectionStart,
-      editor.selectionEnd,
-      "[@citation-key]",
-      2,
-    );
-  if (command === "strike")
-    result = wrapSelection(
-      editor.value,
-      editor.selectionStart,
-      editor.selectionEnd,
-      "~~",
-      "~~",
-      "struck text",
-    );
-  if (command === "bullet-list")
-    result = prefixSelectedLines(editor.value, editor.selectionStart, editor.selectionEnd, "- ");
-  if (command === "ordered-list")
-    result = prefixSelectedLines(editor.value, editor.selectionStart, editor.selectionEnd, "1. ");
-  if (command === "task-list")
-    result = prefixSelectedLines(
-      editor.value,
-      editor.selectionStart,
-      editor.selectionEnd,
-      "- [ ] ",
-    );
-  if (command === "quote")
-    result = prefixSelectedLines(editor.value, editor.selectionStart, editor.selectionEnd, "> ");
-  if (command === "rule")
-    result = replaceSelection(editor.value, editor.selectionStart, editor.selectionEnd, "\n---\n");
-  if (command === "code-block") {
-    result = wrapSelection(
-      editor.value,
-      editor.selectionStart,
-      editor.selectionEnd,
-      "```\n",
-      "\n```",
-      "code",
-    );
-  }
-  if (command === "table") {
-    // A minimal GitHub table the user can extend, rather than a dialog to fill in.
-    result = replaceSelection(
-      editor.value,
-      editor.selectionStart,
-      editor.selectionEnd,
-      "\n| A | B |\n| --- | --- |\n|  |  |\n",
-    );
-  }
-  if (!result) return false;
-  applyEditorResult(result);
-  return true;
+  return Boolean(currentEditor().runCommand?.(command));
 }
 
 // ---------------------------------------------------------------------------

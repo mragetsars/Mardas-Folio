@@ -78,9 +78,11 @@ const keys = new Map(MARKDOWN_KEY_BINDINGS.map(({ command, key }) => [command, k
 const OUTSIDE_EDITOR = ["bold", "italic", "link"];
 
 function enabled(action, context) {
-  return action.history
-    ? context.editable && Boolean(context.history?.[action.command])
-    : context.canFormat;
+  if (action.history) return context.editable && Boolean(context.history?.[action.command]);
+  return (
+    context.canFormat &&
+    (action.command === "image" || context.supportsCommand?.(action.command) !== false)
+  );
 }
 
 export function createEditorCommandActions({ t, readContext, execute }) {

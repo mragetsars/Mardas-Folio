@@ -12,6 +12,53 @@ from mardas_folio.application import EngineService
 SOURCE = "# Heading\n\nneedle needle کار‌بر كار‌بر\n\nFormula $q^2$.\n"
 
 
+@pytest.mark.parametrize("locale", ["en", "fa"])
+def test_textarea_fallback_offers_only_supported_commands(
+    component_browser, frontend_url, engine_service, tmp_path, monkeypatch, locale
+):
+    monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "library"))
+    source = tmp_path / "پیش‌نویس.md"
+    source.write_text("before متن after", encoding="utf-8")
+
+    def native(command, args):
+        if command == "take_launch_files":
+            return [str(source)]
+        if command == "sidecar_request":
+            return engine_service.dispatch(args["method"], args.get("params", {}))
+        return None
+
+    with component_browser.new_page(viewport={"width": 1440, "height": 900}) as page:
+        page.route("**/js/vendor/codemirror-editor.bundle.mjs", lambda route: route.abort())
+        page.expose_function("nativeInvoke", native)
+        page.add_init_script(
+            f"localStorage.setItem('mardas.desktop.locale', '{locale}');"
+            """localStorage.setItem('mardas.desktop.preferences.v1', JSON.stringify({
+                onboardingComplete:true,autoPreview:false,viewMode:'source'}));
+            globalThis.__TAURI__={core:{invoke:(c,a={})=>nativeInvoke(c,a)},
+                                  event:{listen:async()=>()=>{}}};"""
+        )
+        page.goto(frontend_url)
+        expect(page.locator('.editor-surface[data-editor="textarea"]')).to_have_count(1)
+        editor = page.locator("#markdown-editor")
+        expect(editor).to_have_value("before متن after")
+        expect(page.locator("#insert-menu [data-editor-command=mermaid]")).to_be_disabled()
+        expect(page.locator("#heading-menu-button")).to_be_disabled()
+
+        page.keyboard.press("Control+Shift+P")
+        query = page.locator("#command-query")
+        query.fill("mermaid")
+        expect(page.locator('[data-command-id="insert-diagram"]')).to_have_count(0)
+        query.press("Escape")
+
+        editor.focus()
+        editor.evaluate("(element) => element.setSelectionRange(7, 10)")
+        editor.press("Control+b")
+        expect(editor).to_have_value("before **متن** after")
+        expect(editor).to_be_focused()
+        selection = editor.evaluate("(element) => [element.selectionStart, element.selectionEnd]")
+        assert selection == [9, 12]
+
+
 @pytest.mark.parametrize(
     ("platform", "locale"), [("windows", "en"), ("windows", "fa"), ("macos", "fa")]
 )

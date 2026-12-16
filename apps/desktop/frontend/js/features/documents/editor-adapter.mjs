@@ -1,3 +1,29 @@
+import {
+  prefixSelectedLines,
+  replaceSelection,
+  wrapSelection,
+} from "../../core/editor-commands.mjs";
+
+const fallbackCommands = new Map([
+  ["bold", (text, start, end) => wrapSelection(text, start, end, "**", "**", "bold text")],
+  ["italic", (text, start, end) => wrapSelection(text, start, end, "_", "_", "italic text")],
+  ["strike", (text, start, end) => wrapSelection(text, start, end, "~~", "~~", "struck text")],
+  ["link", (text, start, end) => wrapSelection(text, start, end, "[", "](https://)", "link text")],
+  ["code", (text, start, end) => wrapSelection(text, start, end, "`", "`", "code")],
+  ["bullet-list", (text, start, end) => prefixSelectedLines(text, start, end, "- ")],
+  ["ordered-list", (text, start, end) => prefixSelectedLines(text, start, end, "1. ")],
+  ["task-list", (text, start, end) => prefixSelectedLines(text, start, end, "- [ ] ")],
+  ["quote", (text, start, end) => prefixSelectedLines(text, start, end, "> ")],
+  ["citation", (text, start, end) => replaceSelection(text, start, end, "[@citation-key]", 2)],
+  ["rule", (text, start, end) => replaceSelection(text, start, end, "\n---\n")],
+  ["code-block", (text, start, end) => wrapSelection(text, start, end, "```\n", "\n```", "code")],
+  [
+    "table",
+    (text, start, end) =>
+      replaceSelection(text, start, end, "\n| A | B |\n| --- | --- |\n|  |  |\n"),
+  ],
+]);
+
 /**
  * Stable editor boundary used by the authoring workspace.
  *
@@ -166,6 +192,20 @@ export function createEditorAdapter(element, { onChange, onSelectionChange, onSc
       const from = selectionStart ?? start + replacement.length;
       const to = selectionEnd ?? from;
       element.setSelectionRange(from, to);
+      change();
+      return true;
+    },
+    supportsCommand(command) {
+      return fallbackCommands.has(command);
+    },
+    runCommand(command) {
+      if (element.disabled || readerMode) return false;
+      const apply = fallbackCommands.get(command);
+      if (!apply) return false;
+      const result = apply(element.value, element.selectionStart, element.selectionEnd);
+      element.value = result.text;
+      element.focus();
+      element.setSelectionRange(result.start, result.end);
       change();
       return true;
     },
