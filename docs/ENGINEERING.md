@@ -65,7 +65,8 @@ references and citations. The final source map uses that same tree. Footnote
 placement lives in `markup/footnotes.py` and heading positions, anchors and TOC
 generation live in `markup/headings.py`. `markup/captions.py` owns figure
 and table caption promotion, direction profiles and the HTML associations used
-for accessibility.
+for accessibility. `markup/github.py` handles callouts and task markers on the
+existing tree before mixed-script isolation.
 
 ## Naming and source organization
 
