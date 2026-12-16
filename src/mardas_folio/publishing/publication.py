@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Literal
 
 from ..diagnostics import Diagnostic
-from ..file_io import atomic_write_bytes
+from ..file_io import atomic_write_bytes, paths_refer_to_same_file
 from ..markdown import MarkdownRenderResult
 from ..render_contracts import (
     OutputExistsError,
@@ -25,7 +25,6 @@ from ..render_contracts import (
 )
 from .html_document import build_html, html_publication_payload, preview_design
 from .latex import asset_directory, build_latex
-from .pdf_output import _paths_refer_to_same_file
 
 PublicationFormat = Literal["pdf", "html", "latex"]
 _ASSET_NAME = (
@@ -94,7 +93,7 @@ def publication_preview(
 
 def requested_format(options: PdfOptions) -> PublicationFormat:
     """Classify the publication after rejecting an output that would replace its source."""
-    if _paths_refer_to_same_file(options.input_path, options.output_path):
+    if paths_refer_to_same_file(options.input_path, options.output_path):
         raise OutputPathError(
             "The input document and output publication paths must reference different files."
         )
@@ -106,14 +105,8 @@ def _check_destination(target: Path, inputs: tuple[Path, ...]) -> None:
         raise OutputPathError(
             "The publication destination must be a regular file, without a symbolic link."
         )
-    for source in inputs:
-        try:
-            if target == source.resolve() or (target.exists() and target.samefile(source)):
-                raise OutputPathError(
-                    "The publication destination overlaps a source file or resource."
-                )
-        except FileNotFoundError:
-            continue
+    if any(paths_refer_to_same_file(target, source) for source in inputs):
+        raise OutputPathError("The publication destination overlaps a source file or resource.")
 
 
 def _asset_references(directory: str) -> re.Pattern[str]:

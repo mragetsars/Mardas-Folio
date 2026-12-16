@@ -114,6 +114,20 @@ def test_configuration_does_not_load_document_parsers_or_browser_runtime(module)
     )
 
 
+def test_text_publication_does_not_load_pdf_output():
+    code = (
+        "import sys; import mardas_folio.publishing.publication; "
+        "assert 'mardas_folio.publishing.pdf_output' not in sys.modules"
+    )
+    subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=ROOT,
+        env={**os.environ, "PYTHONPATH": str(ROOT / "src")},
+        check=True,
+        timeout=10,
+    )
+
+
 @pytest.mark.parametrize(
     ("package", "forbidden"),
     [

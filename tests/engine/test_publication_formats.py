@@ -207,6 +207,27 @@ def test_safe_text_publication_replaces_only_a_complete_artifact(
     assert "New note" in output.read_text(encoding="utf-8")
 
 
+@pytest.mark.parametrize("suffix", ["pdf", "html", "tex"])
+def test_publication_protects_resources_reached_through_path_aliases(
+    tmp_path: Path, suffix: str
+) -> None:
+    source = tmp_path / "source.md"
+    source.write_text("# Document\n", encoding="utf-8")
+    resource = tmp_path / "figure.png"
+    _png(resource)
+    original = resource.read_bytes()
+    output = tmp_path / f"output.{suffix}"
+    try:
+        output.hardlink_to(resource)
+    except OSError as exc:
+        pytest.skip(f"Hard links are unavailable: {exc}")
+
+    with pytest.raises(EngineError) as caught:
+        render_document(PdfOptions(source, output, watermark_image=resource))
+    assert caught.value.code == "MARDAS-OUTPUT-PATH-COLLISION"
+    assert output.read_bytes() == resource.read_bytes() == original
+
+
 @pytest.mark.skipif(
     os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires the XeLaTeX environment"
 )
