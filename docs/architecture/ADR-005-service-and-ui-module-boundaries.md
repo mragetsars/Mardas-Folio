@@ -33,6 +33,24 @@ Test leaf-module dependency direction, public workflows and real DOM interaction
 Expand the type and critical-coverage scopes to follow moved code. Use isolated
 fixtures with teardown instead of success-path cleanup at the end of each test.
 
+## Markdown assembly
+
+The file entry point reads UTF-8 input and supplies its location to the text entry point. The text
+entry point resolves bibliography sources and calls the tree renderer. The tree renderer reads front
+matter and protects code and math before Markdown parsing. Raw HTML is sanitized in the parsed tree
+for safe input. Semantic passes restore the protected blocks and attach heading identifiers, footnotes,
+captions and navigation. The same tree then receives cross-references and citations. Book assembly
+can defer cross-reference resolution until chapters have distinct anchors. The renderer captures source
+locations from the attributed elements. The file-based path settles the tree, tracks permitted local
+image candidates and embeds bounded image data before the final body reaches publication.
+
+The input sanitizer, resource policy and desktop preview sanitizer serve separate trust boundaries.
+The resource pass works from the document or project root and preserves permitted output links.
+The preview renders inside the desktop's own document frame. HTML and LaTeX preview use the same
+content composition as the corresponding export. PDF preview holds a private rendered PDF until the
+desktop preview session releases it. Runtimes that offer a body-only preview use approximate
+HTML layout.
+
 ## Consequences
 
 - Existing protocol methods, error identities and public application functions

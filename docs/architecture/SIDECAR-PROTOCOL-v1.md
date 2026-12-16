@@ -136,6 +136,26 @@ Engine API 1.9.0 adds two Sheet methods that lay a Sheet out with the typesetter
 
 `preview.publication` takes the same parameters plus `format` (`html` or `latex`) and returns what that export would write, built by the export's own composition and without writing a file. For `html` it returns `title`, `lang`, `direction`, `css` (`fonts`, `pygments`, `style`, `palette`, `layout`), `body_classes`, `watermark_html`, `content_html` (cover and body, as in the exported article) and `math`. MathJax is the one part left out, because the export carries it as an inline script; the desktop typesets the same expressions with its bundled copy. For `latex` it returns `source`, `lines`, `size_bytes`, `compiler` (`xelatex`), `packages`, `fonts` (the families the source looks for, each optional), `assets` (the companion files the export would stage) and `warnings`. Both results include `diagnostics`.
 
+The publication option registry is `RENDER_OPTION_SPECS` in [config.py](../../src/mardas_folio/config.py).
+It defines accepted names, value validators and fields that accept `null`. [PdfOptions](../../src/mardas_folio/render_contracts.py)
+provides the defaults. An import-time check keeps the set of fields aligned with the registry. The
+Studio only sends explicit options relevant to the document and output, using the same option cases
+as the [contract fixture](../../tests/fixtures/render_options.json).
+
+Omit a field to inherit its project value or the applicable built-in default. A nullable field can
+receive `null` to clear the project value and defer to the downstream policy for that field. Boolean
+`false`, numeric zero and an explicitly supplied value equal to the built-in default remain choices.
+Empty strings are valid only for the fields whose validators permit them. Empty arrays clear inherited
+bibliography sources or required fonts.
+
+| Option family | Resolution |
+| --- | --- |
+| Appearance | A palette selected in the request replaces an inherited custom accent. When the request supplies a custom accent alongside its palette, both choices reach the publication theme. UI colors and Library card colors are stored independently. |
+| Sheet type and geometry | Sheet, page and cell styles form the source hierarchy. Project or request alignment and leading take precedence over the stored cell values. Body size scales the source font hierarchy proportionally. The page size and grid come from the Sheet and page layout. |
+| Résumé margins | The résumé template supplies margins unless the project or request sets them. An explicit margin equal to the built-in Article default still overrides the template. The résumé's one-page mode and visible sections are publication rules in the source. |
+| Quality | The quality profile supplies the MathJax, font and navigation policies. Individual policy settings override their profile policy. Each preview, measurement and export gets its own execution report. |
+| Resources | Project paths resolve from the project directory. Standalone Sidecar request paths resolve from the source directory, and explicit CLI paths follow the CLI's current directory. Each publication carries its own remote asset permission. |
+
 Progress notification:
 
 ```json
