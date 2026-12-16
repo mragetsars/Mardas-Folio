@@ -9,7 +9,7 @@ import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Sequence
-from urllib.parse import quote, unquote, urlparse
+from urllib.parse import unquote, urlparse
 
 from .markup.bidi import (
     ARABIC_DIGIT_RE as ARABIC_DIGIT_RE,
@@ -215,6 +215,30 @@ from .markup.code_blocks import (
 from .markup.code_blocks import (
     parse_code_fence_info as parse_code_fence_info,
 )
+from .markup.footnotes import (
+    FOOTNOTE_DEF_RE as FOOTNOTE_DEF_RE,
+)
+from .markup.footnotes import (
+    INLINE_FOOTNOTE_RE as INLINE_FOOTNOTE_RE,
+)
+from .markup.footnotes import (
+    FootnoteEntry as FootnoteEntry,
+)
+from .markup.footnotes import (
+    _normalize_footnotes as _normalize_footnotes,
+)
+from .markup.footnotes import (
+    append_footnotes as append_footnotes,
+)
+from .markup.footnotes import (
+    append_footnotes_soup as append_footnotes_soup,
+)
+from .markup.footnotes import (
+    extract_footnotes as extract_footnotes,
+)
+from .markup.footnotes import (
+    replace_footnote_refs as replace_footnote_refs,
+)
 from .markup.frontmatter import (
     FRONTMATTER_RE as FRONTMATTER_RE,
 )
@@ -235,6 +259,33 @@ from .markup.frontmatter import (
 )
 from .markup.frontmatter import (
     extract_frontmatter as extract_frontmatter,
+)
+from .markup.headings import (
+    TocItem as TocItem,
+)
+from .markup.headings import (
+    _heading_source_lines as _heading_source_lines,
+)
+from .markup.headings import (
+    _mask_display_math as _mask_display_math,
+)
+from .markup.headings import (
+    _render_toc_items as _render_toc_items,
+)
+from .markup.headings import (
+    _toc_tree as _toc_tree,
+)
+from .markup.headings import (
+    add_heading_ids as add_heading_ids,
+)
+from .markup.headings import (
+    add_heading_ids_soup as add_heading_ids_soup,
+)
+from .markup.headings import (
+    build_toc as build_toc,
+)
+from .markup.headings import (
+    slugify as slugify,
 )
 from .markup.highlight import inline_highlight
 from .markup.math import (
@@ -284,8 +335,6 @@ from .appearance import appearance_from_metadata, code_style_for_appearance, res
 from .diagnostics import Diagnostic
 from .mermaid import render_mermaid_to_svg
 
-FOOTNOTE_DEF_RE = re.compile(r"^\[\^([^\]]+)\]:\s*(.*)$")
-INLINE_FOOTNOTE_RE = re.compile(r"\[\^([^\]]+)\]")
 HEADING_RE = re.compile(r"<h([1-6])([^>]*)>(.*?)</h\1>", re.DOTALL | re.IGNORECASE)
 BLOCKED_RAW_HTML_TAGS = {
     "script",
@@ -444,16 +493,6 @@ class MarkdownRenderResult:
     @property
     def fixed_sheet_pages(self) -> int:
         return len(self.sheet.pages) if self.sheet is not None else 0
-
-
-@dataclass(slots=True)
-class TocItem:
-    level: int
-    title: str
-    heading_id: str
-    number: str
-    title_html: str = ""
-    children: list["TocItem"] = field(default_factory=list)
 
 
 # Private-use parser sentinels; these are not credentials.
@@ -692,501 +731,6 @@ def render_mermaid_placeholders(soup: BeautifulSoup) -> None:
         classes.discard("mermaid-diagram--pending")
         classes.add("mermaid-diagram--rendered")
         figure["class"] = sorted(classes)
-
-
-def _dedent_footnote_line(line: str) -> str:
-    if line.startswith("    "):
-        return line[4:]
-    if line.startswith("\t"):
-        return line[1:]
-    return line
-
-
-def extract_footnotes(markdown: str) -> tuple[str, list[tuple[str, str]]]:
-    """Extract Markdown footnotes, including indented multi-line bodies.
-
-    The previous implementation only supported single-line definitions such as
-    ``[^id]: text``. Standard Markdown footnotes often continue with four-space
-    indented paragraphs, lists, or code. This parser keeps those continuation
-    blocks together and removes them from the main document body before normal
-    rendering.
-    """
-    lines = markdown.splitlines()
-    parser = MarkdownIt("gfm-like", {"html": True, "linkify": False})
-    literal_lines: set[int] = set()
-    for token in parser.parse(markdown):
-        if token.type in {"fence", "code_block", "html_block"} and token.map:
-            literal_lines.update(range(token.map[0], token.map[1]))
-    body_lines: list[str] = []
-    footnotes: list[tuple[str, str]] = []
-    index = 0
-    while index < len(lines):
-        line = lines[index]
-        match = None if index in literal_lines else FOOTNOTE_DEF_RE.match(line)
-        if not match:
-            body_lines.append(line)
-            index += 1
-            continue
-
-        fid = match.group(1).strip()
-        raw_lines = [match.group(2).strip()]
-        index += 1
-        while index < len(lines):
-            current = lines[index]
-            next_line = lines[index + 1] if index + 1 < len(lines) else ""
-            if FOOTNOTE_DEF_RE.match(current):
-                break
-            if current.startswith(("    ", "\t")):
-                raw_lines.append(_dedent_footnote_line(current))
-                index += 1
-                continue
-            if not current.strip() and (
-                next_line.startswith(("    ", "\t")) or not next_line.strip()
-            ):
-                raw_lines.append("")
-                index += 1
-                continue
-            break
-        footnote_text = "\n".join(raw_lines).strip()
-        if footnote_text:
-            footnotes.append((fid, footnote_text))
-    return "\n".join(body_lines), footnotes
-
-
-@dataclass(slots=True)
-class FootnoteEntry:
-    fid: str
-    raw: str
-    index: int
-    anchor: str
-    ref_count: int = 0
-
-
-def _safe_footnote_anchor(value: str, used: set[str]) -> str:
-    """Return a deterministic, HTML-safe anchor for a footnote identifier."""
-    text = unicodedata.normalize("NFKC", str(value or "").strip())
-    text = re.sub(r"\s+", "-", text)
-    text = re.sub(r"[^\w\u0600-\u06FF:.\-]+", "-", text, flags=re.UNICODE).strip("-._:")
-    base = text or "note"
-    anchor = base
-    suffix = 2
-    while anchor in used:
-        anchor = f"{base}-{suffix}"
-        suffix += 1
-    used.add(anchor)
-    return anchor
-
-
-def _normalize_footnotes(
-    footnotes: list[tuple[str, str]] | list[FootnoteEntry],
-) -> list[FootnoteEntry]:
-    if not footnotes:
-        return []
-    first = footnotes[0]
-    if isinstance(first, FootnoteEntry):
-        return list(footnotes)  # type: ignore[arg-type]
-
-    entries: list[FootnoteEntry] = []
-    seen_ids: set[str] = set()
-    used_anchors: set[str] = set()
-    for fid, raw in footnotes:  # type: ignore[assignment]
-        clean_id = str(fid or "").strip()
-        if not clean_id or clean_id in seen_ids:
-            continue
-        seen_ids.add(clean_id)
-        entries.append(
-            FootnoteEntry(
-                fid=clean_id,
-                raw=str(raw or "").strip(),
-                index=len(entries) + 1,
-                anchor=_safe_footnote_anchor(clean_id, used_anchors),
-            )
-        )
-    return entries
-
-
-def replace_footnote_refs(
-    markdown: str,
-    *,
-    footnotes: list[tuple[str, str]] | list[FootnoteEntry] | None = None,
-    lang: str | None = None,
-    text_hint: str = "",
-) -> str:
-    label = ui_label("footnote", lang=lang, text_hint=text_hint)
-    entries = _normalize_footnotes(footnotes or [])
-    entry_by_id = {entry.fid: entry for entry in entries}
-
-    def repl(match: re.Match[str]) -> str:
-        raw_id = match.group(1).strip()
-        entry = entry_by_id.get(raw_id)
-        if entry is None:
-            # Keep unresolved references visible instead of generating a broken link.
-            return html.escape(match.group(0))
-
-        entry.ref_count += 1
-        ref_suffix = "" if entry.ref_count == 1 else f"-{entry.ref_count}"
-        ref_id = f"fnref-{entry.anchor}{ref_suffix}"
-        note_id = f"fn-{entry.anchor}{ref_suffix}"
-        display_index = localize_digits(entry.index, lang=lang, text_hint=text_hint)
-        number_class = localized_number_class(entry.index, lang=lang, text_hint=text_hint)
-        ref_classes = f"footnote-ref {number_class}"
-        if language_family(lang, text_hint) == "fa":
-            ref_classes += " footnote-ref--rtl"
-        safe_label = html.escape(f"{label} {display_index}")
-        return (
-            f'<sup class="{html.escape(ref_classes)}" id="{html.escape(ref_id)}" '
-            f'data-md2pdf-footnote-anchor="{html.escape(entry.anchor)}" '
-            f'data-md2pdf-footnote-note-id="{html.escape(note_id)}" '
-            f'data-md2pdf-footnote-ref-id="{html.escape(ref_id)}">'
-            f'<a href="#{html.escape(note_id)}" aria-describedby="{html.escape(note_id)}" '
-            f'aria-label="{safe_label}">{html.escape(display_index)}</a></sup>'
-        )
-
-    output: list[str] = []
-    in_fence = False
-    fence_char = ""
-    fence_len = 0
-    for line in markdown.splitlines(keepends=True):
-        next_in_fence, next_fence_char, next_fence_len = _fence_transition(
-            line, in_fence, fence_char, fence_len
-        )
-        fence_changed = (next_in_fence, next_fence_char, next_fence_len) != (
-            in_fence,
-            fence_char,
-            fence_len,
-        )
-        if fence_changed:
-            in_fence, fence_char, fence_len = next_in_fence, next_fence_char, next_fence_len
-            output.append(line)
-            continue
-        if in_fence:
-            output.append(line)
-            continue
-        output.append(_replace_outside_inline_code(line, INLINE_FOOTNOTE_RE, repl))
-    return "".join(output)
-
-
-def _render_footnote_item(
-    entry: FootnoteEntry,
-    md: MarkdownIt,
-    *,
-    note_id: str,
-    ref_ids: list[str],
-    lang: str | None = None,
-    text_hint: str = "",
-) -> str:
-    rendered = md.render(entry.raw).strip()
-    footnote_text = BeautifulSoup(rendered, "html.parser").get_text(" ", strip=True) or entry.raw
-    body_profile = direction_profile(footnote_text)
-    body_dir = _dir_for_profile(body_profile)
-    body_classes = ["footnote-body", f"footnote-body--{body_profile}"]
-    body_classes.extend(text_quality_classes(footnote_text))
-    item_classes = ["footnote-item", f"footnote-item--{body_profile}"]
-    if has_persian(footnote_text):
-        item_classes.append("footnote-item--persian")
-    if has_latin(footnote_text):
-        item_classes.append("footnote-item--latin")
-    note_number_profile = numeral_profile(footnote_text)
-    if note_number_profile != "none":
-        item_classes.append(f"footnote-item--{note_number_profile}-number")
-    display_index = localize_digits(entry.index, lang=lang, text_hint=text_hint)
-    number_class = localized_number_class(entry.index, lang=lang, text_hint=text_hint)
-    backref_label = ui_label("footnote_backref", lang=lang, text_hint=text_hint)
-    backrefs = []
-    for ref_id in ref_ids:
-        ref_label = html.escape(f"{backref_label} {display_index}")
-        backrefs.append(
-            f'<a class="footnote-backref" href="#{html.escape(ref_id)}" aria-label="{ref_label}">↩</a>'
-        )
-    return (
-        f'<li class="{html.escape(" ".join(sorted(set(item_classes))))}" id="{html.escape(note_id)}">'
-        f'<span class="footnote-marker {number_class}">{html.escape(display_index)}.</span>'
-        f'<div class="{html.escape(" ".join(sorted(set(body_classes))))}" dir="{body_dir}" '
-        f'data-md2pdf-direction-profile="{body_profile}" data-md2pdf-number-profile="{note_number_profile}">{rendered}</div> '
-        f'<span class="footnote-backrefs">{"".join(backrefs)}</span></li>'
-    )
-
-
-def _footnote_container(tag: Tag) -> Tag:
-    for parent in tag.parents:
-        if not isinstance(parent, Tag):
-            continue
-        if parent.name in {"p", "li", "td", "th", "blockquote", "figure", "section", "div"}:
-            if "footnotes" in parent.get("class", []):
-                continue
-            return parent
-    return tag
-
-
-def append_footnotes(
-    body_html: str,
-    footnotes: list[tuple[str, str]] | list[FootnoteEntry],
-    md: MarkdownIt,
-    *,
-    lang: str | None = None,
-    text_hint: str = "",
-) -> str:
-    """Insert footnotes near their references instead of collecting endnotes.
-
-    Markdown libraries commonly render footnotes as a single end-of-document
-    section. That is acceptable for web pages, but it is not the expected print
-    behavior for a PDF guide. Chromium does not implement CSS ``float: footnote``,
-    so Mardas Folio renders each footnote as a local print block immediately
-    after the block that contains the reference. The block is kept with the
-    reference when page flow allows it, which avoids the older endnote-only
-    behavior and keeps repeated references on different pages readable.
-    """
-    entries = _normalize_footnotes(footnotes)
-    if not entries:
-        return body_html
-
-    soup = BeautifulSoup(body_html, "html.parser")
-    append_footnotes_soup(soup, footnotes, md, lang=lang, text_hint=text_hint)
-    return str(soup)
-
-
-def append_footnotes_soup(
-    soup: BeautifulSoup,
-    footnotes: list[tuple[str, str]] | list[FootnoteEntry],
-    md: MarkdownIt,
-    *,
-    lang: str | None = None,
-    text_hint: str = "",
-) -> None:
-    """``append_footnotes`` against a tree the caller already parsed."""
-
-    entries = _normalize_footnotes(footnotes)
-    if not entries:
-        return
-
-    entry_by_anchor = {entry.anchor: entry for entry in entries}
-    label = ui_label("footnotes", lang=lang, text_hint=text_hint)
-    footnote_family = language_family(lang, text_hint)
-    footnote_dir = "rtl" if footnote_family == "fa" else "ltr"
-    grouped: dict[int, tuple[Tag, list[tuple[FootnoteEntry, str, str]]]] = {}
-
-    for ref in soup.find_all("sup", class_=lambda c: c and "footnote-ref" in c):
-        if not isinstance(ref, Tag):
-            continue
-        anchor = str(ref.get("data-md2pdf-footnote-anchor") or "")
-        note_id = str(ref.get("data-md2pdf-footnote-note-id") or "")
-        ref_id = str(ref.get("data-md2pdf-footnote-ref-id") or ref.get("id") or "")
-        entry = entry_by_anchor.get(anchor)
-        if entry is None or not note_id or not ref_id:
-            continue
-        container = _footnote_container(ref)
-        key = id(container)
-        if key not in grouped:
-            grouped[key] = (container, [])
-        grouped[key][1].append((entry, note_id, ref_id))
-
-    for container, items in list(grouped.values()):
-        rendered_items = []
-        seen_note_ids: set[str] = set()
-        for entry, note_id, ref_id in items:
-            if note_id in seen_note_ids:
-                continue
-            seen_note_ids.add(note_id)
-            rendered_items.append(
-                _render_footnote_item(
-                    entry, md, note_id=note_id, ref_ids=[ref_id], lang=lang, text_hint=text_hint
-                )
-            )
-        if not rendered_items:
-            continue
-        section_html = (
-            f'<section class="footnotes footnotes--local footnotes--{footnote_dir}" dir="{footnote_dir}" '
-            f'aria-label="{html.escape(label)}"><ol>{"".join(rendered_items)}</ol></section>'
-        )
-        section = BeautifulSoup(section_html, "html.parser").find("section")
-        if section is None:
-            continue
-        if container.name in {"td", "th", "li"}:
-            container.append(section)
-        else:
-            container.insert_after(section)
-
-
-def slugify(value: str, used: set[str]) -> str:
-    value = re.sub(r"<.*?>", "", value)
-    value = re.sub(r"\s+", "-", value.strip().lower())
-    value = re.sub(r"[^\w\u0600-\u06FF\-]+", "", value, flags=re.UNICODE)
-    value = value.strip("-") or "section"
-    base = value
-    index = 2
-    while value in used:
-        value = f"{base}-{index}"
-        index += 1
-    used.add(value)
-    return value
-
-
-def add_heading_ids(
-    html_text: str,
-    *,
-    toc_depth: int = 6,
-    source_lines: Sequence[int] | None = None,
-) -> tuple[str, list[tuple[int, str, str, str]]]:
-    soup = BeautifulSoup(html_text, "html.parser")
-    toc = add_heading_ids_soup(soup, toc_depth=toc_depth, source_lines=source_lines)
-    return str(soup), toc
-
-
-def add_heading_ids_soup(
-    soup: BeautifulSoup,
-    *,
-    toc_depth: int = 6,
-    source_lines: Sequence[int] | None = None,
-) -> list[tuple[int, str, str, str]]:
-    """Assign unique heading IDs and permalinks in place; return the TOC entries."""
-    headings = soup.find_all(re.compile(r"^h[1-6]$"))
-    used = {
-        str(element["id"])
-        for element in soup.find_all(id=True)
-        if element.name not in {"h1", "h2", "h3", "h4", "h5", "h6"} and str(element["id"])
-    }
-    reserved = {str(heading["id"]) for heading in headings if heading.get("id")}
-    toc: list[tuple[int, str, str, str]] = []
-    max_depth = max(1, min(int(toc_depth or 6), 6))
-    line_iter = iter(source_lines or ())
-    for heading in headings:
-        level = int(heading.name[1])
-        content = heading.decode_contents()
-        requested_id = str(heading.get("id") or "")
-        if requested_id and requested_id not in used:
-            heading_id = requested_id
-            used.add(heading_id)
-        else:
-            unavailable = used | reserved
-            heading_id = slugify(requested_id or content, unavailable)
-            used.add(heading_id)
-        heading["id"] = heading_id
-        source_line = next(line_iter, None)
-        if source_line is not None:
-            heading["data-source-line"] = str(max(1, int(source_line)))
-        # The heading's own text, read before its permalink is appended; parsing
-        # its serialized contents again yields the same text at a far higher cost.
-        plain = heading.get_text(" ", strip=True)
-        if level <= max_depth and plain:
-            toc.append((level, plain, heading_id, content))
-        anchor = soup.new_tag("a", href=f"#{quote(heading_id, safe='-._~')}")
-        anchor["class"] = ["heading-anchor"]
-        anchor["aria-label"] = f"Permalink to {plain}"
-        anchor.string = "#"
-        heading.append(anchor)
-    return toc
-
-
-def _toc_tree(entries: list[tuple[int, str, str, str]]) -> list[TocItem]:
-    """Build a proper nested TOC tree based on Markdown heading levels.
-
-    The stack uses the original HTML heading level, so a skipped level such as
-    h1 -> h3 is still treated as a child of the nearest previous parent. The
-    displayed section number is based on the actual nesting depth in the tree,
-    producing values such as 2, 2-1, 2-2 and 2-2-3.
-    """
-    roots: list[TocItem] = []
-    stack: list[tuple[int, TocItem]] = []
-    counters: list[int] = []
-
-    for entry in entries:
-        if len(entry) == 3:
-            source_level, title, heading_id = entry
-            title_html = html.escape(title)
-        else:
-            source_level, title, heading_id, title_html = entry
-        while stack and stack[-1][0] >= source_level:
-            stack.pop()
-        depth = len(stack) + 1
-        counters = counters[:depth]
-        while len(counters) < depth:
-            counters.append(0)
-        counters[depth - 1] += 1
-        number = "-".join(str(value) for value in counters)
-        item = TocItem(source_level, title, heading_id, number, title_html)
-        if stack:
-            stack[-1][1].children.append(item)
-        else:
-            roots.append(item)
-        stack.append((source_level, item))
-    return roots
-
-
-def _render_toc_items(
-    items: list[TocItem],
-    *,
-    depth: int = 1,
-    lang: str | None = None,
-    text_hint: str = "",
-) -> str:
-    if not items:
-        return ""
-    nested_class = " toc-list--nested" if depth > 1 else ""
-    parts = [f'<ol class="toc-list toc-depth-{depth}{nested_class}" data-depth="{depth}">']
-    for item in items:
-        display_number = localize_digits(item.number, lang=lang, text_hint=text_hint)
-        number_class = localized_number_class(item.number, lang=lang, text_hint=text_hint)
-        title_profile = direction_profile(item.title)
-        title_dir = _dir_for_profile(title_profile)
-        title_classes = ["toc-title", f"toc-title--{title_profile}"]
-        title_classes.extend(text_quality_classes(item.title))
-        item_classes = ["toc-item", f"toc-level-{item.level}", f"toc-item--{title_profile}"]
-        if has_persian(item.title):
-            item_classes.append("toc-item--persian")
-        if has_latin(item.title):
-            item_classes.append("toc-item--latin")
-        title_number_profile = numeral_profile(item.title)
-        if title_number_profile != "none":
-            item_classes.append(f"toc-item--{title_number_profile}-number")
-        if title_profile == "mixed":
-            item_classes.append("toc-item--mixed-script")
-        parts.append(
-            f'<li class="{html.escape(" ".join(sorted(set(item_classes))))}" '
-            f'data-level="{item.level}" '
-            f'data-toc-depth="{depth}" '
-            f'data-md2pdf-number="{html.escape(item.number)}" '
-            f'data-md2pdf-number-display="{html.escape(display_number)}" '
-            f'data-md2pdf-title-profile="{html.escape(title_profile)}" '
-            f'data-md2pdf-title-number-profile="{html.escape(title_number_profile)}">'
-            f'<a href="#{quote(item.heading_id, safe="-._~")}">'
-            f'<span class="toc-number {number_class}">{html.escape(display_number)}</span>'
-            f'<span class="{html.escape(" ".join(dict.fromkeys(title_classes)))}" dir="{html.escape(title_dir)}">'
-            f"{item.title_html or html.escape(item.title)}</span>"
-            f"</a>"
-        )
-        parts.append(
-            _render_toc_items(item.children, depth=depth + 1, lang=lang, text_hint=text_hint)
-        )
-        parts.append("</li>")
-    parts.append("</ol>")
-    return "".join(parts)
-
-
-def build_toc(
-    toc: list[tuple[int, str, str, str]],
-    enabled: bool,
-    *,
-    lang: str | None = None,
-    text_hint: str = "",
-) -> str:
-    if not enabled or not toc:
-        return ""
-    tree = _toc_tree(toc)
-    title = ui_label("toc_title", lang=lang, text_hint=text_hint)
-    aria = ui_label("toc_aria", lang=lang, text_hint=text_hint)
-    toc_family = language_family(lang, text_hint)
-    toc_dir = "rtl" if toc_family == "fa" else "ltr"
-    toc_classes = f"md2pdf-toc md2pdf-toc--{toc_dir} md2pdf-toc--profiled"
-    title_profile = direction_profile(title)
-    return (
-        f'<nav class="{toc_classes}" dir="{toc_dir}" aria-label="{html.escape(aria)}" '
-        f'data-md2pdf-direction-profile="{html.escape(toc_dir)}" '
-        f'data-md2pdf-title-profile="{html.escape(title_profile)}" '
-        f'data-md2pdf-number-locale="{language_family(lang, text_hint)}">'
-        f"<h2>{html.escape(title)}</h2>"
-        f"{_render_toc_items(tree, lang=lang, text_hint=text_hint)}"
-        "</nav>"
-    )
 
 
 def _is_path_inside(path: Path, root: Path) -> bool:
@@ -2229,47 +1773,6 @@ def preprocess_pdf_directives(markdown: str) -> str:
         i += 1
 
     return "".join(output)
-
-
-def _mask_display_math(markdown: str) -> str:
-    """Hide display math from the Markdown block parser without changing line numbers."""
-    parser = MarkdownIt("gfm-like", {"html": True, "linkify": False})
-    literal_lines: set[int] = set()
-    for token in parser.parse(markdown):
-        if token.type in {"fence", "code_block", "html_block"} and token.map:
-            literal_lines.update(range(token.map[0], token.map[1]))
-    lines = markdown.splitlines(keepends=True)
-    in_math = False
-    for index, line in enumerate(lines):
-        if index in literal_lines and not in_math:
-            continue
-        if DISPLAY_MATH_FENCE_RE.match(line):
-            in_math = not in_math
-            lines[index] = _line_ending(line)
-        elif in_math:
-            lines[index] = _line_ending(line)
-    return "".join(lines)
-
-
-def _heading_source_lines(markdown: str, *, line_offset: int = 0) -> tuple[int, ...]:
-    """Return one-based source lines for Markdown headings in render order.
-
-    The mapping is collected before preprocessing so editor navigation points to
-    the user's original buffer. Raw HTML headings intentionally have no mapping,
-    because they do not have a reliable Markdown token range.
-    """
-
-    parser = MarkdownIt(
-        "gfm-like",
-        {"html": True, "linkify": False, "typographer": True},
-    )
-    parser.enable(["table", "strikethrough"])
-    lines: list[int] = []
-    for token in parser.parse(_mask_display_math(markdown)):
-        if token.type != "heading_open" or not token.map:
-            continue
-        lines.append(int(token.map[0]) + 1 + max(0, int(line_offset)))
-    return tuple(lines)
 
 
 _PARSER_SPACES = " \n\t\f\r"

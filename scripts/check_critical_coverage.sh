@@ -9,6 +9,7 @@ critical_modules=(
   quality pdf_navigation protocol runtime application sidecar workspace
   document_store document_assets render_requests request_validation engine_errors file_io
   render_contracts page_geometry print_layout projects publishing source_documents typeset.table_layout
+  markup.footnotes markup.headings
 )
 critical_sources=()
 for module in "${critical_modules[@]}"; do
@@ -33,6 +34,7 @@ coverage run \
   tests/engine/test_engine_boundaries.py \
   tests/engine/test_book_workspace_lifecycle.py \
   tests/engine/test_markdown_links.py \
+  tests/engine/test_markdown.py \
   tests/engine/test_page_preview_payload.py \
   tests/engine/test_typeset_core.py \
   tests/engine/test_publication_formats.py::test_generic_json_sheet_uses_native_sheet_publication_rules \
