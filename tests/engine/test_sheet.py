@@ -272,3 +272,24 @@ def test_sheet_pdf_never_crops_when_content_cannot_fit(tmp_path, fit, words):
     assert error.value.code == "MARDAS-SHEET-OVERFLOW"
     assert error.value.details["field"] == "Sheet.pages[0].cells[0]"
     assert not options.output_path.exists()
+
+
+@pytest.mark.parametrize("character", ["a", "ش", "🧪"], ids=["ascii", "persian", "supplementary"])
+def test_sheet_source_limits_count_utf8_bytes(character):
+    limit = 8 * 1024 * 1024
+    pages = [
+        {"id": f"page-{index}", "cells": [{"id": f"cell-{index}", "markdown": ""}]}
+        for index in range(40)
+    ]
+    data = {"type": SHEET_TYPE, "version": 1, "id": "size", "pages": pages}
+    overhead = len(json.dumps(data, ensure_ascii=False).encode())
+    per_cell = (limit - overhead - 1) // (len(pages) * len(character.encode()))
+    for page in pages:
+        page["cells"][0]["markdown"] = character * per_cell
+    text = json.dumps(data, ensure_ascii=False)
+    text += " " * (limit - len(text.encode()))
+    assert len(text.encode()) == limit
+    assert parse_sheet(text[:-1]).id == "size"
+    assert parse_sheet(text).id == "size"
+    with pytest.raises(SheetSourceError, match="source exceeds"):
+        parse_sheet(text + " ")

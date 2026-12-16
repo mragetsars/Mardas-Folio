@@ -678,3 +678,17 @@ def test_template_list_is_one_contract_across_engine_schema_and_form():
     form = (ROOT / "apps/desktop/frontend/js/features/library/resume.mjs").read_text("utf-8")
     assert TEMPLATES == ("minimal",)
     assert "RESUME_TEMPLATES" not in form
+
+
+@pytest.mark.parametrize("character", ["a", "ش", "🧪"], ids=["ascii", "persian", "supplementary"])
+def test_resume_source_limits_count_utf8_bytes(character):
+    limit = 4 * 1024 * 1024
+    overhead = len(source(auditText="").encode())
+    padding = character * ((limit - overhead - 1) // len(character.encode()))
+    text = source(auditText=padding)
+    text += " " * (limit - len(text.encode()))
+    assert len(text.encode()) == limit
+    assert parse_resume(text[:-1]).basics["name"] == "Ava"
+    assert parse_resume(text).basics["name"] == "Ava"
+    with pytest.raises(ResumeValidationError, match="source exceeds"):
+        parse_resume(text + " ")
