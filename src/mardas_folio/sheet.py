@@ -221,9 +221,9 @@ def _identifier(value: Any, path: str) -> str:
 
 
 def _integer(value: Any, path: str, minimum: int, maximum: int) -> int:
-    if type(value) is not int or not minimum <= value <= maximum:
+    if type(value) not in (int, float) or not minimum <= value <= maximum or int(value) != value:
         raise SheetSourceError(path, f"must be an integer from {minimum} to {maximum}.")
-    return value
+    return int(value)
 
 
 def _number(value: Any, path: str, minimum: float, maximum: float) -> float:
@@ -398,7 +398,7 @@ def parse_sheet(source: str) -> Sheet:
     if data.get("type") != SHEET_TYPE:
         raise SheetSourceError("Sheet.type", f"must be {SHEET_TYPE}.")
     version = data.get("version")
-    if type(version) is not int or version != SHEET_VERSION:
+    if type(version) not in (int, float) or version != SHEET_VERSION:
         raise SheetSourceError("Sheet.version", "unsupported version.", code="MARDAS-SHEET-VERSION")
     language = data.get("language")
     if language is not None and (

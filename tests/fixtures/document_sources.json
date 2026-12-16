@@ -26,6 +26,23 @@
     "publication_kind": "resume"
   },
   {
+    "case": "sheet integral JSON numbers",
+    "file": "guide.json",
+    "kind": "json",
+    "content": "{\"type\":\"mardas-folio-sheet\",\"version\":1.0,\"id\":\"sample\",\"pages\":[{\"id\":\"p1\",\"cells\":[{\"id\":\"c1\",\"markdown\":\"سلام\",\"row\":0.0,\"column\":0e0,\"row_span\":1e0,\"column_span\":1.0}]}]}",
+    "editor_kind": "sheet",
+    "publication_kind": "sheet",
+    "editable_sheet": true
+  },
+  {
+    "case": "resume integral JSON numbers",
+    "file": "guide.resume.json",
+    "kind": "json",
+    "content": "{\"kind\":\"mardas-resume\",\"version\":1e0,\"basics\":{\"name\":\"آوا\"},\"sections\":[{\"id\":\"skills\",\"kind\":\"skills\",\"layout\":\"columns\",\"columns\":2.0,\"entries\":[{\"title\":\"ویرایش\"}]}]}",
+    "editor_kind": "resume",
+    "publication_kind": "resume"
+  },
+  {
     "case": "legacy resume",
     "file": "guide.json",
     "kind": "json",

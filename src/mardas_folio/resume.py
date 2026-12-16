@@ -373,7 +373,7 @@ def _sections(source: dict[str, Any], *, legacy: bool) -> tuple[ResumeSection, .
             entry_path = f"{path}.entries[{i}]"
             entries.append(_entry(_object(item, entry_path), entry_path, legacy=False))
         columns = raw.get("columns", 2)
-        if type(columns) is not int or not 1 <= columns <= 3:
+        if type(columns) not in (int, float) or not 1 <= columns <= 3 or int(columns) != columns:
             raise ResumeValidationError(f"{path}.columns", "expected an integer from 1 to 3.")
         sections.append(
             ResumeSection(
@@ -383,7 +383,7 @@ def _sections(source: dict[str, Any], *, legacy: bool) -> tuple[ResumeSection, .
                 tuple(entries),
                 _choice(raw, "structure", path, STRUCTURES),
                 _choice(raw, "layout", path, SECTION_LAYOUTS),
-                columns,
+                int(columns),
                 _choice(raw, "order", path, ORDERS),
             )
         )
@@ -435,7 +435,8 @@ def parse_resume(text: str) -> Resume:
     legacy = "kind" not in source and "version" not in source
     if not legacy and source.get("kind") != RESUME_KIND:
         raise ResumeValidationError("$.kind", f"expected {RESUME_KIND}.")
-    if not legacy and (type(source.get("version")) is not int or source["version"] != 1):
+    version = source.get("version")
+    if not legacy and (type(version) not in (int, float) or version != 1):
         raise ResumeValidationError("$.version", "unsupported schema version.")
     raw_basics = _object(source.get("basics"), "$.basics")
     if legacy and not any(isinstance(raw_basics.get(key), str) for key in _LEGACY_BASICS):
