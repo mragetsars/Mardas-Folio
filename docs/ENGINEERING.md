@@ -9,7 +9,7 @@ boundary over introducing a new framework or duplicating behavior.
 
 | Boundary | Responsibility |
 | --- | --- |
-| `markup/` | Front matter, BiDi/text isolation, math, code blocks, footnotes and heading navigation; `markdown.py` orders the semantic pipeline and preserves imports |
+| `markup/` | Front matter, BiDi/text isolation, math, code blocks, footnotes, heading navigation and caption semantics. `markdown.py` orders the semantic pipeline and preserves imports |
 | `publishing/` | HTML/cover composition, the native PDF step, thread-affine render sessions, quality checks, PDF metadata/navigation and atomic publication; `renderer.py` preserves the API and orchestrates conversion |
 | `projects/` | Workspace models, bounded discovery/search, revision-aware file I/O, loading/validation and transactional book mutations; `workspace.py` preserves imports and composes previews/exports |
 | `publishing/design_context.py` | Shared appearance, direction, cover branding and running metadata |
@@ -63,7 +63,9 @@ body, it adds local footnote blocks and applies link and HTML policy before
 assigning unique heading IDs and building the TOC. Later semantic passes resolve
 references and citations. The final source map uses that same tree. Footnote
 placement lives in `markup/footnotes.py` and heading positions, anchors and TOC
-generation live in `markup/headings.py`.
+generation live in `markup/headings.py`. `markup/captions.py` owns figure
+and table caption promotion, direction profiles and the HTML associations used
+for accessibility.
 
 ## Naming and source organization
 

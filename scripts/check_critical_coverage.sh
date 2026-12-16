@@ -9,7 +9,7 @@ critical_modules=(
   quality pdf_navigation protocol runtime application sidecar workspace
   document_store document_assets render_requests request_validation engine_errors file_io
   render_contracts page_geometry print_layout projects publishing source_documents typeset.table_layout
-  markup.footnotes markup.headings
+  markup.footnotes markup.headings markup.captions
 )
 critical_sources=()
 for module in "${critical_modules[@]}"; do

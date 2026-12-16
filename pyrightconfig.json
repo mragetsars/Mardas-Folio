@@ -21,6 +21,7 @@
     "src/mardas_folio/file_io.py",
     "src/mardas_folio/render_contracts.py",
     "src/mardas_folio/source_documents.py",
+    "src/mardas_folio/markup/captions.py",
     "src/mardas_folio/markup/footnotes.py",
     "src/mardas_folio/markup/headings.py",
     "src/mardas_folio/typeset/table_layout.py",
