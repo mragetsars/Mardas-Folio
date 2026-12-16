@@ -57,3 +57,13 @@ test("project API uses bounded versioned sidecar methods", async (t) => {
   assert.equal(calls[5].args.request_id, search.requestId);
   assert.deepEqual(calls[6].args.params.cited_keys, ["ref1"]);
 });
+
+test("a blank bibliography filter requests the full index without an invalid query", async (t) => {
+  const { calls } = installTauriFixture(t);
+  await bibliographyIndex({ projectPath: "/project" });
+  await bibliographyIndex({ projectPath: "/project", query: "  " });
+  await bibliographyIndex({ projectPath: "/project", query: "  Smith  " });
+  assert.equal("query" in calls[0].args.params, false);
+  assert.equal("query" in calls[1].args.params, false);
+  assert.equal(calls[2].args.params.query, "Smith");
+});

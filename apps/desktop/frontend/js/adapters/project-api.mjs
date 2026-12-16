@@ -43,9 +43,10 @@ export function startProjectSearch({
 }
 
 export function bibliographyIndex({ projectPath, query = "", citedKeys = [], maxResults = 500 }) {
+  const filter = query.trim();
   return sidecarRequest("bibliography.index", {
     project_path: projectPath,
-    query,
+    ...(filter ? { query: filter } : {}),
     cited_keys: citedKeys,
     max_results: maxResults,
   });

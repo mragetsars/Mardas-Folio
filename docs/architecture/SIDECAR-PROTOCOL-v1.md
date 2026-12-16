@@ -82,6 +82,8 @@ Configured local bibliography sources are exposed through one read-only index sh
 {"jsonrpc":"2.0","id":"bib-1","method":"bibliography.index","params":{"project_path":"C:/work/book","query":"smith","cited_keys":["smith2025"],"max_results":500}}
 ```
 
+Omit the optional `query` field for an unfiltered bibliography index. When supplied, it must contain a non-whitespace character.
+
 `preview.document_page` answers the different question the export screen asks: what the finished PDF will look like. It returns the composed cover, contents, body, bibliography and watermark alongside every stylesheet the exporter uses, the running-footer template, and the page geometry (`width_mm`, `height_mm`, the three margins and the resulting content box) so a caller can lay out real sheets. Fonts come back embedded as data URIs because a webview content-security policy will not load `file://`; MathJax does not, and the payload reports the number of expressions the exporter will typeset instead.
 
 ```json
