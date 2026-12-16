@@ -44,8 +44,8 @@ export function createSheetDesign(host, { t, measure, continueCell, supports = (
   let queue = Promise.resolve();
   let mounted = null;
 
-  function enqueue(task) {
-    const run = queue.then(task, task);
+  function enqueue(task, isNeeded) {
+    const run = queue.then(() => (isNeeded() ? task() : undefined));
     queue = run.catch(() => {});
     return run;
   }
@@ -297,21 +297,23 @@ export function createSheetDesign(host, { t, measure, continueCell, supports = (
       };
       async function runCheck() {
         const from = model.content;
+        const isCurrentSource = () => isCurrent() && model.content === from;
         check.disabled = true;
         summary.replaceChildren(node("p", "", t("sheetFitChecking")));
         try {
-          const report = await enqueue(() => measure(from));
-          if (!isCurrent() || model.content !== from) return;
+          const report = await enqueue(() => measure(from), isCurrentSource);
+          if (!isCurrentSource()) return;
           reports.set(model, { source: from, context: view.context, report });
           showReport();
         } catch {
-          if (isCurrent()) summary.replaceChildren(node("p", "", t("sheetContinueFailed")));
+          if (isCurrentSource()) summary.replaceChildren(node("p", "", t("sheetContinueFailed")));
         } finally {
           check.disabled = false;
         }
       }
       async function continueOverflow(trigger) {
         const from = model.content;
+        const isCurrentSource = () => isCurrent() && model.content === from;
         const measured = reports.get(model);
         if (measured?.source !== from) return;
         trigger.disabled = true;
@@ -322,8 +324,11 @@ export function createSheetDesign(host, { t, measure, continueCell, supports = (
             measured.report.cells?.some((entry) => entry.cell === item.id && entry.fits === false),
           );
           for (const item of overflowing) {
-            const result = await enqueue(() => continueCell(from, page.id, item.id));
-            if (!isCurrent() || model.content !== from) {
+            const result = await enqueue(
+              () => continueCell(from, page.id, item.id),
+              isCurrentSource,
+            );
+            if (!isCurrentSource()) {
               status.textContent = t("sheetChangedWhileMeasuring");
               return;
             }
@@ -348,7 +353,7 @@ export function createSheetDesign(host, { t, measure, continueCell, supports = (
             );
           }
         } catch {
-          if (isCurrent()) status.textContent = t("sheetContinueFailed");
+          if (isCurrentSource()) status.textContent = t("sheetContinueFailed");
         } finally {
           trigger.disabled = false;
         }

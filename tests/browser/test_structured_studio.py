@@ -14,6 +14,51 @@ from tests.browser.test_resume_form import serve_mathjax
 pytestmark = pytest.mark.browser
 
 
+def test_sheet_studio_skips_queued_checks_for_a_replaced_design(component_browser, frontend_url):
+    with component_browser.new_page() as page:
+        page.route(
+            "**/sheet-fit-test.html",
+            lambda route: route.fulfill(content_type="text/html", body='<main id="fit"></main>'),
+        )
+        page.goto(frontend_url + "/sheet-fit-test.html")
+        page.evaluate(
+            """async () => {
+                const {createSheetDesign} = await import('./js/features/documents/sheet-design.mjs');
+                const host = document.querySelector('#fit');
+                window.measured = [];
+                const panel = createSheetDesign(host, {
+                    t: key => key,
+                    supports: method => method === 'sheet.measure',
+                    measure(source) {
+                        const id = JSON.parse(source).id;
+                        measured.push(id);
+                        if (id === 'first') return new Promise(resolve => { window.releaseFit = resolve; });
+                        return Promise.resolve({cells: [{cell:'test', page_id:'one', fits:true}]});
+                    },
+                });
+                window.checkFit = (id) => {
+                    const content = JSON.stringify({
+                        type:'mardas-folio-sheet', version:1, id,
+                        pages:[{id:'one', cells:[{id:'test', markdown:id}]}],
+                    });
+                    panel.render({model:{content}, apply:() => {}, locale:'en', context:id});
+                    host.querySelector('[data-design-action="sheetCheckFit"]').click();
+                };
+                checkFit('first');
+            }"""
+        )
+        page.wait_for_function("() => typeof releaseFit === 'function'")
+        page.evaluate(
+            """() => {
+                checkFit('removed');
+                checkFit('current');
+                releaseFit({cells:[{cell:'test', page_id:'one', fits:false}]});
+            }"""
+        )
+        expect(page.locator(".studio-design-fit")).to_have_attribute("data-state", "ok")
+        assert page.evaluate("measured") == ["first", "current"]
+
+
 def test_studio_retains_the_current_artifact_and_takes_new_saved_content(
     component_browser,
     frontend_url,
