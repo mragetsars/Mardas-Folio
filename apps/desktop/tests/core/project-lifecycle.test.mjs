@@ -26,7 +26,6 @@ test("closing a project detaches open documents but keeps their buffers and dirt
     projectFileRequests: new Map([["4:chapters/one.md", Promise.resolve()]]),
     projectDiagnostics: [{ code: "BOOK" }],
     bibliographyEntries: [{ id: "ref" }],
-    bibliographySequence: 3,
     assetSequence: 5,
     validationSequence: 8,
     documentActivationSequence: 12,
@@ -81,7 +80,6 @@ test("a refreshed manifest reattaches files without changing dirty buffers or re
   const state = {
     documents: [chapter, unrelated],
     projectGeneration: 2,
-    bibliographySequence: 3,
     assetSequence: 4,
     validationSequence: 5,
   };
@@ -93,13 +91,8 @@ test("a refreshed manifest reattaches files without changing dirty buffers or re
   applyProjectSession(state, project);
   assert.equal(state.project, project);
   assert.deepEqual(
-    [
-      state.projectGeneration,
-      state.bibliographySequence,
-      state.assetSequence,
-      state.validationSequence,
-    ],
-    [3, 4, 5, 6],
+    [state.projectGeneration, state.assetSequence, state.validationSequence],
+    [3, 5, 6],
   );
   assert.deepEqual(state.projectDiagnostics, project.diagnostics);
   assert.equal(chapter.content, "Unsaved edits");

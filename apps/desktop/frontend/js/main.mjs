@@ -122,7 +122,8 @@ import { bindMenuKeyboard } from "./ui/menu-keyboard.mjs";
 import { createPageDeck } from "./preview/page-deck.mjs";
 import { HTML_VIEWPORTS, createPublicationView } from "./preview/publication-view.mjs";
 import { typesetPreviewMath } from "./preview/math.mjs";
-import { bibliographyIndex, openProject, readProjectFile } from "./adapters/project-api.mjs";
+import { openProject, readProjectFile } from "./adapters/project-api.mjs";
+import { createBibliographyRequests } from "./features/documents/bibliography-requests.mjs";
 import {
   resetProjectSession,
   applyProjectSession,
@@ -179,7 +180,6 @@ const state = {
   projectFileRequests: new Map(),
   projectSearchSequence: 0,
   activeProjectSearchRequestId: null,
-  bibliographySequence: 0,
   bibliographyEntries: [],
   projectDiagnostics: [],
   activeBookRequestId: null,
@@ -507,6 +507,26 @@ const documentSearch = createDocumentSearch({
   onInput: onEditorInput,
   updateMetrics: updateEditorMetrics,
   toast,
+});
+const bibliographyRequests = createBibliographyRequests({
+  readTarget: () => {
+    const model = activeDocument();
+    if (!model || !isMarkdownModel(model)) return null;
+    return {
+      model,
+      context: requestContext(model),
+      projectPath: activeProjectPath(),
+      query: $("#citation-search").value.trim(),
+    };
+  },
+  contextIsCurrent,
+  onStandalone: renderCitations,
+  onProject(model, result, used) {
+    renderBibliographyEntries(result.entries, used);
+    model.bibliographyDiagnostics = Array.isArray(result.diagnostics) ? result.diagnostics : [];
+    renderProblems(model);
+  },
+  onError: (error) => toast(errorText(error), "error"),
 });
 const { openChapterModal, closeChapterModal, bookProject, submitChapterModal, bookChapterRow } =
   createBookChapters({
@@ -3308,7 +3328,7 @@ async function activateDocument(id, { focus = "editor" } = {}) {
   if (focus !== "background") showView("workspace");
   state.validationSequence += 1;
   state.assetSequence += 1;
-  state.bibliographySequence += 1;
+  bibliographyRequests.invalidate();
   persistSession();
   renderWorkspace();
   if (focus === "background") return;
@@ -3495,7 +3515,7 @@ async function openAuthoringPaths(paths, { catalogue = true, background = false 
     if (!background) showView("workspace");
     state.validationSequence += 1;
     state.assetSequence += 1;
-    state.bibliographySequence += 1;
+    bibliographyRequests.invalidate();
   }
   persistSession();
   renderWorkspace();
@@ -3601,6 +3621,7 @@ function applyProjectPayload(payload) {
     invalidateBookTaskForProjectChange();
     state.bookOutputPath = null;
   }
+  bibliographyRequests.invalidate();
   applyProjectSession(state, project);
   persistSession();
   renderProjectWorkspace();
@@ -3612,6 +3633,7 @@ function applyProjectPayload(payload) {
 function clearProjectState() {
   const bookHandoff = invalidateBookTaskForProjectChange();
   const searchHandoff = cancelActiveProjectSearch({ announce: false });
+  bibliographyRequests.invalidate();
   resetProjectSession(state);
   updateAuthoringMode(activeDocument());
   persistSession();
@@ -3709,49 +3731,6 @@ function renderBibliographyEntries(entries, usedKeys = []) {
   }
 }
 
-async function refreshBibliography() {
-  const model = activeDocument();
-  const used = extractCitationKeys(model?.content || "");
-  if (!model || !isMarkdownModel(model)) return;
-  if (!state.project?.path || model.projectPath !== state.project.path) {
-    const sequence = ++state.bibliographySequence;
-    const context = requestContext(model);
-    try {
-      if (model.citationContentVersion !== model.contentVersion && model.content.trim()) {
-        const rendered = await previewDocumentText({ path: model.path, content: model.content });
-        if (sequence !== state.bibliographySequence || !contextIsCurrent(context)) return;
-        model.citationEntries = rendered.document?.citation_entries || [];
-        model.citationContentVersion = model.contentVersion;
-      }
-      renderCitations(model);
-    } catch (error) {
-      if (sequence === state.bibliographySequence && contextIsCurrent(context))
-        toast(errorText(error), "error");
-    }
-    return;
-  }
-  const sequence = ++state.bibliographySequence;
-  const context = requestContext(model);
-  const projectPath = state.project.path;
-  try {
-    const result = await bibliographyIndex({
-      projectPath,
-      query: $("#citation-search").value.trim(),
-      citedKeys: used,
-      maxResults: 500,
-    });
-    if (sequence !== state.bibliographySequence || !contextIsCurrent(context)) return;
-    renderBibliographyEntries(result.entries, used);
-    if (model) {
-      model.bibliographyDiagnostics = Array.isArray(result.diagnostics) ? result.diagnostics : [];
-      renderProblems(model);
-    }
-  } catch (error) {
-    if (sequence !== state.bibliographySequence || !contextIsCurrent(context)) return;
-    toast(errorText(error), "error");
-  }
-}
-
 function offerRecovery(model) {
   if (!model.path || documentDirty(model)) return false;
   if (
@@ -3800,7 +3779,7 @@ function onEditorInput(content = currentEditor().value) {
   if (!isNoteModel(model)) scheduleDocumentImages(model);
   documentSearch.refresh();
   state.validationSequence += 1;
-  state.bibliographySequence += 1;
+  bibliographyRequests.invalidate();
   model.diagnostics = [];
   model.bibliographyDiagnostics = [];
   renderProblems(model);
@@ -4081,7 +4060,7 @@ function activateSidebar(name, { reveal = true } = {}) {
   if (name === "assets") refreshAssets();
   if (name === "frontmatter") loadFrontMatterForm(activeDocument());
   if (name === "project") renderProjectWorkspace();
-  if (name === "citations") refreshBibliography();
+  if (name === "citations") bibliographyRequests.refresh();
 }
 
 function goToLine(line, column = 1) {
@@ -5223,7 +5202,7 @@ function bindEvents() {
     toggleWorkspacePane("sidebar");
     if (workspacePaneOpen("sidebar")) {
       $("#author-sidebar [role=tab][aria-selected=true]")?.focus({ preventScroll: true });
-      if (state.activeSidebar === "citations") void refreshBibliography();
+      if (state.activeSidebar === "citations") void bibliographyRequests.refresh();
     }
   });
   $("#sidebar-resizer").addEventListener("pointerdown", (event) =>
@@ -5280,12 +5259,8 @@ function bindEvents() {
       runProjectSearch();
     }
   });
-  let citationSearchTimer = null;
-  $("#citation-search").addEventListener("input", () => {
-    clearTimeout(citationSearchTimer);
-    citationSearchTimer = setTimeout(refreshBibliography, 220);
-  });
-  $("#refresh-citations").addEventListener("click", refreshBibliography);
+  $("#citation-search").addEventListener("input", bibliographyRequests.schedule);
+  $("#refresh-citations").addEventListener("click", bibliographyRequests.refresh);
   $("#book-review-document").addEventListener("click", (event) => {
     const link = event.target.closest("a[data-mardas-markdown-href]");
     if (!link) return;

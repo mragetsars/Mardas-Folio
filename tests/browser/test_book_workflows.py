@@ -56,7 +56,13 @@ globalThis.__TAURI__ = {
         if (args.params.project_path === "/fixtures/replacement")
           return {html: '<article class="md2pdf-article"><p>Replacement chapters</p></article>'};
         return {html: '<html lang="fa" dir="rtl"><head><style>body{display:none}</style></head><body dir="rtl"><article class="md2pdf-article"><section class="md2pdf-cover">COVER_ONLY</section><div class="md2pdf-watermark">WATERMARK_ONLY</div><a href="#one">فهرست</a><h1 id="one">فصل One</h1><p>Book review متن</p><script>window.previewExecuted=true</script></article></body></html>'};
-      case "bibliography.index": return {entries: [], diagnostics: []};
+      case "bibliography.index":
+        if (globalThis.releaseBibliography && args.params.query) {
+          const key = args.params.query;
+          await new Promise(resolve => { globalThis.releaseBibliography[key] = resolve; });
+          return {entries: [{key, title: 'Result ' + key}], diagnostics: []};
+        }
+        return {entries: [], diagnostics: []};
       case "document.assets": return {assets: []};
       case "validate.document_text": return {valid: true, diagnostics: []};
       case "preview.document_text": return {body_html: "<h1>فصل One</h1>", diagnostics: []};
@@ -223,6 +229,27 @@ def test_project_search_cancellation_rejects_late_results_and_keeps_navigation(b
     results.locator("button").click()
     expect(page.locator("#markdown-editor")).to_have_value("# فصل One\\n\\nEnglish and فارسی\\n")
     expect(page.locator(".cm-content")).to_be_focused()
+
+
+def test_bibliography_ignores_a_replaced_query_during_debounce(book_page):
+    page, _ = book_page
+    fill_book_form(page)
+    submit_book_and_open_card(page)
+    if not page.locator("#author-sidebar").is_visible():
+        page.locator("#workspace-layout-button").click()
+        page.locator("#workspace-toggle-sidebar").click()
+    page.locator('[data-sidebar="citations"]').click()
+    page.evaluate("window.releaseBibliography = {}")
+    query = page.locator("#citation-search")
+    query.fill("older")
+    page.wait_for_function("() => typeof releaseBibliography.older === 'function'")
+    query.fill("current")
+    page.evaluate("releaseBibliography.older()")
+    page.wait_for_function("() => typeof releaseBibliography.current === 'function'")
+    results = page.locator("#citation-list")
+    expect(results).not_to_contain_text("Result older")
+    page.evaluate("releaseBibliography.current()")
+    expect(results).to_contain_text("Result current")
 
 
 def test_closing_project_discards_pending_book_review_before_opening_another(book_page):
