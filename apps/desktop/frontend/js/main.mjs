@@ -95,7 +95,7 @@ import {
 import { createSaveCoordinator } from "./core/save-coordinator.mjs";
 import { createOutlineNavigator } from "./ui/outline-navigator.mjs";
 import { createDocumentMetrics, structuredText } from "./core/document-metrics.mjs";
-import { authoringShortcutKey, historyShortcut } from "./core/keyboard-shortcuts.mjs";
+import { historyShortcut } from "./core/keyboard-shortcuts.mjs";
 import { positionHeaderPopup } from "./features/workspace/header-popup.mjs";
 import { createConfirmationQueue } from "./core/confirmation-queue.mjs";
 import { createExportPreviewSession } from "./features/export/preview-session.mjs";
@@ -118,6 +118,10 @@ import { createEditorToolbar } from "./features/workspace/editor-toolbar.mjs";
 import { createEditorCommandActions } from "./features/workspace/editor-command-actions.mjs";
 import { createModalManager, focusableElements } from "./ui/modal-manager.mjs";
 import { bindMenuKeyboard } from "./ui/menu-keyboard.mjs";
+import {
+  bindAuthoringShortcuts,
+  isKeyboardComposition,
+} from "./features/workspace/authoring-shortcuts.mjs";
 import { bindWorkspaceLayoutMenu } from "./features/workspace/layout-menu.mjs";
 import { createPageDeck } from "./preview/page-deck.mjs";
 import { HTML_VIEWPORTS, createPublicationView } from "./preview/publication-view.mjs";
@@ -4223,32 +4227,6 @@ function bindEvents() {
     navigateArea("library");
     if (document.body.dataset.view === "library") library.openNew();
   }
-  // The active document is retained while browsing the shelf. Shortcuts on the
-  // shelf must never operate on a background editor.
-  document.addEventListener(
-    "keydown",
-    (event) => {
-      if (
-        document.body.dataset.view === "workspace" ||
-        (!event.metaKey && !event.ctrlKey) ||
-        event.altKey ||
-        modalManager?.hasOpenModal() ||
-        document.querySelector("dialog[open]")
-      )
-        return;
-      const key = event.key.toLowerCase(),
-        shelf = document.body.dataset.view === "library";
-      if (key === "s" || (shelf && !event.shiftKey && ["n", "o", "f", "p"].includes(key))) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        if (key === "n") chooseNewType();
-        if (key === "o") $("#shelf-import").click();
-        if (key === "f") $("#shelf-search").focus();
-        if (key === "p") $("#workspace-quick-open").click();
-      }
-    },
-    true,
-  );
   $("#shelf-import").addEventListener("click", () => chooseAuthoringFiles(pickLibraryFiles));
   $("#shelf-resume-fields").addEventListener("click", () => {
     const model = activeDocument();
@@ -4762,140 +4740,74 @@ function bindEvents() {
       setOnboardingStep(1);
     }),
   );
-  document.addEventListener("keydown", (event) => {
-    if (event.target.closest?.(".cm-editor-dialog")) return;
-    if (event.key === "Escape") {
-      if (!event.defaultPrevented && !modalManager.hasOpenModal() && documentSearch.isOpen()) {
-        documentSearch.close();
-        return;
-      }
-      // The dialog manager and editor menus get the first Escape. Closing a
-      // picker must not also leave the writer's focus mode underneath it.
-      if (event.defaultPrevented) return;
-      const documentMenuOpen = Boolean($("#document-actions-menu")?.open);
-      closeEditorContextMenu();
-      $("#document-actions-menu")?.removeAttribute("open");
-      toggleHeadingMenu(false);
-      toggleInsertMenu(false);
-      if (documentMenuOpen) {
-        $("#document-actions-menu summary")?.focus();
-        return;
-      }
-      // A mode that hides the way out has to have one.
-      if (state.preferences.focusMode && !modalManager.hasOpenModal()) {
-        updatePreference({ focusMode: false });
-        focusDocument();
-      } else if (!modalManager.hasOpenModal() && isCompactDrawer("files") && state.compactDrawer) {
-        closeCompactDrawer();
-        focusDocument();
-      }
-    }
-    if (event.key === "F1") {
-      event.preventDefault();
-      if (!modalManager.hasOpenModal()) openHelp();
-      return;
-    }
-    if (
-      !event.defaultPrevented &&
-      !event.isComposing &&
-      (event.ctrlKey || event.metaKey) &&
-      !event.altKey &&
-      !modalManager.hasOpenModal() &&
-      !document.querySelector("dialog[open]") &&
-      document.body.dataset.view === "workspace"
-    ) {
-      if (event.key === "Tab") {
-        event.preventDefault();
-        cycleDocuments(event.shiftKey ? -1 : 1);
-        return;
-      }
-      if (authoringShortcutKey(event) === "w" && !event.shiftKey) {
-        event.preventDefault();
-        if (activeDocument()) void requestCloseDocument(activeDocument().id);
-        else void closeNewTab();
-        return;
-      }
-    }
-    const key = authoringShortcutKey(event);
-    if (!key) return;
-    if (modalManager.hasOpenModal() || document.querySelector("dialog[open]")) return;
-    if (key === "p" && !event.altKey && !event.isComposing) {
-      event.preventDefault();
-      openCommandPalette(event.shiftKey ? "commands" : "files");
-      return;
-    }
-    if (
-      key === "o" &&
-      event.shiftKey &&
-      document.body.dataset.view === "workspace" &&
-      activeDocument()
-    ) {
-      event.preventDefault();
-      if (structuredView.current === resumeView) $("#workspace-show-outline").click();
-      else if (isMarkdownModel(activeDocument())) openCommandPalette("headings");
-      return;
-    }
-    const formControl =
-      event.target instanceof Element &&
-      event.target.matches("input,textarea,select,[contenteditable]") &&
-      !event.target.closest(".editor-surface,.sheet-cell-editor .cm-content,.resume-doc-live");
-    const tableEditorShortcut =
-      event.target.closest?.(".cm-table-cell-editor, .cm-table-cell-input") &&
-      ["s", "f", "h", "p", "o", "n", "\\", "+", "=", "-", "0"].includes(key);
-    const structuredSave = key === "s" && structuredView.current;
-    if (
-      formControl &&
-      !tableEditorShortcut &&
-      !structuredSave &&
-      event.target !== textCommandTarget()
-    )
-      return;
-    if (
-      $("#workspace-view").classList.contains("active") &&
-      !event.altKey &&
-      ["+", "=", "-", "0"].includes(key)
-    ) {
-      event.preventDefault();
-      changeDocumentZoom(key === "0" ? 0 : key === "-" ? -1 : 1);
-    } else if (key === "\\") {
-      event.preventDefault();
-      toggleWorkspacePane("files");
-    } else if (key === "f") {
-      event.preventDefault();
-      openFind({ replace: false });
-    } else if (key === "h") {
-      event.preventDefault();
-      openFind({ replace: true });
-    } else if (key === "s") {
-      event.preventDefault();
-      saveActiveDocument({ saveAs: event.shiftKey });
-    } else if (key === "v" && event.shiftKey && textCommandTarget()) {
-      // Markdown is plain text; a paste that carries formatting from a browser
-      // or a word processor arrives as markup nobody asked for.
-      event.preventDefault();
-      pasteAsPlainText();
-    } else if (key === "o") {
-      event.preventDefault();
-      chooseAuthoringFiles();
-    } else if (key === "n") {
-      event.preventDefault();
-      createUntitledDocument();
-    } else if (key === "t" && !event.shiftKey) {
-      event.preventDefault();
-      openNewTab();
-    } else if (
-      // CodeMirror owns shortcuts on its editing surface.
-      !event.target.closest?.(".cm-editor") &&
-      editorCommands.runOutsideEditorShortcut(key, event)
-    ) {
-      event.preventDefault();
-    }
+  bindAuthoringShortcuts({
+    document,
+    hasModal: () => modalManager.hasOpenModal(),
+    openHelp,
+    openPalette: openCommandPalette,
+    library: {
+      create: chooseNewType,
+      open: () => chooseAuthoringFiles(pickLibraryFiles),
+      focusSearch: library.focusSearch,
+    },
+    editor: {
+      hasDocument: () => Boolean(activeDocument()),
+      isStructured: () => Boolean(structuredView.current),
+      textTarget: textCommandTarget,
+      cycleTabs: cycleDocuments,
+      closeTab: () => {
+        const model = activeDocument();
+        return model ? requestCloseDocument(model.id) : closeNewTab();
+      },
+      openOutline: () => {
+        if (structuredView.current === resumeView) $("#workspace-show-outline").click();
+        else if (isMarkdownModel(activeDocument())) openCommandPalette("headings");
+      },
+      open: chooseAuthoringFiles,
+      create: createUntitledDocument,
+      newTab: openNewTab,
+      zoom: changeDocumentZoom,
+      toggleFiles: () => toggleWorkspacePane("files"),
+      find: openFind,
+      save: saveActiveDocument,
+      pastePlainText: pasteAsPlainText,
+      runOutsideEditorShortcut: editorCommands.runOutsideEditorShortcut,
+      escape: () => {
+        if (documentSearch.isOpen()) {
+          documentSearch.close();
+          return;
+        }
+        const actions = $("#document-actions-menu");
+        const actionsOpen = actions?.open;
+        closeEditorContextMenu();
+        actions?.removeAttribute("open");
+        toggleHeadingMenu(false);
+        toggleInsertMenu(false);
+        if (actionsOpen) {
+          actions.querySelector("summary")?.focus();
+          return;
+        }
+        if (state.preferences.focusMode) {
+          updatePreference({ focusMode: false });
+          focusDocument();
+        } else if (isCompactDrawer("files") && state.compactDrawer) {
+          closeCompactDrawer();
+          focusDocument();
+        }
+      },
+    },
   });
 
   document.addEventListener(
     "keydown",
     (event) => {
-      if (event.key !== "Escape" || event.defaultPrevented || modalManager.hasOpenModal()) return;
+      if (
+        event.key !== "Escape" ||
+        event.defaultPrevented ||
+        isKeyboardComposition(event) ||
+        modalManager.hasOpenModal()
+      )
+        return;
       if (
         event.target.closest?.(
           ".cm-editor-dialog, dialog[open], .sheet-cell-writer, .sheet-writing-tools, #writing-appearance, #document-actions-menu",

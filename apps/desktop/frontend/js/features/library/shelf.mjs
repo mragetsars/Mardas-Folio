@@ -863,6 +863,7 @@ export function createShelf({
     typeFor: (path) =>
       catalogue.items.find((row) => pathIdentity(row.path) === pathIdentity(path))?.type,
     openNew: menu.open,
+    focusSearch: () => search.focus(),
     openItem,
     focusNew: () => menu.focus(),
     items: () => catalogue.items,

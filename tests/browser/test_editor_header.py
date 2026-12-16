@@ -776,3 +776,114 @@ def test_editor_retains_actions_when_panels_compete_for_space(
         expect(page.locator("#command-list .command-item")).to_contain_text("Heading")
         page.locator('[data-command-scope="commands"]').click()
         expect(page.locator("#command-query")).to_have_value("Heading")
+
+
+@pytest.mark.parametrize("locale", ["en", "fa"])
+def test_shortcuts_follow_the_focused_surface_and_keyboard_layout(
+    component_browser, frontend_url, engine_service, tmp_path, monkeypatch, locale
+):
+    monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "library"))
+    source = tmp_path / "Scratch.md"
+    source.write_text(SOURCE, encoding="utf-8")
+    opened = tmp_path / "Imported.md"
+    opened.write_text("# Imported from Library\n", encoding="utf-8")
+    pickers: list[str] = []
+
+    def native(command, args):
+        if command == "take_launch_files":
+            return [str(source)]
+        if command == "sidecar_request":
+            return engine_service.dispatch(args["method"], args.get("params", {}))
+        if command in {"pick_library_files", "pick_markdown_files"}:
+            pickers.append(command)
+            return [str(opened)]
+        return None
+
+    with component_browser.new_page(viewport={"width": 1280, "height": 900}) as page:
+        page.expose_function("nativeInvoke", native)
+        page.add_init_script(
+            f"localStorage.setItem('mardas.desktop.locale', '{locale}');"
+            """localStorage.setItem('mardas.desktop.preferences.v1', JSON.stringify({
+                onboardingComplete:true, autoPreview:false, viewMode:'source'}));
+                globalThis.__TAURI__={core:{invoke:(c,a={})=>nativeInvoke(c,a)},
+                  event:{listen:async()=>()=>{}}};"""
+        )
+        page.goto(frontend_url)
+        body = page.locator("body")
+        mirror = page.locator("#markdown-editor")
+        expect(mirror).to_have_value(SOURCE)
+        page.locator(".cm-content").press("Control+End")
+        page.keyboard.insert_text("Unsaved work")
+        expect(page.locator("#workspace-save")).to_have_attribute("data-state", "dirty")
+
+        def shortcut(letter, **options):
+            persian = {"n": "د", "o": "خ", "f": "ب", "p": "ح", "s": "س"}
+            return page.evaluate(
+                """options => document.activeElement.dispatchEvent(new KeyboardEvent(
+                  'keydown', { bubbles:true, cancelable:true, composed:true, ctrlKey:true,
+                    ...options }))""",
+                {
+                    "key": persian[letter] if locale == "fa" else letter,
+                    "code": f"Key{letter.upper()}",
+                }
+                | options,
+            )
+
+        page.locator("#open-library").click()
+        expect(body).to_have_attribute("data-view", "library")
+        add = page.locator("#shelf-add")
+        search = page.locator("#shelf-search")
+        assert shortcut("n", isComposing=True)
+        expect(add).to_have_attribute("aria-expanded", "false")
+        assert not shortcut("s")
+        assert not shortcut("s", shiftKey=True)
+        assert not shortcut("f")
+        expect(search).to_be_focused()
+        expect(page.locator("#find-bar")).to_be_hidden()
+        assert not shortcut("n")
+        expect(add).to_have_attribute("aria-expanded", "true")
+        expect(body).to_have_attribute("data-view", "library")
+        page.keyboard.press("Escape")
+
+        page.locator("#open-library").evaluate(
+            """el => { el.focus(); el.addEventListener(
+              'keydown', event => event.preventDefault(), { once:true }); }"""
+        )
+        assert not shortcut("p")
+        query = page.locator("#command-query")
+        expect(query).to_have_attribute("aria-expanded", "false")
+        assert not shortcut("p")
+        expect(query).to_be_focused()
+        expect(page.locator('[data-command-scope="files"]')).to_have_attribute(
+            "aria-pressed", "true"
+        )
+        page.keyboard.press("Escape")
+
+        assert not shortcut("o")
+        expect(body).to_have_attribute("data-view", "workspace")
+        expect(mirror).to_have_value("# Imported from Library\n")
+        assert pickers == ["pick_library_files"]
+        assert source.read_text(encoding="utf-8") == SOURCE
+
+        page.locator("#document-tabs .tab-activate").first.click()
+        expect(mirror).to_have_value(SOURCE + "Unsaved work")
+        expect(page.locator("#workspace-save")).to_have_attribute("data-state", "dirty")
+        assert not shortcut("f")
+        expect(page.locator("#find-query")).to_be_focused()
+        page.keyboard.press("Escape")
+        assert not shortcut("s")
+        expect(page.locator("#workspace-save")).to_have_attribute("data-state", "saved")
+        assert source.read_text(encoding="utf-8") == SOURCE + "Unsaved work"
+
+        page.locator('.area-nav [data-area="export"]').click()
+        expect(body).to_have_attribute("data-view", "export")
+        assert not shortcut("s")
+        assert shortcut("f")
+        expect(page.locator("#find-bar")).to_be_hidden()
+        assert not shortcut("p", shiftKey=True)
+        expect(page.locator('[data-command-scope="commands"]')).to_have_attribute(
+            "aria-pressed", "true"
+        )
+        page.keyboard.press("Escape")
+        page.locator('.area-nav [data-area="workspace"]').click()
+        expect(page.locator("#workspace-save")).to_have_attribute("data-state", "saved")
