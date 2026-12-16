@@ -112,6 +112,11 @@ export function createProjectWorkspace({
     openingGeneration += 1;
   }
 
+  function openProjectSettings() {
+    const config = getProject()?.config;
+    if (config) return openProjectRelativeFile(config);
+  }
+
   function renderProjectWorkspace() {
     renderFileNavigator();
     const empty = $("#project-empty");
@@ -129,7 +134,7 @@ export function createProjectWorkspace({
     list.replaceChildren();
     if (defaults) {
       defaults.disabled = !project?.config;
-      defaults.onclick = project?.config ? () => openProjectRelativeFile(project.config) : null;
+      defaults.onclick = project?.config ? openProjectSettings : null;
     }
     if (!project) {
       setTruncatableText($("#navigator-project-name"), "");
@@ -189,6 +194,7 @@ export function createProjectWorkspace({
     loadProject,
     refreshActiveProject,
     renderProjectWorkspace,
+    openProjectSettings,
     invalidateOpening,
   };
 }

@@ -482,6 +482,7 @@ const {
   chooseProjectDirectory,
   loadProject,
   refreshActiveProject,
+  openProjectSettings,
   renderProjectWorkspace,
   invalidateOpening: invalidateProjectOpening,
   bind: bindProjectControls,
@@ -635,36 +636,36 @@ const bibliographyRequests = createBibliographyRequests({
   },
   onError: (error) => toast(errorText(error), "error"),
 });
-const { openChapterModal, closeChapterModal, bookProject, submitChapterModal, bookChapterRow } =
-  createBookChapters({
-    getProject: () => state.project,
-    getLocale: () => state.locale,
-    query: $,
-    getModalManager: () => modalManager,
-    activeDocument,
-    currentProjectContext,
-    projectContextIsCurrent,
-    applyProjectPayload,
-    openProjectRelativeFile,
-    askConfirmation,
-    setTruncatableText,
-    t,
-    toast,
-    errorText,
-  });
 const {
+  bind: bindBookChapters,
+  closeChapterModal,
+  bookProject,
+  renderBookChapters,
+} = createBookChapters({
+  getProject: () => state.project,
+  getLocale: () => state.locale,
+  query: $,
+  getModalManager: () => modalManager,
+  activeDocument,
+  currentProjectContext,
+  projectContextIsCurrent,
+  applyProjectPayload,
+  openProjectRelativeFile,
+  askConfirmation,
+  setTruncatableText,
+  t,
+  toast,
+  errorText,
+});
+const {
+  bind: bindBookOperations,
   isPreparing: bookIsPreparing,
   isBusy: bookIsBusy,
   reportProgress: reportBookProgress,
   syncBookOperationControls,
-  cancelActiveBookOperation,
   invalidateBookTaskForProjectChange,
   renderBookOutputResult,
   clearBookOutput,
-  openBookOutput,
-  validateActiveBook,
-  previewActiveBook,
-  exportActiveBook,
 } = createBookOperations({
   getProject: () => state.project,
   getDocuments: () => state.documents,
@@ -692,14 +693,9 @@ const {
   errorText,
   errorPayload,
 });
-const {
-  folderNameFromTitle,
-  openNewBookModal,
-  closeNewBookModal,
-  chooseBookParent,
-  submitNewBookProject,
-} = createBookCreation({
-  state,
+const { bind: bindBookCreation, openNewBookModal } = createBookCreation({
+  getLocale: () => state.locale,
+  getProjectGeneration: () => state.projectGeneration,
   query: $,
   getModalManager: () => modalManager,
   invalidateBookTaskForProjectChange,
@@ -3340,32 +3336,7 @@ function closeActiveProject() {
 }
 
 function renderBookWorkspace() {
-  const book = bookProject();
-  const empty = $("#book-empty");
-  const tools = $("#book-tools");
-  const list = $("#book-chapter-list");
-  if (!empty || !tools || !list) return;
-  const enabled = Boolean(book);
-  empty.classList.toggle("hidden", enabled);
-  tools.classList.toggle("hidden", !enabled);
-  $("#close-book-project").hidden = !enabled;
-  $("#book-chapter-count").textContent = String(book?.chapter_count || 0);
-  list.replaceChildren();
-  if (!book) {
-    syncBookOperationControls();
-    return;
-  }
-  $("#book-project-title").textContent = book.title || state.project.name || t("bookProject");
-  $("#book-output-path").textContent = book.output || "dist/book.pdf";
-  const chapters = Array.isArray(book.chapters) ? book.chapters : [];
-  const activeRelativePath = activeDocument()?.projectRelativePath || null;
-  const activeIndex = chapters.findIndex((chapter) => chapter.path === activeRelativePath);
-  $("#book-summary-chapters").textContent = String(chapters.length);
-  $("#book-current-chapter").textContent =
-    activeIndex >= 0 ? `${activeIndex + 1}/${chapters.length}` : "—";
-  list.replaceChildren(
-    ...chapters.map((chapter, index) => bookChapterRow(chapter, index, chapters)),
-  );
+  renderBookChapters();
   renderBookOutputResult();
   syncBookOperationControls();
 }
@@ -4366,41 +4337,12 @@ function bindEvents() {
   );
   documentAssets.bind();
   bindProjectControls(closeActiveProject);
-  $("#sidebar-new-book").addEventListener("click", openNewBookModal);
-  $("#book-add-chapter").addEventListener("click", () => openChapterModal("add"));
-  $("#book-validate").addEventListener("click", validateActiveBook);
-  $("#book-typography-settings").addEventListener("click", () =>
-    $("#project-open-settings").click(),
-  );
-  $("#book-preview").addEventListener("click", previewActiveBook);
-  $("#book-export").addEventListener("click", () => {
-    const context = currentProjectContext();
-    openExportFormat(
-      (format) => {
-        if (!projectContextIsCurrent(context)) {
-          toast(t("bookProjectChanged"), "warning");
-          return;
-        }
-        return exportActiveBook(format);
-      },
-      { book: true },
-    );
+  bindBookCreation();
+  bindBookChapters();
+  bindBookOperations({
+    chooseFormat: (selectFormat) => openExportFormat(selectFormat, { book: true }),
+    openProjectSettings,
   });
-  $("#book-cancel-operation").addEventListener("click", cancelActiveBookOperation);
-  $("#book-open-output").addEventListener("click", () => openBookOutput(false));
-  $("#book-reveal-output").addEventListener("click", () => openBookOutput(true));
-  $("#book-project-form").addEventListener("submit", submitNewBookProject);
-  $("#cancel-book-project").addEventListener("click", closeNewBookModal);
-  $("#choose-book-parent").addEventListener("click", chooseBookParent);
-  $("#book-project-title-input").addEventListener("input", (event) => {
-    const folder = $("#book-project-folder-input");
-    if (!folder.dataset.userEdited) folder.value = folderNameFromTitle(event.target.value);
-  });
-  $("#book-project-folder-input").addEventListener("input", (event) => {
-    event.target.dataset.userEdited = event.target.value ? "true" : "";
-  });
-  $("#chapter-form").addEventListener("submit", submitChapterModal);
-  $("#cancel-chapter").addEventListener("click", closeChapterModal);
   $("#citation-search").addEventListener("input", bibliographyRequests.schedule);
   $("#refresh-citations").addEventListener("click", bibliographyRequests.refresh);
   documentLinks.bindReview($("#book-review-document"));

@@ -23,6 +23,7 @@ export function createBookChapters({
   errorText,
 }) {
   let chapterDialog = null;
+  let listeners;
 
   function openChapterModal(mode, chapter = null) {
     if (chapterDialog) return;
@@ -220,5 +221,42 @@ export function createBookChapters({
     });
     return row;
   }
-  return { openChapterModal, closeChapterModal, bookProject, submitChapterModal, bookChapterRow };
+  function renderBookChapters() {
+    const book = bookProject();
+    const empty = $("#book-empty");
+    const tools = $("#book-tools");
+    const list = $("#book-chapter-list");
+    if (!empty || !tools || !list) return;
+    const enabled = Boolean(book);
+    empty.classList.toggle("hidden", enabled);
+    tools.classList.toggle("hidden", !enabled);
+    $("#close-book-project").hidden = !enabled;
+    $("#book-chapter-count").textContent = String(book?.chapter_count || 0);
+    if (!book) {
+      list.replaceChildren();
+      return;
+    }
+    $("#book-project-title").textContent = book.title || getProject()?.name || t("bookProject");
+    $("#book-output-path").textContent = book.output || "dist/book.pdf";
+    const chapters = Array.isArray(book.chapters) ? book.chapters : [];
+    const activeRelativePath = activeDocument()?.projectRelativePath || null;
+    const activeIndex = chapters.findIndex((chapter) => chapter.path === activeRelativePath);
+    $("#book-summary-chapters").textContent = String(chapters.length);
+    $("#book-current-chapter").textContent =
+      activeIndex >= 0 ? `${activeIndex + 1}/${chapters.length}` : "\u2014";
+    list.replaceChildren(
+      ...chapters.map((chapter, index) => bookChapterRow(chapter, index, chapters)),
+    );
+  }
+
+  function bind() {
+    listeners?.abort();
+    listeners = new AbortController();
+    const { signal } = listeners;
+    $("#book-add-chapter").addEventListener("click", () => openChapterModal("add"), { signal });
+    $("#chapter-form").addEventListener("submit", submitChapterModal, { signal });
+    $("#cancel-chapter").addEventListener("click", closeChapterModal, { signal });
+  }
+
+  return { bind, closeChapterModal, bookProject, renderBookChapters };
 }

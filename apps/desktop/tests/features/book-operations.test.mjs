@@ -34,18 +34,21 @@ function setup(t, { invoke, confirm = async () => true, save } = {}) {
     if (!elements.has(selector)) {
       const classes = new Set();
       const attributes = new Map();
-      elements.set(selector, {
-        dataset: {},
-        disabled: selector === "#book-chapter-up",
-        textContent: "",
-        classList: {
-          add: (name) => classes.add(name),
-          toggle: (name, force) => (force ? classes.add(name) : classes.delete(name)),
-          contains: (name) => classes.has(name),
-        },
-        setAttribute: (key, value) => attributes.set(key, value),
-        removeAttribute: (key) => attributes.delete(key),
-      });
+      elements.set(
+        selector,
+        Object.assign(new EventTarget(), {
+          dataset: {},
+          disabled: selector === "#book-chapter-up",
+          textContent: "",
+          classList: {
+            add: (name) => classes.add(name),
+            toggle: (name, force) => (force ? classes.add(name) : classes.delete(name)),
+            contains: (name) => classes.has(name),
+          },
+          setAttribute: (key, value) => attributes.set(key, value),
+          removeAttribute: (key) => attributes.delete(key),
+        }),
+      );
     }
     return elements.get(selector);
   };
@@ -103,6 +106,34 @@ function setup(t, { invoke, confirm = async () => true, save } = {}) {
   });
   return { state, document, query, notices, events, calls: native.calls, ...controller };
 }
+
+test("rebinding Book controls replaces handlers and the export chooser retains project context", async (t) => {
+  const fixture = setup(t);
+  let choose;
+  let openSettings = 0;
+  fixture.bind({
+    chooseFormat: () => assert.fail("stale export handler"),
+    openProjectSettings: () => assert.fail("stale settings handler"),
+  });
+  fixture.bind({
+    chooseFormat(callback) {
+      assert.equal(choose, undefined);
+      choose = callback;
+    },
+    openProjectSettings() {
+      openSettings += 1;
+    },
+  });
+  fixture.query("#book-typography-settings").dispatchEvent(new Event("click"));
+  fixture.query("#book-export").dispatchEvent(new Event("click"));
+  assert.equal(openSettings, 1);
+  assert.equal(typeof choose, "function");
+
+  fixture.state.projectGeneration += 1;
+  await choose("pdf");
+  assert.deepEqual(fixture.calls, []);
+  assert.deepEqual(fixture.notices, [["bookProjectChanged", "warning"]]);
+});
 
 test("validation claims once, saves project inputs and refreshes before starting the sidecar", async (t) => {
   const fixture = setup(t, {

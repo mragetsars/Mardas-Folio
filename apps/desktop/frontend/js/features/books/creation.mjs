@@ -1,9 +1,9 @@
-import { invoke } from "../../adapters/tauri.mjs";
 import { createBookProject } from "../../adapters/book-api.mjs";
-import { pathKey } from "../../core/documents.mjs";
+import { pickProjectDirectory } from "../../adapters/project-api.mjs";
 
 export function createBookCreation({
-  state,
+  getLocale,
+  getProjectGeneration,
   query: $,
   getModalManager,
   invalidateBookTaskForProjectChange,
@@ -16,8 +16,8 @@ export function createBookCreation({
   toast,
   errorText,
 }) {
-  let createSequence = 0;
-  let createOnShelf = false;
+  let form = null;
+  let listeners;
 
   function folderNameFromTitle(value) {
     const normalized = String(value || "")
@@ -30,21 +30,24 @@ export function createBookCreation({
   }
 
   function openNewBookModal({ stayInLibrary = false } = {}) {
-    createOnShelf = stayInLibrary;
+    if (form) return;
+    form = { stayInLibrary, pickerGeneration: 0, submitting: false };
     const titleInput = $("#book-project-title-input");
     const folderInput = $("#book-project-folder-input");
+    const persian = getLocale() === "fa";
     titleInput.value = "";
     folderInput.value = "";
     folderInput.dataset.userEdited = "";
     $("#book-project-parent-input").value = "";
-    $("#book-project-language").value = state.locale === "fa" ? "fa-IR" : "en-US";
-    $("#book-project-direction").value = state.locale === "fa" ? "rtl" : "ltr";
+    $("#book-project-language").value = persian ? "fa-IR" : "en-US";
+    $("#book-project-direction").value = persian ? "rtl" : "ltr";
     getModalManager().open($("#book-project-modal"), {
       initialFocus: "#book-project-title-input",
       onClose: () => {
-        createSequence += 1;
+        form = null;
         $("#book-project-form").reset();
         folderInput.dataset.userEdited = "";
+        $("#book-project-form button[type='submit']").disabled = false;
       },
     });
   }
@@ -54,74 +57,86 @@ export function createBookCreation({
   }
 
   async function chooseBookParent() {
+    const draft = form;
+    if (!draft || draft.submitting) return;
+    const generation = ++draft.pickerGeneration;
+    const current = () => form === draft && draft.pickerGeneration === generation;
     try {
-      const path = await invoke("pick_project_directory");
-      if (path) $("#book-project-parent-input").value = path;
+      const path = await pickProjectDirectory();
+      if (path && current()) $("#book-project-parent-input").value = path;
     } catch (error) {
-      toast(errorText(error), "error");
+      if (current()) toast(errorText(error), "error");
     }
   }
 
   async function submitNewBookProject(event) {
     event.preventDefault();
+    const draft = form;
+    if (!draft || draft.submitting) return;
     const title = $("#book-project-title-input").value.trim();
-    const folderName = $("#book-project-folder-input").value.trim() || folderNameFromTitle(title);
     const parentPath = $("#book-project-parent-input").value.trim();
     if (!title || !parentPath) {
       toast(t("chooseProjectLocation"), "warning");
       return;
     }
-    const submit = event.submitter || $("#book-project-form button[type='submit']");
+    const input = {
+      title,
+      parentPath,
+      folderName: $("#book-project-folder-input").value.trim() || folderNameFromTitle(title),
+      language: $("#book-project-language").value,
+      direction: $("#book-project-direction").value,
+    };
+    const submit = $("#book-project-form button[type='submit']");
+    draft.submitting = true;
+    draft.pickerGeneration += 1;
     submit.disabled = true;
-    const sequence = ++createSequence;
-    const expectedProjectPath = state.project?.path || null;
-    const expectedProjectGeneration = state.projectGeneration;
-    const stayInLibrary = createOnShelf;
-    const handoff = stayInLibrary ? Promise.resolve() : invalidateBookTaskForProjectChange();
+    let projectGeneration = getProjectGeneration();
+    const current = () => form === draft && projectGeneration === getProjectGeneration();
     try {
-      await handoff;
-      if (
-        sequence !== createSequence ||
-        state.projectGeneration !== expectedProjectGeneration ||
-        pathKey(state.project?.path) !== pathKey(expectedProjectPath)
-      )
-        return;
-      const project = await createBookProject({
-        parentPath,
-        folderName,
-        title,
-        language: $("#book-project-language").value,
-        direction: $("#book-project-direction").value,
-      });
-      if (
-        sequence !== createSequence ||
-        state.projectGeneration !== expectedProjectGeneration ||
-        pathKey(state.project?.path) !== pathKey(expectedProjectPath)
-      )
-        return;
-      if (!stayInLibrary) applyProjectPayload(project);
+      if (!draft.stayInLibrary) await invalidateBookTaskForProjectChange();
+      if (!current()) return;
+      const project = await createBookProject(input);
+      if (!current()) return;
+      if (!draft.stayInLibrary) applyProjectPayload(project);
+      projectGeneration = getProjectGeneration();
       await onBookOpened(project);
-      if (sequence !== createSequence) return;
+      if (!current()) return;
       closeNewBookModal();
-      if (!stayInLibrary) {
+      if (!draft.stayInLibrary) {
         showView("workspace");
         activateSidebar("book", { reveal: false });
         const first = project.book?.chapters?.[0]?.path;
         if (first) await openProjectRelativeFile(first);
       }
-      toast(t("bookCreated"), "success");
+      if (projectGeneration === getProjectGeneration()) toast(t("bookCreated"), "success");
     } catch (error) {
-      if (sequence === createSequence) toast(errorText(error), "error");
+      if (current()) toast(errorText(error), "error");
     } finally {
-      submit.disabled = false;
+      if (form === draft) {
+        draft.submitting = false;
+        submit.disabled = false;
+      }
     }
   }
 
-  return {
-    folderNameFromTitle,
-    openNewBookModal,
-    closeNewBookModal,
-    chooseBookParent,
-    submitNewBookProject,
-  };
+  function bind() {
+    listeners?.abort();
+    listeners = new AbortController();
+    const { signal } = listeners;
+    const on = (selector, type, listener) =>
+      $(selector).addEventListener(type, listener, { signal });
+    const folder = $("#book-project-folder-input");
+    on("#sidebar-new-book", "click", () => openNewBookModal());
+    on("#book-project-form", "submit", submitNewBookProject);
+    on("#cancel-book-project", "click", closeNewBookModal);
+    on("#choose-book-parent", "click", chooseBookParent);
+    on("#book-project-title-input", "input", (event) => {
+      if (!folder.dataset.userEdited) folder.value = folderNameFromTitle(event.target.value);
+    });
+    on("#book-project-folder-input", "input", () => {
+      folder.dataset.userEdited = folder.value ? "true" : "";
+    });
+  }
+
+  return { bind, openNewBookModal };
 }

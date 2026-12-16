@@ -44,6 +44,7 @@ export function createBookOperations({
   let bookRequestSequence = 0;
   let preparing = false;
   let bookOutputPath = null;
+  let listeners;
 
   function isBusy() {
     return bookTaskBlocked(taskState);
@@ -304,8 +305,6 @@ export function createBookOperations({
     container.append(safePreviewHtml(content.innerHTML, "book-review-"));
     $("#book-review-project").textContent =
       bookProject()?.title || getProject()?.name || t("bookProject");
-    $("#close-book-review").onclick = () => modalManager.close(dialog);
-    $("#book-review-done").onclick = () => modalManager.close(dialog);
     modalManager.open(dialog, {
       initialFocus: "#close-book-review",
       returnFocus: $("#book-preview"),
@@ -387,7 +386,35 @@ export function createBookOperations({
     return true;
   }
 
+  function bind({ chooseFormat, openProjectSettings }) {
+    listeners?.abort();
+    listeners = new AbortController();
+    const { signal } = listeners;
+    const onClick = (selector, listener) =>
+      $(selector).addEventListener("click", listener, { signal });
+    const closeReview = () => getModalManager().close($("#book-review-modal"));
+    onClick("#book-validate", validateActiveBook);
+    onClick("#book-preview", previewActiveBook);
+    onClick("#book-typography-settings", openProjectSettings);
+    onClick("#book-export", () => {
+      const context = currentProjectContext();
+      chooseFormat((format) => {
+        if (!projectContextIsCurrent(context)) {
+          toast(t("bookProjectChanged"), "warning");
+          return;
+        }
+        return exportActiveBook(format);
+      });
+    });
+    onClick("#book-cancel-operation", cancelActiveBookOperation);
+    onClick("#book-open-output", () => openBookOutput(false));
+    onClick("#book-reveal-output", () => openBookOutput(true));
+    onClick("#close-book-review", closeReview);
+    onClick("#book-review-done", closeReview);
+  }
+
   return {
+    bind,
     isPreparing: () => preparing,
     isBusy,
     reportProgress,

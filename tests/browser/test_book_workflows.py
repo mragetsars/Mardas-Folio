@@ -23,7 +23,13 @@ globalThis.__TAURI__ = {
     if (command === "take_launch_files") return [];
     if (command === "updater_status") return {configured: true, current_version: "2.1.0"};
     if (command === "updater_check") return {available: true, version: "2.1.1"};
-    if (command === "pick_project_directory") return globalThis.selectedProject || "/fixtures";
+    if (command === "pick_project_directory") {
+      if (globalThis.holdBookParent) {
+        globalThis.holdBookParent = false;
+        return new Promise(resolve => {globalThis.finishBookParent = resolve;});
+      }
+      return globalThis.selectedProject || "/fixtures";
+    }
     if (command === "pick_publication_source") return globalThis.selectedPublication || null;
     if (command === "pick_pdf_output") return "/fixtures/book/dist/whole-book.pdf";
     if (command === "sidecar_cancel") return {cancel_requested: true};
@@ -37,6 +43,9 @@ globalThis.__TAURI__ = {
         return {revision: library.revision};
       case "book.create":
         if (globalThis.holdCreation) await new Promise(resolve => {globalThis.finishCreation = resolve;});
+        if (globalThis.bookCreations) {
+          await new Promise(resolve => {globalThis.bookCreations[args.params.folder_name] = resolve;});
+        }
         return project;
       case "project.refresh":
         if (globalThis.holdBookRefresh) {
@@ -266,6 +275,57 @@ def test_project_markdown_can_be_read_and_published_with_its_book(book_page, suf
         )
         == 0
     )
+
+
+def test_book_folder_picker_cannot_overwrite_a_reopened_form(book_page):
+    page, _ = book_page
+    page.evaluate("window.holdBookParent = true")
+    open_book_form(page)
+    page.locator("#choose-book-parent").click()
+    page.wait_for_function("() => typeof finishBookParent === 'function'")
+    page.keyboard.press("Escape")
+    expect(page.locator("#book-project-modal")).to_be_hidden()
+
+    page.evaluate("window.selectedProject = '/fixtures/fresh'")
+    fill_book_form(page)
+    parent = page.locator("#book-project-parent-input")
+    expect(parent).to_have_value("/fixtures/fresh")
+    page.evaluate("() => finishBookParent('/fixtures/obsolete')")
+    page.evaluate("() => new Promise(requestAnimationFrame)")
+    expect(parent).to_have_value("/fixtures/fresh")
+    submit_book_and_open_card(page)
+    assert (
+        page.evaluate("calls.find(call => call.method === 'book.create').params.parent_path")
+        == "/fixtures/fresh"
+    )
+
+
+def test_book_creation_submissions_are_owned_by_the_form_that_started_them(book_page):
+    page, _ = book_page
+    page.evaluate("window.bookCreations = {}")
+    fill_book_form(page)
+    submit = page.locator("#book-project-form button[type=submit]")
+    submit.click()
+    page.wait_for_function("() => typeof bookCreations['my-book'] === 'function'")
+    page.locator("#book-project-form").evaluate("(form) => form.requestSubmit()")
+    assert page.evaluate("calls.filter(call => call.method === 'book.create').length") == 1
+
+    page.keyboard.press("Escape")
+    expect(page.locator("#book-project-modal")).to_be_hidden()
+    fill_book_form(page)
+    page.locator("#book-project-folder-input").fill("second-book")
+    expect(submit).to_be_enabled()
+    submit.click()
+    expect(submit).to_be_disabled()
+    page.evaluate("bookCreations['my-book']()")
+    page.wait_for_function("() => typeof bookCreations['second-book'] === 'function'")
+    expect(submit).to_be_disabled()
+    expect(page.locator("#book-project-modal")).to_be_visible()
+    page.evaluate("bookCreations['second-book']()")
+    expect(page.locator("#book-project-modal")).to_be_hidden()
+    assert page.evaluate(
+        "calls.filter(call => call.method === 'book.create').map(call => call.params.folder_name)"
+    ) == ["my-book", "second-book"]
 
 
 def test_dismissed_creation_does_not_activate_a_late_project(book_page):
