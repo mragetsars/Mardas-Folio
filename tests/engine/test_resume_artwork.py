@@ -109,6 +109,30 @@ def test_resume_artwork_visibility_does_not_change_source(tmp_path):
     assert parse_resume(active).source["publication"]["photo"] == config
 
 
+def test_explicit_article_default_margin_overrides_resume_template(tmp_path):
+    pytest.importorskip("pypdfium2")
+
+    from mardas_folio.render_requests import pdf_options_from_request
+
+    from .test_publication_formats import _x_of
+
+    source = tmp_path / "layout.resume.json"
+    original = _document(template="academic", fit="one-page")
+    source.write_text(original, encoding="utf-8")
+    outputs = {}
+    for case, requested in (("template", {}), ("explicit-default", {"margin_x": "16mm"})):
+        target = tmp_path / f"{case}.pdf"
+        options = pdf_options_from_request(input_path=source, output_path=target, options=requested)
+        assert ("margin_x" in options.explicit_options) == bool(requested)
+        render_document(options)
+        assert len(PdfReader(target).pages) == 1
+        outputs[case] = _x_of(target, "Doctoral research")
+    assert outputs["explicit-default"] - outputs["template"] == pytest.approx(
+        16 * 72 / 25.4 - 36, abs=0.1
+    )
+    assert source.read_text(encoding="utf-8") == original
+
+
 @pytest.mark.skipif(
     os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Render smoke test (MARDAS_RENDER_SMOKE=1)"
 )
