@@ -68,6 +68,7 @@ def test_studio_retains_the_current_artifact_and_takes_new_saved_content(
 ):
     monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "shelf"))
     résumé = tmp_path / "Sample.resume.json"
+    draft_source = tmp_path / "Draft.resume.json"
     résumé.write_text(
         json.dumps({"kind": "mardas-resume", "version": 1, "basics": {"name": "Ari Quinn"}}),
         encoding="utf-8",
@@ -102,7 +103,7 @@ def test_studio_retains_the_current_artifact_and_takes_new_saved_content(
                         "preview.pdf_release",
                         "preview.document_page",
                     ],
-                    "output_formats": ["pdf"],
+                    "output_formats": ["pdf", "html", "latex"],
                 }
             if method in {"preview.document_page", "resume.measure"}:
                 requests.append(method)
@@ -123,6 +124,8 @@ def test_studio_retains_the_current_artifact_and_takes_new_saved_content(
             if method == "preview.pdf_release":
                 return {"released": True}
             return engine_service.dispatch(method, params)
+        if command == "pick_text_output":
+            return str(draft_source)
         if command == "take_launch_files":
             return []
         return None
@@ -142,6 +145,8 @@ def test_studio_retains_the_current_artifact_and_takes_new_saved_content(
             globalThis.__TAURI__={core:{invoke:async(c,a={})=>{
               if(c==='sidecar_request' && a.method==='preview.pdf' && __holdPrint)
                 await new Promise(resolve => { __heldPrint=resolve; });
+              if(c==='pick_text_output' && globalThis.holdDraftSave)
+                await new Promise(resolve => { globalThis.finishDraftSave=resolve; });
               return nativeInvoke(c,a);
             }},event:{listen:async()=>()=>{}}};"""
         )
@@ -203,10 +208,40 @@ def test_studio_retains_the_current_artifact_and_takes_new_saved_content(
             '.library-item[data-type="resume"]:not([data-id="sample"]) .library-open'
         ).click()
         expect(name).to_have_text("")
+        name.fill("New draft writer")
         studio.click()
-        expect(page.locator("#preview-use-draft")).to_be_visible()
+        use_draft = page.locator("#preview-use-draft")
+        expect(use_draft).to_be_visible()
         expect(page.locator("#export-source-name")).to_have_text("")
         expect(printed).to_have_count(0)
+        for format_name in ("html", "latex"):
+            page.locator(f'#output-format label:has(input[value="{format_name}"])').click()
+            expect(page.locator("#export-view")).to_have_attribute("data-format", format_name)
+            expect(use_draft).to_be_visible()
+            expect(page.locator("#export-template-name")).to_have_text("Minimal résumé")
+            authoring.click()
+            studio.click()
+            expect(page.locator("#export-view")).to_have_attribute("data-format", format_name)
+            expect(use_draft).to_be_visible()
+
+        page.locator('#output-format label:has(input[value="html"])').click()
+        page.evaluate("window.holdDraftSave = true")
+        use_draft.click()
+        page.wait_for_function("() => typeof finishDraftSave === 'function'")
+        page.locator('#output-format label:has(input[value="latex"])').click()
+        page.evaluate("window.holdDraftSave = false; finishDraftSave()")
+        expect(page.locator("#editor-path")).to_have_attribute("title", str(draft_source))
+        expect(page.locator("#export-source-name")).to_have_text("")
+        expect(use_draft).to_be_visible()
+
+        use_draft.click()
+        expect(page.locator("#export-source-name")).to_have_text(draft_source.name)
+        expect(page.locator("#output-path")).to_have_value(str(draft_source.with_suffix(".tex")))
+        expect(page.locator("#export-view")).to_have_attribute("data-format", "latex")
+        assert (
+            json.loads(draft_source.read_text(encoding="utf-8"))["basics"]["name"]
+            == "New draft writer"
+        )
         assert not errors, errors
 
 

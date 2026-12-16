@@ -14,6 +14,7 @@ import { createBookOperations } from "./features/books/operations.mjs";
 import { createBookCreation } from "./features/books/creation.mjs";
 import { createExportController } from "./features/export/controller.mjs";
 import { createStudioPickerRequests } from "./features/export/picker-requests.mjs";
+import { createStudioSelection } from "./features/export/selection.mjs";
 import { createPreviewSanitizer } from "./preview/sanitize.mjs";
 import { prepareEditorDiagram } from "./features/workspace/editor-diagram.mjs";
 import { createNotifications } from "./ui/notifications.mjs";
@@ -152,15 +153,9 @@ import {
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
+const studioSelection = createStudioSelection();
 const state = {
   locale: readLocalePreference(undefined, "en"),
-  sourcePath: "",
-  // The workspace document the Studio last took as its source, so that Publishing can follow
-  // a newly selected document without replacing a file chosen in the Studio itself.
-  publishedDocumentId: null,
-  studioDraftId: null,
-  outputPath: "",
-  outputFormat: "pdf",
   recents: readRecents(),
   documents: [],
   activeSidebar: "frontmatter",
@@ -211,7 +206,7 @@ function renderWindowTitle() {
     view === "workspace"
       ? activeDocument()?.title || t("editorArea")
       : view === "export"
-        ? basename(state.sourcePath) || t("publishArea")
+        ? basename(studioSelection.current.sourcePath) || t("publishArea")
         : t("shelfTitle");
   if (windowChrome) windowChrome.setContext(context);
   else $("#window-context").textContent = context;
@@ -722,9 +717,9 @@ const {
   openResult,
 } = createExportController({
   getSelection: () => ({
-    sourcePath: state.sourcePath,
-    outputPath: state.outputPath,
-    format: state.outputFormat,
+    sourcePath: studioSelection.current.sourcePath,
+    outputPath: studioSelection.current.outputPath,
+    format: studioSelection.current.format,
   }),
   query: $,
   t,
@@ -1585,17 +1580,8 @@ function errorText(error) {
 // ---------------------------------------------------------------------------
 // Start Center and Quick Export
 // ---------------------------------------------------------------------------
-let studioSourceType = null;
-
-function publicationSourceType(path) {
-  const source = path.toLowerCase();
-  if (source.endsWith(".json")) return studioSourceType ?? "json";
-  return source.endsWith(".txt") ? "note" : "article";
-}
-
 function setStudioSourceType(type) {
-  if (studioSourceType === type) return;
-  studioSourceType = type;
+  if (!studioSelection.setDetectedType(type)) return;
   exportOptions.render();
   renderSummary();
   renderExportFiles();
@@ -1603,7 +1589,7 @@ function setStudioSourceType(type) {
 }
 
 function exportOptionApplies(key, group) {
-  return optionAppliesTo(publicationSourceType(state.sourcePath), state.outputFormat, key, group);
+  return optionAppliesTo(studioSelection.sourceType(), studioSelection.current.format, key, group);
 }
 
 const exportOptions = createExportOptionsPanel({
@@ -1635,10 +1621,14 @@ const documentDesign = createDocumentDesign($("#export-document-design"), {
   pickAsset: importStudioResumeAsset,
   sheet: {
     measure: (content) =>
-      measureSheet({ path: state.sourcePath, content, options: exportOverrides() }),
+      measureSheet({
+        path: studioSelection.current.sourcePath,
+        content,
+        options: exportOverrides(),
+      }),
     continueCell: (content, pageId, cellId) =>
       continueSheetCell({
-        path: state.sourcePath,
+        path: studioSelection.current.sourcePath,
         content,
         pageId,
         cellId,
@@ -1656,7 +1646,7 @@ const studioSaves = createStudioSaves({
     );
   },
   onSaved(model) {
-    if (pathKey(state.sourcePath) === pathKey(model.path)) schedulePdfPreview(0);
+    if (pathKey(studioSelection.current.sourcePath) === pathKey(model.path)) schedulePdfPreview(0);
   },
   onError: (error) => toast(errorText(error), "error"),
 });
@@ -1664,7 +1654,9 @@ const studioSaves = createStudioSaves({
 const { render: renderStudioDesign } = createStudioDesignController({
   panel: documentDesign,
   currentPath: () =>
-    document.body.dataset.view === "export" && !studioIsBusy() ? state.sourcePath : null,
+    document.body.dataset.view === "export" && !studioIsBusy()
+      ? studioSelection.current.sourcePath
+      : null,
   getLocale: () => state.locale,
   getOptions: exportOverrides,
   async openDocument(path) {
@@ -1701,7 +1693,8 @@ async function prepareStudioSourceForEditor(path) {
 }
 
 function studioSourceIsCurrent(path) {
-  if (path !== state.sourcePath || document.body.dataset.view !== "export") return false;
+  if (path !== studioSelection.current.sourcePath || document.body.dataset.view !== "export")
+    return false;
   const model = findDocumentByPath(state.documents, path) || studioSaves.pendingModel(path);
   return !model || !documentDirty(model);
 }
@@ -1728,7 +1721,7 @@ async function importStudioResumeAsset(model) {
     () =>
       documentDesign.model === model &&
       model.path === path &&
-      pathKey(path) === pathKey(state.sourcePath),
+      pathKey(path) === pathKey(studioSelection.current.sourcePath),
   );
   if (!current()) return null;
 
@@ -1815,7 +1808,7 @@ function setExportPreviewHasSource(hasSource) {
   const emptyState = $("#export-preview-empty");
   if (emptyState) {
     emptyState.hidden = Boolean(hasSource);
-    const draft = Boolean(state.studioDraftId);
+    const draft = Boolean(studioSelection.current.draftId);
     const title = $("#export-empty-help");
     title.dataset.i18n = draft ? "exportPreviewDraftHelp" : "exportPreviewEmptyHelp";
     title.textContent = t(title.dataset.i18n);
@@ -1833,9 +1826,9 @@ function retranslateExportPreview() {
   if (!pageDeck && !publicationView) return;
   // With no source there is nothing to ask the engine for; with one, the
   // sheet itself carries translated furniture and has to be drawn again.
-  setExportPreviewHasSource(Boolean(state.sourcePath));
+  setExportPreviewHasSource(Boolean(studioSelection.current.sourcePath));
   $("#export-preview iframe")?.setAttribute("title", t("exportPreview"));
-  if (!state.sourcePath) {
+  if (!studioSelection.current.sourcePath) {
     pageDeck?.showMessage(t("previewChooseSource"));
     publicationView?.showMessage(t("previewChooseSource"));
   } else schedulePdfPreview(0);
@@ -1847,7 +1840,7 @@ function schedulePdfPreview(delay = 100) {
       setExportPreviewState("previewInvalidOptions");
       return false;
     }
-    if (state.sourcePath) setExportPreviewState("previewUpdating");
+    if (studioSelection.current.sourcePath) setExportPreviewState("previewUpdating");
     return true;
   });
 }
@@ -1943,7 +1936,7 @@ function renderPreviewNote(payload) {
     const width = HTML_VIEWPORTS[publicationView?.viewport] || HTML_VIEWPORTS.wide;
     lines.push(t("htmlPreviewPublication").replace("%s", String(width)));
   } else if (payload?.format === "latex") lines.push(t("latexPreviewSource"));
-  else if (payload && state.outputFormat === "html") lines.push(t("htmlPreviewLayout"));
+  else if (payload && studioSelection.current.format === "html") lines.push(t("htmlPreviewLayout"));
   else if (payload && !payload.pdf_id) lines.push(t("previewPaginationApproximate"));
   if (payload?.degraded) lines.push(t("previewEngineOutdated"));
   note.hidden = lines.length === 0;
@@ -2009,8 +2002,8 @@ async function drawExportPreview() {
   setExportPreviewKind(kind);
   const deck = kind === "pages" ? exportPreviewDeck() : exportPublicationView();
   if (!deck) return;
-  setExportPreviewHasSource(Boolean(state.sourcePath));
-  if (!state.sourcePath) {
+  setExportPreviewHasSource(Boolean(studioSelection.current.sourcePath));
+  if (!studioSelection.current.sourcePath) {
     await exportPreview.releaseCache();
     if (!exportPreviewIsCurrent(sequence)) return;
     exportPreview.markClean(sequence);
@@ -2019,7 +2012,7 @@ async function drawExportPreview() {
     deck.showMessage(t("previewChooseSource"));
     return;
   }
-  if (state.outputFormat === "latex" && kind === "pages") {
+  if (studioSelection.current.format === "latex" && kind === "pages") {
     await exportPreview.releaseCache();
     if (!exportPreviewIsCurrent(sequence)) return;
     exportPreview.markClean(sequence);
@@ -2029,14 +2022,14 @@ async function drawExportPreview() {
     return;
   }
   const id = `export-preview-${sequence}-${Date.now()}`;
-  const path = state.sourcePath;
+  const path = studioSelection.current.sourcePath;
   if (!(await studioSaves.flush(path))) {
     if (exportPreviewIsCurrent(sequence)) setExportPreviewState("exportNeedsCurrentSave");
     return;
   }
   if (!exportPreviewIsCurrent(sequence) || studioIsBusy()) return;
-  if (/\.json$/i.test(path) && publicationSourceType(path) === "json") {
-    if (studioSourceType !== null) {
+  if (/\.json$/i.test(path) && studioSelection.sourceType() === "json") {
+    if (studioSelection.current.detectedType !== null) {
       exportPreview.markClean(sequence);
       setExportPreviewState("");
       deck.showMessage(t("structuredPublicationRequired"));
@@ -2056,7 +2049,7 @@ async function drawExportPreview() {
         path,
         content,
         options,
-        format: state.outputFormat,
+        format: studioSelection.current.format,
         requestId: id,
       });
       if (!exportPreviewIsCurrent(sequence)) return;
@@ -2066,7 +2059,7 @@ async function drawExportPreview() {
       void paintPublicationPreview(deck, result, sequence);
       return;
     }
-    if (state.outputFormat === "pdf" && engine.pdfPreview) {
+    if (studioSelection.current.format === "pdf" && engine.pdfPreview) {
       result = await previewPdf({ path, options, requestId: id });
       exportPreview.rememberPrint(result.pdf_id, sequence);
     } else {
@@ -2111,7 +2104,7 @@ async function readExportSource(path) {
  * laid out as pages with a note saying so, and no LaTeX preview.
  */
 function exportPreviewKind() {
-  const format = state.outputFormat;
+  const format = studioSelection.current.format;
   if ((format === "html" || format === "latex") && engine.supports("preview.publication"))
     return format;
   return "pages";
@@ -2310,7 +2303,7 @@ function openFileExport() {
 
 const workspaceExports = new Set();
 
-async function openWorkspaceExport(format = "pdf") {
+async function openWorkspaceExport(format = "pdf", originIsCurrent = () => true) {
   if (!commitAuthoringDrafts() || !documentMetadata.commit(activeDocument())) return;
   const model = activeDocument();
   const activationIsCurrent = tabSelection.captureActivation();
@@ -2344,8 +2337,8 @@ async function openWorkspaceExport(format = "pdf") {
     }
     if (!outputAvailable(format)) return;
     const source = await readyDocumentForExport(model, current);
-    if (!source) return;
-    if (openExportSource(source, format)) state.publishedDocumentId = model.id;
+    if (!source || !originIsCurrent()) return;
+    openExportSource(source, format, { workspaceDocumentId: model.id });
   } catch (error) {
     toast(errorText(error), "error");
   } finally {
@@ -2379,33 +2372,32 @@ function toggleWorkspaceExportMenu(force) {
 }
 
 function renderExportFiles() {
+  const { sourcePath, outputPath, format } = studioSelection.current;
   if (document.body.dataset.view === "export") renderWindowTitle();
-  $("#export-view").dataset.format = state.outputFormat;
+  $("#export-view").dataset.format = format;
   for (const option of $$("#output-format input")) {
-    option.checked = option.value === state.outputFormat;
+    option.checked = option.value === format;
     option.disabled = !outputAvailable(option.value);
   }
   const label = $("#export-button [data-i18n]");
-  label.dataset.i18n = { pdf: "exportPdf", html: "exportAsHtml", latex: "exportAsLatex" }[
-    state.outputFormat
-  ];
+  label.dataset.i18n = { pdf: "exportPdf", html: "exportAsHtml", latex: "exportAsLatex" }[format];
   label.textContent = t(label.dataset.i18n);
   const previewLabel = $("#export-preview-title span");
   previewLabel.dataset.i18n = {
     pdf: engine.pdfPreview ? "exportPrintPreview" : "exportLayoutPreview",
     html: "exportWebPreview",
     latex: "preview",
-  }[state.outputFormat];
+  }[format];
   previewLabel.textContent = t(previewLabel.dataset.i18n);
-  const sourceType = publicationSourceType(state.sourcePath);
+  const sourceType = studioSelection.sourceType();
   $("#export-template-name").textContent = t(
     { resume: "templateResume", sheet: "templateSheet", note: "templateNote" }[sourceType] ||
       "modern",
   );
-  $("#export-reader-help").hidden = state.outputFormat !== "html";
+  $("#export-reader-help").hidden = format !== "html";
   for (const [kind, path] of [
-    ["source", state.sourcePath],
-    ["output", state.outputPath],
+    ["source", sourcePath],
+    ["output", outputPath],
   ]) {
     const input = $(`#${kind}-path`);
     input.value = displayFilePath(path);
@@ -2414,16 +2406,16 @@ function renderExportFiles() {
     setTruncatableText($(`#export-${kind}-name`), basename(path));
   }
   const choose = $("#choose-source");
-  choose.classList.toggle("primary", !state.sourcePath);
-  choose.classList.toggle("secondary", Boolean(state.sourcePath));
-  choose.dataset.i18n = state.sourcePath ? "exportChange" : "exportChooseFile";
+  choose.classList.toggle("primary", !sourcePath);
+  choose.classList.toggle("secondary", Boolean(sourcePath));
+  choose.dataset.i18n = sourcePath ? "exportChange" : "exportChooseFile";
   choose.textContent = t(choose.dataset.i18n);
-  if (state.sourcePath) choose.setAttribute("aria-label", t("exportChangeSource"));
+  if (sourcePath) choose.setAttribute("aria-label", t("exportChangeSource"));
   else choose.removeAttribute("aria-label");
   syncExportControls();
 }
 
-function openExportSource(path, format = state.outputFormat, draft = null) {
+function openExportSource(path, format, origin) {
   if (studioIsBusy()) return;
   const entering = document.body.dataset.view !== "export";
   const sourceError = path ? publicationSourceError(path) : null;
@@ -2432,7 +2424,16 @@ function openExportSource(path, format = state.outputFormat, draft = null) {
     else setExportStatus("error", "errorTitle", { messageKey: sourceError });
     return false;
   }
-  const changed = state.sourcePath !== path || state.outputFormat !== format;
+  finishStudioSelection(studioSelection.selectSource(path, format, origin), entering);
+  return true;
+}
+
+function changeStudioFormat(format) {
+  if (!studioIsBusy()) finishStudioSelection(studioSelection.selectFormat(format));
+}
+
+function finishStudioSelection({ changed, sourceChanged }, entering = false) {
+  const { sourcePath: path } = studioSelection.current;
   hideExportResult();
   if (changed) {
     studioPickers.invalidate();
@@ -2441,19 +2442,10 @@ function openExportSource(path, format = state.outputFormat, draft = null) {
     renderPreviewNote(null);
     pageDeck?.showMessage(t(path ? "previewUpdating" : "previewChooseSource"));
     publicationView?.showMessage(t(path ? "previewUpdating" : "previewChooseSource"));
-  }
-  if (changed) {
     exportOptions.setAppearance();
     exportOptions.setEffectiveTypography(null);
   }
-  if (state.sourcePath !== path) {
-    studioSourceType = null;
-    documentDesign.show(null);
-  }
-  state.sourcePath = path;
-  state.outputFormat = format;
-  state.studioDraftId = draft?.id ?? null;
-  if (changed || !state.outputPath) state.outputPath = defaultOutputPath(path, format);
+  if (sourceChanged) documentDesign.show(null);
   exportOptions.render();
   renderSummary();
   renderExportFiles();
@@ -2468,7 +2460,6 @@ function openExportSource(path, format = state.outputFormat, draft = null) {
   }
   void renderStudioDesign();
   schedulePdfPreview(0);
-  return true;
 }
 
 async function pickStudioOptionPath({ widget }) {
@@ -2496,19 +2487,19 @@ async function chooseExportSource(event) {
 }
 
 async function chooseExportOutput() {
-  if (!state.sourcePath) {
+  if (!studioSelection.current.sourcePath) {
     toast(t("selectSourceFirst"), "error");
     return;
   }
   const isCurrent = studioPickers.begin();
   try {
-    const { sourcePath, outputFormat } = state;
+    const { sourcePath, format, outputPath } = studioSelection.current;
     const path = await pickPublicationOutput(
-      outputFormat,
-      state.outputPath || defaultOutputPath(sourcePath, outputFormat),
+      format,
+      outputPath || defaultOutputPath(sourcePath, format),
     );
     if (path && isCurrent()) {
-      state.outputPath = path;
+      studioSelection.setOutputPath(path);
       renderExportFiles();
       invalidateExportStatus();
     }
@@ -2519,15 +2510,12 @@ async function chooseExportOutput() {
 
 function exportSelectionValid() {
   if (exportOptions.hasInvalidOptions()) return false;
-  if (/\.json$/i.test(state.sourcePath) && publicationSourceType(state.sourcePath) === "json") {
+  const { sourcePath, outputPath, format } = studioSelection.current;
+  if (/\.json$/i.test(sourcePath) && studioSelection.sourceType() === "json") {
     setExportStatus("error", "errorTitle", { messageKey: "structuredPublicationRequired" });
     return false;
   }
-  const errors = validateExportSelection({
-    sourcePath: state.sourcePath,
-    outputPath: state.outputPath,
-    format: state.outputFormat,
-  });
+  const errors = validateExportSelection({ sourcePath, outputPath, format });
   if (!errors.length) return true;
   setExportStatus("error", "errorTitle", { message: errors.map((code) => t(code)).join(" ") });
   if (errors.some((code) => code === "source_required" || code === "source_markdown")) {
@@ -3998,20 +3986,30 @@ function bindEvents() {
     if (!commitAuthoringDrafts()) return;
     if (name === "export" && !studioIsBusy()) {
       const active = activeDocument();
-      const selected = active && active.id !== state.publishedDocumentId;
+      const {
+        sourcePath,
+        format: studioFormat,
+        draftId,
+        workspaceDocumentId,
+      } = studioSelection.current;
+      const selected = active && active.id !== workspaceDocumentId;
       if (canPublishWorkspaceDocument(active)) {
-        const format = state.sourcePath ? state.outputFormat : "pdf";
-        const matches = active.path && pathKey(active.path) === pathKey(state.sourcePath);
-        if (!active.path && (selected || !state.sourcePath)) {
-          openExportSource("", format, active);
+        const sameDraft = draftId === active.id;
+        const format = sourcePath || sameDraft ? studioFormat : "pdf";
+        const matches = active.path && pathKey(active.path) === pathKey(sourcePath);
+        if (!active.path && (selected || !sourcePath)) {
+          openExportSource("", format, {
+            draftId: active.id,
+            draftType: documentType(active).type,
+          });
           return;
         }
-        if (active.path && (!state.sourcePath || selected || (matches && documentDirty(active)))) {
+        if (active.path && (!sourcePath || selected || (matches && documentDirty(active)))) {
           void openWorkspaceExport(format);
           return;
         }
       }
-      if (!state.sourcePath) {
+      if (!sourcePath) {
         openExportSource("");
         return;
       }
@@ -4024,7 +4022,7 @@ function bindEvents() {
         void documentAssets.refresh();
       }
     }
-    if (name === "export" && state.sourcePath) {
+    if (name === "export" && studioSelection.current.sourcePath) {
       void renderStudioDesign();
       schedulePdfPreview(0);
     }
@@ -4092,7 +4090,9 @@ function bindEvents() {
   $("#preview-copy-latex").addEventListener("click", () => void copyLatexSource());
   $("#export-preview-retry").addEventListener("click", () => schedulePdfPreview(0));
   $("#preview-use-draft").addEventListener("click", () => {
-    if (activeDocument()?.id === state.studioDraftId) void openWorkspaceExport(state.outputFormat);
+    const { draftId, format } = studioSelection.current;
+    if (activeDocument()?.id !== draftId) return;
+    void openWorkspaceExport(format, studioPickers.begin());
   });
   $("#export-back").addEventListener("click", () => {
     navigateArea(exportReturnArea);
@@ -4105,7 +4105,7 @@ function bindEvents() {
   $("#preview-choose-source").addEventListener("click", chooseExportSource);
   $("#output-format").addEventListener("change", (event) => {
     if (event.target.checked && outputAvailable(event.target.value))
-      openExportSource(state.sourcePath, event.target.value);
+      changeStudioFormat(event.target.value);
   });
   $("#choose-output").addEventListener("click", chooseExportOutput);
   $("#validate-button").addEventListener("click", validateExportDocument);
