@@ -102,6 +102,11 @@ when a saved menu action runs. Built-in Markdown key bindings use the same
 command IDs as the catalog. CodeMirror owns keys on its own surface, while
 structured views retain their own history and selection. Workspace overlays
 outside the workspace section share the same delegated click binding.
+The Studio preview session owns its revision, scheduled requests, handoff to
+publication, and raster cache. The page deck and publication view paint only
+the current revision. A superseded print may still be the engine's cached
+PDF until it is released, but its pages cannot be requested by the current view.
+
 Workspace project navigation/search owns its
 request generations and result UI. Project membership and session invalidation
 belong to `core/project-lifecycle.mjs`. Applying/clearing a project and opening a

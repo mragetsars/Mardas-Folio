@@ -111,7 +111,7 @@ test("the export preview is painted with the engine's own stylesheets", () => {
 test("speculative preview work yields to a job the user asked for", () => {
   // The engine runs one job at a time and answers a second with SERVER_BUSY.
   const main = readFileSync(new URL("../../frontend/js/main.mjs", import.meta.url), "utf8");
-  assert.match(main, /async function releaseEngineForJob/);
+  assert.match(main, /return exportPreview\.yieldEngine\(\)/);
   assert.match(main, /sidecar_cancel/);
   assert.match(main, /if \(state\.activeRequestId\) return;/);
 });

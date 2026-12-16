@@ -358,6 +358,64 @@ def test_studio_previews_html_as_a_web_page_and_latex_as_source(
     assert sorted(path.name for path in tmp_path.iterdir()) == ["report.md"]
 
 
+def test_studio_discards_a_late_print_during_format_changes(component_browser, frontend_url):
+    with component_browser.new_context(viewport={"width": 1440, "height": 960}) as context:
+        page = context.new_page()
+        page.add_init_script(
+            r"""
+            localStorage.setItem('mardas.desktop.preferences.v1',
+              JSON.stringify({onboardingComplete: true, autoPreview: false}));
+            const methods = ['preview.pdf', 'preview.pdf_page', 'preview.pdf_release', 'preview.publication'];
+            window.calls = [];
+            window.prints = 0;
+            window.__TAURI__ = {
+              core: {invoke: async (command, args = {}) => {
+                if (command === 'take_launch_files') return [];
+                if (command === 'pick_publication_source') return '/fixtures/formats.md';
+                if (args.method === 'system.capabilities')
+                  return {methods, output_formats: ['pdf', 'html', 'latex']};
+                if (args.method === 'library.read') return {items: [], revision: 0};
+                if (args.method === 'document.read') return {content: '# Formats'};
+                if (!methods.includes(args.method)) return {};
+                window.calls.push([args.method, args.params]);
+                switch (args.method) {
+                  case 'preview.pdf':
+                    if (++window.prints === 1) await new Promise(resolve => { window.finishPrint = resolve; });
+                    return {pdf_id: 'print-' + window.prints, page_count: 1};
+                  case 'preview.pdf_page':
+                    return {png_base64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII='};
+                  case 'preview.publication':
+                    if (args.params.format === 'latex')
+                      return {format: 'latex', source: '\\documentclass{article}'};
+                    return {format: 'html', content_html: '<h1>Formats</h1>', css: {}};
+                  default: return {released: true};
+                }
+              }},
+              event: {listen: async () => () => {}}
+            };
+            """
+        )
+        page.goto(frontend_url, wait_until="networkidle")
+        expect(page.locator("#engine-state")).to_have_attribute("data-state", "ready")
+        page.locator('.area-nav [data-area="export"]').click()
+        page.locator("#choose-source").click()
+        page.wait_for_function("() => typeof window.finishPrint === 'function'")
+        page.locator('#output-format label:has(input[value="html"])').click()
+        page.locator('#output-format label:has(input[value="latex"])').click()
+        page.evaluate("window.finishPrint()")
+        expect(page.locator(".pub-latex-source")).to_contain_text(r"\documentclass")
+        assert page.evaluate(
+            "calls.filter(([method]) => method === 'preview.pdf_release').map(([, args]) => args.pdf_id)"
+        ) == ["print-1"]
+        assert not page.evaluate("calls.some(([method]) => method === 'preview.pdf_page')")
+        page.locator('#output-format label:has(input[value="pdf"])').click()
+        pages = page.frame_locator("#export-preview iframe").locator(".pv-page img")
+        expect(pages).to_be_visible()
+        assert page.evaluate(
+            "calls.filter(([method]) => method === 'preview.pdf_page').map(([, args]) => args.pdf_id)"
+        ) == ["print-2"]
+
+
 def test_publishing_follows_the_selected_document_and_keeps_a_file_chosen_in_the_studio(
     component_browser, frontend_url, tmp_path, monkeypatch
 ):
@@ -573,6 +631,7 @@ def test_pdf_preview_falls_back_when_raster_capability_is_incomplete(
             """
         )
         page.goto(frontend_url, wait_until="networkidle")
+        expect(page.locator("#engine-state")).to_have_attribute("data-state", "ready")
         page.locator('.area-nav [data-area="export"]').click()
         page.locator("#choose-source").click()
         frame = page.frame_locator("#export-preview iframe")
