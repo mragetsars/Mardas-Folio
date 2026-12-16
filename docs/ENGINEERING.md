@@ -112,9 +112,11 @@ the existing application state where workflows share ownership. They must not im
 `main.mjs`. Core policies remain reusable; optional locale storage in `core/i18n.mjs`
 is the existing persistence boundary, not permission to put native commands in core.
 Use the native/storage adapters for environment access and inject native actions
-into shared UI components. Book creation owns its modal request lifetime;
-book operations own save preparation, the exclusive task guard, cancellation
-handoff, validation, review and the last book output. They receive document saving
+into shared UI components. Book creation owns each form, its picker and its
+submission guard. Chapter commands bind and render the chapter list in the
+chapter controller. Book operations bind the review and publication controls
+and own save preparation, the exclusive task guard, cancellation handoff,
+validation, review and the last book output. They receive document saving
 and project application as callbacks. The shell delegates progress to the owner
 of the request. The updater checks whether the book controller is still busy,
 including preparation and the cancellation handoff. Keep task factories lazy so
