@@ -80,6 +80,12 @@ export function createResumeInspector(
       mounted.locale === locale
     )
       return;
+    if (mounted) {
+      // A replacement can precede the browser's queued toggle event.
+      for (const [key, { element, initialOpen }] of mounted.disclosures) {
+        if (element.open !== initialOpen) mounted.state.disclosures.set(key, element.open);
+      }
+    }
     const state = viewStates.get(model) || {
       pane: context.pane,
       sectionIndex: context?.sectionIndex ?? 0,
@@ -88,7 +94,7 @@ export function createResumeInspector(
     viewStates.set(model, state);
     const sameDocument = mounted?.model === model;
     const scroll = sameDocument ? mounted.panel?.scrollTop || 0 : 0;
-    mounted = { model, source: model.content, writable, locale };
+    mounted = { model, source: model.content, writable, locale, state, disclosures: new Map() };
     const view = mounted;
     const data = resumeData(view.source);
     const language = Number(locale === "fa");
@@ -286,9 +292,7 @@ export function createResumeInspector(
       const details = node("details", "resume-extra");
       details.open = state.disclosures.get(key) ?? open;
       details.append(node("summary", "", label));
-      details.addEventListener("toggle", () => {
-        if (details.isConnected) state.disclosures.set(key, details.open);
-      });
+      view.disclosures.set(key, { element: details, initialOpen: details.open });
       return details;
     }
 

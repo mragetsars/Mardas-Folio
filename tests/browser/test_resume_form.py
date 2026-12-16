@@ -517,3 +517,58 @@ def test_resume_default_section_titles_follow_the_document_language(
         expect(heading).to_have_text(title)
         expect(page.locator("#resume-document .resume-doc-paper")).to_have_attribute("lang", lang)
         assert not errors
+
+
+def test_resume_photo_disclosure_survives_render_before_toggle_event(
+    component_browser, frontend_url
+):
+    with component_browser.new_page() as page:
+        page.route(
+            "**/resume-inspector.html",
+            lambda route: route.fulfill(
+                content_type="text/html", body='<main id="inspector"></main>'
+            ),
+        )
+        page.goto(frontend_url + "/resume-inspector.html")
+        page.evaluate(
+            """async () => {
+                const {createResumeInspector} = await import('./js/features/documents/resume-view.mjs');
+                const host = document.querySelector('#inspector');
+                let current;
+                const inspector = createResumeInspector(host, {
+                    t: key => key, current: () => current, editable: () => true,
+                    apply: () => true, pickAsset: () => null, context: {pane: 'publication'},
+                });
+                const models = new Map(['first', 'second'].map(name => [name, {
+                    path: name + '.resume.json',
+                    content: JSON.stringify({kind:'mardas-resume', version:1, basics:{name}}),
+                }]));
+                window.renderResume = (name, locale) => {
+                    current = models.get(name);
+                    inspector.render(current, locale);
+                };
+                renderResume('first', 'en');
+            }"""
+        )
+        photo = page.locator("details").filter(
+            has=page.locator('[data-resume-focus="choose-photo"]')
+        )
+        expect(photo).not_to_have_attribute("open", "")
+        photo.locator("summary").evaluate(
+            """summary => {
+                summary.click();
+                renderResume('first', 'fa');
+            }"""
+        )
+        expect(photo).to_have_attribute("open", "")
+        page.evaluate("renderResume('second', 'fa')")
+        expect(photo).not_to_have_attribute("open", "")
+        page.evaluate("renderResume('first', 'fa')")
+        expect(photo).to_have_attribute("open", "")
+        photo.locator("summary").evaluate(
+            """summary => {
+                summary.click();
+                renderResume('first', 'en');
+            }"""
+        )
+        expect(photo).not_to_have_attribute("open", "")
