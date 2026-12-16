@@ -41,6 +41,7 @@ def test_generic_sheet_keeps_its_tools_and_save_policy_across_entry_points(
         },
     )
     mutations = []
+    image_grants = []
 
     def native(command, args):
         if command == "take_launch_files":
@@ -51,6 +52,9 @@ def test_generic_sheet_keeps_its_tools_and_save_policy_across_entry_points(
             return str(root)
         if command == "pick_publication_source":
             return str(source)
+        if command == "allow_document_images":
+            image_grants.append((args["path"], args["sources"]))
+            return None
         if command == "sidecar_request":
             method = args["method"]
             params = args.get("params", {})
@@ -75,8 +79,13 @@ def test_generic_sheet_keeps_its_tools_and_save_policy_across_entry_points(
             window.pendingNativeCalls = 0;
             window.__TAURI__ = {core: {invoke: async (command, args={}) => {
               window.pendingNativeCalls++;
-              try { return await nativeInvoke(command, args); }
-              finally { window.pendingNativeCalls--; }
+              try {
+                if (command === 'allow_document_images' && args.path === window.heldImageGrant) {
+                  window.heldImageGrant = null;
+                  await new Promise(resolve => { window.releaseImageGrant = resolve; });
+                }
+                return await nativeInvoke(command, args);
+              } finally { window.pendingNativeCalls--; }
             }}, event: {listen: async () => () => {}}};
             """
         )
@@ -160,8 +169,30 @@ def test_generic_sheet_keeps_its_tools_and_save_policy_across_entry_points(
         save.click()
         expect(save).to_have_attribute("data-state", "saved")
 
+        saved = source.read_bytes()
+        external = json.loads(saved)
+        external["pages"][0]["cells"][0]["markdown"] += " ![Diagram](images/changed.png)"
+        source.write_text(json.dumps(external, ensure_ascii=False), encoding="utf-8")
+        row.click()
+        expect(cell).to_contain_text("Diagram")
+        assert image_grants[-1] == (str(source), ["images/changed.png"])
+        source.write_bytes(saved)
+        row.click()
+        assert_sheet("Index term outside inside retained")
+        assert image_grants[-1] == (str(source), [])
+
         overview.click()
         close_sheet()
+        page.evaluate("path => { window.heldImageGrant = path; }", str(source))
+        row.click()
+        page.wait_for_function("() => typeof window.releaseImageGrant === 'function'")
+        overview.click()
+        page.wait_for_function("() => window.pendingNativeCalls === 1")
+        expect(sheet_tab).to_have_count(0)
+        page.evaluate("window.releaseImageGrant()")
+        page.wait_for_function("() => window.pendingNativeCalls === 0")
+        expect(sheet_tab).to_have_count(0)
+
         page.locator('[data-sidebar="project"]').click()
         page.locator("#project-search-query").fill("Index term")
         page.locator("#run-project-search").click()
@@ -203,7 +234,10 @@ def test_generic_sheet_keeps_its_tools_and_save_policy_across_entry_points(
         assert mutations[-1][0] == "project.save"
         document = json.loads(source.read_text(encoding="utf-8"))
         assert document["pages"][0]["layout"]["page_size"] == "A5"
-        assert document["pages"][0]["cells"][0]["markdown"] == "Index term outside inside retained بازیابی"
+        assert (
+            document["pages"][0]["cells"][0]["markdown"]
+            == "Index term outside inside retained بازیابی"
+        )
 
         page.locator('.area-nav [data-area="workspace"]').click()
         page.wait_for_function("() => window.pendingNativeCalls === 0")

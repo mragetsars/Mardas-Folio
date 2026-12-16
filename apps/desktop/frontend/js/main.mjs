@@ -3228,22 +3228,30 @@ function imageSourcesForDocument(model) {
  *
  * Grant the native scope's bounded set of local images before widgets load.
  */
-async function allowDocumentImages(model) {
-  if (!model?.path || isNoteModel(model)) return;
-  const path = model.path;
-  const sources = imageSourcesForDocument(model);
+async function requestDocumentImages(source) {
+  if (!source?.path || isNoteModel(source)) return null;
+  const { path, content } = source;
+  const sources = imageSourcesForDocument(source);
   try {
     await invoke("allow_document_images", { path, sources });
-    if (model.path === path) {
-      documentImageScopes.set(model, { path, sources: new Set(sources) });
-      if (activeDocument() === model) {
-        editorAdapter?.refreshAssets?.();
-        sheetView.refreshAssets?.();
-      }
-    }
+    return { path, content, sources: new Set(sources) };
   } catch {
     // Images stay as Markdown text; nothing else about the document changes.
+    return null;
   }
+}
+
+function installDocumentImages(model, scope) {
+  if (!scope || scope.path !== model.path || scope.content !== model.content) return;
+  documentImageScopes.set(model, { path: scope.path, sources: scope.sources });
+  if (activeDocument() === model) {
+    editorAdapter?.refreshAssets?.();
+    sheetView.refreshAssets?.();
+  }
+}
+
+async function allowDocumentImages(model) {
+  installDocumentImages(model, await requestDocumentImages(model));
 }
 
 function scheduleDocumentImages(model) {
@@ -3521,22 +3529,25 @@ async function openProjectRelativeFile(relativePath, { line = null, column = 1 }
         kind,
       });
       model.libraryMember = library.contains(model.path);
-      state.documents.push(model);
     }
-    await allowDocumentImages(model);
+    const source =
+      existing && documentDirty(existing) ? existing : { ...model, kind, content: result.content };
+    const scope = await requestDocumentImages(source);
     if (
       sequence !== state.documentActivationSequence ||
-      !state.documents.includes(model) ||
+      (existing && !state.documents.includes(existing)) ||
       state.project?.path !== projectPath ||
       state.projectGeneration !== projectGeneration
     )
       return;
     if (activeDocument() !== model && !commitAuthoringDrafts()) return;
+    if (!existing) state.documents.push(model);
     // Recheck unsaved edits after the asynchronous grant. An existing document
     // may still be visible and editable while this request is pending.
     if (existing && result.content !== model.savedContent) {
       if (documentDirty(model)) {
         refreshDocumentFileState(model, { read_only: result.read_only });
+        installDocumentImages(model, scope);
         state.activeDocumentId = model.id;
         renderWorkspace();
         toast(t("projectFileConflict"), "error");
@@ -3551,6 +3562,7 @@ async function openProjectRelativeFile(relativePath, { line = null, column = 1 }
     model.projectPath = projectPath;
     model.projectRelativePath = result.path;
     model.projectSha256 = result.sha256;
+    installDocumentImages(model, scope);
     state.activeDocumentId = model.id;
     showView("workspace");
     renderWorkspace();
