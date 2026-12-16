@@ -44,15 +44,19 @@ export function bindMenuKeyboard(menu, { trigger, open, dismiss, dismissOnTab = 
     "keydown",
     (event) => {
       if (modified(event)) return;
-      if (event.key === "Escape" || (event.key === "Tab" && dismissOnTab)) {
+      const visible = items();
+      const index = visible.indexOf(menu.ownerDocument.activeElement);
+      const atBoundary = index >= 0 && index === (event.shiftKey ? 0 : visible.length - 1);
+      const leavesMenu =
+        event.key === "Tab" &&
+        (dismissOnTab === true || (dismissOnTab === "boundary" && atBoundary));
+      if (event.key === "Escape" || leavesMenu) {
         event.preventDefault();
         event.stopPropagation();
         close(event.key.toLowerCase());
         return;
       }
 
-      const visible = items();
-      const index = visible.indexOf(menu.ownerDocument.activeElement);
       if (index < 0) return;
       const next = {
         Home: 0,

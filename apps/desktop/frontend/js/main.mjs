@@ -115,6 +115,7 @@ import { createEditorToolbar } from "./features/workspace/editor-toolbar.mjs";
 import { createEditorCommandActions } from "./features/workspace/editor-command-actions.mjs";
 import { createModalManager, focusableElements } from "./ui/modal-manager.mjs";
 import { bindMenuKeyboard } from "./ui/menu-keyboard.mjs";
+import { bindWorkspaceLayoutMenu } from "./features/workspace/layout-menu.mjs";
 import { createPageDeck } from "./preview/page-deck.mjs";
 import { HTML_VIEWPORTS, createPublicationView } from "./preview/publication-view.mjs";
 import { typesetPreviewMath } from "./preview/math.mjs";
@@ -4306,36 +4307,10 @@ function bindEvents() {
   for (const menu of $$(".popover-menu, #editor-context-menu")) document.body.append(menu);
   const layoutMenu = $("#workspace-layout-menu");
   const layoutTrigger = $("#workspace-layout-button");
-  layoutTrigger.addEventListener("click", () => toggleWorkspaceLayoutMenu());
-  layoutMenu.addEventListener("keydown", (event) => {
-    const items = [...layoutMenu.querySelectorAll("button:not(:disabled):not([hidden])")];
-    const index = items.indexOf(document.activeElement);
-    const leavesGroup =
-      event.key === "Tab" && (event.shiftKey ? index === 0 : index === items.length - 1);
-    if (event.key === "Escape" || leavesGroup) {
-      event.preventDefault();
-      toggleWorkspaceLayoutMenu(false);
-      layoutTrigger.focus({ preventScroll: true });
-      return;
-    }
-    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key) || !items.length) return;
-    event.preventDefault();
-    const next =
-      event.key === "Home"
-        ? 0
-        : event.key === "End"
-          ? items.length - 1
-          : (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
-    items[next].focus({ preventScroll: true });
-  });
-  document.addEventListener("focusin", (event) => {
-    if (
-      !layoutMenu.classList.contains("hidden") &&
-      !layoutMenu.contains(event.target) &&
-      event.target !== layoutTrigger
-    ) {
-      toggleWorkspaceLayoutMenu(false);
-    }
+  bindWorkspaceLayoutMenu({
+    menu: layoutMenu,
+    trigger: layoutTrigger,
+    toggle: toggleWorkspaceLayoutMenu,
   });
   $("#workspace-reset-layout").addEventListener("click", () => {
     state.compactDrawer = null;

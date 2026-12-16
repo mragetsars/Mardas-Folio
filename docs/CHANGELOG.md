@@ -16,6 +16,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 - Discarded results from superseded file pickers.
 - Disabled release updates in Trial.
 - Kept keyboard focus inside the active dialog.
+- Shared keyboard navigation between layout menus.
 
 ## 1.0.0-beta.14 - 2026-12-15
 
