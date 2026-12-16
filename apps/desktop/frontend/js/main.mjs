@@ -126,7 +126,7 @@ import { bindWorkspaceMenu } from "./features/workspace/workspace-menu.mjs";
 import { createPageDeck } from "./preview/page-deck.mjs";
 import { HTML_VIEWPORTS, createPublicationView } from "./preview/publication-view.mjs";
 import { typesetPreviewMath } from "./preview/math.mjs";
-import { openProject } from "./adapters/project-api.mjs";
+import { openProject, pickProjectDirectory } from "./adapters/project-api.mjs";
 import { createBibliographyRequests } from "./features/documents/bibliography-requests.mjs";
 import {
   resetProjectSession,
@@ -1603,8 +1603,7 @@ const exportOptions = createExportOptionsPanel({
     syncExportControls();
     schedulePdfPreview();
   },
-  pickPath: (field) =>
-    invoke(field.widget === "directory" ? "pick_project_directory" : "pick_document_asset"),
+  pickPath: pickStudioOptionPath,
   onError: (error) => toast(errorText(error), "error"),
 });
 
@@ -1743,6 +1742,7 @@ function openExportOptionGroup(group) {
 }
 
 function setExportSettingsOpen(open, { focus = true } = {}) {
+  if (!open && !$("#export-settings").hidden) studioPickerGeneration += 1;
   $("#export-setup").hidden = open;
   $("#export-settings").hidden = !open;
   exportOptions.render();
@@ -2498,6 +2498,19 @@ function studioPickerIsCurrent(generation) {
     document.body.dataset.view === "export" &&
     !state.activeRequestId
   );
+}
+
+async function pickStudioOptionPath({ widget }) {
+  const generation = ++studioPickerGeneration;
+  const isCurrent = () => studioPickerIsCurrent(generation) && !$("#export-settings").hidden;
+  if (!isCurrent()) return null;
+  try {
+    const path = await (widget === "directory" ? pickProjectDirectory() : pickDocumentAsset());
+    return isCurrent() ? path : null;
+  } catch (error) {
+    if (isCurrent()) throw error;
+    return null;
+  }
 }
 
 async function chooseExportSource(event) {

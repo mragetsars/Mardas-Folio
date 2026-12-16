@@ -1,6 +1,11 @@
 import { sidecarRequest, startSidecarRequest } from "./sidecar-api.mjs";
+import { invoke } from "./tauri.mjs";
 
 export { cancelSidecarRequest } from "./sidecar-api.mjs";
+
+export function pickProjectDirectory() {
+  return invoke("pick_project_directory");
+}
 
 export function openProject(path) {
   return sidecarRequest("project.open", { path });

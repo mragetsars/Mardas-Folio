@@ -794,6 +794,66 @@ def test_disabled_dependents_and_boolean_keyboard_state(export_panel):
     expect(page.locator('[data-option-key="toc"] [aria-checked="true"]')).to_be_focused()
 
 
+def test_studio_option_picker_drops_results_after_leaving_the_area(component_browser, frontend_url):
+    with component_browser.new_page(viewport={"width": 1440, "height": 960}) as page:
+        page.add_init_script(
+            """localStorage.setItem('mardas.desktop.locale', 'en');
+            localStorage.setItem('mardas.desktop.preferences.v1',
+              JSON.stringify({onboardingComplete:true, autoPreview:false}));
+            const selections = [];
+            window.selections = selections;
+            window.__TAURI__ = {
+              core: {invoke: async (command, args={}) => {
+                if (command === 'take_launch_files') return [];
+                if (command === 'pick_publication_source') return '/fixtures/article.md';
+                if (command === 'pick_document_asset') {
+                  return new Promise((resolve, reject) => selections.push({resolve, reject}));
+                }
+                if (args.method === 'system.capabilities')
+                  return {methods: [], output_formats: ['pdf', 'html', 'latex']};
+                if (args.method === 'library.read') return {items: [], revision: 0};
+                if (args.method === 'document.read') return {content: '# Article'};
+                return {};
+              }}, event: {listen: async () => () => {}}
+            };"""
+        )
+        page.goto(frontend_url)
+        expect(page.locator("#engine-state")).to_have_attribute("data-state", "ready")
+        studio = page.locator('.area-nav [data-area="export"]')
+        library = page.locator("#open-library")
+        studio.click()
+        page.locator("#choose-source").click()
+        expect(page.locator("#export-source-name")).to_have_text("article.md")
+        page.locator("#export-open-settings").click()
+        page.locator("#option-search").fill("cover_logo")
+        browse = page.locator('[data-option-key="cover_logo"] .text-row button')
+        logo = page.locator("#adv-cover-logo")
+
+        browse.click()
+        expect(browse).to_be_disabled()
+        library.click()
+        expect(page.locator("body")).to_have_attribute("data-view", "library")
+        page.evaluate("window.selections[0].resolve('/late/logo.png')")
+        expect(logo).to_have_value("", timeout=5000)
+        studio.click()
+        expect(logo).to_be_visible()
+        expect(logo).to_have_value("")
+
+        browse.click()
+        expect(browse).to_be_disabled()
+        library.click()
+        page.evaluate("window.selections[1].reject(new Error('Discarded picker result'))")
+        expect(browse).to_be_enabled()
+        expect(page.locator("#toast-region")).not_to_contain_text("Discarded picker result")
+        studio.click()
+        expect(logo).to_have_value("")
+
+        browse.click()
+        expect(browse).to_be_disabled()
+        page.evaluate("window.selections[2].resolve('/current/logo.png')")
+        expect(logo).to_have_value("/current/logo.png")
+
+
 @pytest.mark.parametrize("action", ["reset", "destroy"])
 def test_late_native_picker_cannot_overwrite_a_replaced_or_disposed_draft(export_panel, action):
     page = export_panel
