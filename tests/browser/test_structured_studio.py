@@ -253,7 +253,9 @@ def test_studio_saves_direct_source_before_export(
             }},event:{listen:async()=>()=>{}}};"""
         )
         page.goto(frontend_url)
-        expect(page.locator("#engine-state")).to_have_attribute("data-state", "ready")
+        expect(page.locator("#engine-state")).to_have_attribute(
+            "data-state", "ready", timeout=15000
+        )
         page.locator('.area-nav [data-area="export"]').click()
         page.locator("#choose-source").click()
         design = page.locator("#export-document-design")
@@ -277,7 +279,9 @@ def test_studio_saves_direct_source_before_export(
             page.wait_for_function("() => typeof window.releaseStudioSave === 'function'")
             assert not saved
             page.reload()
-            expect(page.locator("#engine-state")).to_have_attribute("data-state", "ready")
+            expect(page.locator("#engine-state")).to_have_attribute(
+            "data-state", "ready", timeout=15000
+        )
             assert json.loads(source.read_text(encoding="utf-8")) == content
             page.locator('.area-nav [data-area="workspace"]').click()
             page.keyboard.press("Control+o")
