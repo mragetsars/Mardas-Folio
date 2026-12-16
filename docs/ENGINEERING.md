@@ -103,7 +103,7 @@ from `render_contracts`, not the renderer facade.
 | Document type | Recognize the source in `source_kind.py` and `features/documents/document-type.mjs`. Attach the model, editor and publication parser through their existing entry points. | Add a shared case in `tests/fixtures/document_sources.json` and exercise the relevant open and export paths. |
 | Publication option | Define request and project precedence through `render_contracts.py`, `render_requests.py` and the owning publisher. Declare desktop controls in `features/export/render-options.mjs`. | Extend the shared render-option contract and compare CLI, Sidecar and preview through the affected format. |
 | UI control | Put its interaction lifecycle in the feature controller or a shared `ui/` component. Keep native actions behind the relevant adapter. | Exercise keyboard focus and disposal in Chromium in English and Persian. |
-| Editor command | Add the command to `core/editor-commands.mjs` and implement it for the target surface. Use the same ID in the toolbar, palette and applicable key binding. | Exercise command availability and verify that the action targets the correct document and history. |
+| Editor command | Declare the command in `features/workspace/editor-command-actions.mjs` and implement it for the target surface. Keep pure text transforms in `core/editor-commands.mjs`. Use the same ID in the toolbar, palette and applicable key binding. | Exercise command availability and verify that the action targets the correct document and history. |
 | Output format | Define the writer and preview in `publishing/`, advertise supported formats through the engine and share their desktop labels and extensions through `core/publication-formats.mjs`. | Exercise output creation, cancellation, preview and existing-file protection in the publication matrix. |
 
 ESLint rejects imports of `main.mjs` from implementation modules.
@@ -136,9 +136,12 @@ restores retained editor state when the text still matches. `retainDocuments`
 lets the workspace release the states of closed documents. In both adapters,
 `replaceRange` reports whether it applied the change and respects disabled and
 read-only mode. The focus, selection and scroll contracts also work with the
-textarea fallback. Commands for visual Markdown, structured history and rich
-widgets use the features provided by the active surface. `destroy` releases the
-editor's event handlers and retained state.
+textarea fallback. Its command table defines the operations it can run.
+The command catalog checks that table before enabling a formatting control or
+listing a command in the palette. The workspace handles image import separately.
+Commands for visual Markdown, structured history and rich widgets use the
+features provided by the active surface. `destroy` releases the editor's event
+handlers and retained state.
 
 Sheet saves editor state when a cell editor unmounts. It restores the selection
 and then restores the saved viewport after CodeMirror measures the layout.
@@ -147,7 +150,9 @@ to commit drafts before handoff, and deactivates it when the view or its documen
 changes. A failed draft commit keeps the current view active.
 
 Workspace project navigation and search own their control bindings, request
-generations and result UI. A folder picker belongs to the project selection
+generations and result UI. Search labels live in `core/messages/project-search.mjs`.
+The shell updates translated notices in place, preserving search result buttons.
+A folder picker belongs to the project selection
 that launched it. Project membership and session invalidation
 belong to `core/project-lifecycle.mjs`. Applying/clearing a project and opening a
 project file still coordinate document buffers, image grants, previews, focus and
