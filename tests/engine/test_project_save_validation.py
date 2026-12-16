@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from mardas_folio import application
+from mardas_folio.projects.files import MAX_WORKSPACE_TEXT_BYTES
 
 
 @pytest.mark.parametrize(
@@ -91,3 +92,42 @@ def test_project_save_rejects_non_string_before_cancellable_discovery(
             cancelled=lambda: True,
         )
     assert caught.value.code == "MARDAS-INVALID-PARAMS"
+
+
+@pytest.mark.parametrize("character", ["x", "ژ", "😀"])
+def test_project_text_limit_counts_utf8_bytes_on_read_and_save(tmp_path, engine_service, character):
+    config = tmp_path / "mardas.toml"
+    config.write_text("schema_version = 1\n", encoding="utf-8")
+    target = tmp_path / "متن آزمایشی.txt"
+    path = {"project_path": str(tmp_path), "relative_path": target.name}
+
+    def text_at_size(size):
+        repeat, padding = divmod(size, len(character.encode("utf-8")))
+        return character * repeat + "x" * padding
+
+    one_below = text_at_size(MAX_WORKSPACE_TEXT_BYTES - 1)
+    exact = text_at_size(MAX_WORKSPACE_TEXT_BYTES)
+    too_large = text_at_size(MAX_WORKSPACE_TEXT_BYTES + 1)
+    target.write_text(one_below, encoding="utf-8")
+    opened = engine_service.dispatch("project.read", path)
+    assert opened["size"] == MAX_WORKSPACE_TEXT_BYTES - 1
+    assert opened["content"] == one_below
+
+    saved = engine_service.dispatch(
+        "project.save", {**path, "content": exact, "expected_sha256": opened["sha256"]}
+    )
+    assert saved["size"] == MAX_WORKSPACE_TEXT_BYTES
+    assert engine_service.dispatch("project.read", path)["content"] == exact
+
+    with pytest.raises(application.EngineError) as rejected_save:
+        engine_service.dispatch(
+            "project.save", {**path, "content": too_large, "expected_sha256": saved["sha256"]}
+        )
+    assert rejected_save.value.code == "MARDAS-PROJECT-FILE-TOO-LARGE"
+    assert target.read_bytes() == exact.encode("utf-8")
+
+    target.write_text(too_large, encoding="utf-8")
+    with pytest.raises(application.EngineError) as rejected_read:
+        engine_service.dispatch("project.read", path)
+    assert rejected_read.value.code == "MARDAS-PROJECT-FILE-TOO-LARGE"
+    assert not list(tmp_path.glob(".*.tmp"))
