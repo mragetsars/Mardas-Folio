@@ -3,10 +3,7 @@ import { createStructuredViewSession } from "./features/documents/structured-vie
 import { DEFAULT_WORKSPACE_LAYOUT as cleanLayout } from "./features/workspace/workspace-layout.mjs";
 import { createJsonView } from "./features/documents/json-view.mjs";
 import { createResumeDocumentView } from "./features/documents/resume-native-view.mjs";
-import {
-  importReferenceResume,
-  ReferenceResumeError,
-} from "./features/documents/resume-import.mjs";
+import { createResumeReferenceImport } from "./features/documents/resume-import-controller.mjs";
 import { createSheetView } from "./features/documents/sheet-view.mjs";
 import { createShelf } from "./features/library/shelf.mjs";
 import { describe, draftFor } from "./features/library/catalog.mjs";
@@ -144,7 +141,6 @@ import {
   readLocalDocumentFile,
   pickAuthoringFiles,
   pickLibraryFiles,
-  readTextDocument,
   saveDocument,
 } from "./adapters/authoring-api.mjs";
 
@@ -196,17 +192,18 @@ let outlineNavigator = null;
 let outlineLocale = null;
 const documentMetrics = createDocumentMetrics();
 let modalManager = null;
-let resumeImportPending = false;
 const saveCoordinator = createSaveCoordinator({ isDirty: documentDirty });
 const tabSelection = createDocumentTabSelection(() => state.documents);
 const { activeDocument, orderedTabs } = tabSelection;
+function captureAuthoringContext() {
+  const activationIsCurrent = tabSelection.captureActivation();
+  const view = document.body.dataset.view;
+  return () => activationIsCurrent() && view === document.body.dataset.view;
+}
+
 const authoringOpenRequests = createAuthoringOpenRequests({
   readSource: readLocalDocumentFile,
-  captureContext: () => {
-    const activationIsCurrent = tabSelection.captureActivation();
-    const view = document.body.dataset.view;
-    return () => activationIsCurrent() && view === document.body.dataset.view;
-  },
+  captureContext: captureAuthoringContext,
 });
 const askConfirmation = createConfirmationQueue(presentConfirmation);
 const translator = createTranslator(state.locale);
@@ -233,6 +230,13 @@ const structuredOptions = {
   undo: (command) => currentEditor().runCommand?.(command),
   sourceMode: () => setViewMode("source"),
 };
+const importReferenceResumeDraft = createResumeReferenceImport({
+  captureContext: captureAuthoringContext,
+  activateDraft: activateNewDraft,
+  getLocale: () => state.locale,
+  t,
+  toast: (message, kind) => toast(message, kind),
+});
 const jsonView = createJsonView($("#json-document"), structuredOptions);
 const resumeView = createResumeDocumentView($("#resume-document"), {
   ...structuredOptions,
@@ -3202,54 +3206,6 @@ function activateNewDraft(model) {
   scheduleRecovery();
   focusDocument();
   return model;
-}
-
-async function importReferenceResumeDraft() {
-  if (resumeImportPending) return;
-  resumeImportPending = true;
-  try {
-    const path = await pickPublicationSource();
-    if (!path) return;
-    const result = /\.json$/i.test(path)
-      ? importReferenceResume((await readTextDocument(path)).content)
-      : null;
-    if (!result) {
-      toast(t("resumeImportUnrecognized"), "error");
-      return;
-    }
-    const model = createDocument({ kind: "json", content: result.source });
-    model.title = t("resumeImportDraft");
-    model.libraryType = "resume";
-    model.viewMode = "write";
-    const issueKeys = {
-      reselectAsset: "resumeImportAsset",
-      unsupportedField: "resumeImportField",
-      unsupportedLink: "resumeImportLink",
-      unsupportedSection: "resumeImportSection",
-    };
-    model.resumeImportIssues = result.issues
-      .slice(0, 12)
-      .map(({ code, path }) => t(issueKeys[code]).replace("%s", () => `\u2068${path}\u2069`));
-    if (result.issues.length > 12) {
-      const remaining = new Intl.NumberFormat(state.locale).format(result.issues.length - 12);
-      model.resumeImportIssues.push(t("resumeImportMore").replace("%s", remaining));
-    }
-    if (activateNewDraft(model)) toast(t("resumeImportSuccess"), "success");
-  } catch (error) {
-    const errorKeys = {
-      duplicateKey: "resumeImportDuplicate",
-      invalidJson: "resumeImportInvalid",
-      invalidValue: "resumeImportValue",
-      size: "resumeImportSize",
-    };
-    const message =
-      error instanceof ReferenceResumeError
-        ? t(errorKeys[error.code]).replace("%s", () => `\u2068${error.path}\u2069`)
-        : t("resumeImportReadFailed");
-    toast(message, "error");
-  } finally {
-    resumeImportPending = false;
-  }
 }
 
 async function openAuthoringPaths(

@@ -101,3 +101,84 @@ def test_reference_import_creates_and_saves_a_new_native_resume(
         assert [section.title for section in native_document.sections] == ["Summary", "Education"]
         assert native_document.sections[1].entries[0].period == "2021–2024"
         assert not errors, errors
+
+
+@pytest.mark.parametrize("delay", ["picker", "read", "read-error"])
+def test_reference_import_stays_with_its_originating_view(component_browser, frontend_url, delay):
+    with component_browser.new_page(viewport={"width": 1280, "height": 900}) as page:
+        page.add_init_script(
+            f"window.importDelay = {json.dumps(delay)};"
+            """localStorage.setItem('mardas.desktop.locale', 'en');
+            localStorage.setItem('mardas.desktop.preferences.v1',
+              JSON.stringify({onboardingComplete:true, autoPreview:false}));
+            window.referenceReads = [];
+            window.pickCount = 0;
+            window.__TAURI__ = {
+              core: {invoke: async (command, args={}) => {
+                if (command === 'take_launch_files') return ['/fixtures/active.md'];
+                if (command === 'pick_publication_source') {
+                  const picked = ++window.pickCount === 1 ? '/fixtures/old.json' : '/fixtures/fresh.json';
+                  if (picked.endsWith('/old.json') && window.importDelay === 'picker') {
+                    await new Promise(resolve => { window.releasePick = resolve; });
+                  }
+                  return picked;
+                }
+                if (args.method === 'system.capabilities') return {methods: []};
+                if (args.method === 'library.read') return {items: [], revision: 0};
+                if (args.method === 'document.read')
+                  return {path:args.params.path, kind:'markdown', content:'# Original', revision:'1'};
+                if (args.method === 'document.read_text') {
+                  const path = args.params.path;
+                  window.referenceReads.push(path);
+                  if (path.endsWith('/old.json') && window.importDelay !== 'picker') {
+                    await new Promise((resolve, reject) => {
+                      window.releaseRead = window.importDelay === 'read-error'
+                        ? () => reject(new Error('The previous reference was removed')) : resolve;
+                    });
+                  }
+                  return {content: JSON.stringify({language:'en', role:'Editor', contact:{},
+                    name:path.endsWith('/fresh.json') ? 'Fresh name' : 'Stale name',
+                    sections:[{type:'paragraph', title:'Summary', content:'Writes documents.'}]})};
+                }
+                return {};
+              }}, event: {listen: async () => () => {}}
+            };"""
+        )
+        page.goto(frontend_url)
+        expect(page.locator("#markdown-editor")).to_have_value("# Original")
+
+        def start_import():
+            page.keyboard.press("Control+Shift+p")
+            page.locator("#command-query").fill("import reference")
+            page.locator('#command-list [data-command-id="import-resume"]').click()
+
+        start_import()
+        release = "releasePick" if delay == "picker" else "releaseRead"
+        page.wait_for_function(f"() => typeof window.{release} === 'function'")
+        page.locator("#open-library").click()
+        page.locator('.area-nav [data-area="workspace"]').click()
+        expect(page.locator("#markdown-editor")).to_have_value("# Original")
+        if delay != "picker":
+            # The sidecar serializes reads, but the newer command can pick its file now.
+            start_import()
+            page.wait_for_function("() => window.pickCount === 2")
+            assert page.evaluate("window.referenceReads") == ["/fixtures/old.json"]
+        page.evaluate(
+            """async release => {
+                window[release]();
+                await new Promise(requestAnimationFrame);
+                await new Promise(requestAnimationFrame);
+            }""",
+            release,
+        )
+        if delay == "picker":
+            assert page.evaluate("window.referenceReads") == []
+            expect(page.locator("#document-tabs .document-tab[data-document-id]")).to_have_count(1)
+            start_import()
+        expect(page.locator('#resume-document [data-resume-focus="name"]')).to_have_text(
+            "Fresh name"
+        )
+        expect(page.locator("#document-tabs .document-tab[data-document-id]")).to_have_count(2)
+        expect(page.locator("#toast-region")).not_to_contain_text(
+            "The reference résumé file could not be read."
+        )
