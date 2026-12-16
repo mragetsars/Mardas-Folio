@@ -26,22 +26,30 @@ from mardas_folio.render_contracts import PdfOptions, RenderCancelledError
 from .test_sheet import _crowded
 
 
-def test_note_preserves_literal_unicode_and_markup(tmp_path: Path) -> None:
+@pytest.mark.parametrize("allow_remote", [False, True])
+def test_note_preserves_literal_unicode_and_markup(tmp_path: Path, allow_remote: bool) -> None:
     source = tmp_path / "یادداشت.txt"
-    raw = "\n  **literal** <b>HTML</b> \\LaTeX\nسلام جهان\n\n  100% _ #\n"
+    _png(tmp_path / "picture.png")
+    raw = (
+        "\n  **literal** <b>HTML</b> \\LaTeX\nسلام جهان\n\n  100% _ #\n"
+        "![Local](picture.png) ![Remote](https://example.invalid/figure.png)\n"
+    )
     source.write_text(raw, encoding="utf-8-sig")
     out = tmp_path / "note.html"
-    render_document(PdfOptions(source, out))
+    render_document(PdfOptions(source, out, allow_remote_assets=allow_remote))
     document = BeautifulSoup(out.read_text(encoding="utf-8"), "html.parser")
     assert document.select_one("pre").get_text() == raw
     assert document.select_one("pre b") is None
+    assert document.select_one("img") is None
     assert document.find("script") is None
     assert document.find("meta", attrs={"http-equiv": "Content-Security-Policy"})
     tex = tmp_path / "note.tex"
-    render_document(PdfOptions(source, tex))
+    render_document(PdfOptions(source, tex, allow_remote_assets=allow_remote))
     content = tex.read_text(encoding="utf-8")
     assert r"**literal** <b>HTML</b> \textbackslash{}LaTeX" in content
     assert "\\begin{persian}\n\\noindent سلام جهان\\par" in content
+    assert "picture.png" in content and "https://example.invalid/figure.png" in content
+    assert r"\includegraphics" not in content
     assert source.read_bytes().startswith(b"\xef\xbb\xbf")
 
 
