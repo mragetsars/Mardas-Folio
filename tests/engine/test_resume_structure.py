@@ -39,7 +39,9 @@ def source(*entries, **settings):
 DATE_CASES = json.loads((ROOT / "tests/fixtures/resume_dates.json").read_text(encoding="utf-8"))
 
 
-@pytest.mark.parametrize("example", DATE_CASES, ids=lambda item: f"{item['calendar']}-{item['date']}")
+@pytest.mark.parametrize(
+    "example", DATE_CASES, ids=lambda item: f"{item['calendar']}-{item['date']}"
+)
 def test_parser_accepts_the_shared_resume_source_dates(example):
     text = source({"startDate": example["date"], "calendar": example["calendar"]})
     if example["valid"]:

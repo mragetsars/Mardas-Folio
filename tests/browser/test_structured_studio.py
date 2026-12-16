@@ -280,8 +280,8 @@ def test_studio_saves_direct_source_before_export(
             assert not saved
             page.reload()
             expect(page.locator("#engine-state")).to_have_attribute(
-            "data-state", "ready", timeout=15000
-        )
+                "data-state", "ready", timeout=15000
+            )
             assert json.loads(source.read_text(encoding="utf-8")) == content
             page.locator('.area-nav [data-area="workspace"]').click()
             page.keyboard.press("Control+o")
