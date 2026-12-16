@@ -1,3 +1,4 @@
+import { createDisclosureState } from "../../ui/disclosure-state.mjs";
 import { authoringShortcutKey, historyShortcut } from "../../core/keyboard-shortcuts.mjs";
 import { anchorPopover } from "../../ui/anchored-popover.mjs";
 import {
@@ -223,6 +224,8 @@ export function createSheetView(
     const number = new Intl.NumberFormat(locale);
     const select = selections.get(model) || {};
     selections.set(model, select);
+    select.disclosures ||= new Map();
+    const disclosures = createDisclosureState(select.disclosures);
     const page = sheet.pages.find(({ id }) => id === select.page) || sheet.pages[0];
     previous.page = page.id;
     select.page = page.id;
@@ -294,15 +297,12 @@ export function createSheetView(
     }
     function disclosure(key, name, ...children) {
       const details = node("details", name);
-      details.open = Boolean(select[key]);
+      disclosures.attach(key, details);
       const summary = node("summary");
       titleContent(summary, key);
       summary.dataset.sheetAction = key;
       controls.push(summary);
       details.append(summary, ...children);
-      details.addEventListener("toggle", () => {
-        if (details.isConnected) select[key] = details.open;
-      });
       return details;
     }
     const navigator = node("select");
@@ -983,7 +983,6 @@ export function createSheetView(
           return;
         if (placing || !commitPendingDrafts()) return;
         event.preventDefault();
-        select.sheetCellActions = true;
         if (item !== cell) focusCell(item.id);
         const context = find(".sheet-cell-actions");
         if (context) {
@@ -1612,6 +1611,7 @@ export function createSheetView(
       historyStep,
       activeWriter: () => (toolbar.hasAttribute("data-writing") ? writer : null),
       dispose() {
+        disclosures.save();
         surfaces.destroy();
         cellAdapter = null;
       },

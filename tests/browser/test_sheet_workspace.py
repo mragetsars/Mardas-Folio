@@ -421,3 +421,58 @@ def test_sheet_row_growth_and_grid_interaction(
             "## Heading 39\n\nText 39 Persian فارسی!"
         )
         assert not errors, errors
+
+
+@pytest.mark.parametrize("group", [".sheet-track-sizes", ".sheet-cell-actions"])
+def test_sheet_disclosures_survive_redraw_before_toggle_event(
+    component_browser, frontend_url, group
+):
+    with component_browser.new_page() as page:
+        page.route(
+            "**/sheet-inspector.html",
+            lambda route: route.fulfill(
+                content_type="text/html",
+                body='<header id="tools"></header><main id="canvas"></main><footer id="status"></footer>',
+            ),
+        )
+        page.goto(frontend_url + "/sheet-inspector.html")
+        page.evaluate(
+            """async () => {
+                const {createSheetView} = await import('./js/features/documents/sheet-view.mjs');
+                let current;
+                const view = createSheetView(document.querySelector('#canvas'), {
+                    t: key => key, current: () => current, editable: () => true,
+                    toolbar: document.querySelector('#tools'), status: document.querySelector('#status'),
+                    apply: () => true, cellEditor: () => null, onWriterChange() {},
+                });
+                const models = new Map(['first', 'second'].map(id => [id, {
+                    content: JSON.stringify({type:'mardas-folio-sheet', version:1, id,
+                        pages:[{id:'one', cells:[{id:'a', markdown:'Sheet'}]}]}),
+                }]));
+                window.renderSheet = (name, locale) => {
+                    current = models.get(name);
+                    view.render(current, locale);
+                };
+                renderSheet('first', 'en');
+            }"""
+        )
+        details = page.locator(group)
+        expect(details).not_to_have_attribute("open", "")
+        details.locator(":scope > summary").evaluate(
+            """summary => {
+                summary.click();
+                renderSheet('first', 'fa');
+            }"""
+        )
+        expect(details).to_have_attribute("open", "", timeout=2000)
+        page.evaluate("renderSheet('second', 'fa')")
+        expect(details).not_to_have_attribute("open", "")
+        page.evaluate("renderSheet('first', 'fa')")
+        expect(details).to_have_attribute("open", "")
+        details.locator(":scope > summary").evaluate(
+            """summary => {
+                summary.click();
+                renderSheet('first', 'en');
+            }"""
+        )
+        expect(details).not_to_have_attribute("open", "")
