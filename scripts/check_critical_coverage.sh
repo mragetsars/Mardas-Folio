@@ -10,6 +10,7 @@ critical_modules=(
   document_store document_assets render_requests request_validation engine_errors file_io
   render_contracts page_geometry print_layout projects publishing source_documents sheet resume
   typeset.bidi typeset.linebreak typeset.paragraph typeset.table_layout
+  typeset.canvas typeset.flow typeset.fonts typeset.pdf typeset.mathparse typeset.mathlayout
   markup.footnotes markup.headings markup.captions markup.resources markup.sanitization
 )
 critical_sources=()
@@ -39,6 +40,7 @@ coverage run \
   tests/engine/test_page_preview_payload.py \
   tests/engine/test_typeset_core.py \
   tests/engine/test_typeset_layout.py \
+  tests/engine/test_typeset_math.py \
   tests/engine/test_sheet.py \
   tests/engine/test_sheet_measure.py \
   tests/engine/test_resume.py \
