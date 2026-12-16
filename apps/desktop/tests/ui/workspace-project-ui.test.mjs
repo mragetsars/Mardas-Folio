@@ -13,7 +13,8 @@ test("an open project exposes one close action with an explicit keep-open-tabs c
   assert.match(index, /id="close-project"[^>]*data-i18n-title="closeProjectHelp"/);
   assert.match(index, /id="close-project"[\s\S]*?<span data-i18n="closeProject">/);
   assert.match(main, /\{\s*id: "close-project"[\s\S]*enabled: Boolean\(state\.project\?\.path\)/);
-  assert.match(main, /\$\("#close-project"\)\.addEventListener\("click", closeActiveProject\)/);
+  assert.match(main, /bindProjectControls\(closeActiveProject\)/);
+  assert.match(projectWorkspace, /on\("#close-project", "click", closeProject\)/);
   assert.match(
     main,
     /function closeActiveProject\(\)[\s\S]*const cleanup = clearProjectState\(\)[\s\S]*return cleanup/,

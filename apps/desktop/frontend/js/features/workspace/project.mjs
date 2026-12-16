@@ -25,10 +25,20 @@ export function createProjectWorkspace({
   errorText,
   errorPayload,
 }) {
+  let pickerGeneration = 0;
+  let listeners;
+
   async function chooseProjectDirectory() {
+    const generation = ++pickerGeneration;
+    const projectSequence = state.projectRequestSequence;
+    const current = () =>
+      generation === pickerGeneration && projectSequence === state.projectRequestSequence;
+    const path = await invoke("pick_project_directory").catch((error) => {
+      if (current()) toast(errorText(error), "error");
+      return null;
+    });
+    if (!path || !current()) return;
     try {
-      const path = await invoke("pick_project_directory");
-      if (!path) return;
       await loadProject(path);
     } catch (error) {
       toast(errorText(error), "error");
@@ -255,7 +265,28 @@ export function createProjectWorkspace({
     }
   }
 
+  function bind(closeProject) {
+    listeners?.abort();
+    listeners = new AbortController();
+    const { signal } = listeners;
+    const on = (selector, type, listener) =>
+      $(selector)?.addEventListener(type, listener, { signal });
+    on("#navigator-open-project", "click", chooseProjectDirectory);
+    on("#sidebar-open-project", "click", chooseProjectDirectory);
+    on("#refresh-project", "click", refreshActiveProject);
+    on("#close-project", "click", closeProject);
+    on("#close-book-project", "click", closeProject);
+    on("#run-project-search", "click", runProjectSearch);
+    on("#project-search-query", "keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        runProjectSearch();
+      }
+    });
+  }
+
   return {
+    bind,
     chooseProjectDirectory,
     loadProject,
     refreshActiveProject,

@@ -11,7 +11,7 @@ function deferred() {
   return { promise, resolve };
 }
 
-function setup(t, { invoke, activeDocument = () => null } = {}) {
+function setup(t, { invoke, query, activeDocument = () => null } = {}) {
   const state = {
     project: null,
     projectRequestSequence: 0,
@@ -25,6 +25,7 @@ function setup(t, { invoke, activeDocument = () => null } = {}) {
   const native = installTauriFixture(t, { invoke });
   const controller = createProjectWorkspace({
     state,
+    query,
     activeDocument,
     invalidateBookTaskForProjectChange: () => {
       events.push("cancelBook");
@@ -43,6 +44,42 @@ function setup(t, { invoke, activeDocument = () => null } = {}) {
   });
   return { state, events, notices, calls: native.calls, ...controller };
 }
+
+test("rebinding project controls releases the previous close handler", (t) => {
+  const close = new EventTarget();
+  const controller = setup(t, {
+    query: (selector) => (selector === "#close-project" ? close : null),
+  });
+  const calls = [];
+  controller.bind(() => calls.push("old"));
+  controller.bind(() => calls.push("current"));
+  close.dispatchEvent(new Event("click"));
+  assert.deepEqual(calls, ["current"]);
+});
+
+test("a folder picker result cannot reopen a project after a newer load", async (t) => {
+  const picked = deferred();
+  const shown = deferred();
+  const fixture = setup(t, {
+    invoke(command, args) {
+      if (command === "pick_project_directory") {
+        shown.resolve();
+        return picked.promise;
+      }
+      return { project: { path: args.params.path } };
+    },
+  });
+  const choosing = fixture.chooseProjectDirectory();
+  await shown.promise;
+  await fixture.loadProject("/new");
+  picked.resolve("/late");
+  await choosing;
+  assert.equal(fixture.state.project.path, "/new");
+  assert.deepEqual(
+    fixture.calls.map(({ command, args }) => args?.method ?? command),
+    ["pick_project_directory", "project.open"],
+  );
+});
 
 test("overlapping project loads apply only the most recent reply", async (t) => {
   const pending = deferred();

@@ -417,7 +417,7 @@ const {
   refreshActiveProject,
   renderProjectWorkspace,
   cancelActiveProjectSearch,
-  runProjectSearch,
+  bind: bindProjectControls,
 } = createProjectWorkspace({
   state,
   query: $,
@@ -5090,7 +5090,6 @@ function bindEvents() {
   bindDocumentTabs();
   $("#tab-new-document")?.addEventListener("click", openNewTab);
   $("#navigator-open")?.addEventListener("click", chooseAuthoringFiles);
-  $("#navigator-open-project")?.addEventListener("click", chooseProjectDirectory);
   $("#navigator-close")?.addEventListener("click", () => toggleWorkspacePane("files"));
   $("#inspector-close")?.addEventListener("click", () => toggleWorkspacePane("sidebar"));
   $("#workspace-focus")?.addEventListener("click", () => {
@@ -5213,11 +5212,7 @@ function bindEvents() {
   );
   $("#import-asset").addEventListener("click", importAsset);
   $("#refresh-assets").addEventListener("click", refreshAssets);
-  $("#sidebar-open-project").addEventListener("click", chooseProjectDirectory);
-  $("#refresh-project").addEventListener("click", refreshActiveProject);
-  $("#close-project").addEventListener("click", closeActiveProject);
-  $("#close-book-project").addEventListener("click", closeActiveProject);
-  $("#run-project-search").addEventListener("click", runProjectSearch);
+  bindProjectControls(closeActiveProject);
   $("#sidebar-new-book").addEventListener("click", openNewBookModal);
   $("#book-add-chapter").addEventListener("click", () => openChapterModal("add"));
   $("#book-validate").addEventListener("click", validateActiveBook);
@@ -5253,12 +5248,6 @@ function bindEvents() {
   });
   $("#chapter-form").addEventListener("submit", submitChapterModal);
   $("#cancel-chapter").addEventListener("click", closeChapterModal);
-  $("#project-search-query").addEventListener("keydown", (event) => {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      runProjectSearch();
-    }
-  });
   $("#citation-search").addEventListener("input", bibliographyRequests.schedule);
   $("#refresh-citations").addEventListener("click", bibliographyRequests.refresh);
   $("#book-review-document").addEventListener("click", (event) => {

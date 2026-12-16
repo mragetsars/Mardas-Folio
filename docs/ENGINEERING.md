@@ -118,13 +118,25 @@ publication, and raster cache. The page deck and publication view paint only
 the current revision. A superseded print may still be the engine's cached
 PDF until it is released, but its pages cannot be requested by the current view.
 
-Both editor adapters expose their focus element, selection direction and
-scroll coordinates. Sheet saves this state when a cell editor unmounts, then
-restores the selection without scrolling to its endpoint. This lets the cell
-restore the saved viewport after CodeMirror measures the layout.
+Both editor adapters expose the active document, its text, selection direction,
+focus element and scroll coordinates. `setDocument` updates the active buffer and
+restores retained editor state when the text still matches. `retainDocuments`
+lets the workspace release the states of closed documents. In both adapters,
+`replaceRange` reports whether it applied the change and respects disabled and
+read-only mode. The focus, selection and scroll contracts also work with the
+textarea fallback. Commands for visual Markdown, structured history and rich
+widgets use the features provided by the active surface. `destroy` releases the
+editor's event handlers and retained state.
 
-Workspace project navigation/search owns its
-request generations and result UI. Project membership and session invalidation
+Sheet saves editor state when a cell editor unmounts. It restores the selection
+and then restores the saved viewport after CodeMirror measures the layout.
+The structured view session renders the active model, asks the current view
+to commit drafts before handoff, and deactivates it when the view or its document
+changes. A failed draft commit keeps the current view active.
+
+Workspace project navigation and search own their control bindings, request
+generations and result UI. A folder picker belongs to the project selection
+that launched it. Project membership and session invalidation
 belong to `core/project-lifecycle.mjs`. Applying/clearing a project and opening a
 project file still coordinate document buffers, image grants, previews, focus and
 multiple features in `main.mjs`; keep that orchestration explicit.
@@ -145,8 +157,9 @@ explicit palette and its accent. Keep the provenance of explicit controls. A
 CLI flag equal to a default still overrides the corresponding Sheet cell value.
 Reuse the shared design context when adding support across output formats.
 
-The loaded-project resolver supplies normalized publication options to the
-sidecar, Book and renderer-backed Web Studio project previews. Book supplies
+The loaded-project resolver supplies publication options to the CLI, Sidecar,
+Book and renderer-backed Web Studio previews. Each entry point validates and
+normalizes its own input before the shared merge. Book supplies
 its own defaults for the contents and page breaks. The resolver keeps the
 provenance of actual project values and per-request choices separate from
 those defaults. Web Studio uses the resolved document language in both
