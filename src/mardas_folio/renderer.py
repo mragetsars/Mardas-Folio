@@ -287,6 +287,9 @@ from .publishing.quality import (
 from .publishing.quality import (
     _write_quality_report as _write_quality_report,  # noqa: F401 - compatibility facade
 )
+from .publishing.quality import (
+    prepare_quality_options,
+)
 from .publishing.render_session import RenderSession as RenderSession
 from .quality import FontValidationError as FontValidationError  # noqa: F401 - compatibility facade
 from .quality import MathJaxRenderError as MathJaxRenderError
@@ -363,7 +366,7 @@ def _render_pdf_result(result: MarkdownRenderResult, options: PdfOptions) -> Pat
         protected_inputs=tuple(options.protected_inputs)
         + tuple(("document image", path) for path in result.source_assets),
     )
-    _resolve_quality_options(options)
+    options = prepare_quality_options(options, report=options.quality_log)
     _validate_conversion_paths(options)
     if options.output_create_only or options.output_pdf_only:
         if options.debug_html is not None or options.quality_report is not None:

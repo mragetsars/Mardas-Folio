@@ -206,7 +206,7 @@ def sheet_layout_request(
     from ..quality import RenderQualityError
     from ..sheet import parse_sheet
     from ..source_documents import document_options
-    from .quality import _resolve_quality_options
+    from .quality import prepare_quality_options
 
     del session  # kept for the request handler's signature; layout needs no worker state
     sheet = parse_sheet(content)
@@ -215,7 +215,7 @@ def sheet_layout_request(
             "Continuing a cell needs its page_id and cell_id.", code="MARDAS-INVALID-PARAMS"
         )
     options = document_options(options)
-    _resolve_quality_options(options)
+    options = prepare_quality_options(options)
     try:
         if method == "sheet.measure":
             return measure_sheet(sheet, options)

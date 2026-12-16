@@ -1,4 +1,12 @@
+import json
+
+import pytest
+
+from mardas_folio.publishing.resume_measure import resume_layout_request
+from mardas_folio.publishing.sheet_measure import sheet_layout_request
+from mardas_folio.render_contracts import PdfOptions
 from mardas_folio.renderer import _css_page_size, validate_page_size
+from mardas_folio.sheet import SHEET_TYPE
 
 
 def test_css_page_size_accepts_named_orientation_and_dimensions():
@@ -643,3 +651,33 @@ def test_quality_report_serializes_font_and_typesetting_evidence(tmp_path):
     assert payload["ok"] is True
     categories = {event["category"] for event in payload["events"]}
     assert {"fonts", "typesetting", "render"} <= categories
+
+
+@pytest.mark.parametrize("kind", ["sheet", "resume"])
+def test_layout_measurement_preserves_a_callers_quality_report(tmp_path, kind):
+    options = PdfOptions(
+        input_path=tmp_path / f"source.{kind}.json",
+        output_path=tmp_path / "output.pdf",
+        quality_profile="strict-publication",
+    )
+    report = options.quality_log
+    report.record("previous", "passed", "A completed publication")
+    before = report.payload()
+    if kind == "sheet":
+        source = {
+            "type": SHEET_TYPE,
+            "version": 1,
+            "id": "layout",
+            "pages": [{"id": "p1", "cells": [{"id": "c1", "markdown": "Test"}]}],
+        }
+        result = sheet_layout_request(
+            "sheet.measure", options, json.dumps(source), page_id=None, cell_id=None, session=None
+        )
+        assert result["cells"][0]["fits"]
+    else:
+        source = {"kind": "mardas-resume", "version": 1, "basics": {"name": "Aria Fiction"}}
+        assert resume_layout_request(options, json.dumps(source), session=None)
+
+    assert options.quality_log is report
+    assert report.payload() == before
+    assert not options.output_path.exists()

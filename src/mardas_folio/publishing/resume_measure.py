@@ -24,13 +24,13 @@ def resume_layout_request(
     from ..resume import render_resume
     from ..source_documents import document_options
     from ..typeset.resume import measure_resume
-    from .quality import _check_cancel, _resolve_quality_options
+    from .quality import _check_cancel, prepare_quality_options
 
     del session  # kept for the request handler's signature; layout needs no worker state
     options = replace(
         document_options(options), cover=False, toc=False, quality_report=None, debug_html=None
     )
-    _resolve_quality_options(options)
+    options = prepare_quality_options(options)
     _check_cancel(options)
     result = render_resume(content, source_path=options.input_path)
     apply_resolved_appearance(result.metadata, options)
