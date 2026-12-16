@@ -394,7 +394,7 @@ const { openCommandPalette, closeCommandPalette } = createCommandPalette({
       items.push(
         ...exportOptions.searchEntries(() => {
           setExportPane("setup");
-          setExportSettingsOpen(true, { focus: false });
+          exportOptions.setOpen(true, { focus: false });
         }),
       );
     }
@@ -865,7 +865,7 @@ function setLocale(value) {
   renderWorkspace();
   // The settings browser is built from translated strings, so it is rebuilt
   // rather than patched when the interface language changes.
-  renderAdvancedOptions();
+  exportOptions.render();
   renderSummary();
   retranslateExportPreview();
   closeCommandPalette();
@@ -1589,7 +1589,10 @@ const exportOptions = createExportOptionsPanel({
   root: $("#export-view"),
   t,
   optionApplies: exportOptionApplies,
-  onNavigateToGroup: openExportOptionGroup,
+  onRevealSetup: () => setExportPane("setup"),
+  onCloseSettings: () => {
+    studioPickerGeneration += 1;
+  },
   onChange() {
     invalidateExportStatus();
     renderSummary();
@@ -1722,48 +1725,12 @@ async function importStudioResumeAsset(model) {
   }
 }
 
-function renderAdvancedOptions() {
-  exportOptions.render();
-}
-
-let exportSettingsOrigin;
-
-function openExportOptionGroup(group) {
-  exportSettingsOrigin = group;
-  setExportSettingsOpen(true, { focus: false });
-  exportOptions.showGroup(group, { focus: true });
-}
-
-function setExportSettingsOpen(open, { focus = true } = {}) {
-  if (!open && !$("#export-settings").hidden) studioPickerGeneration += 1;
-  $("#export-setup").hidden = open;
-  $("#export-settings").hidden = !open;
-  exportOptions.render();
-  $("#export-open-settings").setAttribute("aria-expanded", String(open));
-  $("#export-close-settings").hidden = !open;
-  const title = $("#export-inspector-title");
-  title.dataset.i18n = open ? "documentSettings" : "exportSetup";
-  title.textContent = t(title.dataset.i18n);
-  if (open) $("#export-settings").scrollTop = 0;
-  if (focus) {
-    const origin =
-      exportSettingsOrigin &&
-      $(`#export-shortcut-grid [data-export-group="${exportSettingsOrigin}"]`);
-    (open ? $("#option-category") : origin || $("#export-open-settings")).focus();
-  }
-  if (!open) exportSettingsOrigin = null;
-}
-
 function setExportPane(pane) {
   $("#export-view").dataset.pane = pane;
   for (const button of $$("[data-export-pane]")) {
     button.setAttribute("aria-pressed", String(button.dataset.exportPane === pane));
   }
   syncExportToastPlacement();
-}
-
-function resetAdvancedOptions() {
-  exportOptions.reset();
 }
 
 /**
@@ -2475,7 +2442,7 @@ function openExportSource(path, format = state.outputFormat, draft = null) {
   setExportStatus("idle");
   if (entering) {
     setExportPane("setup");
-    setExportSettingsOpen(false, { focus: false });
+    exportOptions.setOpen(false, { focus: false });
     $("#export-setup").scrollTop = 0;
     showView("export");
     $(path ? "#export-title" : "#choose-source").focus({ preventScroll: true });
@@ -2555,7 +2522,7 @@ function exportSelectionValid() {
   setExportStatus("error", "errorTitle", { message: errors.map((code) => t(code)).join(" ") });
   if (errors.some((code) => code === "source_required" || code === "source_markdown")) {
     setExportPane("setup");
-    setExportSettingsOpen(false, { focus: false });
+    exportOptions.setOpen(false, { focus: false });
     $("#choose-source").focus();
   } else if (
     errors.some((code) =>
@@ -4215,23 +4182,6 @@ function bindEvents() {
       buttons[next].focus();
     });
   }
-  $("#reset-advanced").addEventListener("click", resetAdvancedOptions);
-  $("#export-open-settings").addEventListener("click", () => {
-    exportSettingsOrigin = null;
-    setExportSettingsOpen(true);
-  });
-  $("#export-fix-settings").addEventListener("click", () => {
-    setExportPane("setup");
-    setExportSettingsOpen(true, { focus: false });
-    exportOptions.focusInvalidOption();
-  });
-  $("#export-close-settings").addEventListener("click", () => setExportSettingsOpen(false));
-  $("#export-settings").addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
-    if (event.target === $("#option-search") && event.target.value) return;
-    event.preventDefault();
-    setExportSettingsOpen(false);
-  });
   for (const button of $$("[data-export-pane]")) {
     button.addEventListener("click", () => setExportPane(button.dataset.exportPane));
   }
@@ -5047,7 +4997,7 @@ async function boot() {
     textarea.closest(".editor-surface")?.setAttribute("data-editor", "textarea");
   }
   setLocale(state.locale);
-  renderAdvancedOptions();
+  exportOptions.render();
   renderSummary();
   bindEvents();
   void library.initialize();

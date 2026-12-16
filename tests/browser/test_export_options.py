@@ -111,12 +111,19 @@ def test_export_setup_shortcuts_and_error_recovery(
         expect(page.locator("#export-button")).to_be_disabled()
         page.locator("#export-close-settings").click()
         expect(page_group).to_be_focused()
-        page.locator("#export-fix-settings").click()
+        fix_settings = page.locator("#export-fix-settings")
+        fix_settings.click()
+        expect(top).to_be_focused()
+        page.keyboard.press("Escape")
+        expect(fix_settings).to_be_focused()
+        fix_settings.click()
         expect(top).to_be_focused()
         expect(top).to_have_attribute("aria-invalid", "true")
         top.fill("22mm")
         top.press("Enter")
         expect(page.locator("#export-invalid")).to_be_hidden()
+        page.keyboard.press("Escape")
+        expect(page.locator("#export-open-settings")).to_be_focused()
         page.locator("#export-button").click()
         expect(page.locator("#export-result")).to_be_visible()
         assert page.evaluate("renders[0].options.body_size_pt") == 11.25
@@ -888,10 +895,21 @@ def test_native_picker_failure_is_reported_and_can_be_retried(export_panel):
 
 def test_disposal_removes_feature_listeners(export_panel):
     page = export_panel
+    page.evaluate("window.panel.setOpen(true)")
+    close = page.locator("#export-close-settings")
+    settings = page.locator("#export-settings")
     page.evaluate("window.panel.destroy()")
     page.locator("#option-category").select_option("page")
     expect(page.locator("[data-paper]")).to_have_count(0)
     expect(page.locator("#adv-margin-top")).to_have_count(0)
+    close.click()
+    expect(settings).to_be_visible()
+    assert page.evaluate("window.settingsClosed") == 0
+
+    page.evaluate("window.mountExportOptionsPanel()")
+    close.click()
+    expect(settings).to_be_hidden()
+    assert page.evaluate("window.settingsClosed") == 1
 
 
 def test_watermark_fields_preserve_drafts_and_follow_the_active_source(export_panel):

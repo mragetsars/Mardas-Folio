@@ -82,13 +82,18 @@ def export_panel(component_browser, frontend_url, request):
           window.changes = [];
           window.pickErrors = [];
           window.pickPath = async () => null;
-          window.panel = createExportOptionsPanel({
-            root, t: (key) => translator.t(key),
-            onChange: () => window.changes.push(window.panel.overrides()),
-            pickPath: (field) => window.pickPath(field),
-            onError: (error) => window.pickErrors.push(error.message),
-          });
-          window.panel.reset();
+          window.settingsClosed = 0;
+          window.mountExportOptionsPanel = () => {
+            window.panel = createExportOptionsPanel({
+              root, t: (key) => translator.t(key),
+              onChange: () => window.changes.push(window.panel.overrides()),
+              onCloseSettings: () => { window.settingsClosed += 1; },
+              pickPath: (field) => window.pickPath(field),
+              onError: (error) => window.pickErrors.push(error.message),
+            });
+            window.panel.reset();
+          };
+          window.mountExportOptionsPanel();
         }""",
             request.param,
         )

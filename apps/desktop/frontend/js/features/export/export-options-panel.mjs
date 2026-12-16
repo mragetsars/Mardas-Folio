@@ -43,7 +43,8 @@ export function createExportOptionsPanel({
   t,
   optionApplies = () => true,
   onChange,
-  onNavigateToGroup,
+  onRevealSetup = () => {},
+  onCloseSettings = () => {},
   pickPath,
   onError,
 }) {
@@ -89,6 +90,7 @@ export function createExportOptionsPanel({
   let activeOptionGroup = "appearance";
   let optionSearchQuery = "";
   let showExpertOptions = false;
+  let settingsOrigin = null;
 
   function advancedControlId(key) {
     return `adv-${key.replaceAll("_", "-")}`;
@@ -642,7 +644,7 @@ export function createExportOptionsPanel({
     select.value = activeOptionGroup;
     $("#reset-advanced").disabled = !Object.keys(customValues()).length && !invalidOptions().length;
     const shortcuts = $("#export-shortcut-grid");
-    if (!shortcuts || !onNavigateToGroup) return;
+    if (!shortcuts) return;
     const focused = documentRef.activeElement?.dataset.exportGroup;
     shortcuts.replaceChildren(
       ...["appearance", "typography", "page", "document", "contents", "branding"].flatMap((id) => {
@@ -657,7 +659,6 @@ export function createExportOptionsPanel({
         const label = documentRef.createElement("span");
         label.textContent = t(group.labelKey);
         button.append(spriteIcon(group.icon, documentRef), label);
-        button.addEventListener("click", () => onNavigateToGroup(id));
         return [button];
       }),
     );
@@ -808,6 +809,69 @@ export function createExportOptionsPanel({
     renderOptionPane();
   }
 
+  function setOpen(open, { focus = true, returnFocus = settingsOrigin } = {}) {
+    if (lifecycle.signal.aborted) return;
+    const settings = $("#export-settings");
+    if (!open && !settings.hidden) onCloseSettings();
+    settingsOrigin = open ? returnFocus : null;
+    $("#export-setup").hidden = open;
+    settings.hidden = !open;
+    renderAdvancedOptions();
+    const entry = $("#export-open-settings");
+    entry.setAttribute("aria-expanded", String(open));
+    $("#export-close-settings").hidden = !open;
+    const title = $("#export-inspector-title");
+    title.dataset.i18n = open ? "documentSettings" : "exportSetup";
+    title.textContent = t(title.dataset.i18n);
+    if (open) settings.scrollTop = 0;
+    if (!focus) return;
+    if (open) {
+      $("#option-category").focus();
+      return;
+    }
+    const origin = returnFocus ? $(returnFocus) : null;
+    const target = origin?.getClientRects().length ? origin : entry;
+    target.focus();
+  }
+
+  $("#export-open-settings").addEventListener("click", () => setOpen(true, { returnFocus: null }), {
+    signal: lifecycle.signal,
+  });
+  $("#export-close-settings").addEventListener("click", () => setOpen(false), {
+    signal: lifecycle.signal,
+  });
+  $("#export-fix-settings").addEventListener(
+    "click",
+    () => {
+      onRevealSetup();
+      setOpen(true, { focus: false, returnFocus: "#export-fix-settings" });
+      const [field] = invalidOptions();
+      if (field) focusField(field);
+    },
+    { signal: lifecycle.signal },
+  );
+  $("#export-shortcut-grid")?.addEventListener(
+    "click",
+    (event) => {
+      const group = event.target.closest("button[data-export-group]")?.dataset.exportGroup;
+      if (!group) return;
+      setOpen(true, { focus: false, returnFocus: `[data-export-group="${group}"]` });
+      showGroup(group, { focus: true });
+    },
+    { signal: lifecycle.signal },
+  );
+  $("#export-settings").addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+      if (event.target === $("#option-search") && event.target.value) return;
+      event.preventDefault();
+      setOpen(false);
+    },
+    { signal: lifecycle.signal },
+  );
+  $("#reset-advanced").addEventListener("click", reset, { signal: lifecycle.signal });
+
   $("#option-search").addEventListener(
     "input",
     (event) => {
@@ -910,11 +974,7 @@ export function createExportOptionsPanel({
   return {
     render: renderAdvancedOptions,
     searchEntries,
-    showGroup,
-    focusInvalidOption() {
-      const [field] = invalidOptions();
-      if (field) focusField(field);
-    },
+    setOpen,
     reset,
     effectiveValues,
     setAppearance(next, settings) {
