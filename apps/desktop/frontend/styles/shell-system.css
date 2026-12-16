@@ -150,33 +150,8 @@ body[data-view="workspace"] .author-toolbar .tab-bar {
   background: transparent;
 }
 body[data-view="workspace"] .tab-bar .document-tabs {
-  flex: 1 1 0;
   min-width: 0;
-  width: auto;
-  height: 48px;
-  align-items: center;
   overflow: auto hidden;
-  scrollbar-width: thin;
-  gap: 3px;
-}
-body[data-view="workspace"] .document-tab {
-  flex: 0 0 auto;
-  min-width: 112px;
-  max-width: 220px;
-  height: 32px;
-  margin: 0;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-}
-body[data-view="workspace"] .document-tab.active {
-  background: var(--ui-selected-bg);
-  color: var(--ui-selected-text);
-}
-body[data-view="workspace"] .document-tab .tab-name {
-  max-width: 170px;
-  font-size: var(--ui-text-xs);
-  font-weight: 550;
 }
 body[data-view="workspace"] .tab-new-document {
   flex: 0 0 28px;

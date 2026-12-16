@@ -319,6 +319,14 @@ publisher consumes the defined keys.
 
 ## Interface and design system
 
+The stylesheet links in `frontend/index.html` load `design/tokens.css`,
+`design/components.css` and `design/motion.css` before the shell and
+feature styles. `styles/editor-header.css` owns the document tab strip's
+height, spacing, active surface and focus treatment. `styles/shell-system.css`
+supplies the rail's horizontal scroll container and the workspace sheet
+handles placement of the editor and surrounding panes. The tab strip sits
+in the editor header, outside the document tab panel.
+
 `frontend/design/tokens.css` owns semantic colors, typography, spacing, and sizing.
 `design/components.css` owns shared controls. `frontend/styles/` owns shell and feature layout. `index.html` is the explicit
 cascade order; preserve both stylesheet order and computed styles when moving CSS.

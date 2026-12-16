@@ -48,6 +48,7 @@ body[data-view="workspace"] .author-toolbar .document-tab {
   min-inline-size: 0;
   max-inline-size: none;
   block-size: var(--document-tab-height);
+  margin: 0;
   padding: 0;
   gap: 0;
   border: 1px solid transparent;

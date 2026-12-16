@@ -4085,35 +4085,6 @@ body[data-view="workspace"] .editor-pane {
   border: 0;
   background: var(--ui-page);
 }
-body[data-view="workspace"] .editor-pane > .tab-bar {
-  grid-row: 1;
-  height: 40px;
-  padding-inline: 8px;
-  align-items: center;
-  background: var(--ui-bg);
-}
-body[data-view="workspace"] .tab-bar .document-tabs {
-  height: 32px;
-  padding: 0;
-  gap: 4px;
-  align-items: stretch;
-}
-body[data-view="workspace"] .document-tab {
-  min-width: 118px;
-  height: 32px;
-  max-width: 240px;
-  border: 0;
-  border-radius: var(--ui-radius-pill);
-  background: transparent;
-}
-body[data-view="workspace"] .document-tab.active {
-  background: var(--ui-selected-bg);
-  color: var(--ui-selected-text);
-  box-shadow: none;
-}
-body[data-view="workspace"] .document-tab .tab-activate {
-  min-height: 32px;
-}
 body[data-view="workspace"] .tab-new-document {
   width: 28px;
   height: 28px;
@@ -4444,9 +4415,6 @@ html[data-focus-mode="true"]
   }
   body[data-view="workspace"] .editor-pane > .tab-bar,
   body[data-view="workspace"] .tab-bar .document-tabs {
-    height: 34px;
-  }
-  body[data-view="workspace"] .document-tab {
     height: 34px;
   }
   body[data-view="workspace"] .document-toolbar {
