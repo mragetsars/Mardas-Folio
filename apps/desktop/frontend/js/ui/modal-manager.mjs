@@ -73,29 +73,56 @@ export function createModalManager(documentRef = globalThis.document) {
   ) {
     if (!modal || openStack.includes(modal)) return;
     previousFocus.set(modal, returnFocus || documentRef?.activeElement || null);
-    optionsByModal.set(modal, { escape: escape !== false, onClose });
+    optionsByModal.set(modal, { escape: escape !== false, onClose, initialFocus });
+    const previous = openStack.at(-1);
+    if (previous) {
+      previous.inert = true;
+      previous.setAttribute?.("aria-hidden", "true");
+    }
     modal.classList?.remove("hidden");
+    modal.inert = false;
     modal.setAttribute?.("aria-hidden", "false");
     if (!modal.hasAttribute?.("tabindex")) modal.setAttribute?.("tabindex", "-1");
     openStack.push(modal);
     updateBackground();
-    queueMicrotask(() => focusInitial(modal, initialFocus));
+    queueMicrotask(() => {
+      if (openStack.at(-1) === modal) focusInitial(modal, initialFocus);
+    });
   }
 
   function close(modal, { restoreFocus = true, reason = "programmatic" } = {}) {
     if (!modal) return;
     const index = openStack.lastIndexOf(modal);
-    if (index >= 0) openStack.splice(index, 1);
+    if (index < 0) return;
+    const wasTop = index === openStack.length - 1;
+    openStack.splice(index, 1);
     modal.classList?.add("hidden");
+    modal.inert = false;
     modal.setAttribute?.("aria-hidden", "true");
+    const target = previousFocus.get(modal);
+    previousFocus.delete(modal);
+    // A surviving dialog can still point into the one being closed.
+    for (const remaining of openStack) {
+      if (modal.contains?.(previousFocus.get(remaining))) previousFocus.set(remaining, target);
+    }
+    const next = openStack.at(-1);
+    if (wasTop && next) {
+      next.inert = false;
+      next.setAttribute?.("aria-hidden", "false");
+    }
     updateBackground();
     const options = optionsByModal.get(modal);
     optionsByModal.delete(modal);
     if (typeof options?.onClose === "function") options.onClose(reason);
-    if (restoreFocus) {
-      const target = previousFocus.get(modal);
-      if (target && typeof target.focus === "function") queueMicrotask(() => target.focus());
-    }
+    if (!wasTop || !restoreFocus) return;
+    queueMicrotask(() => {
+      if (openStack.at(-1) !== next) return;
+      if (typeof target?.focus === "function" && (!next || next.contains?.(target))) {
+        target.focus();
+      } else if (next) {
+        focusInitial(next, optionsByModal.get(next)?.initialFocus);
+      }
+    });
   }
 
   function closeTop() {
@@ -181,7 +208,11 @@ export function createModalManager(documentRef = globalThis.document) {
         ["click", click],
       ])
         documentRef?.removeEventListener?.(type, handler, true);
-      openStack.splice(0);
+      for (const modal of openStack.splice(0)) {
+        modal.classList?.add("hidden");
+        modal.inert = false;
+        modal.setAttribute?.("aria-hidden", "true");
+      }
       updateBackground();
     },
   };

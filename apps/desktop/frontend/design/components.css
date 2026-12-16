@@ -280,6 +280,9 @@ html[dir="rtl"] .toggle input:checked + i::after {
   background: var(--ui-overlay);
   backdrop-filter: blur(4px);
 }
+.modal[inert] {
+  visibility: hidden;
+}
 .modal-card {
   width: min(440px, 100%);
   max-height: min(760px, calc(100dvh - 48px));
