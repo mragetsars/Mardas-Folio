@@ -172,3 +172,47 @@ def test_attached_tabs_preserve_names_and_header_geometry(
         )
         assert page.locator(".editor-header").evaluate("el => el.scrollWidth <= el.clientWidth")
         assert max(geometry()["seam"]) - min(geometry()["seam"]) < 0.5
+
+
+def test_session_restores_selected_tab_beyond_the_saved_path_limit(
+    component_browser, frontend_url, engine_service, tmp_path, monkeypatch
+):
+    monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "library"))
+    files = [tmp_path / f"سند-{index:02}.md" for index in range(12)]
+    for path in files:
+        path.write_text("# " + path.stem + "\n", encoding="utf-8")
+    launch = [str(path) for path in files]
+
+    def native(command, args):
+        if command == "take_launch_files":
+            paths = launch.copy()
+            launch.clear()
+            return paths
+        if command == "sidecar_request":
+            return engine_service.dispatch(args["method"], args.get("params", {}))
+        return None
+
+    with component_browser.new_context(viewport={"width": 1280, "height": 800}) as context:
+        page = context.new_page()
+        page.expose_function("nativeInvoke", native)
+        page.add_init_script(
+            """localStorage.setItem('mardas.desktop.locale', 'fa');
+            localStorage.setItem('mardas.desktop.preferences.v1', JSON.stringify({
+              onboardingComplete:true, autoPreview:false, viewMode:'source'}));
+            globalThis.__TAURI__={core:{invoke:(c,a={})=>nativeInvoke(c,a)},
+              event:{listen:async()=>()=>{}}};"""
+        )
+        page.goto(frontend_url)
+        tabs = page.locator("#document-tabs").get_by_role("tab")
+        expect(tabs).to_have_count(len(files))
+        tabs.last.click()
+        expect(page.locator("#editor-path")).to_have_attribute("title", str(files[-1]))
+
+        page.reload()
+        page.locator('.area-nav [data-area="workspace"]').click()
+        expect(tabs).to_have_count(10)
+        expect(page.locator("#editor-path")).to_have_attribute("title", str(files[-1]))
+        expect(tabs.last).to_have_attribute("aria-selected", "true")
+        expect(page.locator("#markdown-editor")).to_have_value(
+            files[-1].read_text(encoding="utf-8")
+        )

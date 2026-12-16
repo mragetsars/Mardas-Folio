@@ -65,3 +65,29 @@ test("writing a session survives unavailable storage and a failed write", () => 
     assert.deepEqual(writeSession([document], document, null, storage), expected);
   }
 });
+
+test("the selected saved tab survives the session limit and older sessions", () => {
+  const store = storage();
+  const paths = Array.from(
+    { length: MAX_SESSION_PATHS + 2 },
+    (_, index) => `/project/سند-${index}.md`,
+  );
+  const active = { path: paths.at(-1) };
+  const expected = {
+    paths: [...paths.slice(0, MAX_SESSION_PATHS - 1), active.path],
+    activePath: active.path,
+    projectPath: null,
+  };
+  writeSession(
+    paths.map((path) => ({ path })),
+    active,
+    null,
+    store,
+  );
+  assert.deepEqual(readSession(store), expected);
+  store.setItem(
+    SESSION_STORAGE_KEY,
+    JSON.stringify({ paths: paths.slice(0, MAX_SESSION_PATHS), activePath: active.path }),
+  );
+  assert.deepEqual(readSession(store), expected);
+});

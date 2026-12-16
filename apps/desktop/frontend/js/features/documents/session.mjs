@@ -21,6 +21,11 @@ export function normalizeSession(value) {
     typeof value?.activePath === "string" && value.activePath.trim()
       ? value.activePath.trim()
       : null;
+  // Older sessions can name a tab past the saved path limit.
+  if (activePath && !seen.has(pathIdentity(activePath))) {
+    if (paths.length === MAX_SESSION_PATHS) paths.pop();
+    paths.push(activePath);
+  }
   const projectPath =
     typeof value?.projectPath === "string" && value.projectPath.trim()
       ? value.projectPath.trim()
