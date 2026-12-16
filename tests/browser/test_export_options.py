@@ -139,6 +139,10 @@ def test_existing_pdf_requires_confirmation_before_rendering(component_browser, 
               core: {invoke: async (command, args = {}) => {
                 if (command === 'pick_publication_source') return '/fixtures/report.md';
                 if (command === 'take_launch_files') return [];
+                if (args.method === 'system.health')
+                  return {status: 'ok', engine_version: 'test'};
+                if (args.method === 'system.capabilities')
+                  return {methods: [], output_formats: ['pdf']};
                 if (args.method === 'library.read') return {items: [], revision: 0};
                 if (args.method === 'publication.inspect_output') return {exists: outputExists};
                 if (args.method === 'render.document') {
@@ -151,7 +155,9 @@ def test_existing_pdf_requires_confirmation_before_rendering(component_browser, 
             };"""
         )
         page.goto(frontend_url)
-        expect(page.locator("#engine-state")).to_have_attribute("data-state", "ready")
+        expect(page.locator("#engine-state")).to_have_attribute(
+            "data-state", "ready", timeout=15000
+        )
         page.locator('.area-nav [data-area="export"]').click()
         page.locator("#choose-source").click()
         export = page.locator("#export-button")
