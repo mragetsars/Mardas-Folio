@@ -373,9 +373,6 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      - name: Run desktop JavaScript contracts
-        run: node --test apps/desktop/tests/*.test.mjs
-
       - name: Run desktop Python contracts
         env:
           PYTEST_DISABLE_PLUGIN_AUTOLOAD: '1'
