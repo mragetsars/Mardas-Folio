@@ -36,10 +36,33 @@ globalThis.__TAURI__ = {
         return project;
       case "project.open":
       case "project.refresh": return {project};
-      case "project.read": return {
-        absolute_path: project.path + "/one.md", path: "one.md", kind: "markdown",
-        content: "# فصل One\\n\\nEnglish and فارسی\\n", revision: "r1", sha256: "first"
-      };
+      case "book.add_chapter":
+      case "book.duplicate_chapter": {
+        if (globalThis.holdChapter) {
+          globalThis.holdChapter = false;
+          await new Promise(resolve => {globalThis.finishChapter = resolve;});
+        }
+        const count = project.book.chapter_count + 1;
+        const chapter = {path: "chapter-" + count + ".md", title: args.params.title};
+        project = {
+          ...project, config_sha256: "config-v" + count,
+          files: [...project.files, {path: chapter.path, kind: "markdown"}],
+          book: {...project.book, chapter_count: count, chapters: [...project.book.chapters, chapter]},
+        };
+        return {...project, created_chapter: chapter};
+      }
+      case "project.read":
+        if (args.params.relative_path !== "one.md") {
+          const chapter = project.book.chapters.find(({path}) => path === args.params.relative_path);
+          return {
+            absolute_path: project.path + "/" + chapter.path, path: chapter.path, kind: "markdown",
+            content: "# " + chapter.title, revision: "chapter", sha256: chapter.path,
+          };
+        }
+        return {
+          absolute_path: project.path + "/one.md", path: "one.md", kind: "markdown",
+          content: "# فصل One\\n\\nEnglish and فارسی\\n", revision: "r1", sha256: "first"
+        };
       case "project.search":
         if (globalThis.holdSearch) {
           await new Promise(resolve => {globalThis.finishSearch = resolve;});
@@ -189,6 +212,52 @@ def test_dismissed_creation_does_not_activate_a_late_project(book_page):
     open_book_form(page)
     expect(page.locator("#book-project-title-input")).to_have_value("")
     expect(page.locator("#book-project-folder-input")).to_have_value("")
+
+
+def test_dismissed_chapter_submit_does_not_close_a_new_dialog_or_take_focus(book_page):
+    page, _ = book_page
+    fill_book_form(page)
+    submit_book_and_open_card(page)
+    editor_path = page.locator("#editor-path")
+    expect(editor_path).to_have_attribute("title", "/fixtures/book/one.md")
+    if not page.locator("#author-sidebar").is_visible():
+        page.locator("#workspace-layout-button").click()
+        page.locator("#workspace-toggle-sidebar").click()
+    page.locator('[data-sidebar="book"]').click()
+    page.evaluate("window.holdChapter = true")
+    page.locator("#book-add-chapter").click()
+    title = page.locator("#chapter-title-input")
+    modal = page.locator("#chapter-modal")
+    submit = modal.locator('button[type="submit"]')
+    title.fill("First committed chapter")
+    submit.click()
+    page.wait_for_function("() => typeof window.finishChapter === 'function'")
+    page.keyboard.press("Escape")
+    expect(modal).to_be_hidden()
+
+    first_chapter = page.locator('.book-chapter-row[data-path="one.md"]')
+    first_chapter.hover()
+    first_chapter.locator('[data-action="duplicate"]').click()
+    title.fill("Copy still being edited")
+    page.evaluate("window.finishChapter()")
+    expect(page.locator("#book-chapter-count")).to_have_text("2")
+    expect(modal).to_be_visible(timeout=2000)
+    expect(title).to_have_value("Copy still being edited")
+    expect(title).to_be_focused()
+    expect(editor_path).to_have_attribute("title", "/fixtures/book/one.md")
+    assert page.evaluate(
+        "calls.filter(call => call.method === 'project.read').map(call => call.params.relative_path)"
+    ) == ["one.md"]
+
+    submit.click()
+    expect(modal).to_be_hidden()
+    expect(editor_path).to_have_attribute("title", "/fixtures/book/chapter-3.md")
+    assert page.evaluate("calls.find(call => call.method === 'book.duplicate_chapter').params") == {
+        "project_path": "/fixtures/book",
+        "relative_path": "one.md",
+        "title": "Copy still being edited",
+        "expected_config_sha256": "config-v2",
+    }
 
 
 def test_project_search_cancellation_rejects_late_results_and_keeps_navigation(book_page):

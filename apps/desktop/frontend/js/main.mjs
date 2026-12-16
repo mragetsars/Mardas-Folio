@@ -173,8 +173,6 @@ const state = {
   activeBookCompletion: null,
   bookCancellationHandoff: null,
   bookRequestSequence: 0,
-  chapterModalMode: null,
-  chapterModalPath: null,
   preferences: readPreferences(),
   workspaceLayout: readWorkspaceLayout(),
   compactDrawer: null,
@@ -625,7 +623,8 @@ const bibliographyRequests = createBibliographyRequests({
 });
 const { openChapterModal, closeChapterModal, bookProject, submitChapterModal, bookChapterRow } =
   createBookChapters({
-    state,
+    getProject: () => state.project,
+    getLocale: () => state.locale,
     query: $,
     getModalManager: () => modalManager,
     activeDocument,
@@ -3300,6 +3299,7 @@ function applyProjectPayload(payload) {
   const project = payload?.project || payload;
   if (!project?.path) return null;
   if (pathKey(project.path) !== pathKey(state.project?.path)) {
+    closeChapterModal();
     invalidateBookTaskForProjectChange();
     state.bookOutputPath = null;
   }
@@ -3314,6 +3314,7 @@ function applyProjectPayload(payload) {
 }
 
 function clearProjectState() {
+  closeChapterModal();
   const bookHandoff = invalidateBookTaskForProjectChange();
   const searchHandoff = cancelActiveProjectSearch({ announce: false });
   bibliographyRequests.invalidate();

@@ -7,7 +7,8 @@ import {
 import { spriteIcon } from "../../ui/icons.mjs";
 
 export function createBookChapters({
-  state,
+  getProject,
+  getLocale,
   query: $,
   getModalManager,
   activeDocument,
@@ -21,49 +22,53 @@ export function createBookChapters({
   toast,
   errorText,
 }) {
+  let chapterDialog = null;
+
   function openChapterModal(mode, chapter = null) {
-    state.chapterModalMode = mode;
-    state.chapterModalPath = chapter?.path || null;
+    if (chapterDialog) return;
+    chapterDialog = {
+      mode,
+      relativePath: chapter?.path,
+    };
     const duplicate = mode === "duplicate";
     $("#chapter-modal-title").textContent = t(duplicate ? "duplicateChapter" : "addChapter");
     $("#chapter-modal-description").textContent = t("addChapterHelp");
     $("#chapter-title-input").value = duplicate
-      ? `${chapter?.title || chapter?.path || t("chapterTitle")} ${state.locale === "fa" ? "کپی" : "Copy"}`
+      ? `${chapter?.title || chapter?.path || t("chapterTitle")} ${getLocale() === "fa" ? "کپی" : "Copy"}`
       : "";
     getModalManager().open($("#chapter-modal"), {
       initialFocus: "#chapter-title-input",
       onClose: () => {
-        state.chapterModalMode = null;
-        state.chapterModalPath = null;
+        chapterDialog = null;
       },
     });
   }
 
   function closeChapterModal() {
-    state.chapterModalMode = null;
-    state.chapterModalPath = null;
-    getModalManager().close($("#chapter-modal"));
+    if (chapterDialog) getModalManager().close($("#chapter-modal"));
   }
 
   function bookProject() {
-    return state.project?.book || null;
+    return getProject()?.book || null;
   }
 
   async function submitChapterModal(event) {
     event.preventDefault();
-    const project = state.project;
+    const dialog = chapterDialog;
+    if (!dialog) return;
+    const project = getProject();
     const title = $("#chapter-title-input").value.trim();
-    if (!project?.path || !project.config_sha256 || !title) return;
-    const projectContext = currentProjectContext();
-    const mode = state.chapterModalMode;
     const submit = event.submitter || $("#chapter-form button[type='submit']");
+    if (!project?.path || !project.config_sha256 || !title || submit.disabled) return;
+    const { mode, relativePath } = dialog;
+    const projectContext = currentProjectContext();
     submit.disabled = true;
     try {
       const result =
         mode === "duplicate"
           ? await duplicateBookChapter({
               projectPath: project.path,
-              relativePath: state.chapterModalPath,
+              relativePath,
               title,
               expectedConfigSha256: project.config_sha256,
             })
@@ -74,19 +79,24 @@ export function createBookChapters({
             });
       if (!projectContextIsCurrent(projectContext)) return;
       applyProjectPayload(result);
+      // The write updates the current book even if its initiating form was dismissed.
+      if (chapterDialog !== dialog) return;
       closeChapterModal();
+      const updatedProject = currentProjectContext();
       const created = result.created_chapter?.path;
       if (created) await openProjectRelativeFile(created);
-      toast(t(mode === "duplicate" ? "chapterDuplicated" : "chapterAdded"), "success");
+      if (projectContextIsCurrent(updatedProject))
+        toast(t(mode === "duplicate" ? "chapterDuplicated" : "chapterAdded"), "success");
     } catch (error) {
-      if (projectContextIsCurrent(projectContext)) toast(errorText(error), "error");
+      if (chapterDialog === dialog && projectContextIsCurrent(projectContext))
+        toast(errorText(error), "error");
     } finally {
       submit.disabled = false;
     }
   }
 
   async function saveBookOrder(orderedPaths) {
-    const project = state.project;
+    const project = getProject();
     if (!project?.path || !project.config_sha256) return;
     const projectContext = currentProjectContext();
     try {
@@ -114,7 +124,7 @@ export function createBookChapters({
   }
 
   async function removeChapterFromBook(chapter) {
-    const project = state.project;
+    const project = getProject();
     if (!project?.path || !project.config_sha256) return;
     const projectContext = currentProjectContext();
     const confirmed = await askConfirmation({
