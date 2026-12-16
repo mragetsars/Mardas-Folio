@@ -5,7 +5,7 @@ import math
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Mapping
+from typing import Any, Callable
 
 try:
     import tomllib
@@ -771,43 +771,3 @@ def load_project_config(
         LoadedProjectConfig(config_path, config_path.parent, validated, source_sha256),
         tuple(diagnostics),
     )
-
-
-def merge_project_options(
-    project: Mapping[str, Any], requested: Mapping[str, Any]
-) -> dict[str, Any]:
-    """Apply explicit publication choices to a set of inherited project values."""
-    merged = dict(project)
-    if requested.get("palette"):
-        # An explicit palette supplies its own accent unless the request also
-        # supplies a custom accent (including an explicit reset).
-        merged.pop("accent_color", None)
-    merged.update(requested)
-    return merged
-
-
-def apply_config_values(
-    namespace: Any,
-    config: LoadedProjectConfig,
-    *,
-    explicit_destinations: set[str],
-) -> dict[str, str]:
-    """Apply project values not explicitly supplied on the CLI.
-
-    Returns a destination-to-source map for explain-config output.
-    """
-
-    project = {dest: value for dest, value in config.values.items() if not dest.startswith("book_")}
-    requested = {
-        dest: getattr(namespace, dest, None)
-        for dest in explicit_destinations.intersection(project.keys() | {"palette", "accent_color"})
-    }
-    merged = merge_project_options(project, requested)
-    sources: dict[str, str] = {}
-    for dest in project:
-        if dest in explicit_destinations:
-            sources[dest] = "command line"
-        elif dest in merged:
-            setattr(namespace, dest, merged[dest])
-            sources[dest] = str(config.path) if config.path else "built-in default"
-    return sources

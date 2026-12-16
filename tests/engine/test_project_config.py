@@ -140,6 +140,36 @@ allow_remote_assets = true
     assert options.allow_remote_assets is True
 
 
+def test_cover_logo_alias_overrides_the_project_logo(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from mardas_folio.render_requests import pdf_options_from_request
+
+    monkeypatch.chdir(tmp_path)
+    source = tmp_path / "report.md"
+    source.write_text("# Report\n", encoding="utf-8")
+    for logo in ("project.png", "another.png"):
+        (tmp_path / logo).touch()
+    (tmp_path / "mardas.toml").write_text(
+        'schema_version = 1\n[branding]\nlogo = "project.png"\n', encoding="utf-8"
+    )
+    captured: list[PdfOptions] = []
+
+    def fake_convert(options: PdfOptions) -> Path:
+        captured.append(options)
+        return options.output_path
+
+    monkeypatch.setattr("mardas_folio.cli.convert", fake_convert)
+    assert main([str(source), "--cover-logo", "another.png"]) == 0
+    assert captured[0].brand_logo == captured[0].cover_logo == Path("another.png")
+    assert captured[0].explicit_options >= {"brand_logo", "cover_logo"}
+
+    sidecar = pdf_options_from_request(input_path=source, options={"brand_logo": "another.png"})
+    assert sidecar.brand_logo == sidecar.cover_logo == tmp_path / "another.png"
+    reset = pdf_options_from_request(input_path=source, options={"brand_logo": None})
+    assert reset.brand_logo is reset.cover_logo is None
+
+
 def test_no_config_preserves_legacy_defaults(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

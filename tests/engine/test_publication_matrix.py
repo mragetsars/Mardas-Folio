@@ -23,6 +23,7 @@ from bs4 import BeautifulSoup
 from pypdf import PdfReader
 
 from mardas_folio.application import EngineService, render_document
+from mardas_folio.cli import main
 from mardas_folio.render_contracts import PdfOptions
 
 from .test_publication_formats import _mixed_sheet, _png
@@ -119,6 +120,99 @@ def _publish(kind: str, tmp_path: Path, suffix: str) -> Path:
 
 def _pdf_text(path: Path) -> str:
     return "\n".join(page.extract_text() for page in PdfReader(path).pages)
+
+
+def _assert_cli_matches_sidecar(
+    source: Path, target: Path, flags: list[str], options: dict[str, object]
+) -> Path:
+    def evidence(path: Path):
+        if path.suffix == ".html":
+            return path.read_bytes()
+        if path.suffix == ".tex":
+            source = path.read_text(encoding="utf-8")
+            # Each publication stages a fresh generation of companion files.
+            asset = re.compile(r"\b([a-z]+-[0-9a-f]{16})-[0-9a-f]{16}(\.[a-z]+)\b")
+            companions = path.with_name(f"{path.stem}-assets")
+            contents = {
+                asset.sub(r"\1\2", name): hashlib.sha256((companions / name).read_bytes()).digest()
+                for name in {match.group() for match in asset.finditer(source)}
+            }
+            return asset.sub(r"\1\2", source), contents
+        return [
+            (tuple(page.mediabox), page.extract_text(), page.get_contents().get_data())
+            for page in PdfReader(path).pages
+        ]
+
+    assert main([str(source), "-o", str(target), "--progress", "off", *flags]) == 0
+    cli_result = evidence(target)
+    target.unlink()
+    service = EngineService()
+    try:
+        service.dispatch(
+            "render.document",
+            {"input_path": str(source), "output_path": str(target), "options": options},
+        )
+    finally:
+        service.close()
+    assert evidence(target) == cli_result
+    return target
+
+
+@pytest.mark.parametrize("kind", ["note", "sheet", "article", "resume"])
+@pytest.mark.parametrize("suffix", ["html", "tex", "pdf"])
+def test_cli_and_sidecar_publish_equivalent_design(kind: str, suffix: str, tmp_path: Path) -> None:
+    source = CASES[kind][0](tmp_path)
+    (tmp_path / "mardas.toml").write_text(
+        'schema_version = 1\n[appearance]\naccent_color = "#ab3322"\n'
+        'body_font = "serif"\nbody_leading = 1.75\n[output]\ncover = true\n'
+        "[security]\nallow_remote_assets = true\n",
+        encoding="utf-8",
+    )
+    _assert_cli_matches_sidecar(
+        source,
+        tmp_path / f"result.{suffix}",
+        ["--pal=emerald", "--no-cover", "--block-remote-assets", "--watermark-opacity", "0"],
+        {
+            "palette": "emerald",
+            "cover": False,
+            "allow_remote_assets": False,
+            "watermark_opacity": 0,
+        },
+    )
+
+
+@pytest.mark.parametrize(
+    ("flags", "requested", "align", "leading"),
+    [
+        ([], {}, "center", "1.25"),
+        (
+            ["--paragraph-align", "end", "--body-leading", "1.5"],
+            {"paragraph_align": "end", "body_leading": 1.5},
+            "end",
+            "1.5",
+        ),
+        (
+            ["--paragraph-align", "justify", "--body-leading", "1.6"],
+            {"paragraph_align": "justify", "body_leading": 1.6},
+            "justify",
+            "1.6",
+        ),
+    ],
+    ids=["inherit-cell", "override-cell", "override-with-built-in-defaults"],
+)
+def test_cli_and_sidecar_agree_on_sheet_cell_typography(
+    tmp_path: Path, flags: list[str], requested: dict[str, object], align: str, leading: str
+) -> None:
+    source = _mixed_sheet(tmp_path)
+    data = json.loads(source.read_text(encoding="utf-8"))
+    data["pages"][0]["cells"][0]["appearance"] = {"align": "center", "line_height": 1.25}
+    source.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    target = _assert_cli_matches_sidecar(source, tmp_path / "result.html", flags, requested)
+    cell = BeautifulSoup(target.read_text(encoding="utf-8"), "html.parser").select_one(
+        ".folio-sheet-cell"
+    )
+    assert f"--sheet-align:{align}" in cell["style"]
+    assert f"--sheet-line-height:{leading}" in cell["style"]
 
 
 def _has_words(text: str, words: str) -> bool:

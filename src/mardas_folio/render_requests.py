@@ -12,7 +12,6 @@ from .config import (
     ConfigValueError,
     LoadedProjectConfig,
     load_project_config,
-    merge_project_options,
 )
 from .diagnostics import has_errors
 from .document_store import read_text_document
@@ -51,17 +50,26 @@ _PATH_OPTIONS = {
 }
 _TUPLE_PATH_OPTIONS = {"bibliography_sources"}
 _TUPLE_STRING_OPTIONS = {"required_fonts"}
-_CONFIG_ALIASES = {
+_DESTINATION_ALIASES = {
     "no_cover": ("cover", lambda value: not bool(value)),
     "no_cover_logo": ("cover_logo_enabled", lambda value: not bool(value)),
     "watermark": ("watermark_text", lambda value: value),
 }
 
 
-def publication_option_names(destinations: set[str]) -> frozenset[str]:
-    """Map CLI/config destination names to public publication option names."""
-    aliases = {key: value[0] for key, value in _CONFIG_ALIASES.items()}
-    return frozenset(aliases.get(dest, dest) for dest in destinations).intersection(OPTION_FIELDS)
+PUBLICATION_DESTINATIONS = OPTION_FIELDS | _DESTINATION_ALIASES.keys()
+
+
+def publication_options_from_destinations(values: Mapping[str, Any]) -> dict[str, Any]:
+    """Translate parser and TOML destination names to publication option names."""
+    options: dict[str, Any] = {}
+    for key in values.keys() & PUBLICATION_DESTINATIONS:
+        if key in _DESTINATION_ALIASES:
+            target, transform = _DESTINATION_ALIASES[key]
+            options[target] = transform(values[key])
+        else:
+            options[key] = values[key]
+    return options
 
 
 _OPTION_SPEC_FIELDS = frozenset(RENDER_OPTION_SPECS)
@@ -89,23 +97,6 @@ def path_value(value: Any, *, base_dir: Path, resolve_leaf: bool = True) -> Path
     if resolve_leaf:
         return candidate.resolve(strict=False)
     return candidate.parent.resolve(strict=False) / candidate.name
-
-
-def _config_option_values(config: LoadedProjectConfig) -> dict[str, Any]:
-    values: dict[str, Any] = {}
-    for key, value in config.values.items():
-        if key.startswith("book_"):
-            continue
-        alias = _CONFIG_ALIASES.get(key)
-        if alias is not None:
-            target, transform = alias
-            values[target] = transform(value)
-            continue
-        if key in OPTION_FIELDS:
-            values[key] = value
-    if values.get("brand_logo") is not None:
-        values.setdefault("cover_logo", values["brand_logo"])
-    return values
 
 
 def _validate_option_values(values: Mapping[str, Any]) -> dict[str, Any]:
@@ -216,26 +207,30 @@ def _generic_sheet_uses_its_own_geometry(source: Path, source_content: str | Non
     return source_kind(source, source_content) == "sheet"
 
 
-def pdf_options_from_project(
+def resolve_publication_options(
     config: LoadedProjectConfig,
     *,
     source: Path,
     target: Path,
-    options: Mapping[str, Any] | None = None,
+    requested: Mapping[str, Any],
     defaults: Mapping[str, Any] | None = None,
     progress: ProgressCallback | None = None,
     cancelled: CancellationCallback | None = None,
     replace_existing: bool = False,
 ) -> PdfOptions:
-    """Resolve a loaded project and request overrides against the same publication contract."""
+    """Merge typed publication choices with project values and preserve their origins."""
     base_dir = config.root if config.discovered else source.parent
-    project_values = _config_option_values(config)
-    requested = _validate_option_values(dict(options or {}))
+    project_values = _normalize_option_values(
+        publication_options_from_destinations(config.values), base_dir=base_dir
+    )
     project_typography = frozenset(
         key for key in BODY_TYPOGRAPHY_FIELDS if key in project_values and key not in requested
     )
-    merged = merge_project_options(project_values, requested)
-    normalized = _normalize_option_values(merged, base_dir=base_dir)
+    if requested.get("palette"):
+        project_values.pop("accent_color", None)
+    merged = {**project_values, **requested}
+    if "brand_logo" in merged:
+        merged.setdefault("cover_logo", merged["brand_logo"])
     return PdfOptions(
         input_path=source,
         output_path=target,
@@ -247,7 +242,33 @@ def pdf_options_from_project(
         protected_inputs=(("project configuration", config.path),)
         if config.path is not None
         else (),
-        **{**(defaults or {}), **normalized},
+        **{**(defaults or {}), **merged},
+    )
+
+
+def pdf_options_from_project(
+    config: LoadedProjectConfig,
+    *,
+    source: Path,
+    target: Path,
+    options: Mapping[str, Any] | None = None,
+    defaults: Mapping[str, Any] | None = None,
+    progress: ProgressCallback | None = None,
+    cancelled: CancellationCallback | None = None,
+    replace_existing: bool = False,
+) -> PdfOptions:
+    """Validate request overrides and resolve publication options for a loaded project."""
+    base_dir = config.root if config.discovered else source.parent
+    requested = _normalize_option_values(_validate_option_values(options or {}), base_dir=base_dir)
+    return resolve_publication_options(
+        config,
+        source=source,
+        target=target,
+        requested=requested,
+        defaults=defaults,
+        progress=progress,
+        cancelled=cancelled,
+        replace_existing=replace_existing,
     )
 
 

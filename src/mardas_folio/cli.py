@@ -19,7 +19,6 @@ from .config import (
     CONFIG_FILENAME,
     ConfigValueError,
     LoadedProjectConfig,
-    apply_config_values,
     hex_color_value,
     load_project_config,
 )
@@ -27,8 +26,11 @@ from .diagnostics import format_diagnostic, has_errors
 from .project_commands import PROJECT_COMMANDS, run_project_command
 from .publishing.publication import requested_format
 from .quality import ERROR_POLICIES, QUALITY_PROFILES
-from .render_contracts import BODY_TYPOGRAPHY_FIELDS
-from .render_requests import publication_option_names
+from .render_requests import (
+    PUBLICATION_DESTINATIONS,
+    publication_options_from_destinations,
+    resolve_publication_options,
+)
 from .renderer import (
     BRANDING_MODES,
     PdfOptions,
@@ -498,32 +500,9 @@ def _print_named_choices(title: str, descriptions: dict[str, str], order: tuple[
         print(f"  {name:<12} {descriptions.get(name, '')}")
 
 
-def _explicit_destinations(parser: argparse.ArgumentParser, argv: list[str]) -> set[str]:
-    option_map = {
-        option: action.dest for action in parser._actions for option in action.option_strings
-    }
-    explicit: set[str] = set()
-    for token in argv:
-        option = token.split("=", 1)[0]
-        dest = option_map.get(option)
-        if dest:
-            explicit.add(dest)
-            continue
-        if token.startswith("-") and not token.startswith("--"):
-            for candidate, candidate_dest in option_map.items():
-                if len(candidate) == 2 and token.startswith(candidate):
-                    explicit.add(candidate_dest)
-                    break
-    return explicit
-
-
-def _load_config_for_namespace(
-    parser: argparse.ArgumentParser,
-    args: argparse.Namespace,
-    *,
-    input_path: Path,
-    explicit_destinations: set[str],
-) -> tuple[LoadedProjectConfig, dict[str, str]]:
+def _load_cli_config(
+    parser: argparse.ArgumentParser, args: argparse.Namespace, *, input_path: Path
+) -> LoadedProjectConfig:
     result = load_project_config(
         start=input_path,
         explicit_path=args.config,
@@ -531,38 +510,34 @@ def _load_config_for_namespace(
     )
     if has_errors(result.diagnostics):
         parser.error(format_diagnostic(result.diagnostics[0]))
-    sources = apply_config_values(
-        args,
-        result.config,
-        explicit_destinations=explicit_destinations,
-    )
-    if isinstance(args.chromium_path, Path):
-        args.chromium_path = str(args.chromium_path)
-    return result.config, sources
+    return result.config
 
 
-def _validate_asset_arguments(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
-    brand_logo = args.brand_logo or args.cover_logo
+def _validate_publication_options(parser: argparse.ArgumentParser, options: PdfOptions) -> None:
+    brand_logo = options.brand_logo or options.cover_logo
     if brand_logo and not Path(brand_logo).is_file():
         parser.error(f"Brand logo must be a regular file: {brand_logo}")
-    if args.watermark_image and not Path(args.watermark_image).is_file():
-        parser.error(f"Watermark image must be a regular file: {args.watermark_image}")
-    if args.font_dir and not Path(args.font_dir).is_dir():
-        parser.error(f"Font directory must be a directory: {args.font_dir}")
-    if not 7 <= args.body_size_pt <= 30 or not 1 <= args.body_leading <= 2.5:
+    if options.watermark_image and not Path(options.watermark_image).is_file():
+        parser.error(f"Watermark image must be a regular file: {options.watermark_image}")
+    if options.font_dir and not Path(options.font_dir).is_dir():
+        parser.error(f"Font directory must be a directory: {options.font_dir}")
+    if not 7 <= options.body_size_pt <= 30 or not 1 <= options.body_leading <= 2.5:
         parser.error("Body size must be 7–30 pt and line height must be 1–2.5")
-    if not 0 <= args.watermark_opacity <= 1:
+    if not 0 <= options.watermark_opacity <= 1:
         parser.error("--watermark-opacity must be between 0 and 1")
-    if args.accent_color is not None:
+    if options.accent_color is not None:
         try:
-            args.accent_color = hex_color_value(args.accent_color)
+            options.accent_color = hex_color_value(options.accent_color)
         except ConfigValueError as exc:
             parser.error(f"--accent-color: {exc}")
 
 
 def _conversion_main(argv: list[str]) -> int:
     parser = build_parser()
-    explicit = _explicit_destinations(parser, argv)
+    # Have argparse report only supplied publication options, including abbreviations and aliases.
+    for action in parser._actions:
+        if action.dest in PUBLICATION_DESTINATIONS:
+            action.default = argparse.SUPPRESS
     args = parser.parse_args(argv)
     if args.list_styles:
         _print_named_choices("Styles", STYLE_DESCRIPTIONS, STYLES)
@@ -581,93 +556,33 @@ def _conversion_main(argv: list[str]) -> int:
     if not input_path.is_file():
         parser.error(f"Input path is not a regular file: {input_path}")
 
-    config, sources = _load_config_for_namespace(
-        parser, args, input_path=input_path, explicit_destinations=explicit
+    config = _load_cli_config(parser, args, input_path=input_path)
+    requested = publication_options_from_destinations(vars(args))
+    if "cover_logo" in requested:
+        # Keep the older flag as an alias, with --brand-logo winning when both are supplied.
+        requested.setdefault("brand_logo", requested.pop("cover_logo"))
+    for name in ("bibliography_sources", "required_fonts"):
+        if name in requested:
+            requested[name] = tuple(requested[name])
+
+    options = resolve_publication_options(
+        config,
+        source=input_path,
+        target=args.output or input_path.with_suffix(".pdf"),
+        requested=requested,
+        progress=_progress_callback(args.progress),
     )
-    _validate_asset_arguments(parser, args)
+    _validate_publication_options(parser, options)
     try:
-        branding = validate_branding_mode(args.branding) if args.branding is not None else None
+        if options.branding is not None:
+            options.branding = validate_branding_mode(options.branding)
     except ValueError as exc:
         parser.error(f"--branding {exc}")
     try:
-        page_size = validate_page_size(args.page_size)
+        options.page_size = validate_page_size(options.page_size)
     except ValueError as exc:
         parser.error(f"--page-size {exc}")
 
-    output_path = args.output or input_path.with_suffix(".pdf")
-    brand_logo = args.brand_logo or args.cover_logo
-    options = PdfOptions(
-        input_path=input_path,
-        output_path=output_path,
-        explicit_options=publication_option_names(explicit | sources.keys()),
-        project_typography=frozenset(
-            key for key in BODY_TYPOGRAPHY_FIELDS if key in sources and key not in explicit
-        ),
-        protected_inputs=(("project configuration", config.path),)
-        if config.path is not None
-        else (),
-        title=args.title,
-        author=args.author,
-        description=args.description,
-        toc=args.toc,
-        toc_depth=args.toc_depth,
-        toc_page_break=args.toc_page_break,
-        h1_page_break=args.h1_page_break,
-        debug_html=args.debug_html,
-        page_size=page_size,
-        document_language=args.document_language,
-        document_direction=args.document_direction,
-        margin_top=args.margin_top,
-        margin_bottom=args.margin_bottom,
-        margin_x=args.margin_x,
-        body_font=args.body_font,
-        body_size_pt=args.body_size_pt,
-        body_leading=args.body_leading,
-        paragraph_align=args.paragraph_align,
-        heading_font=args.heading_font,
-        type_scale=args.type_scale,
-        accent_color=args.accent_color,
-        font_dir=args.font_dir,
-        chromium_path=args.chromium_path,
-        chromium_sandbox=args.chromium_sandbox,
-        no_header_footer=args.no_header_footer,
-        no_mathjax=args.no_mathjax,
-        timeout_ms=args.timeout_ms,
-        style=args.style,
-        palette=args.palette,
-        mode=args.mode,
-        cover=not args.no_cover,
-        cover_logo=brand_logo,
-        cover_logo_enabled=not args.no_cover_logo,
-        branding=branding,
-        brand_name=args.brand_name,
-        brand_logo=brand_logo,
-        brand_footer=args.brand_footer,
-        watermark_text=args.watermark,
-        watermark_image=args.watermark_image,
-        watermark_opacity=args.watermark_opacity,
-        watermark_width=args.watermark_width,
-        unsafe_html=args.unsafe_html,
-        allow_remote_assets=args.allow_remote_assets,
-        references_enabled=args.references_enabled,
-        numbering_scope=args.numbering_scope,
-        list_of_figures=args.list_of_figures,
-        list_of_tables=args.list_of_tables,
-        list_of_equations=args.list_of_equations,
-        list_of_listings=args.list_of_listings,
-        citations_enabled=args.citations_enabled,
-        bibliography_sources=tuple(args.bibliography_sources or ()),
-        citation_style=args.citation_style,
-        bibliography_title=args.bibliography_title,
-        bibliography_include_uncited=args.bibliography_include_uncited,
-        quality_profile=args.quality_profile,
-        math_error_policy=args.math_error_policy,
-        font_error_policy=args.font_error_policy,
-        navigation_error_policy=args.navigation_error_policy,
-        required_fonts=tuple(args.required_fonts or ()),
-        quality_report=args.quality_report,
-        progress=_progress_callback(args.progress),
-    )
     try:
         output_format = requested_format(options)
         if output_format == "pdf":
