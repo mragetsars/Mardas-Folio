@@ -1,0 +1,209 @@
+"""Follow the same generic Sheet through each authoring and publishing entry point."""
+
+import json
+
+import pytest
+from playwright.sync_api import expect
+
+pytestmark = pytest.mark.browser
+
+
+def test_generic_sheet_keeps_its_tools_and_save_policy_across_entry_points(
+    component_browser, frontend_url, tmp_path, monkeypatch, engine_service
+):
+    monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "library"))
+    root = tmp_path / "project"
+    root.mkdir()
+    (root / "mardas.toml").write_text("schema_version = 1\n", encoding="utf-8")
+    (root / "overview.md").write_text("# Overview", encoding="utf-8")
+    source = root / "Reference مرجع.json"
+    initial = {
+        "type": "mardas-folio-sheet",
+        "version": 1,
+        "id": "entry-points",
+        "title": "Shared reference",
+        "pages": [{"id": "one", "cells": [{"id": "main", "markdown": "Index term"}]}],
+    }
+    source.write_text(json.dumps(initial, ensure_ascii=False), encoding="utf-8")
+    engine_service.dispatch(
+        "library.write",
+        {
+            "expected_revision": 0,
+            "items": [
+                {
+                    "id": "old-library-label",
+                    "path": str(source),
+                    "type": "resume",
+                    "title": "Shared reference",
+                    "appearance": {},
+                }
+            ],
+        },
+    )
+    mutations = []
+
+    def native(command, args):
+        if command == "take_launch_files":
+            return []
+        if command == "pick_markdown_files":
+            return [str(source)]
+        if command == "pick_project_directory":
+            return str(root)
+        if command == "pick_publication_source":
+            return str(source)
+        if command == "sidecar_request":
+            method = args["method"]
+            params = args.get("params", {})
+            if method == "system.health":
+                return engine_service.health()
+            if method == "system.capabilities":
+                return engine_service.capabilities()
+            if method in {"project.save", "document.save", "document.save_text"}:
+                mutations.append((method, params))
+            return engine_service.dispatch(method, params)
+        return None
+
+    with component_browser.new_context(viewport={"width": 1440, "height": 960}) as context:
+        page = context.new_page()
+        page.set_default_timeout(10000)
+        page.expose_function("nativeInvoke", native)
+        page.add_init_script(
+            """
+            localStorage.setItem('mardas.desktop.locale', 'en');
+            localStorage.setItem('mardas.desktop.preferences.v1',
+              JSON.stringify({onboardingComplete: true, autoPreview: false, viewMode: 'write'}));
+            window.pendingNativeCalls = 0;
+            window.__TAURI__ = {core: {invoke: async (command, args={}) => {
+              window.pendingNativeCalls++;
+              try { return await nativeInvoke(command, args); }
+              finally { window.pendingNativeCalls--; }
+            }}, event: {listen: async () => () => {}}};
+            """
+        )
+        page.goto(frontend_url)
+        expect(page.locator("#engine-state")).to_have_attribute("data-state", "ready")
+        sheet = page.locator("#sheet-document")
+        cell = sheet.locator(".sheet-cell-tile[aria-current=true] .cm-content")
+        tabs = page.locator("#document-tabs .document-tab[data-document-id]")
+        sheet_tab = tabs.filter(has=page.locator(f'.tab-activate[title*="{source.name}"]'))
+
+        def assert_sheet(text):
+            expect(sheet).to_be_visible()
+            expect(page.locator("#sheet-tools")).to_be_visible()
+            expect(page.locator("#resume-tools")).to_be_hidden()
+            expect(cell).to_have_text(text)
+
+        def edit_and_save(addition, expected_method):
+            cell.press("Control+End")
+            page.keyboard.insert_text(addition)
+            save = page.locator("#workspace-save")
+            expect(save).to_have_attribute("data-state", "dirty")
+            save.click()
+            expect(save).to_have_attribute("data-state", "saved")
+            method, params = mutations[-1]
+            assert method == expected_method
+            assert params.get("expected_sha256") or params.get("expected_revision")
+
+        def close_sheet():
+            sheet_tab.locator(".tab-close").click()
+            expect(sheet_tab).to_have_count(0)
+
+        page.locator('.area-nav [data-area="workspace"]').click()
+        page.keyboard.press("Control+o")
+        assert_sheet("Index term")
+        edit_and_save(" outside", "document.save_text")
+        close_sheet()
+
+        page.locator('.area-nav [data-area="library"]').click()
+        page.locator('[data-id="old-library-label"] .library-open').click()
+        assert_sheet("Index term outside")
+
+        if not page.locator("#file-navigator").is_visible():
+            page.locator("#workspace-layout-button").click()
+            page.locator("#workspace-toggle-files").click()
+        page.locator("#navigator-open-project").click()
+        row = page.locator("#project-file-tree [data-project-path]").filter(has_text=source.name)
+        overview = page.locator('#project-file-tree [data-project-path="overview.md"]')
+        overview.click()
+        close_sheet()
+        row.click()
+        assert_sheet("Index term outside")
+        edit_and_save(" inside", "project.save")
+
+        save = page.locator("#workspace-save")
+        mode = source.stat().st_mode
+        source.chmod(0o444)
+        try:
+            row.click()
+            expect(save).to_be_disabled()
+            expect(page.locator("#document-file-status")).to_have_text("Read-only")
+            expect(cell).to_have_attribute("contenteditable", "false")
+        finally:
+            source.chmod(mode)
+        row.click()
+        expect(save).to_be_enabled()
+        expect(cell).to_have_attribute("contenteditable", "true")
+
+        original = source.read_bytes()
+        cell.press("Control+End")
+        page.keyboard.insert_text(" retained")
+        expect(save).to_have_attribute("data-state", "dirty")
+        source.chmod(0o444)
+        try:
+            save.click()
+            expect(save).to_have_attribute("data-state", "error")
+            expect(page.locator("#toast-alert")).to_contain_text("read-only")
+            assert_sheet("Index term outside inside retained")
+            assert source.read_bytes() == original
+        finally:
+            source.chmod(mode)
+        save.click()
+        expect(save).to_have_attribute("data-state", "saved")
+
+        overview.click()
+        close_sheet()
+        page.locator('[data-sidebar="project"]').click()
+        page.locator("#project-search-query").fill("Index term")
+        page.locator("#run-project-search").click()
+        hits = page.locator("#project-search-results button")
+        expect(hits).to_have_count(1)
+        hits.click()
+        assert_sheet("Index term outside inside retained")
+        cell.press("Control+End")
+        page.keyboard.insert_text(" بازیابی")
+        page.wait_for_function(
+            """() => (localStorage.getItem('mardas.desktop.authoring-recovery.v1') || '').includes('بازیابی')"""
+        )
+
+        page.reload()
+        expect(page.locator("#engine-state")).to_have_attribute("data-state", "ready")
+        page.locator('.area-nav [data-area="workspace"]').click()
+        sheet_tab.locator(".tab-activate").click()
+        expect(page.locator("#recovery-modal")).to_be_visible()
+        page.locator("#restore-recovery").click()
+        assert_sheet("Index term outside inside retained بازیابی")
+        page.locator("#workspace-save").click()
+        expect(page.locator("#workspace-save")).to_have_attribute("data-state", "saved")
+        assert mutations[-1][0] == "project.save"
+        close_sheet()
+
+        page.locator('.area-nav [data-area="export"]').click()
+        page.locator("#choose-source").click()
+        design = page.locator("#export-document-design")
+        if design.get_attribute("open") is None:
+            design.locator("summary").first.click()
+        size = design.locator('[data-design-action="sheet-design-page-size"]')
+        expect(size).to_be_visible()
+        size.select_option("A5")
+        page.wait_for_function("() => document.querySelector('#export-button').disabled === false")
+        page.locator("#export-button").click()
+        expect(page.locator("#export-feedback")).to_have_attribute(
+            "data-state", "success", timeout=25000
+        )
+        assert mutations[-1][0] == "project.save"
+        document = json.loads(source.read_text(encoding="utf-8"))
+        assert document["pages"][0]["layout"]["page_size"] == "A5"
+        assert document["pages"][0]["cells"][0]["markdown"] == "Index term outside inside retained بازیابی"
+
+        page.locator('.area-nav [data-area="workspace"]').click()
+        page.wait_for_function("() => window.pendingNativeCalls === 0")

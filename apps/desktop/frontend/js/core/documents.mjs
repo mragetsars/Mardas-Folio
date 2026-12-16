@@ -55,11 +55,15 @@ export function updateDocumentContent(document, content) {
   return document;
 }
 
+export function refreshDocumentFileState(document, result) {
+  document.revision = typeof result?.revision === "string" ? result.revision : document.revision;
+  if (typeof result?.read_only === "boolean") document.readOnly = result.read_only;
+}
+
 export function markDocumentSaved(document, result, content = document.content) {
   document.path = cleanPath(result?.path) ?? document.path;
   document.title = document.path ? basename(document.path) : document.title;
-  document.revision = typeof result?.revision === "string" ? result.revision : document.revision;
-  if (typeof result?.read_only === "boolean") document.readOnly = result.read_only;
+  refreshDocumentFileState(document, result);
   document.savedContent = String(content ?? "");
   document.persisted = true;
   document.lastSavedAt = Date.now();

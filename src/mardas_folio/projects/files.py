@@ -149,6 +149,18 @@ def _write_workspace_file_locked(
                 status=409,
             )
 
+    def check_writable() -> None:
+        if not os.access(path, os.W_OK):
+            raise WorkspaceError(
+                "Project file is read-only.",
+                code="project_file_read_only",
+                status=403,
+            )
+
+    def before_replace() -> None:
+        check_revision()
+        check_writable()
+
     if not bibliography and data == current.removeprefix(BOM_UTF8):
         # project.read removes the UTF-8 BOM. Saving its own unedited buffer
         # should keep the original bytes and the revision that describes them.
@@ -156,15 +168,23 @@ def _write_workspace_file_locked(
         data = current
         written_stat = current_stat
     else:
-        written_stat = atomic_write_bytes(
-            path,
-            data,
-            mode=stat.S_IMODE(current_stat.st_mode),
-            before_replace=check_revision,
-            validate_staged=validate_bibliography if bibliography else None,
-            staged_suffix=suffix if bibliography else ".tmp",
-            preserve_leaf=True,
-        )
+        check_writable()
+        try:
+            written_stat = atomic_write_bytes(
+                path,
+                data,
+                mode=stat.S_IMODE(current_stat.st_mode),
+                before_replace=before_replace,
+                validate_staged=validate_bibliography if bibliography else None,
+                staged_suffix=suffix if bibliography else ".tmp",
+                preserve_leaf=True,
+            )
+        except OSError as exc:
+            raise WorkspaceError(
+                f"Project file could not be saved: {exc}",
+                code="project_file_save_failed",
+                status=500,
+            ) from exc
     return {
         "path": path.relative_to(workspace.root).as_posix(),
         "kind": _kind_for_path(path),

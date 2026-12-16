@@ -220,6 +220,18 @@ def _save_document_text_locked(
                 },
             )
 
+    def check_writable() -> None:
+        if target.is_file() and not os.access(target, os.W_OK):
+            raise EngineError(
+                f"{document_label} is read-only.",
+                code="MARDAS-DOCUMENT-READ-ONLY",
+                details={"path": str(target)},
+            )
+
+    def before_replace() -> None:
+        check_revision()
+        check_writable()
+
     try:
         check_revision()
         serialized = content
@@ -259,7 +271,8 @@ def _save_document_text_locked(
                 code="MARDAS-DOCUMENT-TOO-LARGE",
                 details={"size_bytes": len(payload), "limit_bytes": MAX_DOCUMENT_BYTES},
             )
-        written_stat = atomic_write_bytes(target, payload, before_replace=check_revision)
+        check_writable()
+        written_stat = atomic_write_bytes(target, payload, before_replace=before_replace)
     except OSError as exc:
         raise EngineError(
             f"Could not save {document_label.lower()}: {exc}",

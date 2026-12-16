@@ -59,6 +59,7 @@ import {
   findDocumentByPath,
   markDocumentSaved,
   pathKey,
+  refreshDocumentFileState,
   updateDocumentContent,
 } from "./core/documents.mjs";
 import {
@@ -2482,16 +2483,16 @@ function setSaveState(kind) {
     kind
   ];
   element.textContent = t(key);
-  const indicator = $("#document-file-status");
-  indicator.hidden = kind === "saved" || !activeDocument() || isNoteModel(activeDocument());
-  indicator.textContent = t(key);
-  indicator.dataset.state = kind;
   const model = activeDocument();
+  const readOnly = model?.readOnly && kind === "saved";
+  const indicator = $("#document-file-status");
+  indicator.hidden = !model || isNoteModel(model) || (kind === "saved" && !readOnly);
+  indicator.textContent = readOnly ? t("documentReadOnly") : t(key);
+  indicator.dataset.state = readOnly ? "read-only" : kind;
   if (isNoteModel(model)) {
     const status = $("#note-save-status");
-    const readOnly = model.readOnly && kind === "saved";
     const label = readOnly
-      ? t("noteReadOnly")
+      ? t("documentReadOnly")
       : kind === "dirty" && !model.path
         ? t("noteNotSaved")
         : element.textContent;
@@ -3535,21 +3536,16 @@ async function openProjectRelativeFile(relativePath, { line = null, column = 1 }
     // may still be visible and editable while this request is pending.
     if (existing && result.content !== model.savedContent) {
       if (documentDirty(model)) {
+        refreshDocumentFileState(model, { read_only: result.read_only });
         state.activeDocumentId = model.id;
         renderWorkspace();
         toast(t("projectFileConflict"), "error");
         return;
       }
       updateDocumentContent(model, result.content);
-      markDocumentSaved(
-        model,
-        {
-          path: result.absolute_path,
-          revision: result.revision,
-          read_only: result.read_only,
-        },
-        result.content,
-      );
+      markDocumentSaved(model, { ...result, path: result.absolute_path }, result.content);
+    } else if (existing) {
+      refreshDocumentFileState(model, result);
     }
     model.kind = kind;
     model.projectPath = projectPath;

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Barrier
@@ -122,3 +123,68 @@ def test_workspace_save_response_describes_written_buffer_after_external_replace
             project, "report.md", "# Next edit\n", expected_sha256=str(saved["sha256"])
         )
     assert error.value.code == "project_file_changed"
+
+
+@pytest.mark.parametrize("kind", ["markdown", "text", "project"])
+@pytest.mark.parametrize("change", ["deleted", "read_only", "read_only_during_write"])
+def test_authoring_save_preserves_external_deletion_or_permissions(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str, change: str
+) -> None:
+    config = tmp_path / "mardas.toml"
+    config.write_text("schema_version = 1\n", encoding="utf-8")
+    target = tmp_path / ("notes.txt" if kind == "text" else "report.md")
+    original = "Original\n"
+    target.write_text(original, encoding="utf-8")
+    service = application.EngineService()
+    path = {"path": str(target)}
+    if kind == "project":
+        path = {"project_path": str(config), "relative_path": target.name}
+        read_method, save_method = "project.read", "project.save"
+        revision_key, expected_key = "sha256", "expected_sha256"
+        code = (
+            "MARDAS-PROJECT-FILE-NOT-FOUND"
+            if change == "deleted"
+            else "MARDAS-PROJECT-FILE-READ-ONLY"
+        )
+    else:
+        suffix = "_text" if kind == "text" else ""
+        read_method, save_method = f"document.read{suffix}", f"document.save{suffix}"
+        revision_key, expected_key = "revision", "expected_revision"
+        code = "MARDAS-DOCUMENT-CONFLICT" if change == "deleted" else "MARDAS-DOCUMENT-READ-ONLY"
+
+    opened = service.dispatch(read_method, path)
+    original_mode = target.stat().st_mode
+    if change != "deleted":
+        target.chmod(0o444)
+        writable = os.access(target, os.W_OK)
+        target.chmod(original_mode)
+        if writable:
+            pytest.skip("This process can write files whose permission bits are read-only")
+    if change == "deleted":
+        target.unlink()
+    elif change == "read_only":
+        target.chmod(0o444)
+    else:
+        real_fsync = os.fsync
+
+        def protect_after_flush(descriptor: int) -> None:
+            real_fsync(descriptor)
+            target.chmod(0o444)
+
+        monkeypatch.setattr(os, "fsync", protect_after_flush)
+
+    try:
+        with pytest.raises(application.EngineError) as caught:
+            service.dispatch(
+                save_method, {**path, "content": "Editor\n", expected_key: opened[revision_key]}
+            )
+        assert caught.value.code == code
+        if change == "deleted":
+            assert not target.exists()
+        else:
+            assert target.read_text(encoding="utf-8") == original
+            assert not os.access(target, os.W_OK)
+        assert not list(tmp_path.glob(".*.tmp"))
+    finally:
+        if target.exists():
+            target.chmod(original_mode)
