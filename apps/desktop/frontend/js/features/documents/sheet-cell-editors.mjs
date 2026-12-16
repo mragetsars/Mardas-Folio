@@ -54,17 +54,16 @@ export function createSheetEditors({
       placeholder: markdown.placeholder,
     });
     field.classList.toggle("sheet-cell-editor-rich", Boolean(adapter));
-    const scroller = field.querySelector(".cm-scroller") || markdown;
-    const content = field.querySelector(".cm-content") || markdown;
+    const editor = adapter || markdown;
     // The grid has a single tab stop. Enter and pointer input focus the text.
-    content.tabIndex = -1;
-    Object.assign(record, { inspector, field, markdown, adapter, scroller, content });
+    (adapter?.element || markdown).tabIndex = -1;
+    Object.assign(record, { inspector, field, markdown, adapter });
     mounted.add(record);
     const caret = carets.get(item.id);
     if (caret) {
-      (adapter || markdown).setSelectionRange(caret.from, caret.to);
-      scroller.scrollTop = caret.scroll;
-      scroller.scrollLeft = caret.left;
+      editor.setSelectionRange(caret.from, caret.to, caret.direction, { scroll: false });
+      editor.scrollTop = caret.scroll;
+      editor.scrollLeft = caret.left;
     }
     function enter(event) {
       if (!writable || placing || !field.contains(event.target)) return;
@@ -80,13 +79,14 @@ export function createSheetEditors({
 
   function release(record) {
     if (!mounted.delete(record)) return;
-    const { item, adapter, markdown, inspector, scroller, tile } = record;
+    const { item, adapter, markdown, inspector, tile } = record;
     const active = adapter || markdown;
     carets.set(item.id, {
       from: active.selectionStart,
       to: active.selectionEnd,
-      scroll: scroller.scrollTop,
-      left: scroller.scrollLeft,
+      direction: active.selectionDirection,
+      scroll: active.scrollTop,
+      left: active.scrollLeft,
     });
     // Preserve row extent when a virtualized cell leaves the viewport.
     if (visible && tile.isConnected)

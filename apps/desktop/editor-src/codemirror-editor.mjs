@@ -616,11 +616,22 @@ export function createCodeMirrorEditorAdapter(
     get selectionEnd() {
       return view.state.selection.main.to;
     },
+    get selectionDirection() {
+      const { anchor, head } = view.state.selection.main;
+      if (anchor === head) return "none";
+      return anchor > head ? "backward" : "forward";
+    },
     get scrollTop() {
       return view.scrollDOM.scrollTop;
     },
     set scrollTop(value) {
       view.scrollDOM.scrollTop = Number(value) || 0;
+    },
+    get scrollLeft() {
+      return view.scrollDOM.scrollLeft;
+    },
+    set scrollLeft(value) {
+      view.scrollDOM.scrollLeft = Number(value) || 0;
     },
     refreshLayout() {
       // A font/column adjustment changes wrapped line heights without editing
@@ -723,14 +734,14 @@ export function createCodeMirrorEditorAdapter(
       const offset = view.posAtCoords(point);
       if (offset != null) view.dispatch({ selection: { anchor: offset } });
     },
-    setSelectionRange(start, end = start, direction = "none") {
+    setSelectionRange(start, end = start, direction = "none", { scroll = true } = {}) {
       const length = view.state.doc.length;
       const from = clampOffset(start, length);
       const to = clampOffset(end, length);
       const anchor = direction === "backward" ? to : from;
       const head = direction === "backward" ? from : to;
       view.dispatch({
-        effects: EditorView.scrollIntoView(head, { y: "nearest" }),
+        effects: scroll ? EditorView.scrollIntoView(head, { y: "nearest" }) : undefined,
         selection: EditorSelection.single(anchor, head),
       });
     },

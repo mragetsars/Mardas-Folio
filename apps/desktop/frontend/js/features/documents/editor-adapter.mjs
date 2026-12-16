@@ -45,6 +45,7 @@ export function createEditorAdapter(element, { onChange, onSelectionChange, onSc
           end: element.selectionEnd,
           direction: element.selectionDirection,
           scroll: element.scrollTop,
+          left: element.scrollLeft,
         });
       }
       const saved = documents.get(id);
@@ -53,10 +54,12 @@ export function createEditorAdapter(element, { onChange, onSelectionChange, onSc
       if (saved?.value === next) {
         element.setSelectionRange(saved.start, saved.end, saved.direction);
         element.scrollTop = saved.scroll;
+        element.scrollLeft = saved.left;
       } else {
         const offset = Math.max(0, Math.min(next.length, Number(initialSelection) || 0));
         element.setSelectionRange(offset, offset);
         element.scrollTop = 0;
+        element.scrollLeft = 0;
       }
     },
     retainDocuments(ids) {
@@ -71,11 +74,20 @@ export function createEditorAdapter(element, { onChange, onSelectionChange, onSc
     get selectionEnd() {
       return element.selectionEnd;
     },
+    get selectionDirection() {
+      return element.selectionDirection;
+    },
     get scrollTop() {
       return element.scrollTop;
     },
     set scrollTop(value) {
       element.scrollTop = Number(value) || 0;
+    },
+    get scrollLeft() {
+      return element.scrollLeft;
+    },
+    set scrollLeft(value) {
+      element.scrollLeft = Number(value) || 0;
     },
     get element() {
       return element;
