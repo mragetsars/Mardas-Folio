@@ -1,4 +1,5 @@
 import { sidecarRequest } from "./sidecar-api.mjs";
+import { invoke, tauriApi } from "./tauri.mjs";
 
 export function readDocument(path) {
   return sidecarRequest("document.read", { path });
@@ -154,6 +155,22 @@ export function previewPdfPage(pdfId, pageNumber, widthPx) {
   const params = { pdf_id: pdfId, page_number: pageNumber };
   if (Number.isInteger(widthPx)) params.width_px = widthPx;
   return sidecarRequest("preview.pdf_page", params);
+}
+
+export function pickDocumentAsset() {
+  return invoke("pick_document_asset");
+}
+
+export function grantDocumentImages(path, sources) {
+  return invoke("allow_document_images", { path, sources });
+}
+
+export function documentAssetURL(path) {
+  try {
+    return tauriApi().core.convertFileSrc?.(path) || null;
+  } catch {
+    return null;
+  }
 }
 
 export function listDocumentAssets(path) {

@@ -73,20 +73,16 @@ import {
   bodyStartOffset,
   extractCitationKeys,
   extractOutline,
-  parseFrontMatter,
   textMetrics,
-  upsertFrontMatter,
 } from "./core/markdown-analysis.mjs";
 import { prefixSelectedLines, replaceSelection, wrapSelection } from "./core/editor-commands.mjs";
+import { createDocumentAssetsPanel } from "./features/documents/document-assets-panel.mjs";
+import { createDocumentImageScope } from "./features/documents/document-image-scope.mjs";
+import { createMetadataForm } from "./features/documents/metadata-form.mjs";
+import { createDocumentDiagnostics } from "./features/documents/document-diagnostics.mjs";
 import { createDocumentSearch } from "./features/documents/document-search.mjs";
-import {
-  documentImageAlts,
-  documentImageSources,
-  localImageDestination,
-} from "./core/document-assets.mjs";
 import { createEditorAdapter } from "./features/documents/editor-adapter.mjs";
 import { createAuthoringOpenRequests } from "./features/documents/open-requests.mjs";
-import { safeOnlineImageURL } from "./preview/online-images.mjs";
 import {
   captureDocumentContext,
   captureProjectContext,
@@ -100,7 +96,7 @@ import { authoringShortcutKey, historyShortcut } from "./core/keyboard-shortcuts
 import { positionHeaderPopup } from "./features/workspace/header-popup.mjs";
 import { createConfirmationQueue } from "./core/confirmation-queue.mjs";
 import { createExportPreviewSession } from "./features/export/preview-session.mjs";
-import { diagnosticLines, inlineDiagnosticsForDocument } from "./core/diagnostics.mjs";
+import { diagnosticLines } from "./core/diagnostics.mjs";
 import {
   DEFAULT_PREFERENCES,
   DOCUMENT_ZOOM_MIN,
@@ -131,7 +127,6 @@ import {
 } from "./core/project-lifecycle.mjs";
 import {
   importDocumentAsset,
-  listDocumentAssets,
   previewDocumentPage,
   previewPdf,
   previewPdfPage,
@@ -143,7 +138,6 @@ import {
   readTextDocument,
   resolveMarkdownLink,
   saveDocument,
-  validateDocumentText,
 } from "./adapters/authoring-api.mjs";
 
 const $ = (selector) => document.querySelector(selector);
@@ -169,8 +163,6 @@ const state = {
   tabOrder: [],
   documentActivationSequence: 0,
   recoveryTimers: new Map(),
-  validationSequence: 0,
-  assetSequence: 0,
   pendingRecovery: null,
   recoveryQueue: [],
   activeSidebar: "frontmatter",
@@ -206,9 +198,6 @@ let outlineNavigator = null;
 let outlineLocale = null;
 const documentMetrics = createDocumentMetrics();
 let modalManager = null;
-const documentImageScopes = new WeakMap();
-const onlineImageOrigins = new WeakMap();
-let imageScopeTimer = null;
 let resumeImportPending = false;
 const saveCoordinator = createSaveCoordinator({ isDirty: documentDirty });
 const authoringOpenRequests = createAuthoringOpenRequests({
@@ -250,7 +239,7 @@ const jsonView = createJsonView($("#json-document"), structuredOptions);
 const resumeView = createResumeDocumentView($("#resume-document"), {
   ...structuredOptions,
   importReference: importReferenceResumeDraft,
-  pickAsset: importResumeAsset,
+  pickAsset: () => documentAssets.importResume(),
   confirm: (title, message) =>
     askConfirmation({
       title,
@@ -271,7 +260,7 @@ const sheetView = createSheetView($("#sheet-document"), {
     }),
   cellEditor: sheetCellEditor,
   onWriterChange: syncEditingTools,
-  importImage: importSheetImage,
+  importImage: () => documentAssets.importSheet(),
   copyText: (text) => copyToClipboard(text),
   toolbar: $("#sheet-tools"),
   status: $("#sheet-feedback"),
@@ -312,6 +301,44 @@ function sheetCellEditor(textarea, { onChange, label, placeholder }) {
   return adapter;
 }
 const { toast } = createNotifications({ query: $, t });
+const documentMetadata = createMetadataForm({
+  query: $,
+  getDocument: activeDocument,
+  canEdit: documentEditable,
+  applyContent(model, content) {
+    if (model === activeDocument()) return applyStructuredContent(content, true);
+    updateDocumentContent(model, content);
+    return true;
+  },
+  onConflict(model) {
+    toast(t("metadataConflict"), "warning");
+    if (model === activeDocument()) activateSidebar("frontmatter");
+  },
+  openAdvanced: openAdvancedMetadata,
+});
+const documentImages = createDocumentImageScope({
+  activeDocument,
+  hasDocument: (model) => state.documents.includes(model),
+  typeOf: documentType,
+  isNote: isNoteModel,
+  onChange() {
+    editorAdapter?.refreshAssets?.();
+    sheetView.refreshAssets?.();
+  },
+});
+const documentAssets = createDocumentAssetsPanel({
+  query: $,
+  readTarget: (options) => activeDocumentRequest({ ...options, requireContent: false }),
+  canEdit: documentEditable,
+  isMarkdown: isMarkdownModel,
+  allowImages: documentImages.allow,
+  insertText: insertAtCursor,
+  applyContent: applyEditorContent,
+  focusDocument,
+  t,
+  toast,
+  errorText,
+});
 const { updateUi, initializeUpdater, checkUpdates, installAvailableUpdate } = createUpdater({
   state,
   query: $,
@@ -447,7 +474,7 @@ const {
   state,
   query: $,
   commitDrafts: (model = activeDocument()) =>
-    (model !== activeDocument() || commitAuthoringDrafts()) && commitMetadataDraft(model),
+    (model !== activeDocument() || commitAuthoringDrafts()) && documentMetadata.commit(model),
   activeDocument,
   isMarkdownModel,
   saveCoordinator,
@@ -484,6 +511,20 @@ const {
   closeNewTab: () => void closeNewTab(),
   persistSession,
   t,
+});
+const documentDiagnostics = createDocumentDiagnostics({
+  query: $,
+  t,
+  getLocale: () => state.locale,
+  readTarget: () => activeDocumentRequest({ requireView: true }),
+  isMarkdownModel,
+  projectDiagnostics: () => (state.project?.path ? state.projectDiagnostics : []),
+  setInline: (items) => editorAdapter?.setDiagnostics?.(items),
+  goToLine,
+  openProjectFile: openProjectRelativeFile,
+  showProblems: () => activateSidebar("problems"),
+  toast,
+  errorText,
 });
 const documentSearch = createDocumentSearch({
   query: $,
@@ -524,7 +565,7 @@ const bibliographyRequests = createBibliographyRequests({
   onProject(model, result, used) {
     renderBibliographyEntries(result.entries, used);
     model.bibliographyDiagnostics = Array.isArray(result.diagnostics) ? result.diagnostics : [];
-    renderProblems(model);
+    documentDiagnostics.render(model);
   },
   onError: (error) => toast(errorText(error), "error"),
 });
@@ -567,7 +608,7 @@ const {
   saveDocument: (model) =>
     saveCoordinator.save(model, () => persistDocumentModel(model, { refreshProjectOnSave: false })),
   refreshAuthoring: () => updateAuthoringMode(activeDocument()),
-  renderProblems: () => renderProblems(activeDocument()),
+  renderProblems: () => documentDiagnostics.render(activeDocument()),
   activateSidebar,
   safePreviewHtml: (...args) => safePreviewHtml(...args),
   requestId,
@@ -705,6 +746,23 @@ function contextIsCurrent(context, options = {}) {
   );
 }
 
+function activeDocumentRequest({ requireView = false, requireContent = true } = {}) {
+  const model = activeDocument();
+  if (!model) return null;
+  const context = requestContext(model);
+  const activation = state.documentActivationSequence;
+  const project = state.projectGeneration;
+  const view = document.body.dataset.view;
+  return {
+    model,
+    current: () =>
+      project === state.projectGeneration &&
+      (!requireView ||
+        (activation === state.documentActivationSequence && document.body.dataset.view === view)) &&
+      contextIsCurrent(context, { requireContent }),
+  };
+}
+
 function currentProjectContext() {
   return captureProjectContext(activeProjectPath(), state.projectGeneration);
 }
@@ -825,67 +883,6 @@ function syncExportToastPlacement() {
 }
 
 /**
- * Map a Markdown image path to a URL the webview may load.
- *
- * Only paths that resolve inside the open document's own directory are turned
- * into asset URLs; the native side grants a bounded inventory of image files.
- * HTTPS sources require an explicit host grant for this document session;
- * other remote and absolute sources remain outside the local asset scope.
- */
-function resolveEditorAsset(source) {
-  const online = safeOnlineImageURL(source);
-  if (online)
-    return onlineImageOrigins.get(activeDocument())?.has(new URL(online).origin) ? online : null;
-  const raw = localImageDestination(source);
-  if (!raw) return null;
-  const model = activeDocument();
-  if (!model?.path) return null;
-  const granted = documentImageScopes.get(model);
-  if (granted?.path !== model.path || !granted.sources.has(raw)) return null;
-  const separator = model.path.includes("\\") ? "\\" : "/";
-  const directory = model.path.slice(0, model.path.lastIndexOf(separator));
-  if (!directory) return null;
-
-  const normalized = raw;
-  // A path that climbs out of the document directory is outside the scope the
-  // native side allowed, so it would fail to load anyway.
-  if (normalized.startsWith("/") || normalized.split("/").includes("..")) return null;
-  const absolute = `${directory}${separator}${normalized}`;
-  try {
-    return globalThis.__TAURI__?.core?.convertFileSrc?.(absolute) || null;
-  } catch {
-    return null;
-  }
-}
-
-function onlineImageOptions(model = activeDocument()) {
-  const alts = documentImageAlts(model?.content);
-  return {
-    altFor: (source) => alts.get(source) || "",
-    isAllowed(source) {
-      const url = safeOnlineImageURL(source);
-      return Boolean(url && onlineImageOrigins.get(model)?.has(new URL(url).origin));
-    },
-    onRequest(_origin, source) {
-      const url = safeOnlineImageURL(source);
-      if (!model || !state.documents.includes(model) || !url) return false;
-      const origins = onlineImageOrigins.get(model) || new Set();
-      origins.add(new URL(url).origin);
-      onlineImageOrigins.set(model, origins);
-      // Update sibling images from this host in every view of this document.
-      // The grant lives only in this document's in-memory session.
-      requestAnimationFrame(() => {
-        if (activeDocument() !== model) return;
-        editorAdapter?.refreshAssets?.();
-        sheetView.refreshAssets?.();
-      });
-      return true;
-    },
-    strings: editorStrings(),
-  };
-}
-
-/**
  * Apply the current view mode.
  *
  * The Document view is the reading and writing surface. Source exposes the
@@ -938,7 +935,7 @@ function applyViewMode() {
   );
   $("#workspace-view")?.setAttribute("data-view-mode", mode);
   updateAuthoringMode(model);
-  if (markdown) loadFrontMatterForm(model);
+  if (markdown) documentMetadata.render(model);
   updateEditorMetrics();
   documentSearch.refresh();
 }
@@ -1352,7 +1349,7 @@ function commandDefinitions() {
       keywords: "check problems diagnostics",
       priority: 65,
       enabled: canRender,
-      run: () => validateActiveDocument(),
+      run: () => documentDiagnostics.validate(),
     },
     {
       id: "export",
@@ -1648,7 +1645,7 @@ async function prepareStudioSource(path) {
   const model = findDocumentByPath(state.documents, path);
   if (
     model &&
-    (!commitMetadataDraft(model) ||
+    (!documentMetadata.commit(model) ||
       (documentDirty(model) &&
         !(await saveCoordinator.save(model, () =>
           persistDocumentModel(model, { confirmConflict: false }),
@@ -2291,7 +2288,7 @@ function openFileExport() {
 const workspaceExports = new Set();
 
 async function openWorkspaceExport(format = "pdf") {
-  if (!commitAuthoringDrafts() || !commitMetadataDraft(activeDocument())) return;
+  if (!commitAuthoringDrafts() || !documentMetadata.commit(activeDocument())) return;
   const model = activeDocument();
   const intent = state.documentActivationSequence;
   const current = () =>
@@ -2655,113 +2652,23 @@ function renderOutline(model) {
   applyNavigatorContext();
 }
 
-const metadataDrafts = new WeakMap();
-const metadataKeys = ["title", "subtitle", "author", "lang", "dir", "toc"];
-
-function metadataFields(content) {
-  const { fields, rawLines } = parseFrontMatter(content);
-  const hasKey = (name) =>
-    rawLines.some((line) => new RegExp(`^(?:${name}|"${name}"|'${name}'):`).test(line));
-  return Object.fromEntries(
-    metadataKeys.map((key) => {
-      const field = fields[key];
-      const automatic = key === "lang" || key === "dir";
-      const choices = key === "lang" ? ["fa", "en", "auto"] : ["rtl", "ltr", "auto"];
-      const available =
-        !(key === "author" && hasKey("authors")) &&
-        (!hasKey(key) ||
-          (key === "toc"
-            ? typeof field === "boolean"
-            : typeof field === "string" &&
-              !/[\r\n]/.test(field) &&
-              (!automatic || choices.includes(field))));
-      const value =
-        key === "toc" ? field === true : available ? (field ?? (automatic ? "auto" : "")) : "";
-      return [key, { available, value }];
-    }),
-  );
-}
-
-function syncMetadataDraftStatus(model) {
-  const hasDraft = Boolean(model && metadataDrafts.get(model)?.size);
-  $("#metadata-draft-status").hidden = !hasDraft;
-  $("#metadata-cancel").hidden = !hasDraft;
-  $("#metadata-apply").disabled = !hasDraft || !documentEditable();
-}
-
-function loadFrontMatterForm(model) {
-  const form = $("#frontmatter-form");
-  const fields = metadataFields(model?.content || "");
-  const draft = model && metadataDrafts.get(model);
-  let structured = false;
-  for (const key of metadataKeys) {
-    const input = form.elements.namedItem(key);
-    const { available, value } = fields[key];
-    const pending = draft?.get(key)?.value ?? value;
-    if (key === "toc") input.checked = pending === true;
-    else input.value = pending;
-    input.disabled = !documentEditable() || !available;
-    structured ||= !available;
-  }
-  $("#structured-metadata-note").hidden = !structured;
-  $("#metadata-advanced").hidden = !parseFrontMatter(model?.content || "").present;
-  syncMetadataDraftStatus(model);
-}
-
-function captureMetadataDraft(event) {
-  const model = activeDocument();
-  const input = event.target;
-  const key = input.name;
-  if (!model || input.disabled || !metadataKeys.includes(key)) return;
-  const { value: current } = metadataFields(model.content)[key];
-  const draft = metadataDrafts.get(model) ?? new Map();
-  const baseline = draft.get(key)?.baseline ?? current;
-  const value = key === "toc" ? input.checked : input.value;
-  if (value === current) draft.delete(key);
-  else draft.set(key, { baseline, value });
-  metadataDrafts.set(model, draft);
-  syncMetadataDraftStatus(model);
-}
-
-function commitMetadataDraft(model) {
-  const draft = model && metadataDrafts.get(model);
-  if (!draft?.size) return true;
-  const fields = metadataFields(model.content);
-  let content = model.content;
-  for (const [key, { baseline, value }] of draft) {
-    if (!fields[key].available || (fields[key].value !== baseline && fields[key].value !== value)) {
-      toast(t("metadataConflict"), "warning");
-      if (model === activeDocument()) activateSidebar("frontmatter");
-      return false;
-    }
-    if (fields[key].value !== value) content = upsertFrontMatter(content, key, value);
-  }
-  if (model === activeDocument()) {
-    if (!applyStructuredContent(content, true)) return false;
-  } else {
-    updateDocumentContent(model, content);
-  }
-  metadataDrafts.delete(model);
-  if (model === activeDocument()) loadFrontMatterForm(model);
-  return true;
-}
-
-function openAdvancedMetadata() {
-  if (!commitMetadataDraft(activeDocument())) return;
+function openAdvancedMetadata(model) {
   if (effectiveViewMode() === "source") setViewMode("write");
+  const context = requestContext(model);
+  const current = () => contextIsCurrent(context) && effectiveViewMode() === "write";
   const summary = $(".cm-md-frontmatter");
-  if (effectiveViewMode() === "write" && summary && !summary.disabled) {
+  if (current() && summary && !summary.disabled) {
     if (summary.getAttribute("aria-expanded") !== "true") summary.click();
     else summary.focus();
     return;
   }
   goToLine(1);
   requestAnimationFrame(() => {
-    if (effectiveViewMode() === "write") $(".cm-scroller")?.scrollTo({ top: 0 });
+    if (current()) $(".cm-scroller")?.scrollTo({ top: 0 });
   });
   requestAnimationFrame(() => {
     const control = $(".cm-md-frontmatter");
-    if (effectiveViewMode() === "write" && control && !control.disabled) control.click();
+    if (current() && control && !control.disabled) control.click();
   });
 }
 
@@ -2796,98 +2703,6 @@ function renderCitations(model) {
       used.includes(key) ? "cited" : "bibliographyLibrary",
     );
     button.addEventListener("click", () => insertAtCursor(`[@${key}]`));
-    list.append(button);
-  }
-}
-
-function renderProblems(model) {
-  const entries = [
-    ...(Array.isArray(model?.diagnostics)
-      ? model.diagnostics.map((item) => ({ item, scope: "document" }))
-      : []),
-    ...(Array.isArray(model?.bibliographyDiagnostics)
-      ? model.bibliographyDiagnostics.map((item) => ({ item, scope: "document" }))
-      : []),
-    ...(state.project?.path && Array.isArray(state.projectDiagnostics)
-      ? state.projectDiagnostics.map((item) => ({ item, scope: "project" }))
-      : []),
-  ];
-  const seen = new Set();
-  const distinct = entries.filter(({ item }) => {
-    const key = JSON.stringify([item.code, item.path, item.line, item.column, item.message]);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-  const diagnostics = distinct.map(({ item }) => item);
-  editorAdapter?.setDiagnostics?.(inlineDiagnosticsForDocument(diagnostics, model));
-  const count = new Intl.NumberFormat(state.locale).format(diagnostics.length);
-  $("#problem-count").textContent = count;
-  const status = $("#editor-problem-status");
-  status.hidden = !model || !diagnostics.length;
-  status.textContent = `${t("problems")} · ${count}`;
-  const problemBadge = $("#sidebar-problem-badge");
-  if (problemBadge) {
-    problemBadge.textContent = diagnostics.length > 99 ? "99+" : String(diagnostics.length);
-    problemBadge.classList.toggle("hidden", diagnostics.length === 0);
-  }
-  const list = $("#problem-list");
-  list.replaceChildren();
-  if (!diagnostics.length) {
-    const pending =
-      isMarkdownModel(model) && model?.validationContentVersion !== model?.contentVersion;
-    const note = document.createElement("div");
-    note.className = "tool-empty";
-    note.textContent = t(pending ? "contentChecksPending" : "noProblems");
-    list.append(note);
-    return;
-  }
-  for (const { item: diagnostic, scope } of distinct) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = `tool-item problem-${diagnostic.severity || "info"}`;
-    button.innerHTML = `<span class="level"></span><span></span>`;
-    button.querySelector(".level").textContent = diagnostic.code || "!";
-    const label = scope === "project" ? t("projectDiagnosticScope") : t("documentDiagnosticScope");
-    button.querySelector("span:last-child").textContent = [
-      label,
-      diagnostic.path,
-      diagnostic.message || String(diagnostic),
-    ]
-      .filter(Boolean)
-      .join(" · ");
-    if (scope === "project" && diagnostic.path && state.project?.path) {
-      button.addEventListener("click", () =>
-        openProjectRelativeFile(diagnostic.path, {
-          line: diagnostic.line || 1,
-          column: diagnostic.column || 1,
-        }),
-      );
-    } else if (diagnostic.line) {
-      button.addEventListener("click", () => goToLine(diagnostic.line, diagnostic.column || 1));
-    }
-    list.append(button);
-  }
-}
-
-function renderAssets(items = []) {
-  const list = $("#asset-list");
-  list.replaceChildren();
-  if (!items.length) {
-    list.innerHTML = `<div class="tool-empty">${t("noAssets")}</div>`;
-    return;
-  }
-  for (const asset of items) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "tool-item";
-    button.innerHTML = `<span class="asset-kind"></span><span></span>`;
-    button.querySelector(".asset-kind").textContent = String(asset.extension || "file").replace(
-      ".",
-      "",
-    );
-    button.querySelector("span:last-child").textContent = asset.relative_path || asset.name;
-    button.addEventListener("click", () => insertAssetReference(asset));
     list.append(button);
   }
 }
@@ -2973,15 +2788,12 @@ function updateAuthoringMode(model) {
   updateWorkspaceExportLabel(model);
   for (const element of $$("#import-asset, #refresh-assets"))
     element.disabled = !editable || !markdown;
-  for (const selector of ["#workspace-validate"]) {
-    $(selector).disabled = !hasDocument || !markdown;
-  }
   for (const name of ["outline", "frontmatter", "assets", "citations"]) {
     const button = $(`[data-sidebar="${name}"]`);
     if (button) button.disabled = !hasDocument || !markdown;
   }
   applySidebarContext();
-  if (markdown) loadFrontMatterForm(activeDocument());
+  if (markdown) documentMetadata.render(activeDocument());
   $("#workspace-view")?.classList.toggle("plain-text-mode", hasDocument && !markdown);
   $("#workspace-show-outline").hidden = !(markdown || structuredView.current === resumeView);
   $("#toolbar-customize").hidden = !hasDocument;
@@ -3195,6 +3007,7 @@ function renderWorkspace() {
   renderWindowTitle();
   $("#document-actions-menu").open = false;
   const model = activeDocument();
+  documentAssets.show(model);
   library.render();
   renderLibraryMembership();
   $("#workspace-empty-title").textContent = t("shelfTitle");
@@ -3216,7 +3029,7 @@ function renderWorkspace() {
     setTruncatableText($("#editor-path"), "");
     renderOutline(null);
     renderCitations(null);
-    renderProblems(null);
+    documentDiagnostics.render(null);
     updateAuthoringMode(null);
     applyViewMode();
     return;
@@ -3240,76 +3053,10 @@ function renderWorkspace() {
   updateLineGutter();
   updateEditorMetrics();
   renderOutline(isMarkdownModel(model) ? model : null);
-  if (isMarkdownModel(model)) loadFrontMatterForm(model);
+  if (isMarkdownModel(model)) documentMetadata.render(model);
   renderCitations(isMarkdownModel(model) ? model : null);
-  renderProblems(model);
+  documentDiagnostics.render(model);
   applyViewMode();
-}
-
-/** A Sheet stores Markdown as decoded cell strings rather than raw JSON escapes. */
-function imageSourcesForDocument(model) {
-  const { sheet } = documentType(model);
-  if (!sheet) return documentImageSources(model.content);
-  const { pages } = sheet;
-  const sources = new Set();
-  for (const page of pages) {
-    if (!Array.isArray(page?.cells)) continue;
-    for (const cell of page.cells) {
-      for (const source of documentImageSources(cell?.markdown)) {
-        sources.add(source);
-        if (sources.size === 4096) return [...sources];
-      }
-    }
-  }
-  return [...sources];
-}
-
-/**
- * Let the webview read images from a document's own directory.
- *
- * Grant the native scope's bounded set of local images before widgets load.
- */
-async function requestDocumentImages(source) {
-  if (!source?.path || isNoteModel(source)) return null;
-  const { path, content } = source;
-  const sources = imageSourcesForDocument(source);
-  try {
-    await invoke("allow_document_images", { path, sources });
-    return { path, content, sources: new Set(sources) };
-  } catch {
-    // Images stay as Markdown text; nothing else about the document changes.
-    return null;
-  }
-}
-
-function installDocumentImages(model, scope) {
-  if (!scope || scope.path !== model.path || scope.content !== model.content) return;
-  documentImageScopes.set(model, { path: scope.path, sources: scope.sources });
-  if (activeDocument() === model) {
-    editorAdapter?.refreshAssets?.();
-    sheetView.refreshAssets?.();
-  }
-}
-
-async function allowDocumentImages(model) {
-  installDocumentImages(model, await requestDocumentImages(model));
-}
-
-function scheduleDocumentImages(model) {
-  clearTimeout(imageScopeTimer);
-  if (!model?.path) return;
-  imageScopeTimer = setTimeout(() => {
-    if (!state.documents.includes(model)) return;
-    const granted = documentImageScopes.get(model);
-    const sources = imageSourcesForDocument(model);
-    if (
-      granted?.path === model.path &&
-      sources.length === granted.sources.size &&
-      sources.every((source) => granted.sources.has(source))
-    )
-      return;
-    void allowDocumentImages(model);
-  }, 220);
 }
 
 async function activateDocument(id, { focus = "editor" } = {}) {
@@ -3321,13 +3068,12 @@ async function activateDocument(id, { focus = "editor" } = {}) {
   toggleInsertMenu(false);
   toggleFormatOverflowMenu(false);
   const sequence = ++state.documentActivationSequence;
-  await allowDocumentImages(model);
+  await documentImages.allow(model);
   if (sequence !== state.documentActivationSequence || !state.documents.includes(model)) return;
   if (state.activeDocumentId !== id && !commitAuthoringDrafts()) return;
   state.activeDocumentId = id;
   if (focus !== "background") showView("workspace");
-  state.validationSequence += 1;
-  state.assetSequence += 1;
+  documentAssets.invalidate();
   bibliographyRequests.invalidate();
   persistSession();
   renderWorkspace();
@@ -3337,7 +3083,7 @@ async function activateDocument(id, { focus = "editor" } = {}) {
     const tab = $$(".document-tab").find((element) => element.dataset.documentId === id);
     tab?.querySelector(".tab-activate")?.focus({ preventScroll: true });
   } else focusDocument();
-  if (model.path) refreshAssets();
+  if (model.path) documentAssets.refresh();
 }
 
 function startDocument(type) {
@@ -3462,7 +3208,7 @@ async function openAuthoringPaths(paths, { catalogue = true, background = false 
   for (const path of values) {
     const existing = findDocumentByPath(state.documents, path);
     if (existing) {
-      await allowDocumentImages(existing);
+      await documentImages.allow(existing);
       if (state.documents.includes(existing)) {
         if (catalogue) await library.remember(existing);
         intendedDocument = existing;
@@ -3488,7 +3234,7 @@ async function openAuthoringPaths(paths, { catalogue = true, background = false 
       model.libraryMember = library.contains(model.path);
       attachProjectMembership(model, state.project);
       if (!duplicate) state.documents.push(model);
-      await allowDocumentImages(model);
+      await documentImages.allow(model);
       if (state.documents.includes(model)) {
         intendedDocument = model;
       }
@@ -3513,14 +3259,13 @@ async function openAuthoringPaths(paths, { catalogue = true, background = false 
   ) {
     state.activeDocumentId = intendedDocument.id;
     if (!background) showView("workspace");
-    state.validationSequence += 1;
-    state.assetSequence += 1;
+    documentAssets.invalidate();
     bibliographyRequests.invalidate();
   }
   persistSession();
   renderWorkspace();
   if (!background) {
-    refreshAssets();
+    documentAssets.refresh();
   }
   return sequence === state.documentActivationSequence ? intendedDocument : null;
 }
@@ -3573,7 +3318,7 @@ async function openProjectRelativeFile(relativePath, { line = null, column = 1 }
     }
     const source =
       existing && documentDirty(existing) ? existing : { ...model, kind, content: result.content };
-    const scope = await requestDocumentImages(source);
+    const scope = await documentImages.request(source);
     if (
       sequence !== state.documentActivationSequence ||
       (existing && !state.documents.includes(existing)) ||
@@ -3588,9 +3333,10 @@ async function openProjectRelativeFile(relativePath, { line = null, column = 1 }
     if (existing && result.content !== model.savedContent) {
       if (documentDirty(model)) {
         refreshDocumentFileState(model, { read_only: result.read_only });
-        installDocumentImages(model, scope);
+        documentImages.install(model, scope);
         state.activeDocumentId = model.id;
         renderWorkspace();
+        if (state.activeSidebar === "assets") void documentAssets.refresh();
         toast(t("projectFileConflict"), "error");
         return;
       }
@@ -3603,10 +3349,11 @@ async function openProjectRelativeFile(relativePath, { line = null, column = 1 }
     model.projectPath = projectPath;
     model.projectRelativePath = result.path;
     model.projectSha256 = result.sha256;
-    installDocumentImages(model, scope);
+    documentImages.install(model, scope);
     state.activeDocumentId = model.id;
     showView("workspace");
     renderWorkspace();
+    if (state.activeSidebar === "assets") void documentAssets.refresh();
     persistSession();
     if (line) queueMicrotask(() => goToLine(line, column));
   } catch (error) {
@@ -3622,11 +3369,12 @@ function applyProjectPayload(payload) {
     state.bookOutputPath = null;
   }
   bibliographyRequests.invalidate();
+  documentAssets.invalidate();
   applyProjectSession(state, project);
   persistSession();
   renderProjectWorkspace();
   renderBookWorkspace();
-  renderProblems(activeDocument());
+  documentDiagnostics.render(activeDocument());
   return project;
 }
 
@@ -3634,15 +3382,16 @@ function clearProjectState() {
   const bookHandoff = invalidateBookTaskForProjectChange();
   const searchHandoff = cancelActiveProjectSearch({ announce: false });
   bibliographyRequests.invalidate();
+  documentAssets.invalidate();
   resetProjectSession(state);
   updateAuthoringMode(activeDocument());
   persistSession();
   renderProjectWorkspace();
   renderBookWorkspace();
   renderCitations(activeDocument());
-  renderProblems(activeDocument());
+  documentDiagnostics.render(activeDocument());
   renderWorkspace();
-  void refreshAssets();
+  void documentAssets.refresh();
   return Promise.allSettled([bookHandoff, searchHandoff]);
 }
 
@@ -3776,13 +3525,10 @@ function onEditorInput(content = currentEditor().value) {
   if (!model) return;
   const wasDirty = documentDirty(model);
   updateDocumentContent(model, content);
-  if (!isNoteModel(model)) scheduleDocumentImages(model);
+  documentImages.schedule(model);
   documentSearch.refresh();
-  state.validationSequence += 1;
   bibliographyRequests.invalidate();
-  model.diagnostics = [];
-  model.bibliographyDiagnostics = [];
-  renderProblems(model);
+  documentDiagnostics.documentChanged(model);
   if (model.saveState !== "saving") model.saveState = null;
   const dirty = documentDirty(model);
   setSaveState(model.saveState || (dirty ? "dirty" : "saved"));
@@ -3884,137 +3630,6 @@ function isDocumentLink(href) {
   );
 }
 
-async function validateActiveDocument() {
-  const model = activeDocument();
-  if (!model || !isMarkdownModel(model)) return;
-  const sequence = ++state.validationSequence;
-  const context = requestContext(model);
-  try {
-    const result = await validateDocumentText({
-      path: model.path,
-      content: model.content,
-      options: previewOptions(),
-    });
-    if (sequence !== state.validationSequence || !contextIsCurrent(context)) return;
-    model.diagnostics = Array.isArray(result.diagnostics) ? result.diagnostics : [];
-    model.validationContentVersion = model.contentVersion;
-    renderProblems(model);
-    activateSidebar("problems");
-    toast(result.ok ? t("validMessage") : t("invalidMessage"), result.ok ? "success" : "error");
-  } catch (error) {
-    if (sequence !== state.validationSequence || !contextIsCurrent(context)) return;
-    toast(errorText(error), "error");
-  }
-}
-
-async function refreshAssets() {
-  const model = activeDocument();
-  if (!model?.path) {
-    renderAssets([]);
-    return;
-  }
-  const sequence = ++state.assetSequence;
-  const context = requestContext(model);
-  try {
-    const result = await listDocumentAssets(model.path);
-    if (sequence !== state.assetSequence || !contextIsCurrent(context, { requireContent: false }))
-      return;
-    await allowDocumentImages(model);
-    if (sequence !== state.assetSequence || !contextIsCurrent(context, { requireContent: false }))
-      return;
-    renderAssets(Array.isArray(result.assets) ? result.assets : []);
-  } catch (error) {
-    if (sequence !== state.assetSequence || !contextIsCurrent(context, { requireContent: false }))
-      return;
-    renderAssets([]);
-    toast(errorText(error), "error");
-  }
-}
-
-async function importAsset() {
-  if (!documentEditable()) return;
-  const model = activeDocument();
-  if (!model?.path || !isMarkdownModel(model)) {
-    toast(t("saveBeforeAsset"), "error");
-    return;
-  }
-  const context = requestContext(model);
-  try {
-    const source = await invoke("pick_document_asset");
-    if (!documentEditable()) return;
-    if (!contextIsCurrent(context, { requireContent: false })) return;
-    if (!source) {
-      focusDocument();
-      return;
-    }
-    const asset = await importDocumentAsset(model.path, source);
-    if (!contextIsCurrent(context, { requireContent: false })) return;
-    await allowDocumentImages(model);
-    if (!contextIsCurrent(context, { requireContent: false })) return;
-    toast(t("assetImported"), "success");
-    insertAssetReference(asset, model);
-    await refreshAssets();
-  } catch (error) {
-    toast(errorText(error), "error");
-  }
-}
-
-async function importSheetImage() {
-  const model = activeDocument();
-  if (!documentEditable() || !model?.path) {
-    toast(t("saveBeforeAsset"), "error");
-    return null;
-  }
-  const context = requestContext(model);
-  const intent = state.documentActivationSequence;
-  const current = () =>
-    intent === state.documentActivationSequence &&
-    documentEditable() &&
-    contextIsCurrent(context, { requireContent: false });
-  try {
-    const source = await invoke("pick_document_asset");
-    if (!source || !current()) return null;
-    if (!/\.(?:png|jpe?g|webp|gif|svg|avif|bmp)$/i.test(source)) {
-      toast(t("sheetImageType"), "error");
-      return null;
-    }
-    const asset = await importDocumentAsset(model.path, source);
-    if (!current()) return null;
-    void refreshAssets();
-    return asset;
-  } catch (error) {
-    if (current()) toast(errorText(error), "error");
-    return null;
-  }
-}
-
-async function importResumeAsset() {
-  const model = activeDocument();
-  if (!model?.path || !documentEditable()) return null;
-  const context = requestContext(model);
-  const source = await invoke("pick_document_asset");
-  if (!source || !contextIsCurrent(context, { requireContent: false }) || !documentEditable())
-    return null;
-  if (!/\.(?:png|jpe?g)$/i.test(source)) throw new Error("Unsupported résumé image type.");
-  const asset = await importDocumentAsset(model.path, source);
-  return contextIsCurrent(context, { requireContent: false }) ? asset.relative_path : null;
-}
-
-function insertAssetReference(asset, model = activeDocument()) {
-  if (!model || activeDocument()?.id !== model.id || !isMarkdownModel(model)) return;
-  const extension = String(
-    asset.extension || asset.name?.slice(asset.name.lastIndexOf(".")) || "",
-  ).toLowerCase();
-  const path = asset.relative_path || asset.name;
-  if ([".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".avif", ".bmp"].includes(extension)) {
-    insertAtCursor(`![${asset.name || "Image"}](${path})`);
-  } else if (extension === ".bib") {
-    let content = upsertFrontMatter(model.content, "bibliography", [path]);
-    content = upsertFrontMatter(content, "citations", true);
-    applyEditorContent(content);
-  }
-}
-
 function applySidebarContext() {
   const documentOnly = ["outline", "frontmatter", "assets", "citations"];
   const model = activeDocument();
@@ -4057,8 +3672,8 @@ function activateSidebar(name, { reveal = true } = {}) {
   }
   state.activeSidebar = name;
   applySidebarContext();
-  if (name === "assets") refreshAssets();
-  if (name === "frontmatter") loadFrontMatterForm(activeDocument());
+  if (name === "assets") documentAssets.refresh();
+  if (name === "frontmatter") documentMetadata.render(activeDocument());
   if (name === "project") renderProjectWorkspace();
   if (name === "citations") bibliographyRequests.refresh();
 }
@@ -4172,7 +3787,7 @@ function runEditorCommand(command, { trigger, preserveFocus = false } = {}) {
     writer.run(command, origin);
     return true;
   }
-  if (command === "image") return importAsset();
+  if (command === "image") return documentAssets.importArticle();
   if (editorAdapter?.runCommand?.(command)) {
     onEditorInput();
     return true;
@@ -4537,7 +4152,7 @@ function editorContextActions(href) {
       key: "validate",
       label: t("checkDocument"),
       enabled: isMarkdownModel(model),
-      run: validateActiveDocument,
+      run: documentDiagnostics.validate,
       hidden: !isMarkdownModel(model),
     },
     { key: "export", label: t("commandExport"), enabled: Boolean(model), run: openWorkspaceExport },
@@ -4618,11 +4233,6 @@ function closeEditorContextMenu() {
   menu.classList.add("hidden");
   menu.setAttribute("aria-hidden", "true");
   menu.replaceChildren();
-}
-
-function applyFrontMatter(event) {
-  event.preventDefault();
-  commitMetadataDraft(activeDocument());
 }
 
 async function readyDocumentForExport(model, current) {
@@ -4809,7 +4419,7 @@ function bindEvents() {
       renderWorkspace();
       focusDocument();
       if (activeDocument()) {
-        void refreshAssets();
+        void documentAssets.refresh();
       }
     }
     if (name === "export" && state.sourcePath) {
@@ -5069,10 +4679,6 @@ function bindEvents() {
   $("#writing-width")?.addEventListener("input", (event) =>
     updateDocumentView({ autoWidth: false, writingWidth: Number(event.target.value) }),
   );
-  $("#editor-problem-status").addEventListener("click", () => {
-    activateSidebar("problems");
-    $("#sidebar-tab-problems").focus({ preventScroll: true });
-  });
   const revealOutline = () => {
     activateNavigator("outline");
     $("#navigator-tab-outline").focus({ preventScroll: true });
@@ -5158,7 +4764,7 @@ function bindEvents() {
   $("#workspace-library-remove").addEventListener("click", () => void removeFromLibrary());
   $("#workspace-save").addEventListener("click", () => saveActiveDocument());
   $("#workspace-save-as").addEventListener("click", () => saveActiveDocument({ saveAs: true }));
-  $("#workspace-validate").addEventListener("click", validateActiveDocument);
+  documentDiagnostics.bind();
   $("#workspace-export").addEventListener("click", () => void openWorkspaceExport());
   const exportTrigger = $("#workspace-export-formats");
   const exportMenu = $("#workspace-export-menu");
@@ -5210,8 +4816,7 @@ function bindEvents() {
   $("#sidebar-resizer").addEventListener("keydown", (event) =>
     resizePaneWithKeyboard(event, "sidebar"),
   );
-  $("#import-asset").addEventListener("click", importAsset);
-  $("#refresh-assets").addEventListener("click", refreshAssets);
+  documentAssets.bind();
   bindProjectControls(closeActiveProject);
   $("#sidebar-new-book").addEventListener("click", openNewBookModal);
   $("#book-add-chapter").addEventListener("click", () => openChapterModal("add"));
@@ -5256,16 +4861,7 @@ function bindEvents() {
     event.preventDefault();
     void followMarkdownLink(link.dataset.mardasMarkdownHref, { fromBook: true });
   });
-  $("#frontmatter-form").addEventListener("submit", applyFrontMatter);
-  $("#frontmatter-form").addEventListener("input", captureMetadataDraft);
-  $("#metadata-cancel").addEventListener("click", () => {
-    const model = activeDocument();
-    if (!model) return;
-    metadataDrafts.delete(model);
-    loadFrontMatterForm(model);
-    $("#frontmatter-form input[name=title]").focus();
-  });
-  $("#metadata-advanced").addEventListener("click", openAdvancedMetadata);
+  documentMetadata.bind();
   documentSearch.bind();
   editorCommands.bindControls(document, (button) => {
     if (button.closest("#heading-menu")) toggleHeadingMenu(false);
@@ -5559,7 +5155,7 @@ function bindEvents() {
 
   window.addEventListener("beforeunload", (event) => {
     // Flush contextual edits before serializing recovery, even without blur.
-    if (!commitAuthoringDrafts() || !state.documents.every(commitMetadataDraft)) {
+    if (!commitAuthoringDrafts() || !state.documents.every(documentMetadata.commit)) {
       event.preventDefault();
       event.returnValue = "";
     }
@@ -5795,8 +5391,8 @@ async function boot() {
       void followMarkdownLink(href);
       return true;
     },
-    resolveAsset: resolveEditorAsset,
-    requestOnlineImage: (origin, source) => onlineImageOptions().onRequest(origin, source),
+    resolveAsset: documentImages.resolve,
+    requestOnlineImage: (_origin, source) => documentImages.allowOnline(source),
     renderDiagram: renderEditorDiagram,
     renderMath: (container, { isCurrent } = {}) =>
       typesetPreviewMath(container, { isCurrent, errorLabel: t("previewMathFailed") }),
@@ -5837,8 +5433,8 @@ async function boot() {
   renderSummary();
   bindEvents();
   void library.initialize();
-  renderAssets([]);
-  renderProblems(null);
+  documentAssets.show(null);
+  documentDiagnostics.render(null);
   renderCitations(null);
   renderBookWorkspace();
   try {

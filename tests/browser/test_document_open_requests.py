@@ -16,10 +16,11 @@ def authoring_page(component_browser, frontend_url):
             localStorage.setItem('mardas.desktop.locale', 'en');
             localStorage.setItem('mardas.desktop.preferences.v1',
                 JSON.stringify({onboardingComplete: true, autoPreview: false}));
-            const first = '/fixtures/first.md';
-            const second = '/fixtures/second.md';
+            const first = '/fixtures/alpha/first.md';
+            const second = '/fixtures/beta/second.md';
             globalThis.reads = [];
             globalThis.saves = [];
+            globalThis.assetImports = [];
             function documentResult(path) {
                 const name = path.split('/').at(-1).replace('.md', '');
                 return {path, kind: 'markdown', content: '# ' + name, revision: name};
@@ -29,6 +30,20 @@ def authoring_page(component_browser, frontend_url):
                 if (command === 'take_launch_files') return [first, second];
                 if (command === 'pick_markdown_files')
                   return new Promise((resolve) => { window.finishPicker = resolve; });
+                if (command === 'pick_document_asset')
+                  return new Promise(resolve => { window.finishAssetPicker = resolve; });
+                if (args.method === 'document.list_assets') {
+                  const {path} = args.params;
+                  if (path === window.heldAssetPath) {
+                    await new Promise(resolve => { window.releaseAssets = resolve; });
+                  }
+                  const name = path.split('/').at(-1).replace('.md', '.png');
+                  return {assets: [{extension: '.png', name, relative_path: name}]};
+                }
+                if (args.method === 'document.import_asset') {
+                  assetImports.push(args.params);
+                  return {name: 'added.png', relative_path: 'added.png', extension: '.png'};
+                }
                 if (args.method === 'library.read') return {items: [], revision: 0};
                 if (args.method === 'system.capabilities') return {methods: []};
                 if (args.method === 'document.read') {
@@ -38,6 +53,16 @@ def authoring_page(component_browser, frontend_url):
                     await new Promise(resolve => { window.releaseSharedRead = resolve; });
                   }
                   return documentResult(path);
+                }
+                if (args.method === 'validate.document_text') {
+                  await new Promise(resolve => { window.releaseValidation = resolve; });
+                  return {
+                    ok: false,
+                    diagnostics: [{
+                      code: 'TEST', severity: 'error', line: 1,
+                      path: args.params.input_path, message: 'A delayed diagnostic',
+                    }],
+                  };
                 }
                 if (args.method === 'document.save') {
                   const call = args.params;
@@ -134,4 +159,72 @@ def test_delayed_save_keeps_newer_content_and_the_other_tab_clean(authoring_page
     writes = page.evaluate("window.saves")
     assert [item["content"] for item in writes] == ["# first A", "# first A B"]
     assert [item["expected_revision"] for item in writes] == ["first", "r1"]
-    assert all(item["path"] == "/fixtures/first.md" for item in writes)
+    assert all(item["path"] == "/fixtures/alpha/first.md" for item in writes)
+
+
+def show_assets(page):
+    if not page.locator("#sidebar-tab-assets").is_visible():
+        page.locator("#workspace-layout-button").click()
+        page.locator("#workspace-toggle-sidebar").click()
+    page.locator("#sidebar-tab-assets").click()
+
+
+def test_asset_rows_are_bound_to_the_active_document(authoring_page):
+    page = authoring_page
+    editor = page.locator("#markdown-editor")
+    show_assets(page)
+    first = page.get_by_role("tab", name="first", exact=False)
+    second = page.get_by_role("tab", name="second", exact=False)
+    rows = page.locator("#asset-list")
+    old = rows.get_by_role("button", name="png second.png")
+    expect(old).to_be_visible()
+    old.evaluate("button => { window.oldAssetButton = button; }")
+
+    page.evaluate("window.heldAssetPath = '/fixtures/alpha/first.md'")
+    first.click()
+    expect(editor).to_have_value("# first")
+    page.wait_for_function("() => typeof window.releaseAssets === 'function'")
+    expect(old).to_have_count(0, timeout=1000)
+    page.evaluate("window.oldAssetButton.click()")
+    expect(editor).to_have_value("# first")
+
+    page.evaluate("window.releaseAssets()")
+    rows.get_by_role("button", name="png first.png").click()
+    expect(editor).to_have_value(re.compile(r"!\[first.png\]\(first.png\)"))
+    second.click()
+    expect(editor).to_have_value("# second")
+
+
+def test_late_asset_picker_cannot_edit_a_document_after_leaving_its_view(authoring_page):
+    page = authoring_page
+    editor = page.locator("#markdown-editor")
+    show_assets(page)
+    page.locator("#import-asset").click()
+    page.wait_for_function("() => typeof window.finishAssetPicker === 'function'")
+    page.locator('.area-nav [data-area="export"]').click()
+    page.evaluate(
+        """async () => {
+            finishAssetPicker('/fixtures/added.png');
+            await new Promise(requestAnimationFrame);
+            await new Promise(requestAnimationFrame);
+        }"""
+    )
+    assert page.evaluate("assetImports") == []
+    page.locator('.area-nav [data-area="workspace"]').click()
+    expect(editor).to_have_value("# second")
+
+
+def test_delayed_validation_does_not_change_the_inspector_after_leaving_workspace(authoring_page):
+    page = authoring_page
+    page.locator("#document-actions-menu > summary").click()
+    page.locator("#workspace-validate").click()
+    page.wait_for_function("() => typeof window.releaseValidation === 'function'")
+    page.locator('.area-nav [data-area="export"]').click()
+    page.evaluate(
+        """async () => {
+            releaseValidation();
+            await new Promise(requestAnimationFrame);
+            await new Promise(requestAnimationFrame);
+        }"""
+    )
+    expect(page.locator("#problem-list")).not_to_contain_text("A delayed diagnostic")

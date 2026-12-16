@@ -17,8 +17,6 @@ export function resetProjectSession(state) {
   state.projectFileRequests?.clear?.();
   state.projectDiagnostics = [];
   state.bibliographyEntries = [];
-  state.assetSequence = (Number(state.assetSequence) || 0) + 1;
-  state.validationSequence = (Number(state.validationSequence) || 0) + 1;
   state.documentActivationSequence = (Number(state.documentActivationSequence) || 0) + 1;
   state.bookOutputPath = null;
 
@@ -53,7 +51,5 @@ export function applyProjectSession(state, project) {
   state.project = project;
   for (const model of state.documents) attachProjectMembership(model, project);
   state.projectGeneration += 1;
-  state.assetSequence += 1;
-  state.validationSequence += 1;
   state.projectDiagnostics = Array.isArray(project.diagnostics) ? project.diagnostics : [];
 }
