@@ -207,6 +207,82 @@ def test_safe_text_publication_replaces_only_a_complete_artifact(
     assert "New note" in output.read_text(encoding="utf-8")
 
 
+@pytest.mark.parametrize(
+    ("width", "graphics_width"),
+    [("20%", r"0.2\pdfpagewidth"), ("42mm", "42mm"), ("broken%", "105mm")],
+)
+def test_latex_watermark_preserves_supported_widths_and_uses_pdf_fallback(
+    tmp_path: Path, width: str, graphics_width: str
+) -> None:
+    source = tmp_path / "source.md"
+    source.write_text("# Document\n", encoding="utf-8")
+    watermark = tmp_path / "mark.png"
+    _png(watermark)
+    output = tmp_path / "output.tex"
+    render_document(
+        PdfOptions(source, output, watermark_image=watermark, watermark_width=width, cover=False)
+    )
+    tex = output.read_text(encoding="utf-8")
+    assert rf"\includegraphics[width={graphics_width}]" in tex
+
+
+def test_text_watermark_ignores_image_width_in_latex(tmp_path: Path) -> None:
+    source = tmp_path / "source.md"
+    source.write_text("# Document\n", encoding="utf-8")
+    output = tmp_path / "output.tex"
+    render_document(
+        PdfOptions(source, output, watermark_text="DRAFT", watermark_width="broken%", cover=False)
+    )
+    tex = output.read_text(encoding="utf-8")
+    assert "DRAFT" in tex and r"\AddToShipoutPictureBG" in tex
+
+
+@pytest.mark.skipif(
+    os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires the XeLaTeX environment"
+)
+@pytest.mark.parametrize("kind", ["text", "image"])
+def test_xelatex_watermark_uses_opacity_only_on_content_pages(tmp_path: Path, kind: str) -> None:
+    compiler = shutil.which("xelatex")
+    if not compiler:
+        pytest.skip("XeLaTeX is unavailable")
+    source = tmp_path / "source.md"
+    source.write_text(
+        "---\nlang: fa\n---\n\n# نمونهٔ فارسی\n\nمتن نخست.\n\n"
+        "<!-- pagebreak -->\n\n## صفحهٔ بعد\n\nمتن دوم.\n",
+        encoding="utf-8",
+    )
+    output = tmp_path / "output.tex"
+    kwargs = (
+        {"watermark_image": _png(tmp_path / "mark.png")}
+        if kind == "image"
+        else {"watermark_text": "DRAFT"}
+    )
+    render_document(PdfOptions(source, output, watermark_opacity=0.37, **kwargs))
+    run = subprocess.run(
+        [compiler, "-no-shell-escape", "-halt-on-error", "-interaction=nonstopmode", output.name],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        errors="replace",
+        timeout=90,
+    )
+    assert run.returncode == 0, run.stdout[-2400:]
+    reader = PdfReader(output.with_suffix(".pdf"))
+    assert len(reader.pages) == 3
+    for i, page in enumerate(reader.pages):
+        content = page.get_contents()
+        assert content is not None
+        states = {operands[0] for operands, operator in content.operations if operator == b"gs"}
+        watermark_states = {"/pgf@CA0.37": "/CA", "/pgf@ca0.37": "/ca"}
+        if i == 0:
+            assert not states.intersection(watermark_states)
+        else:
+            assert states.issuperset(watermark_states)
+            ext_states = page["/Resources"]["/ExtGState"]
+            for name, field in watermark_states.items():
+                assert float(ext_states[name][field]) == pytest.approx(0.37)
+
+
 @pytest.mark.parametrize("suffix", ["pdf", "html", "tex"])
 @pytest.mark.parametrize("option", ["cover_logo", "brand_logo", "watermark_image"])
 def test_publication_protects_resources_reached_through_path_aliases(

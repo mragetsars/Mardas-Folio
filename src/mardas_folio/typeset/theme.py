@@ -9,6 +9,7 @@ visible effect and no combination produces an inconsistent page.
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -159,10 +160,19 @@ _LENGTH_RE = re.compile(r"^\s*(-?\d+(?:\.\d+)?)\s*(mm|cm|in|pt|px|pc)?\s*$", re.
 _UNITS = {"mm": MM, "cm": 10 * MM, "in": 72.0, "pt": 1.0, "px": 0.75, "pc": 12.0, None: 1.0}
 
 
+def css_percentage(value: object) -> float | None:
+    """Return a finite percentage value for the native page length syntax."""
+    match = re.fullmatch(r"(\d+(?:\.\d+)?)%", str(value))
+    if not match:
+        return None
+    percentage = float(match.group(1))
+    return percentage if math.isfinite(percentage) else None
+
+
 def length_pt(value: Any, fallback: float, *, relative_to: float | None = None) -> float:
     """Resolve CSS lengths in points, with an explicit reference for percentages."""
-    if relative_to is not None and (match := re.fullmatch(r"(\d+(?:\.\d+)?)%", str(value))):
-        return relative_to * float(match.group(1)) / 100
+    if relative_to is not None and (percentage := css_percentage(value)) is not None:
+        return relative_to * percentage / 100
     match = _LENGTH_RE.match(str(value or ""))
     if not match:
         return fallback

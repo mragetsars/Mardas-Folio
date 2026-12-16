@@ -20,7 +20,7 @@ from ..typeset.document import cover_content, theme_for
 from ..typeset.fonts import library_for
 from ..typeset.htmlflow import LayoutBuilder
 from ..typeset.paragraph import Composer
-from ..typeset.theme import MM, Theme, length_pt
+from ..typeset.theme import MM, Theme, css_percentage, length_pt
 from . import latex_resume, web_design
 from . import latex_text as text
 from .design_context import footer_context
@@ -311,23 +311,23 @@ def build_latex(
         setup.append(latex_resume.COLUMNS_PREAMBLE)
     if timeline:
         setup.append(latex_resume.TIMELINE_PREAMBLE)
+    watermark_background = ""
     if watermark is not None:
         image = watermark.image
         path = assets.raster(image.mime, image.data) if image is not None else None
-        setup.append(
-            design.watermark(
-                words=text.inline(watermark.text or "", base),
-                image=path,
-                opacity=watermark.opacity,
-                width_mm=watermark.width_mm,
-                relative_width=(
-                    float(options.watermark_width[:-1]) / 100
-                    if watermark is not result.publication_watermark
-                    and options.watermark_width.endswith("%")
-                    else None
-                ),
-            )
+        percentage = (
+            css_percentage(options.watermark_width)
+            if path is not None and watermark is not result.publication_watermark
+            else None
         )
+        resources, watermark_background = design.watermark(
+            words=text.inline(watermark.text or "", base),
+            image=path,
+            opacity=watermark.opacity,
+            width_mm=watermark.width_mm,
+            relative_width=percentage / 100 if percentage is not None else None,
+        )
+        setup.append(resources)
     warnings = set(writer.warnings | assets.warnings)
     if resume and body_soup.select_one(".folio-resume-layout-tags"):
         warnings.add("XeLaTeX lays out skill tags as editable lists.")
@@ -363,13 +363,15 @@ def build_latex(
             )
         )
     front: list[str] = [r"\begin{document}", r"\normalsize"]
+    if cover is not None:
+        # Every cover line is a paragraph of its own: nothing before it makes a date Arabic.
+        front.append(
+            design.cover(cover, lambda value: text.inline(value, base, european=True), logo)
+        )
+    if watermark_background:
+        front.append(watermark_background)
     if sheet is None:
-        if cover is not None:
-            # Every cover line is a paragraph of its own: nothing before it makes a date Arabic.
-            front.append(
-                design.cover(cover, lambda value: text.inline(value, base, european=True), logo)
-            )
-        elif options.title and body_soup.select_one(".folio-note-title") is None:
+        if cover is None and options.title and body_soup.select_one(".folio-note-title") is None:
             front.append(_simple_title(metadata, title, base))
         toc_title = BeautifulSoup(result.toc_html, "html.parser").find("h2")
         if result.toc_html and result.toc_entries:

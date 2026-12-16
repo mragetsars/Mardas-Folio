@@ -913,8 +913,8 @@ class LatexDesign:
         opacity: float,
         width_mm: float,
         relative_width: float | None = None,
-    ) -> str:
-        """The native watermark: an image at its width, or words along the page's diagonal."""
+    ) -> tuple[str, str]:
+        """Return preamble resources and a background for content pages."""
         theme = self.theme
         if image is not None:
             width = f"{width_mm:g}mm"
@@ -930,13 +930,20 @@ class LatexDesign:
                 rf"\color{{folioheading}}{words}}}"
             )
             angle = math.degrees(math.atan2(theme.page_height, theme.page_width))
-        return (
-            "% The watermark is a background, repeated on each page.\n"
+        # PGF's XeTeX driver must register opacity before the first page ships.
+        resources = (
+            r"\AtBeginDocument{\begingroup\sbox0{\begin{pgfpicture}"
+            rf"\pgfsetstrokeopacity{{{opacity:g}}}\pgfsetfillopacity{{{opacity:g}}}"
+            r"\end{pgfpicture}}\endgroup}"
+        )
+        background = (
+            "% The watermark is a background, repeated on content pages.\n"
             r"\AddToShipoutPictureBG{\AtPageCenter{\makebox(0,0){"
             r"\begin{tikzpicture}"
             rf"\node[rotate={angle:.2f},opacity={opacity:g},inner sep=0pt] {{{mark}}};"
             r"\end{tikzpicture}}}}"
         )
+        return resources, background
 
 
 def logo_asset(path: Path | None, assets: AssetStore, diagrams: Any) -> str | None:
