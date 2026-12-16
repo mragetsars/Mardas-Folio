@@ -8,6 +8,7 @@ export function createUpdater({
   toast,
   errorText,
   isDirty,
+  hasActiveTasks,
   confirm,
   save,
   refreshAuthoring,
@@ -109,7 +110,7 @@ export function createUpdater({
 
   async function installAvailableUpdate() {
     if (!state.updateCheck?.available || state.updateInstalling) return;
-    if (state.activeRequestId || state.activeBookRequestId || state.activeProjectSearchRequestId) {
+    if (hasActiveTasks()) {
       toast(t("updateFinishTasks"), "info");
       return;
     }

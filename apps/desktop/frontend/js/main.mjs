@@ -163,7 +163,6 @@ const state = {
   activeRequestId: null,
   cancelledExportRequestId: null,
   outputResult: null,
-  bookOutputPath: null,
   recents: readRecents(),
   documents: [],
   activeSidebar: "frontmatter",
@@ -174,10 +173,6 @@ const state = {
   activeProjectSearchRequestId: null,
   bibliographyEntries: [],
   projectDiagnostics: [],
-  activeBookRequestId: null,
-  activeBookCompletion: null,
-  bookCancellationHandoff: null,
-  bookRequestSequence: 0,
   preferences: readPreferences(),
   workspaceLayout: readWorkspaceLayout(),
   onboardingStep: 0,
@@ -379,6 +374,8 @@ const { updateUi, initializeUpdater, checkUpdates, installAvailableUpdate } = cr
   toast,
   errorText,
   isDirty: documentDirty,
+  hasActiveTasks: () =>
+    Boolean(state.activeRequestId || state.activeProjectSearchRequestId || bookIsBusy()),
   confirm: askConfirmation,
   save: (model) => saveCoordinator.save(model, () => persistDocumentModel(model)),
   refreshAuthoring: () => updateAuthoringMode(activeDocument()),
@@ -650,17 +647,20 @@ const { openChapterModal, closeChapterModal, bookProject, submitChapterModal, bo
   });
 const {
   isPreparing: bookIsPreparing,
-  setBookOperationStatus,
+  isBusy: bookIsBusy,
+  reportProgress: reportBookProgress,
   syncBookOperationControls,
   cancelActiveBookOperation,
   invalidateBookTaskForProjectChange,
   renderBookOutputResult,
+  clearBookOutput,
   openBookOutput,
   validateActiveBook,
   previewActiveBook,
   exportActiveBook,
 } = createBookOperations({
-  state,
+  getProject: () => state.project,
+  getDocuments: () => state.documents,
   query: $,
   queryAll: $$,
   getModalManager: () => modalManager,
@@ -672,8 +672,11 @@ const {
   saveDocument: (model) =>
     saveCoordinator.save(model, () => persistDocumentModel(model, { refreshProjectOnSave: false })),
   refreshAuthoring: () => updateAuthoringMode(activeDocument()),
-  renderProblems: () => documentDiagnostics.render(activeDocument()),
-  activateSidebar,
+  showProjectProblems(diagnostics) {
+    state.projectDiagnostics = diagnostics;
+    documentDiagnostics.render(activeDocument());
+    activateSidebar("problems");
+  },
   safePreviewHtml: (...args) => safePreviewHtml(...args),
   requestId,
   setTruncatableText,
@@ -3285,7 +3288,7 @@ function applyProjectPayload(payload) {
   if (pathKey(project.path) !== pathKey(state.project?.path)) {
     closeChapterModal();
     invalidateBookTaskForProjectChange();
-    state.bookOutputPath = null;
+    clearBookOutput();
   }
   bibliographyRequests.invalidate();
   documentAssets.invalidate();
@@ -3305,6 +3308,7 @@ function clearProjectState() {
   documentAssets.invalidate();
   tabSelection.invalidateActivation();
   resetProjectSession(state);
+  clearBookOutput();
   updateAuthoringMode(activeDocument());
   persistSession();
   renderProjectWorkspace();
@@ -5008,12 +5012,7 @@ async function boot() {
     await listen("sidecar-progress", (event) => {
       const params = event.payload?.params || {};
       const percent = Math.round(Math.max(0, Math.min(1, Number(params.fraction) || 0)) * 100);
-      if (params.request_id === state.activeBookRequestId) {
-        setBookOperationStatus(`${params.message || t("bookOperationRunning")} · ${percent}%`, {
-          running: true,
-        });
-        return;
-      }
+      if (reportBookProgress(params, percent)) return;
       if (params.request_id !== state.activeRequestId) return;
       setExportProgress(percent);
       if (params.message && !state.cancelledExportRequestId) {

@@ -27,7 +27,6 @@ function setup(t, { invoke, confirm = async () => true, save } = {}) {
     project: { path: "/book", book: { output: "dist/book.pdf" } },
     projectGeneration: 1,
     documents: [document],
-    bookRequestSequence: 0,
     projectDiagnostics: [],
   };
   const elements = new Map();
@@ -62,7 +61,8 @@ function setup(t, { invoke, confirm = async () => true, save } = {}) {
     },
   });
   const controller = createBookOperations({
-    state,
+    getProject: () => state.project,
+    getDocuments: () => state.documents,
     query,
     queryAll: (selector) => (selector.includes("button") ? controls : []),
     bookProject: () => state.project?.book,
@@ -88,8 +88,10 @@ function setup(t, { invoke, confirm = async () => true, save } = {}) {
       return true;
     },
     refreshAuthoring: () => {},
-    renderProblems: () => events.push("renderProblems"),
-    activateSidebar: (name) => events.push("sidebar:" + name),
+    showProjectProblems(diagnostics) {
+      state.projectDiagnostics = diagnostics;
+      events.push("project-problems");
+    },
     requestId: (prefix) => prefix,
     t: (key) => key,
     toast: (...notice) => notices.push(notice),
@@ -124,8 +126,7 @@ test("validation claims once, saves project inputs and refreshes before starting
     "save",
     "project.refresh",
     "book.validate",
-    "renderProblems",
-    "sidebar:problems",
+    "project-problems",
   ]);
   assert.equal(fixture.document.savedContent, "# Latest chapter");
   assert.equal(other.savedContent, "");
@@ -135,7 +136,7 @@ test("validation claims once, saves project inputs and refreshes before starting
   ]);
   assert.equal(fixture.query("#book-validate").disabled, false);
   assert.equal(fixture.query("#book-chapter-up").disabled, true);
-  assert.equal(fixture.state.activeBookCompletion, null);
+  assert.equal(fixture.isBusy(), false);
   assert.equal(fixture.isPreparing(), false);
 });
 
@@ -150,7 +151,7 @@ for (const reason of ["confirmation", "save"]) {
     assert.equal(fixture.calls.length, 0);
     assert.equal(fixture.document.content, "Keep my draft");
     assert.equal(fixture.document.savedContent, "# Saved");
-    assert.equal(fixture.state.activeBookCompletion, null);
+    assert.equal(fixture.isBusy(), false);
     assert.equal(fixture.query("#book-operation-message").textContent, "");
   });
 }
@@ -174,7 +175,7 @@ test("export claims before the native picker and a cancelled picker does not sav
   picker.resolve(null);
   await first;
   assert.equal(fixture.document.savedContent, "# Saved");
-  assert.equal(fixture.state.activeBookCompletion, null);
+  assert.equal(fixture.isBusy(), false);
   assert.equal(fixture.isPreparing(), false);
 });
 
@@ -214,8 +215,13 @@ test("project transition cancels the old task and waits for settlement before al
   });
   const first = fixture.validateActiveBook();
   await entered.promise;
-  const requestId = fixture.state.activeBookRequestId;
+  const requestId = fixture.calls.find((call) => call.args?.method === "book.validate").args
+    .request_id;
+  assert.equal(fixture.reportProgress({ request_id: "unrelated" }, 45), false);
+  assert.equal(fixture.reportProgress({ request_id: requestId, message: "Checking" }, 45), true);
+  assert.equal(fixture.query("#book-operation-message").textContent, "Checking · 45%");
   const handoff = fixture.invalidateBookTaskForProjectChange();
+  assert.equal(fixture.isBusy(), true);
   fixture.state.project = { path: "/next-book", book: {} };
   fixture.state.projectGeneration += 1;
   await fixture.exportActiveBook();
@@ -229,7 +235,7 @@ test("project transition cancels the old task and waits for settlement before al
   await handoff;
   assert.deepEqual(fixture.state.projectDiagnostics, []);
   assert.equal(fixture.query("#book-operation-message").textContent, "");
-  assert.equal(fixture.state.bookCancellationHandoff, null);
+  assert.equal(fixture.isBusy(), false);
   await fixture.validateActiveBook();
   assert.equal(validations, 2);
   assert.deepEqual(fixture.notices.at(-1), ["bookValid", "success"]);
@@ -291,7 +297,7 @@ test("changing projects during save prevents refresh and validation of the old p
   await operation;
   await handoff;
   assert.equal(fixture.calls.length, 0);
-  assert.equal(fixture.state.activeBookCompletion, null);
+  assert.equal(fixture.isBusy(), false);
 });
 
 test("export keeps create-only output and exposes the engine's actual output path", async (t) => {
@@ -311,7 +317,7 @@ test("export keeps create-only output and exposes the engine's actual output pat
     output_path: "/exports/requested.pdf",
     create_only: true,
   });
-  assert.equal(fixture.state.bookOutputPath, "/exports/actual.pdf");
+  assert.equal(fixture.query("#book-output-result-path").textContent, "/exports/actual.pdf");
   assert.equal(fixture.query("#book-output-result-name").textContent, "actual.pdf");
   await fixture.openBookOutput();
   await fixture.openBookOutput(true);
@@ -319,6 +325,11 @@ test("export keeps create-only output and exposes the engine's actual output pat
     { command: "open_path", args: { path: "/exports/actual.pdf" } },
     { command: "reveal_path", args: { path: "/exports/actual.pdf" } },
   ]);
+  const callCount = fixture.calls.length;
+  fixture.clearBookOutput();
+  assert.equal(fixture.query("#book-output-result").classList.contains("hidden"), true);
+  await fixture.openBookOutput();
+  assert.equal(fixture.calls.length, callCount);
 });
 
 test("Book HTML replacement requires confirmation and only authorizes the selected output", async (t) => {
@@ -346,11 +357,11 @@ test("Book HTML replacement requires confirmation and only authorizes the select
   });
   await fixture.exportActiveBook("html");
   assert.deepEqual(fixture.events, ["pick_html_output", "publication.inspect_output", "confirm"]);
-  assert.equal(fixture.state.bookOutputPath, undefined);
+  assert.equal(fixture.query("#book-output-result-path").textContent, "");
 
   confirmed = true;
   await fixture.exportActiveBook("html");
-  assert.equal(fixture.state.bookOutputPath, "/exports/کتاب.htm");
+  assert.equal(fixture.query("#book-output-result-path").textContent, "/exports/کتاب.htm");
   assert.deepEqual(fixture.events.slice(-3), ["confirm", "project.refresh", "book.export"]);
 });
 
@@ -368,7 +379,7 @@ test("task errors retain diagnostic details and release the guard; cancellation 
   await fixture.validateActiveBook();
   assert.deepEqual(fixture.state.projectDiagnostics, error.details.diagnostics);
   assert.deepEqual(fixture.notices, [["Invalid book", "error"]]);
-  assert.equal(fixture.state.activeBookCompletion, null);
+  assert.equal(fixture.isBusy(), false);
   error = { data: { application_code: "MARDAS-JOB-CANCELLED" } };
   await fixture.validateActiveBook();
   assert.equal(fixture.notices.length, 1);

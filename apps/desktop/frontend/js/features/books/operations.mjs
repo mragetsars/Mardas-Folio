@@ -15,7 +15,8 @@ import { beginCancellationHandoff } from "../../core/task-handoff.mjs";
 import { typesetPreviewMath } from "../../preview/math.mjs";
 
 export function createBookOperations({
-  state,
+  getProject,
+  getDocuments,
   query: $,
   queryAll: $$,
   getModalManager,
@@ -26,8 +27,7 @@ export function createBookOperations({
   askConfirmation,
   saveDocument,
   refreshAuthoring,
-  renderProblems,
-  activateSidebar,
+  showProjectProblems,
   safePreviewHtml,
   requestId,
   setTruncatableText,
@@ -36,7 +36,18 @@ export function createBookOperations({
   errorText,
   errorPayload,
 }) {
+  const taskState = {
+    activeBookRequestId: null,
+    activeBookCompletion: null,
+    bookCancellationHandoff: null,
+  };
+  let bookRequestSequence = 0;
   let preparing = false;
+  let bookOutputPath = null;
+
+  function isBusy() {
+    return bookTaskBlocked(taskState);
+  }
 
   function setBookOperationStatus(message = "", { kind = "info", running = false } = {}) {
     const container = $("#book-operation-status");
@@ -51,7 +62,7 @@ export function createBookOperations({
   }
 
   function syncBookOperationControls() {
-    const locked = bookTaskBlocked(state);
+    const locked = isBusy();
     const tools = $("#book-tools");
     if (locked) tools?.setAttribute("aria-busy", "true");
     else tools?.removeAttribute("aria-busy");
@@ -74,11 +85,11 @@ export function createBookOperations({
   }
 
   async function cancelActiveBookOperation() {
-    const requestId = state.activeBookRequestId;
+    const requestId = taskState.activeBookRequestId;
     if (!requestId) return;
-    const sequence = state.bookRequestSequence;
+    const sequence = bookRequestSequence;
     const stillActive = () =>
-      state.activeBookRequestId === requestId && state.bookRequestSequence === sequence;
+      taskState.activeBookRequestId === requestId && bookRequestSequence === sequence;
     try {
       const response = await cancelSidecarRequest(requestId);
       if (stillActive() && response?.cancel_requested) {
@@ -90,17 +101,17 @@ export function createBookOperations({
   }
 
   function invalidateBookTaskForProjectChange() {
-    const requestId = state.activeBookRequestId;
-    const completion = state.activeBookCompletion;
-    state.bookRequestSequence += 1;
+    const requestId = taskState.activeBookRequestId;
+    const completion = taskState.activeBookCompletion;
+    bookRequestSequence += 1;
     preparing = false;
     refreshAuthoring();
-    state.activeBookRequestId = null;
-    state.activeBookCompletion = null;
+    taskState.activeBookRequestId = null;
+    taskState.activeBookCompletion = null;
     setBookOperationStatus("");
     if (!requestId && !completion) {
       syncBookOperationControls();
-      return state.bookCancellationHandoff || Promise.resolve(true);
+      return taskState.bookCancellationHandoff || Promise.resolve(true);
     }
     const handoff = beginCancellationHandoff({
       completion,
@@ -108,12 +119,12 @@ export function createBookOperations({
     });
     let trackedHandoff;
     trackedHandoff = handoff.finally(() => {
-      if (state.bookCancellationHandoff === trackedHandoff) {
-        state.bookCancellationHandoff = null;
+      if (taskState.bookCancellationHandoff === trackedHandoff) {
+        taskState.bookCancellationHandoff = null;
       }
       syncBookOperationControls();
     });
-    state.bookCancellationHandoff = trackedHandoff;
+    taskState.bookCancellationHandoff = trackedHandoff;
     syncBookOperationControls();
     return trackedHandoff;
   }
@@ -122,21 +133,20 @@ export function createBookOperations({
     startTask,
     { successMessage = "", onSuccess = null, showProblems = false, beforePrepare = null } = {},
   ) {
-    const projectPath = state.project?.path;
+    const projectPath = getProject()?.path;
     const projectIdentity = pathKey(projectPath);
     let projectContext = currentProjectContext();
     // Claim before any picker, confirmation or save can yield to another click.
-    const task = claimBookTask(state, () => ({
+    const task = claimBookTask(taskState, () => ({
       requestId: null,
       promise: Promise.resolve().then(async () => {
         const isCurrent = () =>
-          sequence === state.bookRequestSequence &&
-          pathKey(state.project?.path) === projectIdentity;
+          sequence === bookRequestSequence && pathKey(getProject()?.path) === projectIdentity;
         if (!projectIdentity || !isCurrent()) return null;
         if (beforePrepare && !(await beforePrepare(isCurrent))) return null;
         const prepared = await prepareBookFiles({
           projectPath,
-          getDocuments: () => state.documents,
+          getDocuments,
           isDirty: documentDirty,
           isCurrent,
           confirm: () =>
@@ -155,7 +165,7 @@ export function createBookOperations({
         applyProjectPayload(refreshed);
         projectContext = currentProjectContext();
         const started = startTask();
-        state.activeBookRequestId = started.requestId || null;
+        taskState.activeBookRequestId = started.requestId || null;
         setBookOperationStatus(t("bookOperationRunning"), { running: true });
         preparing = false;
         refreshAuthoring();
@@ -167,7 +177,7 @@ export function createBookOperations({
       syncBookOperationControls();
       return null;
     }
-    const sequence = ++state.bookRequestSequence;
+    const sequence = ++bookRequestSequence;
     const taskPromise = task.promise;
     preparing = true;
     refreshAuthoring();
@@ -175,10 +185,10 @@ export function createBookOperations({
     try {
       const result = await taskPromise;
       if (!result) {
-        if (sequence === state.bookRequestSequence) setBookOperationStatus("");
+        if (sequence === bookRequestSequence) setBookOperationStatus("");
         return null;
       }
-      if (sequence !== state.bookRequestSequence || !projectContextIsCurrent(projectContext)) {
+      if (sequence !== bookRequestSequence || !projectContextIsCurrent(projectContext)) {
         return null;
       }
       if (
@@ -189,10 +199,9 @@ export function createBookOperations({
       }
       if (result?.project) applyProjectPayload(result.project);
       if (showProblems) {
-        state.projectDiagnostics = Array.isArray(result.diagnostics) ? result.diagnostics : [];
-        renderProblems();
-        activateSidebar("problems");
-        const hasWarnings = state.projectDiagnostics.some((item) => item.severity === "warning");
+        const diagnostics = Array.isArray(result.diagnostics) ? result.diagnostics : [];
+        showProjectProblems(diagnostics);
+        const hasWarnings = diagnostics.some((item) => item.severity === "warning");
         const message =
           result.ok === false
             ? t("bookInvalid")
@@ -209,7 +218,7 @@ export function createBookOperations({
       if (successMessage) toast(successMessage, "success");
       return result;
     } catch (error) {
-      if (sequence !== state.bookRequestSequence || !projectContextIsCurrent(projectContext)) {
+      if (sequence !== bookRequestSequence || !projectContextIsCurrent(projectContext)) {
         return null;
       }
       const payload = errorPayload(error);
@@ -224,20 +233,16 @@ export function createBookOperations({
         payload?.data?.details?.diagnostics ||
         payload?.diagnostics ||
         [];
-      if (diagnostics.length) {
-        state.projectDiagnostics = diagnostics;
-        renderProblems();
-        activateSidebar("problems");
-      }
+      if (diagnostics.length) showProjectProblems(diagnostics);
       setBookOperationStatus(errorText(error), { kind: "error" });
       toast(errorText(error), "error");
       return null;
     } finally {
-      if (sequence === state.bookRequestSequence) {
+      if (sequence === bookRequestSequence) {
         preparing = false;
         refreshAuthoring();
-        state.activeBookRequestId = null;
-        state.activeBookCompletion = null;
+        taskState.activeBookRequestId = null;
+        taskState.activeBookCompletion = null;
         $("#book-cancel-operation")?.classList.add("hidden");
       }
       syncBookOperationControls();
@@ -246,7 +251,7 @@ export function createBookOperations({
 
   function renderBookOutputResult() {
     const container = $("#book-output-result");
-    const path = state.bookOutputPath;
+    const path = bookOutputPath;
     if (!container) return;
     container.classList.toggle("hidden", !path);
     if (!path) return;
@@ -254,18 +259,23 @@ export function createBookOperations({
     setTruncatableText($("#book-output-result-path"), path);
   }
 
+  function clearBookOutput() {
+    bookOutputPath = null;
+    renderBookOutputResult();
+  }
+
   async function openBookOutput(reveal = false) {
-    if (!state.bookOutputPath) return;
+    if (!bookOutputPath) return;
     try {
-      await invoke(reveal ? "reveal_path" : "open_path", { path: state.bookOutputPath });
+      await invoke(reveal ? "reveal_path" : "open_path", { path: bookOutputPath });
     } catch (error) {
       toast(errorText(error), "error");
     }
   }
 
   async function validateActiveBook() {
-    if (!state.project?.path || !bookProject()) return;
-    await runBookTask(() => startBookValidation(state.project.path), {
+    if (!getProject()?.path || !bookProject()) return;
+    await runBookTask(() => startBookValidation(getProject().path), {
       successMessage: t("bookValid"),
       showProblems: true,
     });
@@ -293,7 +303,7 @@ export function createBookOperations({
     // pane or change its editing mode.
     container.append(safePreviewHtml(content.innerHTML, "book-review-"));
     $("#book-review-project").textContent =
-      bookProject()?.title || state.project?.name || t("bookProject");
+      bookProject()?.title || getProject()?.name || t("bookProject");
     $("#close-book-review").onclick = () => modalManager.close(dialog);
     $("#book-review-done").onclick = () => modalManager.close(dialog);
     modalManager.open(dialog, {
@@ -311,15 +321,15 @@ export function createBookOperations({
   }
 
   async function previewActiveBook() {
-    if (!state.project?.path || !bookProject()) return;
-    await runBookTask(() => startBookPreview(state.project.path), {
+    if (!getProject()?.path || !bookProject()) return;
+    await runBookTask(() => startBookPreview(getProject().path), {
       successMessage: t("bookPreviewReady"),
       onSuccess: (result) => renderFullBookPreview(result.html),
     });
   }
 
   async function exportActiveBook(format = "pdf") {
-    const project = state.project;
+    const project = getProject();
     const book = bookProject();
     if (!project?.path || !book) return;
     let outputPath;
@@ -362,21 +372,30 @@ export function createBookOperations({
         },
         successMessage: t("bookExported"),
         onSuccess: (result) => {
-          state.outputResult = result;
-          state.bookOutputPath = result?.output_path || outputPath;
+          bookOutputPath = result?.output_path || outputPath;
           renderBookOutputResult();
         },
       },
     );
   }
 
+  function reportProgress({ request_id, message }, percent) {
+    if (!request_id || request_id !== taskState.activeBookRequestId) return false;
+    setBookOperationStatus(`${message || t("bookOperationRunning")} · ${percent}%`, {
+      running: true,
+    });
+    return true;
+  }
+
   return {
     isPreparing: () => preparing,
-    setBookOperationStatus,
+    isBusy,
+    reportProgress,
     syncBookOperationControls,
     cancelActiveBookOperation,
     invalidateBookTaskForProjectChange,
     renderBookOutputResult,
+    clearBookOutput,
     openBookOutput,
     validateActiveBook,
     previewActiveBook,

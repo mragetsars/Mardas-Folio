@@ -21,8 +21,11 @@ globalThis.__TAURI__ = {
   core: {invoke: async (command, args = {}) => {
     calls.push({command, ...args});
     if (command === "take_launch_files") return [];
+    if (command === "updater_status") return {configured: true, current_version: "2.1.0"};
+    if (command === "updater_check") return {available: true, version: "2.1.1"};
     if (command === "pick_project_directory") return globalThis.selectedProject || "/fixtures";
     if (command === "pick_publication_source") return globalThis.selectedPublication || null;
+    if (command === "pick_pdf_output") return "/fixtures/book/dist/whole-book.pdf";
     if (command === "sidecar_cancel") return {cancel_requested: true};
     if (command !== "sidecar_request") return null;
     switch (args.method) {
@@ -35,8 +38,13 @@ globalThis.__TAURI__ = {
       case "book.create":
         if (globalThis.holdCreation) await new Promise(resolve => {globalThis.finishCreation = resolve;});
         return project;
-      case "project.open":
-      case "project.refresh": return {project};
+      case "project.refresh":
+        if (globalThis.holdBookRefresh) {
+          globalThis.holdBookRefresh = false;
+          await new Promise(resolve => {globalThis.releaseBookRefresh = resolve;});
+        }
+        return {project};
+      case "project.open": return {project};
       case "book.add_chapter":
       case "book.duplicate_chapter": {
         if (globalThis.holdChapter) {
@@ -71,6 +79,10 @@ globalThis.__TAURI__ = {
         }
         return {matches: [{path: "one.md", line: 3, column: 1, preview: args.params.query}],
           truncated: true, truncated_lines: 1, regex_line_limit: 2000};
+      case "book.export":
+        return {output_path: args.params.output_path, pages: 2};
+      case "render.document":
+        return {output_path: args.params.output_path, pages: 1};
       case "book.preview":
         if (globalThis.holdReview) {
           globalThis.holdReview = false;
@@ -458,3 +470,72 @@ def test_workspace_controls_fit_one_row_with_the_document_canvas(book_page):
     page.locator("#workspace-reset-layout").click()
     expect(editor).to_have_attribute("data-formatting-open", "true")
     expect(toolbar).to_be_visible()
+
+
+def test_book_and_studio_reveal_their_own_publication_results(book_page):
+    page, _ = book_page
+    fill_book_form(page)
+    submit_book_and_open_card(page)
+    expect(page.locator("#editor-path")).to_have_attribute("title", "/fixtures/book/one.md")
+    page.locator('.area-nav [data-area="export"]').click()
+    expect(page.locator("#output-path")).to_have_value("/fixtures/book/one.pdf")
+    page.locator("#export-button").click()
+    expect(page.locator("#export-result")).to_have_attribute("title", "/fixtures/book/one.pdf")
+
+    page.locator('.area-nav [data-area="workspace"]').click()
+    if not page.locator("#author-sidebar").is_visible():
+        page.locator("#workspace-layout-button").click()
+        page.locator("#workspace-toggle-sidebar").click()
+    page.locator('[data-sidebar="book"]').click()
+    page.locator("#book-export").click()
+    page.locator("#export-format-pdf").click()
+    book_result = "/fixtures/book/dist/whole-book.pdf"
+    expect(page.locator("#book-output-result-path")).to_have_text(book_result)
+    page.locator("#book-reveal-output").click()
+    page.wait_for_function(
+        "path => calls.some(call => call.command === 'reveal_path' && call.path === path)",
+        arg=book_result,
+    )
+
+    page.locator('.area-nav [data-area="export"]').click()
+    expect(page.locator("#export-result")).to_be_visible()
+    page.locator("#reveal-pdf").click()
+    assert page.evaluate(
+        "calls.filter(call => call.command === 'reveal_path').map(call => call.path)"
+    ) == [
+        book_result,
+        "/fixtures/book/one.pdf",
+    ]
+
+
+def test_update_waits_while_book_task_refreshes_project(book_page):
+    page, locale = book_page
+    fill_book_form(page)
+    submit_book_and_open_card(page)
+    expect(page.locator("#editor-path")).to_have_attribute("title", "/fixtures/book/one.md")
+    if not page.locator("#author-sidebar").is_visible():
+        page.locator("#workspace-layout-button").click()
+        page.locator("#workspace-toggle-sidebar").click()
+    page.locator('[data-sidebar="book"]').click()
+    page.evaluate("window.holdBookRefresh = true")
+    page.locator("#book-validate").click()
+    page.wait_for_function("() => typeof releaseBookRefresh === 'function'")
+
+    page.locator("#app-utilities > summary").click()
+    page.locator("#settings-button").click()
+    page.locator('[aria-controls="settings-updates"]').click()
+    page.locator("#check-updates").click()
+    install = page.locator("#install-update")
+    expect(install).to_be_enabled()
+    install.click()
+    expect(page.locator("#toast-status")).to_have_text(
+        "Finish or cancel the current operation before installing an update."
+        if locale == "en"
+        else "ابتدا عملیات جاری را تمام یا لغو کن، سپس بروزرسانی را نصب کن."
+    )
+    assert not page.evaluate("calls.some(call => call.command === 'updater_install')")
+    page.evaluate("releaseBookRefresh()")
+    page.wait_for_function("() => calls.some(call => call.method === 'book.validate')")
+    expect(page.locator("#book-tools")).not_to_have_attribute("aria-busy", "true")
+    install.click()
+    page.wait_for_function("() => calls.some(call => call.command === 'updater_install')")

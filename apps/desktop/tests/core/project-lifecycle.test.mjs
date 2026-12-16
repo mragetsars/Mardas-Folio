@@ -25,7 +25,6 @@ test("closing a project detaches open documents but keeps their buffers and dirt
     activeProjectSearchRequestId: "search-1",
     projectDiagnostics: [{ code: "BOOK" }],
     bibliographyEntries: [{ id: "ref" }],
-    bookOutputPath: "/books/novel/dist/book.pdf",
   };
 
   assert.equal(resetProjectSession(state), project);
@@ -37,7 +36,6 @@ test("closing a project detaches open documents but keeps their buffers and dirt
   assert.equal(state.activeProjectSearchRequestId, null);
   assert.deepEqual(state.projectDiagnostics, []);
   assert.deepEqual(state.bibliographyEntries, []);
-  assert.equal(state.bookOutputPath, null);
   assert.equal(state.documents.length, 1);
   assert.equal(chapter.content, "unsaved chapter edit");
   assert.equal(chapter.savedContent, "saved chapter");
