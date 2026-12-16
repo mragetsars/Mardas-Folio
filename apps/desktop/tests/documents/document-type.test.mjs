@@ -1,6 +1,22 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { documentType } from "../../frontend/js/features/documents/document-type.mjs";
+import { editableSheet } from "../../frontend/js/features/documents/sheet-source.mjs";
+
+const sourceCases = JSON.parse(
+  readFileSync(new URL("../../../../tests/fixtures/document_sources.json", import.meta.url), "utf8"),
+);
+
+for (const example of sourceCases) {
+  test(`shared document example: ${example.case}`, () => {
+    const model = { path: example.file, kind: example.kind, content: example.content };
+    assert.equal(documentType(model).type, example.editor_kind);
+    if (Object.hasOwn(example, "editable_sheet")) {
+      assert.equal(Boolean(editableSheet(example.content)), example.editable_sheet);
+    }
+  });
+}
 
 test("structured types come from the source rather than a saved Library label", () => {
   const model = {

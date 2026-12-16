@@ -1,0 +1,128 @@
+[
+  {
+    "case": "sheet suffix",
+    "file": "guide.sheet.json",
+    "kind": "json",
+    "content": "{\"type\":\"mardas-folio-sheet\",\"version\":1,\"id\":\"sample\",\"pages\":[{\"id\":\"p1\",\"cells\":[{\"id\":\"c1\",\"markdown\":\"سلام\"}]}]}",
+    "editor_kind": "sheet",
+    "publication_kind": "sheet",
+    "editable_sheet": true
+  },
+  {
+    "case": "generic sheet",
+    "file": "guide.json",
+    "kind": "json",
+    "content": "{\"type\":\"mardas-folio-sheet\",\"version\":1,\"id\":\"sample\",\"pages\":[{\"id\":\"p1\",\"cells\":[{\"id\":\"c1\",\"markdown\":\"سلام\"}]}]}",
+    "editor_kind": "sheet",
+    "publication_kind": "sheet",
+    "editable_sheet": true
+  },
+  {
+    "case": "generic resume",
+    "file": "guide.json",
+    "kind": "json",
+    "content": "{\"kind\":\"mardas-resume\",\"version\":1,\"basics\":{\"name\":\"آوا\"}}",
+    "editor_kind": "resume",
+    "publication_kind": "resume"
+  },
+  {
+    "case": "legacy resume",
+    "file": "guide.json",
+    "kind": "json",
+    "content": "{\"basics\":{\"name\":\"Ari\",\"x-keep\":\"نمونه\"}}",
+    "editor_kind": "resume",
+    "publication_kind": "resume"
+  },
+  {
+    "case": "ordinary JSON",
+    "file": "guide.json",
+    "kind": "json",
+    "content": "{\"settings\":{\"paper\":\"A5\"}}",
+    "editor_kind": "json",
+    "publication_kind": null
+  },
+  {
+    "case": "sheet with resume suffix",
+    "file": "guide.resume.json",
+    "kind": "json",
+    "content": "{\"type\":\"mardas-folio-sheet\",\"version\":1,\"id\":\"sample\",\"pages\":[{\"id\":\"p1\",\"cells\":[{\"id\":\"c1\",\"markdown\":\"سلام\"}]}]}",
+    "editor_kind": "json",
+    "publication_kind": null
+  },
+  {
+    "case": "resume with sheet suffix",
+    "file": "guide.sheet.json",
+    "kind": "json",
+    "content": "{\"kind\":\"mardas-resume\",\"version\":1,\"basics\":{\"name\":\"آوا\"}}",
+    "editor_kind": "json",
+    "publication_kind": null,
+    "editable_sheet": false
+  },
+  {
+    "case": "future resume",
+    "file": "guide.resume.json",
+    "kind": "json",
+    "content": "{\"kind\":\"mardas-resume\",\"version\":2,\"basics\":{\"name\":\"آوا\"}}",
+    "editor_kind": "json",
+    "publication_kind": null
+  },
+  {
+    "case": "future sheet",
+    "file": "guide.sheet.json",
+    "kind": "json",
+    "content": "{\"type\":\"mardas-folio-sheet\",\"version\":2,\"id\":\"sample\",\"pages\":[{\"id\":\"p1\",\"cells\":[{\"id\":\"c1\",\"markdown\":\"سلام\"}]}]}",
+    "editor_kind": "json",
+    "publication_kind": null,
+    "editable_sheet": false
+  },
+  {
+    "case": "incomplete",
+    "file": "guide.json",
+    "kind": "json",
+    "content": "{\"basics\":",
+    "editor_kind": "json",
+    "publication_kind": null
+  },
+  {
+    "case": "duplicate key",
+    "file": "guide.resume.json",
+    "kind": "json",
+    "content": "{\"basics\":{\"name\":\"Ari\",\"name\":\"آوا\"}}",
+    "editor_kind": "json",
+    "publication_kind": null
+  },
+  {
+    "case": "overlapping cells",
+    "file": "guide.sheet.json",
+    "kind": "json",
+    "content": "{\"type\":\"mardas-folio-sheet\",\"version\":1,\"id\":\"sample\",\"pages\":[{\"id\":\"p1\",\"cells\":[{\"id\":\"c1\"},{\"id\":\"c2\"}]}]}",
+    "editor_kind": "sheet",
+    "publication_kind": null,
+    "editable_sheet": false
+  },
+  {
+    "case": "duplicate cell id",
+    "file": "guide.sheet.json",
+    "kind": "json",
+    "content": "{\"type\":\"mardas-folio-sheet\",\"version\":1,\"id\":\"sample\",\"pages\":[{\"id\":\"p1\",\"cells\":[{\"id\":\"c1\"},{\"id\":\"c1\",\"column\":1}]}]}",
+    "editor_kind": "sheet",
+    "publication_kind": null,
+    "editable_sheet": false
+  },
+  {
+    "case": "literal note",
+    "file": "guide.txt",
+    "kind": "text",
+    "content": "# Plain [^1]",
+    "editor_kind": "note",
+    "publication_kind": "note"
+  },
+  {
+    "case": "Markdown chapter",
+    "file": "chapter.md",
+    "kind": "markdown",
+    "content": "# فصل",
+    "editor_kind": "article",
+    "publication_kind": "article"
+  }
+]
