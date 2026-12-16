@@ -18,6 +18,7 @@ from mardas_folio import (
     renderer,
     workspace,
 )
+from mardas_folio.markup import resources
 from mardas_folio.projects import books, files
 
 
@@ -324,14 +325,14 @@ def test_repeated_local_images_are_read_once_per_render(
 ) -> None:
     image = tmp_path / "image.png"
     image.write_bytes(b"image bytes")
-    convert = markdown._image_file_to_data_uri
+    convert = resources._image_file_to_data_uri
     reads: list[Path] = []
 
     def track_read(path: Path):
         reads.append(path)
         return convert(path)
 
-    monkeypatch.setattr(markdown, "_image_file_to_data_uri", track_read)
+    monkeypatch.setattr(resources, "_image_file_to_data_uri", track_read)
     html = markdown.embed_local_images(
         '<img src="image.png"><img src="image.png"><img src="./image.png">', tmp_path
     )
@@ -352,7 +353,7 @@ def test_image_embedding_handles_file_growth_without_unbounded_read(
                 writer.write(b"x" * 33)
         return original_open(path, mode, *args, **kwargs)
 
-    monkeypatch.setattr(markdown, "MAX_EMBED_IMAGE_BYTES", 32)
+    monkeypatch.setattr(resources, "MAX_EMBED_IMAGE_BYTES", 32)
     monkeypatch.setattr(Path, "open", grow_before_read)
     with pytest.warns(RuntimeWarning, match="larger than 32 bytes"):
         html = markdown.embed_local_images('<img src="image.png">', tmp_path)

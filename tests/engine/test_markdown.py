@@ -618,10 +618,11 @@ def test_large_local_images_are_left_as_links_with_warning(tmp_path, monkeypatch
     import pytest
 
     from mardas_folio import markdown as markdown_module
+    from mardas_folio.markup import resources
 
     image = tmp_path / "large.png"
     image.write_bytes(b"not really a png, but enough for this test")
-    monkeypatch.setattr(markdown_module, "MAX_EMBED_IMAGE_BYTES", 1)
+    monkeypatch.setattr(resources, "MAX_EMBED_IMAGE_BYTES", 1)
 
     md = tmp_path / "report.md"
     md.write_text("![large](large.png)\n", encoding="utf-8")

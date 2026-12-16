@@ -26,7 +26,8 @@ from .file_io import FILE_WRITE_LOCK as FILE_WRITE_LOCK
 from .file_io import atomic_write_text as atomic_write_text  # noqa: F401 - compatibility facade
 from .file_io import serialized_file_write as serialized_file_write
 from .file_io import sync_directory as sync_directory
-from .markdown import embed_local_images, render_markdown
+from .markdown import render_markdown
+from .markup.resources import embed_local_images
 from .projects.books import (
     _BOOK_PROJECT_DIRECTIONS as _BOOK_PROJECT_DIRECTIONS,
 )
