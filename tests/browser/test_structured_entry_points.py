@@ -1,9 +1,12 @@
 """Follow the same generic Sheet through each authoring and publishing entry point."""
 
 import json
+from pathlib import Path
 
 import pytest
 from playwright.sync_api import expect
+
+from tests._paths import ROOT
 
 pytestmark = pytest.mark.browser
 
@@ -257,3 +260,78 @@ def test_generic_sheet_keeps_its_tools_and_save_policy_across_entry_points(
 
         page.locator('.area-nav [data-area="workspace"]').click()
         page.wait_for_function("() => window.pendingNativeCalls === 0")
+
+
+@pytest.mark.parametrize("locale", ["en", "fa"])
+def test_conflicting_native_sources_keep_their_raw_text(
+    component_browser, frontend_url, tmp_path, monkeypatch, engine_service, locale
+):
+    monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "library"))
+    fixtures = json.loads(
+        (ROOT / "tests/fixtures/document_sources.json").read_text(encoding="utf-8")
+    )
+    invalid = [item for item in fixtures if item["publication_kind"] is None]
+    paths = []
+    for index, item in enumerate(invalid):
+        target = tmp_path / f"{index}-{item['file']}"
+        target.write_text(item["content"], encoding="utf-8")
+        paths.append(str(target))
+
+    def native(command, args):
+        if command == "take_launch_files":
+            return paths
+        if command != "sidecar_request":
+            return None
+        method = args["method"]
+        if method == "system.health":
+            return engine_service.health()
+        if method == "system.capabilities":
+            return engine_service.capabilities()
+        return engine_service.dispatch(method, args.get("params", {}))
+
+    with component_browser.new_context(viewport={"width": 1440, "height": 960}) as context:
+        page = context.new_page()
+        page.expose_function("nativeInvoke", native)
+        page.add_init_script(
+            f"localStorage.setItem('mardas.desktop.locale', {json.dumps(locale)});"
+            """localStorage.setItem('mardas.desktop.preferences.v1',
+              JSON.stringify({onboardingComplete: true, autoPreview: false, viewMode: 'write'}));
+            window.__TAURI__ = {core: {invoke: (c,a={}) => nativeInvoke(c,a)},
+              event: {listen: async () => () => {}}};
+            """
+        )
+        page.goto(frontend_url)
+        expect(page.locator("#engine-state")).to_have_attribute(
+            "data-state", "ready", timeout=15000
+        )
+        page.locator('.area-nav [data-area="workspace"]').click()
+        tabs = page.locator("#document-tabs .document-tab[data-document-id]")
+        expect(tabs).to_have_count(len(invalid))
+        for index, item in enumerate(invalid):
+            tab = tabs.locator(f'.tab-activate[title*="{index}-{item["file"]}"]')
+            tab.evaluate("node => node.scrollIntoView()")
+            tab.click()
+            expect(tab).to_have_attribute("aria-selected", "true")
+            expect(page.locator("#resume-tools")).to_be_hidden()
+            if item["editor_kind"] == "sheet":
+                sheet = page.locator("#sheet-document")
+                expect(sheet).to_be_visible()
+                expect(sheet.locator("p").first).to_contain_text(
+                    "The Sheet source is invalid" if locale == "en" else "نامعتبر"
+                )
+            else:
+                expect(page.locator("#sheet-tools")).to_be_hidden()
+                form = page.locator("#json-document")
+                expect(form).to_be_visible()
+                if item["case"] == "incomplete":
+                    expect(form.locator("p").first).to_contain_text(
+                        "This JSON could not be read"
+                        if locale == "en"
+                        else "ساختار JSON خوانده نشد"
+                    )
+            page.locator('.view-mode[data-view-mode="source"]').click()
+            expect(page.locator("#markdown-editor")).to_have_value(item["content"])
+
+    assert [Path(path).read_text(encoding="utf-8") for path in paths] == [
+        item["content"] for item in invalid
+    ]

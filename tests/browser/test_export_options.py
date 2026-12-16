@@ -313,6 +313,7 @@ def test_studio_previews_html_as_a_web_page_and_latex_as_source(
                   core: {invoke: async (command, args = {}) => {
                     if (command === 'pick_publication_source') return SOURCE;
                     if (command === 'take_launch_files') return [];
+                    if (args.method === 'system.health') return {status: 'ok'};
                     if (args.method === 'library.read') return {items: [], revision: 0};
                     if (args.method === 'system.capabilities')
                       return {methods: real, output_formats: ['pdf', 'html', 'latex']};
@@ -322,7 +323,10 @@ def test_studio_previews_html_as_a_web_page_and_latex_as_source(
                   event: {listen: async () => () => {}}
                 };"""
             )
-            page.goto(frontend_url, wait_until="networkidle")
+            page.goto(frontend_url)
+            expect(page.locator("#engine-state")).to_have_attribute(
+                "data-state", "ready", timeout=15000
+            )
             page.locator('.area-nav [data-area="export"]').click()
             page.locator("#choose-source").click()
             panel = page.locator("#export-preview-panel")
