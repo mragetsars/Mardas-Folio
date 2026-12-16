@@ -1,7 +1,9 @@
+import { documentSearchMessages } from "./messages/document-search.mjs";
 import { updateMessages } from "./messages/updater.mjs";
 
 const fa = {
   ...updateMessages.fa,
+  ...documentSearchMessages.fa,
   engineChecking: "در حال بررسی موتور",
   engineReady: "موتور آماده است",
   engineUnavailable: "موتور در دسترس نیست",
@@ -126,8 +128,6 @@ const fa = {
   externalChange: "تغییر خارجی شناسایی شد",
   forceSave: "جایگزینی فایل",
   reloadFile: "بارگذاری نسخه دیسک",
-  replace: "جایگزینی",
-  replaceAll: "جایگزینی همه",
   find: "جست‌وجو",
   openProject: "باز کردن پروژه",
   projectWorkspace: "پروژه",
@@ -265,6 +265,7 @@ const fa = {
 };
 const en = {
   ...updateMessages.en,
+  ...documentSearchMessages.en,
   engineChecking: "Checking engine",
   engineReady: "Engine ready",
   engineUnavailable: "Engine unavailable",
@@ -389,8 +390,6 @@ const en = {
   externalChange: "External change detected",
   forceSave: "Replace file",
   reloadFile: "Reload disk version",
-  replace: "Replace",
-  replaceAll: "Replace all",
   find: "Find",
   openProject: "Open project",
   projectWorkspace: "Project",
@@ -1500,19 +1499,11 @@ Object.assign(fa, {
   imageNotFound: "تصویر پیدا نشد",
   remoteImageNotLoaded: "تصویر آنلاین بارگیری نشده",
   imageBlockedOrMissing: "تصویر مسدود شده یا پیدا نشد",
-  findInDocument: "جست‌وجو در سند",
-  toggleReplace: "نمایش یا پنهان‌کردن جایگزینی",
-  noFindResults: "نتیجه‌ای نیست",
-  findPrompt: "جست‌وجو…",
 });
 Object.assign(en, {
   imageNotFound: "Image not found",
   remoteImageNotLoaded: "Online image not loaded",
   imageBlockedOrMissing: "Image blocked or missing",
-  findInDocument: "Find in document",
-  toggleReplace: "Show or hide replacement",
-  noFindResults: "No results",
-  findPrompt: "Find…",
 });
 Object.assign(fa, {
   loadRemoteImages: "بارگیری تصاویر این میزبان",
@@ -2902,7 +2893,6 @@ Object.assign(en, {
   followDocumentLink: "Open document link",
   writingFullWidth: "Full width",
   articlePrompt: "Start writing, or type / to insert a block",
-  replaceInDocument: "Replace in document",
   showDocumentOutline: "Open document outline",
   showDocumentMetadata: "Open document metadata",
   exportChapterPdf: "Export chapter as PDF",
@@ -2910,8 +2900,6 @@ Object.assign(en, {
   metadataPending: "Unapplied changes",
   metadataAdvanced: "Advanced metadata",
   metadataConflict: "Document metadata changed. Review or cancel your pending changes.",
-  findProtectedCount: "%s protected matches. Edit the Markdown source to replace them.",
-  findOpenSource: "Open Markdown source",
   headerExportContextChanged: "Export canceled because the active document changed.",
   moreEditingTools: "More editing tools",
   editorViewSettings: "View settings",
@@ -2922,11 +2910,6 @@ Object.assign(en, {
   insertStructure: "Structure",
   insertMediaReferences: "Media and references",
   insertMathDiagrams: "Math and diagrams",
-  findOrdinal: "%s of %s",
-  findStructuredHelp: "Edit the match in the document or switch to Source to replace in JSON.",
-  findSourceHelp: "Search and replace uses the Markdown source.",
-  findProtectedHelp: "Switch to Source to replace Markdown syntax, equations or code.",
-  findReplaced: "%s matches replaced",
 });
 Object.assign(fa, {
   activeTab: "فعال",
@@ -2988,7 +2971,6 @@ Object.assign(fa, {
   followDocumentLink: "باز کردن پیوند سند",
   writingFullWidth: "تمام عرض",
   articlePrompt: "بنویسید یا با / یک بلوک درج کنید",
-  replaceInDocument: "جایگزینی در سند",
   showDocumentOutline: "باز کردن ساختار سند",
   showDocumentMetadata: "باز کردن مشخصات سند",
   exportChapterPdf: "خروجی PDF فصل",
@@ -2996,8 +2978,6 @@ Object.assign(fa, {
   metadataPending: "تغییرات اعمال‌نشده",
   metadataAdvanced: "مشخصات پیشرفته",
   metadataConflict: "مشخصات سند تغییر کرده است. تغییرات اعمال‌نشده را بررسی یا لغو کنید.",
-  findProtectedCount: "%s نتیجهٔ محافظت‌شده. برای جایگزینی، منبع Markdown را ویرایش کنید.",
-  findOpenSource: "باز کردن منبع Markdown",
   headerExportContextChanged: "با تغییر سند فعال، خروجی متوقف شد.",
   moreEditingTools: "ابزارهای بیشتر ویرایش",
   editorViewSettings: "تنظیمات نمایش",
@@ -3008,9 +2988,4 @@ Object.assign(fa, {
   insertStructure: "ساختار",
   insertMediaReferences: "رسانه و ارجاع",
   insertMathDiagrams: "ریاضی و نمودار",
-  findOrdinal: "%s از %s",
-  findStructuredHelp: "نتیجه را در سند ویرایش کنید یا برای جایگزینی در JSON به نمای سورس بروید.",
-  findSourceHelp: "جست‌وجو و جایگزینی در متن Markdown انجام می‌شود.",
-  findProtectedHelp: "برای جایگزینی در ساختار Markdown، فرمول یا کد، نمای سورس را باز کنید.",
-  findReplaced: "%s مورد جایگزین شد",
 });
