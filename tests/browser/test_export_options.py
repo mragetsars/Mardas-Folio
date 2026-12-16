@@ -126,6 +126,77 @@ def test_export_setup_shortcuts_and_error_recovery(
         assert not errors, errors
 
 
+@pytest.mark.parametrize("locale", ["en", "fa"])
+def test_malformed_capabilities_and_protocol_error_leave_export_retriable(
+    component_browser, frontend_url, engine_service, tmp_path, monkeypatch, locale
+):
+    from pypdf import PdfReader
+
+    monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "library"))
+    source = tmp_path / "گزارش.md"
+    source.write_text("# Native typesetter recovery\n", encoding="utf-8")
+    calls = []
+
+    def native(command, args):
+        if command == "pick_publication_source":
+            return str(source)
+        if command == "take_launch_files":
+            return []
+        if command != "sidecar_request":
+            return None
+        method = args["method"]
+        calls.append(method)
+        if method == "system.health":
+            return engine_service.health()
+        if method == "system.capabilities":
+            return {"methods": ["preview.pdf", 42, "preview.pdf_page", "preview.pdf_release"]}
+        if method == "render.document" and calls.count("render.document") == 1:
+            return {
+                "protocolError": {
+                    "code": -32010,
+                    "message": "The rendering engine returned an invalid JSON-RPC envelope.",
+                    "data": {"code": "MARDAS-SIDECAR-PROTOCOL"},
+                }
+            }
+        return engine_service.dispatch(method, args["params"])
+
+    with component_browser.new_context(viewport={"width": 1240, "height": 820}) as context:
+        page = context.new_page()
+        page.expose_function("nativeInvoke", native)
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.add_init_script(
+            f"localStorage.setItem('mardas.desktop.locale', '{locale}');"
+            """localStorage.setItem('mardas.desktop.preferences.v1',
+                 JSON.stringify({onboardingComplete:true, autoPreview:false}));
+               globalThis.__TAURI__ = {core:{invoke:async (command, args={})=>{
+                 const result = await nativeInvoke(command,args);
+                 if (result?.protocolError) throw JSON.stringify(result.protocolError);
+                 return result;
+               }}, event:{listen:async()=>()=>{}}};"""
+        )
+        page.goto(frontend_url)
+        expect(page.locator("#engine-state")).to_have_attribute("data-state", "ready")
+        page.locator('.area-nav [data-area="export"]').click()
+        page.locator("#choose-source").click()
+        preview = page.frame_locator("#export-preview iframe")
+        expect(preview.locator("h1")).to_contain_text("Native typesetter recovery", timeout=25000)
+        assert not {"preview.pdf", "preview.pdf_page"}.intersection(calls)
+        export = page.locator("#export-button")
+        feedback = page.locator("#export-feedback")
+        target = source.with_suffix(".pdf")
+        export.click()
+        expect(feedback).to_have_attribute("data-state", "error")
+        expect(feedback).to_contain_text("invalid JSON-RPC envelope")
+        expect(export).to_be_enabled()
+        assert not target.exists()
+        export.click()
+        expect(feedback).to_have_attribute("data-state", "success", timeout=25000)
+        assert "Native typesetter recovery" in PdfReader(target).pages[-1].extract_text()
+        assert calls.count("render.document") == 2
+        assert not errors
+
+
 def test_existing_pdf_requires_confirmation_before_rendering(component_browser, frontend_url):
     with component_browser.new_context(viewport={"width": 1440, "height": 960}) as context:
         page = context.new_page()
