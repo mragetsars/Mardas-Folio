@@ -2,7 +2,6 @@ import { documentDirty } from "../../core/documents.mjs";
 import { compactDocumentLocation } from "../../core/path-display.mjs";
 import { spriteIcon } from "../../ui/icons.mjs";
 import { libraryIcon, TYPE_ICONS } from "../library/objects.mjs";
-import { normalizedTabOrder, moveTab } from "./tab-order.mjs";
 import { compactTabTitle, tabLocations } from "./tab-label.mjs";
 import { positionHeaderPopup } from "../workspace/header-popup.mjs";
 
@@ -13,9 +12,9 @@ function tabIcon(model) {
 }
 
 export function createDocumentTabs({
-  state,
+  selection,
+  getLocale,
   query: $,
-  activeDocument,
   activateDocument,
   requestCloseDocuments,
   closeCompactDrawer,
@@ -101,11 +100,7 @@ export function createDocumentTabs({
   let scrollFrame;
   let pendingTab;
 
-  function orderedTabs() {
-    const models = new Map(state.documents.map((model) => [model.id, model]));
-    state.tabOrder = normalizedTabOrder(state.tabOrder, [...models.keys()]);
-    return state.tabOrder.map((id) => models.get(id));
-  }
+  const { activeDocument, orderedTabs } = selection;
 
   function title(model) {
     if (model.path) return model.title;
@@ -137,20 +132,14 @@ export function createDocumentTabs({
     pendingTab = request;
     try {
       await activateDocument(id, { focus });
-      if (pendingTab === request && state.activeDocumentId === id) revealActiveTab(true);
+      if (pendingTab === request && selection.activeId === id) revealActiveTab(true);
     } finally {
       if (pendingTab === request) pendingTab = null;
     }
   }
 
   function reorder(id, to) {
-    const next = moveTab(
-      orderedTabs().map((tab) => tab.id),
-      id,
-      to,
-    );
-    if (!next) return;
-    state.tabOrder = next;
+    if (!selection.move(id, to)) return;
     persistSession();
     renderDocumentTabs();
     const control = elements.get(id)?.firstElementChild;
@@ -474,7 +463,7 @@ export function createDocumentTabs({
         tab = makeTab(model.id);
         elements.set(model.id, tab);
       }
-      const active = model.id === state.activeDocumentId;
+      const active = model.id === selection.activeId;
       const dirty = documentDirty(model);
       tab.classList.toggle("active", active);
       tab.classList.toggle("dirty", dirty);
@@ -512,21 +501,21 @@ export function createDocumentTabs({
         strip.insertBefore(tab, previous ? previous.nextElementSibling : strip.firstElementChild);
       previous = tab;
     }
-    const showNewTab = !tabs.some((model) => model.id === state.activeDocumentId);
+    const showNewTab = !tabs.some((model) => model.id === selection.activeId);
     if (showNewTab) placeNewTab(strip, previous);
     else newTab?.remove();
     if (strip.contains(focused) && focused !== document.activeElement)
       focused.focus({ preventScroll: true });
     const panel = $("#document-tab-panel");
-    if (state.activeDocumentId)
-      panel?.setAttribute("aria-labelledby", "document-tab-" + state.activeDocumentId);
+    if (selection.activeId)
+      panel?.setAttribute("aria-labelledby", "document-tab-" + selection.activeId);
     else panel?.removeAttribute("aria-labelledby");
     $("#open-tabs-button").disabled = !tabs.length;
     $("#tab-actions-button").disabled = !tabs.length || showNewTab;
     if (anchor && !$("#open-tabs-popup").hidden && keyForPicker(tabs) !== pickerKey) renderPicker();
     const key = JSON.stringify([
-      state.locale,
-      state.activeDocumentId,
+      getLocale(),
+      selection.activeId,
       tabs.map((model) => [
         model.id,
         model.title,
@@ -566,8 +555,8 @@ export function createDocumentTabs({
   }
 
   function revealActiveTab(force = false) {
-    if (force !== true && lastRevealed === state.activeDocumentId) return;
-    lastRevealed = state.activeDocumentId;
+    if (force !== true && lastRevealed === selection.activeId) return;
+    lastRevealed = selection.activeId;
     reveal(elements.get(lastRevealed) || (newTab?.isConnected ? newTab : null));
   }
 
@@ -579,10 +568,10 @@ export function createDocumentTabs({
     list.replaceChildren();
     for (const model of tabs) {
       const button = node("button", "navigator-document");
-      button.classList.toggle("active", model.id === state.activeDocumentId);
+      button.classList.toggle("active", model.id === selection.activeId);
       button.classList.toggle("dirty", documentDirty(model));
       button.dataset.documentId = model.id;
-      button.setAttribute("aria-current", model.id === state.activeDocumentId ? "page" : "false");
+      button.setAttribute("aria-current", model.id === selection.activeId ? "page" : "false");
       const text = node("span", "");
       const location = node(
         "small",
@@ -611,7 +600,7 @@ export function createDocumentTabs({
     closePopup();
     const hadTabFocus = $("#document-tabs").contains(document.activeElement);
     const closed = await requestCloseDocuments(ids);
-    const selected = elements.get(state.activeDocumentId) || (newTab?.isConnected && newTab);
+    const selected = elements.get(selection.activeId) || (newTab?.isConnected && newTab);
     if (hadTabFocus && closed)
       (selected?.firstElementChild || $("#tab-new-document"))?.focus({ preventScroll: true });
   }
@@ -637,7 +626,7 @@ export function createDocumentTabs({
 
   function keyForPicker(tabs = orderedTabs()) {
     return JSON.stringify([
-      state.activeDocumentId,
+      selection.activeId,
       ...tabs.map((model) => [model.id, model.path, model.title, documentDirty(model)]),
     ]);
   }
@@ -653,7 +642,7 @@ export function createDocumentTabs({
     );
     list.replaceChildren();
     for (const model of matches) {
-      const active = model.id === state.activeDocumentId;
+      const active = model.id === selection.activeId;
       const button = node("button", "open-tab-result");
       const name = node("bdi", "", title(model));
       const hint = node("small", "", model.path || t("unsavedDocument"));
@@ -838,9 +827,7 @@ export function createDocumentTabs({
 
   function cycle(direction) {
     const tabs = orderedTabs();
-    const index = tabs.findIndex(
-      (model) => model.id === (pendingTab?.id ?? state.activeDocumentId),
-    );
+    const index = tabs.findIndex((model) => model.id === (pendingTab?.id ?? selection.activeId));
     // From the new tab at the end, forward wraps to the first tab and back reaches the last.
     if (index < 0 && tabs.length) select(tabs[direction > 0 ? 0 : tabs.length - 1].id);
     else if (index >= 0 && tabs.length > 1)

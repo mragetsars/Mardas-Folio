@@ -7,12 +7,12 @@ import {
   markDocumentSaved,
   pathKey,
 } from "../../core/documents.mjs";
-import { normalizedTabOrder, nextTabAfterClose } from "./tab-order.mjs";
 import { recoveryKey, removeRecovery, saveRecovery } from "./recovery.mjs";
 import { documentType } from "./document-type.mjs";
 
 export function createDocumentPersistence({
   state,
+  selection,
   query: $,
   commitDrafts,
   activeDocument,
@@ -209,14 +209,8 @@ export function createDocumentPersistence({
 
   async function requestCloseDocuments(ids) {
     if (closing) return false;
-    const order = normalizedTabOrder(
-      state.tabOrder || [],
-      state.documents.map(({ id }) => id),
-    );
     const requested = new Set(ids);
-    const models = order
-      .filter((id) => requested.has(id))
-      .map((id) => state.documents.find((model) => model.id === id));
+    const models = selection.orderedTabs().filter(({ id }) => requested.has(id));
     if (!models.length) return false;
     if (models.includes(activeDocument()) && !commitDrafts()) return false;
     closing = true;
@@ -255,18 +249,14 @@ export function createDocumentPersistence({
       if (models.some((model) => versions.get(model) !== model.contentVersion)) return false;
 
       const closingIds = new Set(models.map(({ id }) => id));
-      const current = state.activeDocumentId;
-      const next = nextTabAfterClose(order, current, closingIds);
       for (const model of models) {
         cancelRecoveryTimer(model);
         removeRecovery(model);
       }
-      state.documentActivationSequence += 1;
+      const { previous, activeId: next } = selection.close(closingIds);
       state.documents = state.documents.filter(({ id }) => !closingIds.has(id));
-      state.activeDocumentId = next;
-      state.tabOrder = order.filter((id) => !closingIds.has(id));
       persistSession();
-      if (current !== next && next) {
+      if (previous !== next && next) {
         await activateDocument(next, {
           focus: globalThis.document?.body?.dataset.view === "library" ? "background" : "editor",
         });

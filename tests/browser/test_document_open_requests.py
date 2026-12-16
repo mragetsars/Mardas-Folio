@@ -130,6 +130,55 @@ def test_a_late_file_picker_does_not_replace_a_newer_tab_activation(authoring_pa
     expect(editor).to_have_value("# first")
 
 
+def test_new_tab_intent_cancels_the_previous_picker_even_when_already_empty(authoring_page):
+    page = authoring_page
+    page.keyboard.press("Control+t")
+    placeholder = page.locator("#document-tab-new")
+    expect(placeholder).to_have_attribute("aria-selected", "true")
+    page.locator("#new-tab-open-file").click()
+    page.wait_for_function("() => typeof window.finishPicker === 'function'")
+    page.keyboard.press("Control+t")
+    page.evaluate(
+        """async () => {
+            finishPicker(['/fixtures/late.md']);
+            await new Promise(requestAnimationFrame);
+            await new Promise(requestAnimationFrame);
+        }"""
+    )
+    assert "/fixtures/late.md" not in page.evaluate("reads")
+    expect(placeholder).to_have_attribute("aria-selected", "true")
+    page.keyboard.press("Control+w")
+    expect(page.locator("#markdown-editor")).to_have_value("# second")
+
+
+def test_repeated_close_of_new_tab_keeps_its_original_return_target(authoring_page):
+    page = authoring_page
+    first = page.locator("#document-tabs").get_by_role("tab", name="first", exact=False)
+    first.click()
+    expect(first).to_have_attribute("aria-selected", "true")
+    page.keyboard.press("Control+t")
+    expect(page.locator("#document-tab-new")).to_have_attribute("aria-selected", "true")
+    page.evaluate(
+        """() => {
+            const invoke = window.__TAURI__.core.invoke;
+            window.returnGrants = [];
+            window.__TAURI__.core.invoke = async (command, args={}) => {
+                if (command === 'allow_document_images' && args.path.endsWith('/first.md')) {
+                    await new Promise(resolve => window.returnGrants.push(resolve));
+                }
+                return invoke(command, args);
+            };
+        }"""
+    )
+    page.keyboard.press("Control+w")
+    page.wait_for_function("() => window.returnGrants.length === 1")
+    page.keyboard.press("Control+w")
+    page.wait_for_function("() => window.returnGrants.length === 2")
+    page.evaluate("() => window.returnGrants.forEach(release => release())")
+    expect(first).to_have_attribute("aria-selected", "true")
+    expect(page.locator("#markdown-editor")).to_have_value("# first")
+
+
 def test_library_picker_drops_a_result_after_leaving_the_shelf(authoring_page):
     page = authoring_page
     page.locator('.area-nav [data-area="library"]').click()

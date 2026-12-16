@@ -11,6 +11,7 @@ export function createProjectWorkspace({
   state,
   query: $,
   activeDocument,
+  beginDocumentActivation,
   openProjectRelativeFile,
   invalidateBookTaskForProjectChange,
   applyProjectPayload,
@@ -56,7 +57,7 @@ export function createProjectWorkspace({
     } = {},
   ) {
     const previousProjectPath = state.project?.path || null;
-    const activationSequence = ++state.documentActivationSequence;
+    const activationIsCurrent = beginDocumentActivation();
     const handoff =
       pathKey(path) !== pathKey(state.project?.path)
         ? invalidateBookTaskForProjectChange()
@@ -74,7 +75,7 @@ export function createProjectWorkspace({
     if (announce && book) await onBookOpened({ ...project, book });
     if (sequence !== state.projectRequestSequence) return null;
     state.bibliographyEntries = [];
-    if (background || activationSequence !== state.documentActivationSequence) return payload;
+    if (background || !activationIsCurrent()) return payload;
     showView("workspace");
     activateSidebar("project", { reveal: revealSidebar });
     if (announce) toast(t("projectOpened"), "success");

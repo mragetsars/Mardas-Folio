@@ -25,7 +25,6 @@ test("closing a project detaches open documents but keeps their buffers and dirt
     activeProjectSearchRequestId: "search-1",
     projectDiagnostics: [{ code: "BOOK" }],
     bibliographyEntries: [{ id: "ref" }],
-    documentActivationSequence: 12,
     bookOutputPath: "/books/novel/dist/book.pdf",
   };
 

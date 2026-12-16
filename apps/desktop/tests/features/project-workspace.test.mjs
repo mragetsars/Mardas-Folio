@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createProjectWorkspace } from "../../frontend/js/features/workspace/project.mjs";
+import { createDocumentTabSelection } from "../../frontend/js/features/documents/tab-selection.mjs";
 import { installTauriFixture } from "../fixtures/tauri.mjs";
 
 function deferred() {
@@ -15,11 +16,11 @@ function setup(t, { invoke, query, activeDocument = () => null } = {}) {
   const state = {
     project: null,
     projectRequestSequence: 0,
-    documentActivationSequence: 0,
     bibliographyEntries: [],
     activeProjectSearchRequestId: null,
     projectSearchSequence: 0,
   };
+  const selection = createDocumentTabSelection(() => []);
   const events = [];
   const notices = [];
   const native = installTauriFixture(t, { invoke });
@@ -27,6 +28,7 @@ function setup(t, { invoke, query, activeDocument = () => null } = {}) {
     state,
     query,
     activeDocument,
+    beginDocumentActivation: selection.beginActivation,
     invalidateBookTaskForProjectChange: () => {
       events.push("cancelBook");
       return Promise.resolve(true);
@@ -42,7 +44,7 @@ function setup(t, { invoke, query, activeDocument = () => null } = {}) {
     toast: (...notice) => notices.push(notice),
     errorText: (error) => error.message,
   });
-  return { state, events, notices, calls: native.calls, ...controller };
+  return { state, selection, events, notices, calls: native.calls, ...controller };
 }
 
 test("rebinding project controls releases the previous close handler", (t) => {
@@ -122,7 +124,7 @@ test("a user activation during project loading keeps focus while attaching the p
   });
   const loading = fixture.loadProject("/book");
   await entered.promise;
-  fixture.state.documentActivationSequence += 1;
+  fixture.selection.invalidateActivation();
   pending.resolve({ path: "/book", book: { chapters: [{ path: "one.md" }] } });
   await loading;
   assert.equal(fixture.state.project.path, "/book");

@@ -16,7 +16,6 @@ export function resetProjectSession(state) {
   state.activeProjectSearchRequestId = null;
   state.projectDiagnostics = [];
   state.bibliographyEntries = [];
-  state.documentActivationSequence = (Number(state.documentActivationSequence) || 0) + 1;
   state.bookOutputPath = null;
 
   for (const document of state.documents || []) {
