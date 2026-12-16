@@ -122,7 +122,7 @@ import {
   bindAuthoringShortcuts,
   isKeyboardComposition,
 } from "./features/workspace/authoring-shortcuts.mjs";
-import { bindWorkspaceLayoutMenu } from "./features/workspace/layout-menu.mjs";
+import { bindWorkspaceMenu } from "./features/workspace/workspace-menu.mjs";
 import { createPageDeck } from "./preview/page-deck.mjs";
 import { HTML_VIEWPORTS, createPublicationView } from "./preview/publication-view.mjs";
 import { typesetPreviewMath } from "./preview/math.mjs";
@@ -4165,7 +4165,7 @@ function bindEvents() {
   for (const menu of $$(".popover-menu, #editor-context-menu")) document.body.append(menu);
   const layoutMenu = $("#workspace-layout-menu");
   const layoutTrigger = $("#workspace-layout-button");
-  bindWorkspaceLayoutMenu({
+  bindWorkspaceMenu({
     menu: layoutMenu,
     trigger: layoutTrigger,
     toggle: toggleWorkspaceLayoutMenu,
@@ -4529,12 +4529,11 @@ function bindEvents() {
   $("#workspace-export").addEventListener("click", () => void openWorkspaceExport());
   const exportTrigger = $("#workspace-export-formats");
   const exportMenu = $("#workspace-export-menu");
-  exportTrigger.addEventListener("click", () => toggleWorkspaceExportMenu());
-  exportTrigger.addEventListener("keydown", (event) => {
-    if (!["ArrowDown", "ArrowUp"].includes(event.key)) return;
-    event.preventDefault();
-    toggleWorkspaceExportMenu(true);
-    if (event.key === "ArrowUp") [...exportMenu.querySelectorAll("button:enabled")].at(-1)?.focus();
+  bindWorkspaceMenu({
+    menu: exportMenu,
+    trigger: exportTrigger,
+    toggle: toggleWorkspaceExportMenu,
+    dismissOnTab: true,
   });
   exportMenu.addEventListener("click", (event) => {
     const item = event.target.closest("[data-export-format]");
@@ -4542,25 +4541,6 @@ function bindEvents() {
     toggleWorkspaceExportMenu(false);
     exportTrigger.focus({ preventScroll: true });
     void openWorkspaceExport(item.dataset.exportFormat);
-  });
-  exportMenu.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" || event.key === "Tab") {
-      if (event.key === "Escape") event.preventDefault();
-      toggleWorkspaceExportMenu(false);
-      exportTrigger.focus({ preventScroll: true });
-      return;
-    }
-    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
-    event.preventDefault();
-    const items = [...exportMenu.querySelectorAll("button:enabled")];
-    const from = items.indexOf(document.activeElement);
-    const to =
-      event.key === "Home"
-        ? 0
-        : event.key === "End"
-          ? items.length - 1
-          : (from + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
-    items[to]?.focus();
   });
 
   $("#workspace-toggle-sidebar").addEventListener("click", () => {

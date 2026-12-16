@@ -1,11 +1,11 @@
 import { bindMenuKeyboard } from "../../ui/menu-keyboard.mjs";
 
-export function bindWorkspaceLayoutMenu({ menu, trigger, toggle }) {
+export function bindWorkspaceMenu({ menu, trigger, toggle, dismissOnTab = "boundary" }) {
   trigger.addEventListener("click", () => toggle());
   bindMenuKeyboard(menu, {
     trigger,
     open: () => toggle(true),
-    dismissOnTab: "boundary",
+    dismissOnTab,
     dismiss(reason) {
       if (reason === "focusout" && menu.ownerDocument.activeElement === trigger) return;
       toggle(false);
