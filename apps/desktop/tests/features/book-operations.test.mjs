@@ -178,6 +178,25 @@ test("export claims before the native picker and a cancelled picker does not sav
   assert.equal(fixture.isPreparing(), false);
 });
 
+test("book output suggestions retain absolute locations and follow the chosen format", async (t) => {
+  const cases = [
+    ["C:\\Exports\\کتاب.html", "latex", "pick_tex_output", "C:\\Exports\\کتاب.tex"],
+    ["\\\\server\\Share\\کتاب.htm", "html", "pick_html_output", "\\\\server\\Share\\کتاب.htm"],
+    ["/exports/book.tex", "pdf", "pick_pdf_output", "/exports/book.pdf"],
+    ["dist/annual", "pdf", "pick_pdf_output", "/book/dist/annual.pdf"],
+  ];
+  const fixture = setup(t, { invoke: async () => null });
+
+  for (const [configured, format, command, expectedPath] of cases) {
+    fixture.state.project.book.output = configured;
+    await fixture.exportActiveBook(format);
+    assert.deepEqual(fixture.calls.at(-1), {
+      command,
+      args: { suggested_path: expectedPath },
+    });
+  }
+});
+
 test("project transition cancels the old task and waits for settlement before allowing another", async (t) => {
   const pending = deferred();
   const entered = deferred();

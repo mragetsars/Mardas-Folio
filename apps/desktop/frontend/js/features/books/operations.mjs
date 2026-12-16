@@ -6,12 +6,13 @@ import {
   startBookValidation,
 } from "../../adapters/book-api.mjs";
 import { documentDirty, pathKey } from "../../core/documents.mjs";
-import { basename, extension } from "../../core/path-names.mjs";
+import { basename } from "../../core/path-names.mjs";
+import { pickPublicationOutput } from "../../adapters/publication-api.mjs";
+import { matchesPublicationFormat, publicationExtension } from "../../core/publication-formats.mjs";
 import { prepareBookFiles } from "../../core/book-preparation.mjs";
 import { bookTaskBlocked, claimBookTask } from "../../core/book-task-state.mjs";
 import { beginCancellationHandoff } from "../../core/task-handoff.mjs";
 import { typesetPreviewMath } from "../../preview/math.mjs";
-import { FORMATS, outputPicker } from "../export/export-request.mjs";
 
 export function createBookOperations({
   state,
@@ -332,16 +333,15 @@ export function createBookOperations({
         }),
       {
         beforePrepare: async (isCurrent) => {
-          const configured = `${project.path}/${book.output || "dist/book.pdf"}`;
-          const suffix = FORMATS[format];
-          outputPath = await invoke(outputPicker(format), {
-            suggested_path: configured.replace(/\.pdf$/i, `.${suffix}`),
-          });
+          const configured = book.output || "dist/book.pdf";
+          const absolute = /^(?:[\\/]|[a-z]:[\\/])/i.test(configured);
+          const path = absolute ? configured : `${project.path}/${configured}`;
+          const suggestedPath = matchesPublicationFormat(path, format)
+            ? path
+            : path.replace(/\.(?:pdf|html?|tex)$/i, "") + "." + publicationExtension(format);
+          outputPath = await pickPublicationOutput(format, suggestedPath);
           if (!outputPath || !isCurrent()) return false;
-          const picked = extension(outputPath);
-          if (picked !== suffix && !(format === "html" && picked === "htm")) {
-            throw new Error(t("output_format"));
-          }
+          if (!matchesPublicationFormat(outputPath, format)) throw new Error(t("output_format"));
           const inspection = await invoke("sidecar_request", {
             request_id: requestId("book-output-check"),
             method: "publication.inspect_output",

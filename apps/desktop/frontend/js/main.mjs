@@ -27,11 +27,7 @@ import { createWorkspacePanes } from "./features/workspace/panes.mjs";
 import { createProjectWorkspace } from "./features/workspace/project.mjs";
 import { displayFilePath } from "./core/path-display.mjs";
 import { basename, isMarkdownPath } from "./core/path-names.mjs";
-import {
-  defaultOutputPath,
-  outputPicker,
-  validateExportSelection,
-} from "./features/export/export-request.mjs";
+import { defaultOutputPath, validateExportSelection } from "./features/export/export-request.mjs";
 import { createTranslator, readLocalePreference, writeLocalePreference } from "./core/i18n.mjs";
 import {
   onboardingIntentPresentation,
@@ -127,6 +123,7 @@ import { createPageDeck } from "./preview/page-deck.mjs";
 import { HTML_VIEWPORTS, createPublicationView } from "./preview/publication-view.mjs";
 import { typesetPreviewMath } from "./preview/math.mjs";
 import { openProject, pickProjectDirectory } from "./adapters/project-api.mjs";
+import { pickPublicationOutput, pickPublicationSource } from "./adapters/publication-api.mjs";
 import { createBibliographyRequests } from "./features/documents/bibliography-requests.mjs";
 import {
   resetProjectSession,
@@ -2517,7 +2514,7 @@ async function chooseExportSource(event) {
   const generation = ++studioPickerGeneration;
   try {
     const fromPreview = event.currentTarget.id === "preview-choose-source";
-    const path = await invoke("pick_publication_source");
+    const path = await pickPublicationSource();
     if (!path || !studioPickerIsCurrent(generation)) return;
     openExportSource(path);
     $(fromPreview ? "#export-preview-title" : "#choose-source").focus({ preventScroll: true });
@@ -2534,9 +2531,10 @@ async function chooseExportOutput() {
   const generation = ++studioPickerGeneration;
   try {
     const { sourcePath, outputFormat } = state;
-    const path = await invoke(outputPicker(outputFormat), {
-      suggested_path: state.outputPath || defaultOutputPath(sourcePath, outputFormat),
-    });
+    const path = await pickPublicationOutput(
+      outputFormat,
+      state.outputPath || defaultOutputPath(sourcePath, outputFormat),
+    );
     if (path && studioPickerIsCurrent(generation)) {
       state.outputPath = path;
       renderExportFiles();
@@ -3226,7 +3224,7 @@ async function importReferenceResumeDraft() {
   if (resumeImportPending) return;
   resumeImportPending = true;
   try {
-    const path = await invoke("pick_publication_source");
+    const path = await pickPublicationSource();
     if (!path) return;
     const result = /\.json$/i.test(path)
       ? importReferenceResume((await readTextDocument(path)).content)

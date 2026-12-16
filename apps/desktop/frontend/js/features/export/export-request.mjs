@@ -1,15 +1,14 @@
 import { basename, extension } from "../../core/path-names.mjs";
+import { publicationExtension, matchesPublicationFormat } from "../../core/publication-formats.mjs";
 export { basename, extension };
-export const FORMATS = Object.freeze({ pdf: "pdf", html: "html", latex: "tex" });
 const SOURCE_EXTENSIONS = new Set(["md", "markdown", "txt", "json"]);
 export function defaultOutputPath(path, format = "pdf") {
   if (typeof path !== "string" || !path.trim()) return "";
   return (
-    path.trim().replace(/\.(?:sheet\.json|md|markdown|txt|json)$/i, "") + "." + FORMATS[format]
+    path.trim().replace(/\.(?:sheet\.json|md|markdown|txt|json)$/i, "") +
+    "." +
+    publicationExtension(format)
   );
-}
-export function outputPicker(format) {
-  return { pdf: "pick_pdf_output", html: "pick_html_output", latex: "pick_tex_output" }[format];
 }
 export function validateExportSelection({ sourcePath, outputPath, format = "pdf" }) {
   const errors = [],
@@ -18,10 +17,7 @@ export function validateExportSelection({ sourcePath, outputPath, format = "pdf"
   if (!source) errors.push("source_required");
   else if (!SOURCE_EXTENSIONS.has(extension(source))) errors.push("source_markdown");
   if (!output) errors.push("output_required");
-  else if (
-    extension(output) !== FORMATS[format] &&
-    !(format === "html" && extension(output) === "htm")
-  )
+  else if (!matchesPublicationFormat(output, format))
     errors.push(format === "pdf" ? "output_pdf" : "output_format");
   if (source && output && source.toLocaleLowerCase() === output.toLocaleLowerCase())
     errors.push("paths_differ");
