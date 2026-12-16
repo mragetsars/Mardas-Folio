@@ -44,7 +44,13 @@ globalThis.__TAURI__ = {
           await new Promise(resolve => {globalThis.releaseBookRefresh = resolve;});
         }
         return {project};
-      case "project.open": return {project};
+      case "project.open":
+        if (globalThis.holdProjectOpen) {
+          globalThis.holdProjectOpen = false;
+          await new Promise(resolve => {globalThis.releaseProjectOpen = resolve;});
+          return {project: {...project, path: args.params.path, name: "Replacement"}};
+        }
+        return {project};
       case "book.add_chapter":
       case "book.duplicate_chapter": {
         if (globalThis.holdChapter) {
@@ -539,3 +545,56 @@ def test_update_waits_while_book_task_refreshes_project(book_page):
     expect(page.locator("#book-tools")).not_to_have_attribute("aria-busy", "true")
     install.click()
     page.wait_for_function("() => calls.some(call => call.command === 'updater_install')")
+
+
+def test_replacing_project_abandons_search_started_during_project_load(book_page):
+    page, _ = book_page
+    fill_book_form(page)
+    submit_book_and_open_card(page)
+    expect(page.locator("#editor-path")).to_have_attribute("title", "/fixtures/book/one.md")
+    if not page.locator("#author-sidebar").is_visible():
+        page.locator("#workspace-layout-button").click()
+        page.locator("#workspace-toggle-sidebar").click()
+    page.locator('[data-sidebar="project"]').click()
+    query = page.locator("#project-search-query")
+    button = page.locator("#run-project-search")
+    results = page.locator("#project-search-results")
+    query.fill("EARLIER_RESULT")
+    button.click()
+    expect(results.locator(".match-preview")).to_have_text("EARLIER_RESULT")
+
+    page.evaluate("""() => {
+      window.selectedProject = "/fixtures/replacement";
+      window.holdProjectOpen = true;
+      window.holdSearch = true;
+    }""")
+    if not page.locator("#file-navigator").is_visible():
+        page.locator("#workspace-layout-button").click()
+        page.locator("#workspace-toggle-files").click()
+    page.locator("#navigator-open-project").click()
+    page.wait_for_function("() => typeof releaseProjectOpen === 'function'")
+    query.fill("OLD_PROJECT_SEARCH")
+    button.click()
+    expect(button).to_have_attribute("data-state", "running")
+
+    page.evaluate("releaseProjectOpen()")
+    expect(page.locator("#project-name")).to_have_text("Replacement")
+    expect(results.locator(".match-preview")).to_have_count(0, timeout=2000)
+    expect(button).to_have_attribute("data-state", "idle")
+    assert page.evaluate("""() => {
+      const search = calls.find(call => call.method === "project.search" &&
+        call.params.query === "OLD_PROJECT_SEARCH");
+      return !search || calls.some(call => call.command === "sidecar_cancel" &&
+        call.request_id === search.request_id);
+    }""")
+
+    page.evaluate("window.holdSearch = false; window.finishSearch?.()")
+    query.fill("NEW_PROJECT_SEARCH")
+    button.click()
+    expect(results.locator(".match-preview")).to_have_text("NEW_PROJECT_SEARCH")
+    assert (
+        page.evaluate(
+            "calls.filter(call => call.method === 'project.search').at(-1).params.project_path"
+        )
+        == "/fixtures/replacement"
+    )

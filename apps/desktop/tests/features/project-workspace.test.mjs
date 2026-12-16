@@ -5,27 +5,23 @@ import { createDocumentTabSelection } from "../../frontend/js/features/documents
 import { installTauriFixture } from "../fixtures/tauri.mjs";
 
 function deferred() {
-  let resolve;
-  const promise = new Promise((done) => {
+  let resolve, reject;
+  const promise = new Promise((done, fail) => {
     resolve = done;
+    reject = fail;
   });
-  return { promise, resolve };
+  return { promise, resolve, reject };
 }
 
 function setup(t, { invoke, query, activeDocument = () => null } = {}) {
-  const state = {
-    project: null,
-    projectRequestSequence: 0,
-    bibliographyEntries: [],
-    activeProjectSearchRequestId: null,
-    projectSearchSequence: 0,
-  };
+  const state = { project: null };
   const selection = createDocumentTabSelection(() => []);
   const events = [];
   const notices = [];
   const native = installTauriFixture(t, { invoke });
   const controller = createProjectWorkspace({
-    state,
+    getProject: () => state.project,
+    search: { cancel: async () => false, bind() {} },
     query,
     activeDocument,
     beginDocumentActivation: selection.beginActivation,
@@ -157,7 +153,7 @@ test("refresh after project closure cannot reattach the old project", async (t) 
   const refresh = fixture.refreshActiveProject();
   await entered.promise;
   fixture.state.project = null;
-  fixture.state.projectRequestSequence += 1;
+  fixture.invalidateOpening();
   pending.resolve({ path: "/book" });
   await refresh;
   assert.equal(fixture.state.project, null);
@@ -173,4 +169,45 @@ test("opening the same project preserves the active document and does not cancel
   fixture.state.project = { path: "/book" };
   await fixture.loadProject("/book");
   assert.deepEqual(fixture.events, ["/book", "view:workspace", "sidebar:project"]);
+});
+
+test("only the current project request can report an open or refresh failure", async (t) => {
+  const opening = deferred();
+  const openStarted = deferred();
+  const refreshing = deferred();
+  const refreshStarted = deferred();
+  const staleError = new Error("Old project failed");
+  const fixture = setup(t, {
+    invoke(command, args) {
+      if (command === "pick_project_directory") return "/old";
+      if (args.method === "project.refresh") {
+        refreshStarted.resolve();
+        return refreshing.promise;
+      }
+      if (args.params.path === "/old") {
+        openStarted.resolve();
+        return opening.promise;
+      }
+      if (args.params.path === "/unreadable") throw new Error("Current project failed");
+      return { project: { path: args.params.path } };
+    },
+  });
+  const old = fixture.chooseProjectDirectory();
+  await openStarted.promise;
+  const next = fixture.loadProject("/next");
+  opening.reject(staleError);
+  await old;
+  await next;
+  const refresh = fixture.refreshActiveProject();
+  await refreshStarted.promise;
+  const current = fixture.loadProject("/current");
+  refreshing.reject(staleError);
+  await refresh;
+  await current;
+  await assert.rejects(fixture.loadProject("/unreadable"), /Current project failed/);
+  assert.equal(fixture.state.project.path, "/current");
+  assert.deepEqual(fixture.notices, [
+    ["projectOpened", "success"],
+    ["projectOpened", "success"],
+  ]);
 });

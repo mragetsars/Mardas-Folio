@@ -251,7 +251,7 @@ def test_native_shell_uses_stdio_sidecar_and_single_instance_first() -> None:
 def test_frontend_is_modular_and_workflow_focused(authored_frontend_sources) -> None:
     index = (DESKTOP / "frontend" / "index.html").read_text(encoding="utf-8")
     main = authored_frontend_sources["main.mjs"]
-    project = authored_frontend_sources["features/workspace/project.mjs"]
+    project_search = authored_frontend_sources["features/workspace/project-search.mjs"]
     assert 'id="library-view"' in index
     assert 'id="start-view"' not in index
     assert 'id="export-view"' in index
@@ -310,9 +310,9 @@ def test_frontend_is_modular_and_workflow_focused(authored_frontend_sources) -> 
     assert "sidecar_request" in main
     assert "sidecar_cancel" in main
     assert "desktop-open-files" in main
-    assert "cancelActiveProjectSearch" in main
-    assert 'button.textContent = t("cancelSearch")' in project
-    assert 't("searchResultsLimited")' in project
+    assert "createProjectSearch(" in main
+    assert "projectSearch.clear()" in main
+    assert 't("searchResultsLimited")' in project_search
     for method in (
         "document.read",
         "document.save",

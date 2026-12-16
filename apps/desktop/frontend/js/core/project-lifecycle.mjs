@@ -11,9 +11,6 @@ export function resetProjectSession(state) {
   const project = state.project || null;
   state.project = null;
   state.projectGeneration = (Number(state.projectGeneration) || 0) + 1;
-  state.projectRequestSequence = (Number(state.projectRequestSequence) || 0) + 1;
-  state.projectSearchSequence = (Number(state.projectSearchSequence) || 0) + 1;
-  state.activeProjectSearchRequestId = null;
   state.projectDiagnostics = [];
   state.bibliographyEntries = [];
 

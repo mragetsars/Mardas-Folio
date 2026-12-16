@@ -23,6 +23,7 @@ import { createSettingsController } from "./features/settings/controller.mjs";
 import { createCommandPalette } from "./ui/command-palette.mjs";
 import { createWorkspacePanes } from "./features/workspace/panes.mjs";
 import { createProjectWorkspace } from "./features/workspace/project.mjs";
+import { createProjectSearch } from "./features/workspace/project-search.mjs";
 import { displayFilePath } from "./core/path-display.mjs";
 import { basename, isMarkdownPath } from "./core/path-names.mjs";
 import {
@@ -168,9 +169,6 @@ const state = {
   activeSidebar: "frontmatter",
   project: null,
   projectGeneration: 0,
-  projectRequestSequence: 0,
-  projectSearchSequence: 0,
-  activeProjectSearchRequestId: null,
   bibliographyEntries: [],
   projectDiagnostics: [],
   preferences: readPreferences(),
@@ -374,8 +372,7 @@ const { updateUi, initializeUpdater, checkUpdates, installAvailableUpdate } = cr
   toast,
   errorText,
   isDirty: documentDirty,
-  hasActiveTasks: () =>
-    Boolean(state.activeRequestId || state.activeProjectSearchRequestId || bookIsBusy()),
+  hasActiveTasks: () => Boolean(state.activeRequestId || projectSearch.isBusy() || bookIsBusy()),
   confirm: askConfirmation,
   save: (model) => saveCoordinator.save(model, () => persistDocumentModel(model)),
   refreshAuthoring: () => updateAuthoringMode(activeDocument()),
@@ -471,15 +468,29 @@ const {
   focusDocument,
 });
 
+const projectSearch = createProjectSearch({
+  query: $,
+  getProjectPath: activeProjectPath,
+  captureProjectContext: currentProjectContext,
+  projectContextIsCurrent,
+  openProjectRelativeFile,
+  setTruncatableText,
+  t,
+  toast,
+  errorText,
+  errorPayload,
+});
+
 const {
   chooseProjectDirectory,
   loadProject,
   refreshActiveProject,
   renderProjectWorkspace,
-  cancelActiveProjectSearch,
+  invalidateOpening: invalidateProjectOpening,
   bind: bindProjectControls,
 } = createProjectWorkspace({
-  state,
+  getProject: () => state.project,
+  search: projectSearch,
   query: $,
   activeDocument,
   beginDocumentActivation: tabSelection.beginActivation,
@@ -495,7 +506,6 @@ const {
   t,
   toast,
   errorText,
-  errorPayload,
 });
 
 const {
@@ -869,6 +879,7 @@ function setLocale(value) {
   $$("[data-i18n-aria-label]").forEach((element) => {
     element.setAttribute("aria-label", t(element.dataset.i18nAriaLabel));
   });
+  projectSearch.renderButton();
   editorAdapter?.setAriaLabel?.(t("markdownEditor"));
   editorAdapter?.setLocale?.(state.locale, editorStrings());
   renderDocumentViewControls();
@@ -3285,14 +3296,18 @@ async function openProjectRelativeFile(relativePath, { line = null, column = 1 }
 function applyProjectPayload(payload) {
   const project = payload?.project || payload;
   if (!project?.path) return null;
-  if (pathKey(project.path) !== pathKey(state.project?.path)) {
+  const changedProject = pathKey(project.path) !== pathKey(state.project?.path);
+  if (changedProject) {
     closeChapterModal();
     invalidateBookTaskForProjectChange();
     clearBookOutput();
+    void projectSearch.clear();
+    state.bibliographyEntries = [];
   }
   bibliographyRequests.invalidate();
   documentAssets.invalidate();
   applyProjectSession(state, project);
+  if (changedProject) renderCitations(activeDocument());
   persistSession();
   renderProjectWorkspace();
   renderBookWorkspace();
@@ -3303,7 +3318,8 @@ function applyProjectPayload(payload) {
 function clearProjectState() {
   closeChapterModal();
   const bookHandoff = invalidateBookTaskForProjectChange();
-  const searchHandoff = cancelActiveProjectSearch({ announce: false });
+  invalidateProjectOpening();
+  const searchHandoff = projectSearch.clear();
   bibliographyRequests.invalidate();
   documentAssets.invalidate();
   tabSelection.invalidateActivation();

@@ -20,9 +20,6 @@ test("closing a project detaches open documents but keeps their buffers and dirt
     project,
     documents: [chapter],
     projectGeneration: 4,
-    projectRequestSequence: 7,
-    projectSearchSequence: 2,
-    activeProjectSearchRequestId: "search-1",
     projectDiagnostics: [{ code: "BOOK" }],
     bibliographyEntries: [{ id: "ref" }],
   };
@@ -31,9 +28,6 @@ test("closing a project detaches open documents but keeps their buffers and dirt
 
   assert.equal(state.project, null);
   assert.equal(state.projectGeneration, 5);
-  assert.equal(state.projectRequestSequence, 8);
-  assert.equal(state.projectSearchSequence, 3);
-  assert.equal(state.activeProjectSearchRequestId, null);
   assert.deepEqual(state.projectDiagnostics, []);
   assert.deepEqual(state.bibliographyEntries, []);
   assert.equal(state.documents.length, 1);
@@ -46,10 +40,9 @@ test("closing a project detaches open documents but keeps their buffers and dirt
 });
 
 test("closing an empty project session is safe and still invalidates stale requests", () => {
-  const state = { documents: [], projectGeneration: 0, projectRequestSequence: 0 };
+  const state = { documents: [], projectGeneration: 0 };
   assert.equal(resetProjectSession(state), null);
   assert.equal(state.projectGeneration, 1);
-  assert.equal(state.projectRequestSequence, 1);
 });
 
 test("a refreshed manifest reattaches files without changing dirty buffers or read revisions", () => {
