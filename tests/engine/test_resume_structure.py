@@ -15,6 +15,7 @@ from mardas_folio.publishing.latex import build_latex
 from mardas_folio.render_contracts import PdfOptions
 from mardas_folio.resume import ResumeValidationError, ordered_entries, parse_resume, render_resume
 from mardas_folio.resume_dates import date_interval
+from tests._paths import ROOT
 
 
 def source(*entries, **settings):
@@ -33,6 +34,21 @@ def source(*entries, **settings):
             "additionalNotes": {"retain": True},
         }
     )
+
+
+DATE_CASES = json.loads((ROOT / "tests/fixtures/resume_dates.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("example", DATE_CASES, ids=lambda item: f"{item['calendar']}-{item['date']}")
+def test_parser_accepts_the_shared_resume_source_dates(example):
+    text = source({"startDate": example["date"], "calendar": example["calendar"]})
+    if example["valid"]:
+        entry = parse_resume(text).sections[0].entries[0]
+        assert entry.start_date == example["date"]
+        assert entry.calendar == example["calendar"]
+    else:
+        with pytest.raises(ResumeValidationError, match="startDate"):
+            parse_resume(text)
 
 
 def test_chronology_preserves_precision_calendars_and_source_order():

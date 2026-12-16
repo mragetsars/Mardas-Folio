@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   isResumeDate,
   monthLength,
@@ -48,6 +49,14 @@ test("reordering and setting a range preserve large numeric extension fields and
   const data = JSON.parse(changed);
   assert.equal(data.sections[1].id, data.publication.hiddenSections[0]);
   assert.equal(data.sections[1].entries[0].startDate, "1403-12-30");
+});
+
+test("calendar accepts the shared résumé source dates", () => {
+  const fixtures = new URL("../../../../tests/fixtures/resume_dates.json", import.meta.url);
+  const cases = JSON.parse(readFileSync(fixtures, "utf8"));
+  for (const { calendar, date, valid } of cases) {
+    assert.equal(isResumeDate(date, calendar), valid, `${calendar} ${JSON.stringify(date)}`);
+  }
 });
 
 test("calendar respects leap days, weekday alignment and source precision", () => {
