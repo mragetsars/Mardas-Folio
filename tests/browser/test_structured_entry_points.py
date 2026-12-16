@@ -231,6 +231,7 @@ def test_generic_sheet_keeps_its_tools_and_save_policy_across_entry_points(
         page.locator("#navigator-tab-files").click()
         row.click()
         expect(page.locator("#recovery-modal")).to_be_visible()
+        expect(page.locator("#restore-recovery")).to_be_focused()
         page.locator("#restore-recovery").click()
         assert_sheet("Index term outside inside retained بازیابی")
         page.locator("#workspace-save").click()

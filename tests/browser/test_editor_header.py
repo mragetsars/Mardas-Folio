@@ -50,6 +50,10 @@ def test_title_bar_editor_actions(
         expect(actions).to_be_visible()
         expect(actions.locator("button:visible")).to_have_count(2)
         expect(page.locator(".shell #editor-actions")).to_have_count(0)
+        page.keyboard.press("F1")
+        expect(page.locator("#help-modal")).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(page.locator("#help-modal")).to_be_hidden()
         layout = actions.locator("#workspace-layout-button")
         for width in (1440, 480):
             page.set_viewport_size({"width": width, "height": 400})
