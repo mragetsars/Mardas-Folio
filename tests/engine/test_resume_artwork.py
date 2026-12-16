@@ -2,6 +2,7 @@ import json
 import os
 import struct
 import subprocess
+import unicodedata
 import zlib
 
 import pytest
@@ -116,7 +117,7 @@ def test_resume_artwork_publishes_to_all_formats(tmp_path, watermark_image, lang
     (tmp_path / "sample.png").write_bytes(_png())
     (tmp_path / "mark.png").write_bytes(_png(b"\x52\x90\x4c"))
     source = tmp_path / "artwork.resume.json"
-    source.write_text(
+    document = json.loads(
         _document(
             lang=lang,
             template="academic",
@@ -127,13 +128,29 @@ def test_resume_artwork_publishes_to_all_formats(tmp_path, watermark_image, lang
                 "path": "mark.png" if watermark_image else "",
                 "text": "نمونه" if lang == "fa" else "Sample",
             },
-        ),
-        encoding="utf-8",
+            hiddenSections=["draft"],
+        )
     )
+    document["basics"]["summary"] = "پژوهش دانشگاهی / Research summary"
+    document["basics"]["unpublished"] = "Local note retained"
+    document["sections"][0]["entries"][0].update(startDate="1403-02", calendar="persian")
+    document["sections"].append(
+        {
+            "id": "draft",
+            "kind": "custom",
+            "title": "Unpublished draft",
+            "entries": [{"title": "Draft note"}],
+        }
+    )
+    original = json.dumps(document, ensure_ascii=False)
+    source.write_text(original, encoding="utf-8")
     for extension in ("html", "pdf", "tex"):
         render_document(PdfOptions(input_path=source, output_path=tmp_path / f"folio.{extension}"))
     html = (tmp_path / "folio.html").read_text(encoding="utf-8")
     assert "folio-resume-photo-circle" in html
+    month = "اردیبهشت" if lang == "fa" else "Ordibehesht"
+    assert month in BeautifulSoup(html, "html.parser").get_text()
+    assert document["basics"]["summary"] in html
     assert "md2pdf-watermark--" + ("image" if watermark_image else "text") in html
     pdf = PdfReader(tmp_path / "folio.pdf")
     assert len(pdf.pages) == 1
@@ -143,6 +160,17 @@ def test_resume_artwork_publishes_to_all_formats(tmp_path, watermark_image, lang
     tex = (tmp_path / "folio.tex").read_text(encoding="utf-8")
     assert r"\FolioResumePhoto{folio-assets/" in tex
     assert r"\AddToShipoutPictureBG" in tex
+    assert month in tex
+    for published in (html, page.extract_text(), tex):
+        assert "Unpublished draft" not in published
+        assert "Draft note" not in published
+        assert "Local note retained" not in published
+    assert source.read_text(encoding="utf-8") == original
+    saved = parse_resume(original)
+    assert saved.sections[0].entries[0].calendar == "persian"
+    assert saved.sections[0].entries[0].start_date == "1403-02"
+    assert saved.source["basics"]["unpublished"] == "Local note retained"
+    assert month in unicodedata.normalize("NFKC", page.extract_text()).replace(" ", "")
     compiled = subprocess.run(
         [
             "xelatex",
