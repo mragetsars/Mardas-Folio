@@ -19,7 +19,7 @@ Recommended startup sequence:
 
 ## Document authoring lifecycle
 
-The native authoring workspace uses revision-aware document operations. `document.read` and `document.save` are restricted to `.md` and `.markdown`. Engine API 1.5.0 adds `document.read_text` and `document.save_text` for supported `.bib`, `.json`, `.toml`, `.txt`, `.yaml`, and `.yml` UTF-8 files. Every successful read reports normalized `kind`, `revision`, and `read_only` metadata. Saves write atomically, return refreshed metadata, and reject a stale `expected_revision` with `MARDAS-DOCUMENT-CONFLICT` unless the user explicitly requests a forced overwrite.
+The native authoring workspace uses revision-aware document operations. `document.read` and `document.save` are restricted to `.md` and `.markdown`. Engine API 1.5.0 adds `document.read_text` and `document.save_text` for supported `.bib`, `.json`, `.toml`, `.txt`, `.yaml`, and `.yml` UTF-8 files. Every successful read reports normalized `kind`, `revision`, and `read_only` metadata. Saves write atomically, return refreshed metadata, and reject a stale `expected_revision` with `MARDAS-DOCUMENT-CONFLICT` unless the user explicitly requests a forced overwrite. An existing file that becomes read-only rejects changes with `MARDAS-DOCUMENT-READ-ONLY`. Forcing a revision conflict still requires write access.
 
 ```json
 {"jsonrpc":"2.0","id":"read-1","method":"document.read","params":{"path":"C:/work/doc.md"}}
@@ -66,7 +66,7 @@ The native project workspace opens only a directory containing a valid `mardas.t
 {"jsonrpc":"2.0","id":"search-1","method":"project.search","params":{"project_path":"C:/work/book","query":"method","regex":false,"case_sensitive":false,"max_results":200}}
 ```
 
-Project files retain the workspace's stricter 4 MiB per-file limit. They are read with a root-relative path and saved with the SHA-256 token returned by the read. Both operations return normalized `path`, `absolute_path`, `kind`, `content`, `sha256`, `size`, `mtime_ns`, `revision`, and `read_only` metadata. A stale `expected_sha256` is rejected instead of overwriting an external edit.
+Project files retain the workspace's stricter 4 MiB per-file limit. They are read with a root-relative path and saved with the SHA-256 token returned by the read. Both operations return normalized `path`, `absolute_path`, `kind`, `content`, `sha256`, `size`, `mtime_ns`, `revision`, and `read_only` metadata. A stale `expected_sha256` returns `MARDAS-PROJECT-FILE-CHANGED`. A project file that has been deleted returns `MARDAS-PROJECT-FILE-NOT-FOUND` if it is already absent when saving begins. A read-only file rejects changes with `MARDAS-PROJECT-FILE-READ-ONLY`.
 
 ```json
 {"jsonrpc":"2.0","id":"project-read-1","method":"project.read","params":{"project_path":"C:/work/book","relative_path":"bibliography/references.bib"}}
