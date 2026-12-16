@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const main = readFileSync(new URL("../../frontend/js/main.mjs", import.meta.url), "utf8");
 const bookOperations = readFileSync(
   new URL("../../frontend/js/features/books/operations.mjs", import.meta.url),
   "utf8",
@@ -77,10 +76,14 @@ test("prefixing preview ids also prefixes what points at them", () => {
 test("find navigation never asks the editor adapter for a computed style", () => {
   // `currentEditor()` returns an adapter object, not an element. Passing it to
   // getComputedStyle throws, which took find-and-replace navigation with it.
-  const start = main.indexOf("function selectFindMatch");
-  const end = main.indexOf("function openFind", start);
-  const implementation = main.slice(start, end);
-  assert.match(implementation, /editorAdapter\?\.kind !== "codemirror"/);
+  const search = readFileSync(
+    new URL("../../frontend/js/features/documents/document-search.mjs", import.meta.url),
+    "utf8",
+  );
+  const start = search.indexOf("function selectFindMatch");
+  const end = search.indexOf("function avoidFindOverlap", start);
+  const implementation = search.slice(start, end);
+  assert.match(implementation, /adapter\?\.kind !== "codemirror"/);
   assert.match(implementation, /getComputedStyle\(element\)/);
   assert.doesNotMatch(implementation, /getComputedStyle\(editor\)/);
 });
