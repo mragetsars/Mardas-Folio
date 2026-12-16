@@ -25,7 +25,12 @@ import { createWorkspacePanes } from "./features/workspace/panes.mjs";
 import { createProjectWorkspace } from "./features/workspace/project.mjs";
 import { displayFilePath } from "./core/path-display.mjs";
 import { basename, isMarkdownPath } from "./core/path-names.mjs";
-import { defaultOutputPath, validateExportSelection } from "./features/export/export-request.mjs";
+import {
+  defaultOutputPath,
+  isProjectMarkdownOnly,
+  publicationSourceError,
+  validateExportSelection,
+} from "./features/export/export-request.mjs";
 import { createTranslator, readLocalePreference, writeLocalePreference } from "./core/i18n.mjs";
 import {
   onboardingIntentPresentation,
@@ -2311,7 +2316,12 @@ async function openWorkspaceExport(format = "pdf") {
   const current = () => activationIsCurrent() && activeDocument()?.id === model?.id;
   if (model && workspaceExports.has(model.id)) return;
   if (model) workspaceExports.add(model.id);
-  if (!model || !canPublishWorkspaceDocument(model)) {
+  if (model && format !== "markdown" && isProjectMarkdownOnly(model.path)) {
+    workspaceExports.delete(model.id);
+    toast(t("source_project_markdown"), "error");
+    return;
+  }
+  if (!model || (format !== "markdown" && !canPublishWorkspaceDocument(model))) {
     if (model) workspaceExports.delete(model.id);
     if (format === "pdf") openExportSource("", "pdf");
     return;
@@ -2334,8 +2344,7 @@ async function openWorkspaceExport(format = "pdf") {
     if (!outputAvailable(format)) return;
     const source = await readyDocumentForExport(model, current);
     if (!source) return;
-    openExportSource(source, format);
-    state.publishedDocumentId = model.id;
+    if (openExportSource(source, format)) state.publishedDocumentId = model.id;
   } catch (error) {
     toast(errorText(error), "error");
   } finally {
@@ -2344,7 +2353,7 @@ async function openWorkspaceExport(format = "pdf") {
 }
 
 function canPublishWorkspaceDocument(model) {
-  if (!model) return false;
+  if (!model || isProjectMarkdownOnly(model.path)) return false;
   return ["article", "note", "sheet", "resume"].includes(documentType(model).type);
 }
 
@@ -2352,14 +2361,17 @@ function toggleWorkspaceExportMenu(force) {
   const menu = $("#workspace-export-menu");
   if (force !== false) {
     const model = activeDocument();
-    for (const option of menu.querySelectorAll(
-      '[data-export-format]:not([data-export-format="pdf"])',
-    )) {
+    const projectOnly = isProjectMarkdownOnly(model?.path);
+    for (const option of menu.querySelectorAll("[data-export-format]")) {
       const format = option.dataset.exportFormat;
-      option.disabled =
-        format === "markdown"
-          ? !model || !isMarkdownModel(model)
-          : !canPublishWorkspaceDocument(model) || !outputAvailable(format);
+      if (format === "markdown") {
+        option.disabled = !model || !isMarkdownModel(model);
+      } else {
+        option.disabled =
+          projectOnly ||
+          (format !== "pdf" && (!canPublishWorkspaceDocument(model) || !outputAvailable(format)));
+        option.title = projectOnly ? t("source_project_markdown") : "";
+      }
     }
   }
   togglePopoverMenu("#workspace-export-menu", "#workspace-export-formats", force);
@@ -2413,6 +2425,12 @@ function renderExportFiles() {
 function openExportSource(path, format = state.outputFormat, draft = null) {
   if (state.activeRequestId) return;
   const entering = document.body.dataset.view !== "export";
+  const sourceError = path ? publicationSourceError(path) : null;
+  if (sourceError) {
+    if (entering) toast(t(sourceError), "error");
+    else setExportStatus("error", "errorTitle", { messageKey: sourceError });
+    return false;
+  }
   const changed = state.sourcePath !== path || state.outputFormat !== format;
   hideExportResult();
   if (changed) {
@@ -2449,6 +2467,7 @@ function openExportSource(path, format = state.outputFormat, draft = null) {
   }
   void renderStudioDesign();
   schedulePdfPreview(0);
+  return true;
 }
 
 function studioPickerIsCurrent(generation) {
@@ -2477,8 +2496,7 @@ async function chooseExportSource(event) {
   try {
     const fromPreview = event.currentTarget.id === "preview-choose-source";
     const path = await pickPublicationSource();
-    if (!path || !studioPickerIsCurrent(generation)) return;
-    openExportSource(path);
+    if (!path || !studioPickerIsCurrent(generation) || !openExportSource(path)) return;
     $(fromPreview ? "#export-preview-title" : "#choose-source").focus({ preventScroll: true });
   } catch (error) {
     if (studioPickerIsCurrent(generation)) toast(errorText(error), "error");
@@ -2744,10 +2762,14 @@ function updateWorkspaceExportLabel(model) {
   const key = chapter ? "exportChapterPdf" : "exportAsPdf";
   $("#workspace-export span").dataset.chapterLabel = t("exportChapterPdf");
   const button = $("#workspace-export");
-  button.dataset.i18nTitle = key;
+  const projectOnly = isProjectMarkdownOnly(model?.path);
+  button.disabled = projectOnly;
+  button.dataset.i18nTitle = projectOnly ? "source_project_markdown" : key;
   button.dataset.i18nAriaLabel = key;
-  button.title = t(key);
+  button.title = t(button.dataset.i18nTitle);
   button.setAttribute("aria-label", t(key));
+  if (projectOnly) button.setAttribute("aria-description", button.title);
+  else button.removeAttribute("aria-description");
   for (const selector of [
     "#workspace-export span",
     "#workspace-export-menu [data-export-format=pdf] span",

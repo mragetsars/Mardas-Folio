@@ -2,6 +2,19 @@ import { basename, extension } from "../../core/path-names.mjs";
 import { publicationExtension, matchesPublicationFormat } from "../../core/publication-formats.mjs";
 export { basename, extension };
 const SOURCE_EXTENSIONS = new Set(["md", "markdown", "txt", "json"]);
+
+export function isProjectMarkdownOnly(path) {
+  const suffix = extension(path);
+  return suffix === "mdown" || suffix === "mkd";
+}
+
+export function publicationSourceError(path) {
+  const source = typeof path === "string" ? path.trim() : "";
+  if (!source) return "source_required";
+  if (SOURCE_EXTENSIONS.has(extension(source))) return null;
+  return isProjectMarkdownOnly(source) ? "source_project_markdown" : "source_markdown";
+}
+
 export function defaultOutputPath(path, format = "pdf") {
   if (typeof path !== "string" || !path.trim()) return "";
   return (
@@ -14,8 +27,8 @@ export function validateExportSelection({ sourcePath, outputPath, format = "pdf"
   const errors = [],
     source = typeof sourcePath === "string" ? sourcePath.trim() : "",
     output = typeof outputPath === "string" ? outputPath.trim() : "";
-  if (!source) errors.push("source_required");
-  else if (!SOURCE_EXTENSIONS.has(extension(source))) errors.push("source_markdown");
+  const sourceError = publicationSourceError(source);
+  if (sourceError) errors.push(sourceError);
   if (!output) errors.push("output_required");
   else if (!matchesPublicationFormat(output, format))
     errors.push(format === "pdf" ? "output_pdf" : "output_format");

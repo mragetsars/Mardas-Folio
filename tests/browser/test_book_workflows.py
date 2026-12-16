@@ -22,6 +22,7 @@ globalThis.__TAURI__ = {
     calls.push({command, ...args});
     if (command === "take_launch_files") return [];
     if (command === "pick_project_directory") return globalThis.selectedProject || "/fixtures";
+    if (command === "pick_publication_source") return globalThis.selectedPublication || null;
     if (command === "sidecar_cancel") return {cancel_requested: true};
     if (command !== "sidecar_request") return null;
     switch (args.method) {
@@ -195,6 +196,58 @@ def test_book_creation_and_review_preserve_editor_focus_and_publication_scope(bo
         "language": "fa-IR" if locale == "fa" else "en-US",
         "direction": "rtl" if locale == "fa" else "ltr",
     }
+
+
+@pytest.mark.parametrize("suffix", ["mdown", "mkd"])
+def test_project_markdown_can_be_read_and_published_with_its_book(book_page, suffix):
+    page, _ = book_page
+    page.evaluate(
+        """suffix => {
+            const path = "chapter." + suffix;
+            project.files = [{path, kind: "markdown"}];
+            project.book.chapters = [{path, title: "Legacy chapter"}];
+            window.selectedPublication = project.path + "/" + path;
+        }""",
+        suffix,
+    )
+    fill_book_form(page)
+    submit_book_and_open_card(page)
+    expect(page.locator("#editor-path")).to_have_attribute(
+        "title", f"/fixtures/book/chapter.{suffix}"
+    )
+    expect(page.locator("#markdown-editor")).to_have_value("# Legacy chapter")
+
+    export = page.locator("#workspace-export")
+    expect(export).to_be_disabled(timeout=2000)
+    assert ".md" in export.get_attribute("title")
+    page.locator("#workspace-export-formats").click()
+    for format_name in ("pdf", "html", "latex"):
+        expect(
+            page.locator(f'#workspace-export-menu [data-export-format="{format_name}"]')
+        ).to_be_disabled()
+    expect(page.locator('#workspace-export-menu [data-export-format="markdown"]')).to_be_enabled()
+    page.keyboard.press("Escape")
+
+    if not page.locator("#author-sidebar").is_visible():
+        page.locator("#workspace-layout-button").click()
+        page.locator("#workspace-toggle-sidebar").click()
+    page.locator('[data-sidebar="book"]').click()
+    expect(page.locator("#book-export")).to_be_enabled()
+    page.locator("#book-preview").click()
+    expect(page.locator("#book-review-modal")).to_be_visible()
+    page.keyboard.press("Escape")
+    page.locator('.area-nav [data-area="export"]').click()
+    page.locator("#choose-source").click()
+    feedback = page.locator("#export-feedback")
+    expect(feedback).to_have_attribute("data-state", "error")
+    expect(feedback).to_contain_text(".md")
+    expect(page.locator("#source-path")).to_have_value("")
+    assert (
+        page.evaluate(
+            "calls.filter(call => /^(?:preview\\.document_|preview\\.pdf|render\\.document)/.test(call.method)).length"
+        )
+        == 0
+    )
 
 
 def test_dismissed_creation_does_not_activate_a_late_project(book_page):

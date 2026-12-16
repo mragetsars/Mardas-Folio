@@ -19,6 +19,12 @@ test("path validation", () => {
     "output_pdf",
     "paths_differ",
   ]);
+  for (const suffix of ["mdown", "MKD"]) {
+    assert.deepEqual(
+      validateExportSelection({ sourcePath: `chapter.${suffix}`, outputPath: "chapter.pdf" }),
+      ["source_project_markdown"],
+    );
+  }
   assert.deepEqual(
     validateExportSelection({ sourcePath: "a.txt", outputPath: "a.tex", format: "latex" }),
     [],

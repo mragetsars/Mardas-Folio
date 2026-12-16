@@ -70,6 +70,8 @@ const fa = {
   strict: "انتشار سخت‌گیرانه",
   source_required: "ابتدا یک فایل مبدأ انتخاب کن.",
   source_markdown: "یک فایل Markdown، متن ساده، Sheet یا رزومه انتخاب کن.",
+  source_project_markdown:
+    "این پسوند در کتاب پشتیبانی می‌شود. برای انتشار جداگانه، یک کپی با پسوند .md ذخیره کن.",
   output_required: "مسیر فایل PDF را انتخاب کن.",
   output_pdf: "فایل خروجی باید پسوند PDF داشته باشد.",
   output_format: "پسوند فایل مقصد باید با فرمت انتخاب‌شده مطابقت داشته باشد.",
@@ -332,6 +334,8 @@ const en = {
   strict: "Strict publication",
   source_required: "Choose a source file first.",
   source_markdown: "Choose a Markdown, plain-text, Sheet, or résumé file.",
+  source_project_markdown:
+    "This extension is supported in books. To publish this file on its own, save a copy as .md.",
   output_required: "Choose an output PDF path.",
   output_pdf: "The output file must use the PDF extension.",
   output_format: "The destination extension must match the selected format.",
