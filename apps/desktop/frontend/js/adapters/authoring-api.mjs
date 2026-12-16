@@ -1,3 +1,4 @@
+import { isMarkdownPath } from "../core/path-names.mjs";
 import { sidecarRequest } from "./sidecar-api.mjs";
 import { invoke, tauriApi } from "./tauri.mjs";
 
@@ -7,6 +8,18 @@ export function readDocument(path) {
 
 export function readTextDocument(path) {
   return sidecarRequest("document.read_text", { path });
+}
+
+export function readLocalDocumentFile(path) {
+  return isMarkdownPath(path) ? readDocument(path) : readTextDocument(path);
+}
+
+export function pickAuthoringFiles() {
+  return invoke("pick_markdown_files");
+}
+
+export function pickLibraryFiles() {
+  return invoke("pick_library_files");
 }
 
 export function saveDocument({ path, content, expectedRevision = null, force = false }) {

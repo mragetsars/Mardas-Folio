@@ -7,3 +7,7 @@ export function extension(path) {
     i = name.lastIndexOf(".");
   return i > 0 ? name.slice(i + 1).toLowerCase() : "";
 }
+
+export function isMarkdownPath(path) {
+  return /\.(?:md|markdown)$/i.test(String(path || ""));
+}

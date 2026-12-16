@@ -1,7 +1,7 @@
 import { pathIdentity } from "../../core/path-identity.mjs";
 
 /** Retain one read per path and reject a picker result from a superseded intent. */
-export function createAuthoringOpenRequests({ readSource, pickPaths, captureContext }) {
+export function createAuthoringOpenRequests({ readSource, captureContext }) {
   const pendingReads = new Map();
   let pickerGeneration = 0;
 
@@ -14,7 +14,7 @@ export function createAuthoringOpenRequests({ readSource, pickPaths, captureCont
     return request;
   }
 
-  async function choose() {
+  async function choose(pickPaths) {
     const generation = ++pickerGeneration;
     const isCurrent = captureContext();
     try {

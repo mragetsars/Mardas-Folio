@@ -45,8 +45,14 @@ def authoring_page(component_browser, frontend_url):
                 }
                 if (command === 'pick_markdown_files')
                   return new Promise((resolve) => { window.finishPicker = resolve; });
+                if (command === 'pick_library_files')
+                  return new Promise(resolve => { window.finishLibraryPicker = resolve; });
                 if (command === 'pick_document_asset')
                   return new Promise(resolve => { window.finishAssetPicker = resolve; });
+                if (args.method === 'document.resolve_markdown_link') {
+                  await new Promise(resolve => { window.finishLink = resolve; });
+                  return {path: '/fixtures/alpha/chapter.md'};
+                }
                 if (args.method === 'document.list_assets') {
                   const {path} = args.params;
                   if (path === window.heldAssetPath) {
@@ -66,6 +72,11 @@ def authoring_page(component_browser, frontend_url):
                   reads.push(path);
                   if (path.endsWith('/shared.md')) {
                     await new Promise(resolve => { window.releaseSharedRead = resolve; });
+                  }
+                  if (path.endsWith('/unreadable.md')) {
+                    await new Promise((resolve, reject) => {
+                      window.failRead = () => reject(new Error('Read failed for selected file'));
+                    });
                   }
                   return documentResult(path);
                 }
@@ -117,6 +128,96 @@ def test_a_late_file_picker_does_not_replace_a_newer_tab_activation(authoring_pa
     assert "/fixtures/late.md" not in page.evaluate("reads")
     expect(tabs).to_have_count(2)
     expect(editor).to_have_value("# first")
+
+
+def test_library_picker_drops_a_result_after_leaving_the_shelf(authoring_page):
+    page = authoring_page
+    page.locator('.area-nav [data-area="library"]').click()
+    page.locator("#shelf-import").click()
+    page.wait_for_function("() => typeof window.finishLibraryPicker === 'function'")
+    page.locator('.area-nav [data-area="workspace"]').click()
+    page.evaluate(
+        """async () => {
+            finishLibraryPicker(['/fixtures/late-library.md']);
+            await new Promise(requestAnimationFrame);
+            await new Promise(requestAnimationFrame);
+        }"""
+    )
+    assert "/fixtures/late-library.md" not in page.evaluate("reads")
+    expect(page.locator("#markdown-editor")).to_have_value("# second")
+
+    page.locator('.area-nav [data-area="library"]').click()
+    page.evaluate("window.finishLibraryPicker = null")
+    page.locator("#shelf-import").click()
+    page.wait_for_function("() => typeof window.finishLibraryPicker === 'function'")
+    page.evaluate("window.finishLibraryPicker(['/fixtures/current-library.md'])")
+    expect(page.locator("#markdown-editor")).to_have_value("# current-library")
+
+
+def test_only_the_current_open_request_can_report_a_read_failure(authoring_page):
+    page = authoring_page
+    page.evaluate(
+        """() => {
+            window.failedOpen = openFromDesktop({payload:['/fixtures/unreadable.md']});
+        }"""
+    )
+    page.wait_for_function("() => typeof window.failRead === 'function'")
+    page.get_by_role("tab", name="first", exact=False).click()
+    expect(page.locator("#markdown-editor")).to_have_value("# first")
+    page.evaluate("async () => { failRead(); await failedOpen; }")
+    toast = page.locator("#toast-region").get_by_text("Read failed for selected file")
+    expect(toast).to_have_count(0)
+
+    page.evaluate(
+        """() => {
+            window.failRead = null;
+            window.failedOpen = openFromDesktop({payload:['/fixtures/unreadable.md']});
+        }"""
+    )
+    page.wait_for_function("() => typeof window.failRead === 'function'")
+    page.evaluate("async () => { failRead(); await failedOpen; }")
+    expect(toast).to_be_visible()
+
+
+def test_returning_to_the_same_tab_does_not_revive_a_pending_link(authoring_page):
+    page = authoring_page
+    editor = page.locator("#markdown-editor")
+    first = page.get_by_role("tab", name="first", exact=False)
+    first.click()
+    page.locator(".cm-content").press("Control+End")
+    page.keyboard.insert_text("\n\n[Open chapter](chapter.md)")
+    link = page.locator(".cm-line", has_text="Open chapter")
+    point = link.evaluate(
+        """node => {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            const rect = [...range.getClientRects()].find(r => r.width > 30 && r.width < node.offsetWidth);
+            return {x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2};
+        }"""
+    )
+    page.mouse.click(point["x"], point["y"], button="right")
+    page.locator('[data-context-action="followLink"]').click()
+    page.wait_for_function("() => typeof window.finishLink === 'function'")
+    page.get_by_role("tab", name="second", exact=False).click()
+    expect(editor).to_have_value("# second")
+    first.click()
+    expect(editor).to_have_value("# first\n\n[Open chapter](chapter.md)")
+    page.evaluate(
+        """async () => {
+            finishLink();
+            await new Promise(requestAnimationFrame);
+            await new Promise(requestAnimationFrame);
+        }"""
+    )
+    assert "/fixtures/alpha/chapter.md" not in page.evaluate("reads")
+    expect(editor).to_have_value("# first\n\n[Open chapter](chapter.md)")
+
+    page.evaluate("window.finishLink = null")
+    page.mouse.click(point["x"], point["y"], button="right")
+    page.locator('[data-context-action="followLink"]').click()
+    page.wait_for_function("() => typeof window.finishLink === 'function'")
+    page.evaluate("window.finishLink()")
+    expect(editor).to_have_value("# chapter")
 
 
 def test_simultaneous_open_requests_share_a_read_and_create_one_tab(authoring_page):

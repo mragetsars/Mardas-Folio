@@ -26,7 +26,7 @@ import { createCommandPalette } from "./ui/command-palette.mjs";
 import { createWorkspacePanes } from "./features/workspace/panes.mjs";
 import { createProjectWorkspace } from "./features/workspace/project.mjs";
 import { displayFilePath } from "./core/path-display.mjs";
-import { basename } from "./core/path-names.mjs";
+import { basename, isMarkdownPath } from "./core/path-names.mjs";
 import {
   defaultOutputPath,
   outputPicker,
@@ -80,6 +80,11 @@ import { createDocumentDiagnostics } from "./features/documents/document-diagnos
 import { createDocumentSearch } from "./features/documents/document-search.mjs";
 import { createEditorAdapter } from "./features/documents/editor-adapter.mjs";
 import { createAuthoringOpenRequests } from "./features/documents/open-requests.mjs";
+import {
+  createDocumentLinkNavigation,
+  isDocumentLink,
+} from "./features/documents/link-navigation.mjs";
+import { createFileDocumentLoader } from "./features/documents/file-document-loader.mjs";
 import { createProjectDocumentLoader } from "./features/documents/project-document-loader.mjs";
 import {
   captureDocumentContext,
@@ -134,9 +139,10 @@ import {
   previewDocumentText,
   measureSheet,
   continueSheetCell,
-  readDocument,
+  readLocalDocumentFile,
+  pickAuthoringFiles,
+  pickLibraryFiles,
   readTextDocument,
-  resolveMarkdownLink,
   saveDocument,
 } from "./adapters/authoring-api.mjs";
 
@@ -197,7 +203,6 @@ let resumeImportPending = false;
 const saveCoordinator = createSaveCoordinator({ isDirty: documentDirty });
 const authoringOpenRequests = createAuthoringOpenRequests({
   readSource: readLocalDocumentFile,
-  pickPaths: () => invoke("pick_markdown_files"),
   captureContext: () => {
     const activation = state.documentActivationSequence;
     const view = document.body.dataset.view;
@@ -325,6 +330,19 @@ const documentImages = createDocumentImageScope({
   onChange() {
     editorAdapter?.refreshAssets?.();
     sheetView.refreshAssets?.();
+  },
+});
+const fileDocuments = createFileDocumentLoader({
+  read: authoringOpenRequests.read,
+  findDocument: (path) => findDocumentByPath(state.documents, path),
+  addDocument: (model) => state.documents.push(model),
+  prepareSource: prepareStudioSourceForEditor,
+  attachProject: (model) => attachProjectMembership(model, state.project),
+  allowImages: documentImages.allow,
+  library: {
+    contains: (path) => library.contains(path),
+    typeFor: (path) => library.typeFor(path),
+    remember: (model) => library.remember(model),
   },
 });
 const projectDocuments = createProjectDocumentLoader({
@@ -526,6 +544,23 @@ const documentRecovery = createDocumentRecovery({
   hasDocument: (model) => state.documents.includes(model),
   activateDocument,
   formatMoment,
+  t,
+});
+const documentLinks = createDocumentLinkNavigation({
+  getTarget: () => activeDocumentRequest({ requireView: true }),
+  getProjectPath: activeProjectPath,
+  canFollow: canFollowLink,
+  whenPreviewVacated: () => exportPreview.whenVacated(),
+  navigate(resolved, projectPath) {
+    if (projectPath && resolved.relative_path)
+      return openProjectRelativeFile(resolved.relative_path);
+    const existing = findDocumentByPath(state.documents, resolved.path);
+    return existing ? activateDocument(existing.id) : openAuthoringPaths([resolved.path]);
+  },
+  goToLine,
+  closeReview: () => modalManager.close($("#book-review-modal")),
+  toast,
+  errorPayload,
   t,
 });
 const documentDiagnostics = createDocumentDiagnostics({
@@ -801,10 +836,6 @@ function isNoteModel(model) {
     ["text", "txt"].includes(model.kind) &&
     (model.libraryType === "note" || /\.txt$/i.test(model.path || "")),
   );
-}
-
-function isMarkdownPath(path) {
-  return /\.(?:md|markdown)$/i.test(String(path || ""));
 }
 
 function setLocale(value) {
@@ -2083,10 +2114,6 @@ function exportPreviewIsCurrent(sequence) {
   return exportPreview.isCurrent(sequence);
 }
 
-function readLocalDocumentFile(path) {
-  return isMarkdownPath(path) ? readDocument(path) : readTextDocument(path);
-}
-
 /** The saved text of the source being exported, as the engine will read it. */
 async function readExportSource(path) {
   const file = await readLocalDocumentFile(path);
@@ -3103,13 +3130,14 @@ async function activateDocument(id, { focus = "editor" } = {}) {
   bibliographyRequests.invalidate();
   persistSession();
   renderWorkspace();
-  if (focus === "background") return;
+  if (focus === "background") return model;
   if (documentRecovery.offer(model)) return;
   if (focus === "tab") {
     const tab = $$(".document-tab").find((element) => element.dataset.documentId === id);
     tab?.querySelector(".tab-activate")?.focus({ preventScroll: true });
   } else focusDocument();
   if (model.path) documentAssets.refresh();
+  return model;
 }
 
 function startDocument(type) {
@@ -3234,71 +3262,41 @@ async function openAuthoringPaths(
   if (!background && !commitAuthoringDrafts()) return null;
   const sequence = activate ? ++state.documentActivationSequence : null;
   const isCurrent = () => activate && sequence === state.documentActivationSequence;
-  let intendedDocument = null;
+  let intended = null;
   for (const path of values) {
-    const existing = findDocumentByPath(state.documents, path);
-    if (existing) {
-      await documentImages.allow(existing);
-      if (state.documents.includes(existing)) {
-        if (catalogue) await library.remember(existing);
-        intendedDocument = existing;
-        if (!background && isCurrent()) documentRecovery.offer(existing);
-      }
-      continue;
-    }
     try {
-      if (!(await prepareStudioSourceForEditor(path))) continue;
-      const result = await authoringOpenRequests.read(path);
-      const duplicate = findDocumentByPath(state.documents, result.path);
-      const model =
-        duplicate ||
-        createDocument({
-          path: result.path,
-          content: result.content,
-          revision: result.revision,
-          readOnly: result.read_only,
-          kind: result.kind || (isMarkdownPath(result.path) ? "markdown" : "text"),
-        });
-      model.libraryType = describe(model, { type: library.typeFor(model.path) })?.type;
-      // An opened file is on the shelf only if the author put it there.
-      model.libraryMember = library.contains(model.path);
-      attachProjectMembership(model, state.project);
-      if (!duplicate) state.documents.push(model);
-      await documentImages.allow(model);
-      if (state.documents.includes(model)) {
-        intendedDocument = model;
-      }
-      if (catalogue) await library.remember(model);
-      saveRecent(model.path);
-      if (!background && isCurrent() && state.documents.includes(model))
-        documentRecovery.offer(model);
+      const loaded = await fileDocuments.load(path, { catalogue });
+      if (!loaded) continue;
+      intended = loaded;
+      if (loaded.readFromDisk) saveRecent(loaded.path);
+      if (!background && isCurrent()) documentRecovery.offer(loaded.model);
     } catch (error) {
-      toast(errorText(error), "error");
+      if (isCurrent()) toast(errorText(error), "error");
     }
   }
-  // Keep the owner of the visible buffer unchanged throughout every file read
-  // and scope grant, including when several files are opened together.
+
+  let selected = null;
   if (
+    intended &&
     isCurrent() &&
-    state.documents.includes(intendedDocument) &&
-    (activeDocument() === intendedDocument || commitAuthoringDrafts())
+    findDocumentByPath(state.documents, intended.path) === intended.model &&
+    (activeDocument() === intended.model || commitAuthoringDrafts())
   ) {
-    state.activeDocumentId = intendedDocument.id;
+    selected = intended.model;
+    state.activeDocumentId = selected.id;
     if (!background) showView("workspace");
     documentAssets.invalidate();
     bibliographyRequests.invalidate();
   }
   persistSession();
   renderWorkspace();
-  if (!background) {
-    documentAssets.refresh();
-  }
-  return isCurrent() ? intendedDocument : null;
+  if (!background && isCurrent()) void documentAssets.refresh();
+  return selected;
 }
 
-async function chooseAuthoringFiles() {
+async function chooseAuthoringFiles(pick = pickAuthoringFiles) {
   try {
-    const paths = await authoringOpenRequests.choose();
+    const paths = await authoringOpenRequests.choose(pick);
     if (paths?.length) await openAuthoringPaths(paths);
   } catch (error) {
     toast(errorText(error), "error");
@@ -3339,6 +3337,7 @@ async function openProjectRelativeFile(relativePath, { line = null, column = 1 }
         if (current() && activeDocument() === model) goToLine(line, column);
       });
     }
+    return model;
   } catch (error) {
     if (current()) toast(errorText(error), "error");
   }
@@ -3494,82 +3493,10 @@ function previewOptions() {
   return {};
 }
 
-let markdownLinkSequence = 0;
-
-async function jumpToDocumentAnchor(model, fragment, sequence) {
-  const context = requestContext(model);
-  await exportPreview.whenVacated();
-  if (sequence !== markdownLinkSequence || !contextIsCurrent(context)) return;
-  const result = await previewDocumentText({
-    path: model.path,
-    content: model.content,
-    options: previewOptions(),
-  });
-  if (sequence !== markdownLinkSequence || !contextIsCurrent(context)) return;
-  const entries = result.source_map || result.document?.source_map || [];
-  const heading = entries.find(({ id }) => id === fragment);
-  if (heading?.line > 0) goToLine(heading.line);
-  else toast(t("linkedHeadingMissing"), "warning");
-}
-
 function canFollowLink(href) {
   return (
     isDocumentLink(href) &&
     (isMarkdownModel(activeDocument()) || (Boolean(activeCellWriter()) && !href.startsWith("#")))
-  );
-}
-
-async function followMarkdownLink(href, { fromBook = false } = {}) {
-  const model = activeDocument();
-  if (!model || !canFollowLink(href)) return;
-  const sequence = ++markdownLinkSequence;
-  try {
-    if (href.startsWith("#")) {
-      if (fromBook) return;
-      await jumpToDocumentAnchor(model, decodeURIComponent(href.slice(1)), sequence);
-      return;
-    }
-    if (!model.path) {
-      toast(t("linkedMarkdownNeedsSave"), "warning");
-      return;
-    }
-    const projectPath =
-      model.projectPath && pathKey(model.projectPath) === pathKey(activeProjectPath())
-        ? model.projectPath
-        : undefined;
-    const resolved = await resolveMarkdownLink(model.path, href, projectPath);
-    if (sequence !== markdownLinkSequence || activeDocument()?.id !== model.id) return;
-    if (fromBook) modalManager.close($("#book-review-modal"));
-    if (pathKey(resolved.path) !== pathKey(model.path)) {
-      if (projectPath && resolved.relative_path) {
-        await openProjectRelativeFile(resolved.relative_path);
-      } else {
-        const existing = findDocumentByPath(state.documents, resolved.path);
-        if (existing) await activateDocument(existing.id);
-        else await openAuthoringPaths([resolved.path]);
-      }
-    }
-    const target = activeDocument();
-    if (resolved.fragment && target?.path && pathKey(target.path) === pathKey(resolved.path)) {
-      await jumpToDocumentAnchor(target, resolved.fragment, sequence);
-    }
-  } catch (error) {
-    if (sequence !== markdownLinkSequence) return;
-    const payload = errorPayload(error);
-    const code =
-      payload?.application_code || payload?.error?.data?.application_code || payload?.code;
-    toast(
-      t(code === "MARDAS-LINK-NOT-FOUND" ? "linkedMarkdownMissing" : "linkedMarkdownUnavailable"),
-      "warning",
-    );
-  }
-}
-
-function isDocumentLink(href) {
-  return (
-    typeof href === "string" &&
-    (/^#[^#]+$/.test(href) ||
-      (!/^(?:[a-z][a-z0-9+.-]*:|[\\/]{2})/i.test(href) && /\.(?:md|markdown)(?:#.*)?$/i.test(href)))
   );
 }
 
@@ -4058,7 +3985,7 @@ function editorContextActions(href) {
       label: t("followDocumentLink"),
       enabled: true,
       hidden: !canFollowLink(href),
-      run: () => followMarkdownLink(href),
+      run: () => documentLinks.follow(href),
     },
     {
       key: "copy",
@@ -4322,14 +4249,7 @@ function bindEvents() {
     },
     true,
   );
-  $("#shelf-import").addEventListener("click", async () => {
-    try {
-      const paths = await invoke("pick_library_files");
-      if (paths?.length) await openAuthoringPaths(paths);
-    } catch (error) {
-      toast(errorText(error), "error");
-    }
-  });
+  $("#shelf-import").addEventListener("click", () => chooseAuthoringFiles(pickLibraryFiles));
   $("#shelf-resume-fields").addEventListener("click", () => {
     const model = activeDocument();
     $("#document-actions-menu").open = false;
@@ -4558,7 +4478,7 @@ function bindEvents() {
   $("#navigator-new")?.addEventListener("click", createUntitledDocument);
   bindDocumentTabs();
   $("#tab-new-document")?.addEventListener("click", openNewTab);
-  $("#navigator-open")?.addEventListener("click", chooseAuthoringFiles);
+  $("#navigator-open")?.addEventListener("click", () => chooseAuthoringFiles());
   $("#navigator-close")?.addEventListener("click", () => toggleWorkspacePane("files"));
   $("#inspector-close")?.addEventListener("click", () => toggleWorkspacePane("sidebar"));
   $("#workspace-focus")?.addEventListener("click", () => {
@@ -4718,12 +4638,7 @@ function bindEvents() {
   $("#cancel-chapter").addEventListener("click", closeChapterModal);
   $("#citation-search").addEventListener("input", bibliographyRequests.schedule);
   $("#refresh-citations").addEventListener("click", bibliographyRequests.refresh);
-  $("#book-review-document").addEventListener("click", (event) => {
-    const link = event.target.closest("a[data-mardas-markdown-href]");
-    if (!link) return;
-    event.preventDefault();
-    void followMarkdownLink(link.dataset.mardasMarkdownHref, { fromBook: true });
-  });
+  documentLinks.bindReview($("#book-review-document"));
   documentMetadata.bind();
   documentSearch.bind();
   editorCommands.bindControls(document, (button) => {
@@ -5085,7 +5000,7 @@ async function readShelfSource(item, path) {
       author: "",
     };
   }
-  const result = await (isMarkdownPath(path) ? readDocument : readTextDocument)(path);
+  const result = await readLocalDocumentFile(path);
   if (["sheet", "resume"].includes(item.type) && documentType(result).type !== item.type)
     throw new Error();
   const data = describe({ ...result, libraryType: item.type });
@@ -5129,9 +5044,7 @@ const library = createShelf({
   },
   async locate(item, rows) {
     const paths =
-      item.type === "book"
-        ? [await invoke("pick_project_directory")]
-        : await invoke("pick_library_files");
+      item.type === "book" ? [await invoke("pick_project_directory")] : await pickLibraryFiles();
     if (!paths?.length || !paths[0]) return null;
     const path = paths[0];
     if (
@@ -5250,7 +5163,7 @@ async function boot() {
     onLineInsert: (button) => toggleInsertMenu(true, button),
     onFollowLink: (href) => {
       if (!canFollowLink(href)) return false;
-      void followMarkdownLink(href);
+      void documentLinks.follow(href);
       return true;
     },
     resolveAsset: documentImages.resolve,
