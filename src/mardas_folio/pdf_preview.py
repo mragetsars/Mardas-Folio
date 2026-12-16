@@ -119,9 +119,7 @@ def preview_fingerprint(options: PdfOptions) -> str | None:
     external: list[Path] = [
         value
         for value in (
-            options.cover_logo,
-            options.brand_logo,
-            options.watermark_image,
+            *(path for _, path in options.artwork_inputs),
             options.font_dir,
             *options.bibliography_sources,
         )

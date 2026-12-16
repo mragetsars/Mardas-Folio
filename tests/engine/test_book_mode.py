@@ -336,7 +336,10 @@ def test_convert_book_rejects_debug_html_source_collision(tmp_path: Path) -> Non
     assert [item.code for item in diagnostics] == ["MARDAS-E509"]
 
 
-@pytest.mark.parametrize("source_kind", ["config", "chapter", "bibliography"])
+@pytest.mark.parametrize(
+    "source_kind",
+    ["config", "chapter", "bibliography", "cover_logo", "brand_logo", "watermark_image"],
+)
 def test_convert_book_rejects_quality_report_source_collision(
     tmp_path: Path, source_kind: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -349,8 +352,11 @@ def test_convert_book_rejects_quality_report_source_collision(
         "chapter": tmp_path / "chapters/02-second.md",
         "bibliography": bibliography,
     }
-    # Select an actual chapter regardless of the fixture's filename.
     protected["chapter"] = config.values["book_chapters"][-1]["path"]
+    if source_kind not in protected:
+        artwork = tmp_path / "chapters/part-a/pixel.png"
+        config.values[source_kind] = artwork
+        protected[source_kind] = artwork
     report = protected[source_kind]
     config.values["quality_report"] = report
     config.values["bibliography_sources"] = (bibliography,)

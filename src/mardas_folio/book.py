@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import html
-import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable
@@ -12,6 +11,7 @@ from bs4 import BeautifulSoup
 from .citations import CitationOptions, load_bibliography, resolve_citations
 from .config import LoadedProjectConfig
 from .diagnostics import Diagnostic, has_errors
+from .file_io import paths_refer_to_same_file
 from .markdown import (
     MarkdownInputError,
     MarkdownRenderResult,
@@ -91,21 +91,6 @@ class _PreparedChapter:
     title: str
 
 
-def _same_path(left: Path, right: Path) -> bool:
-    left_resolved = left.expanduser().resolve(strict=False)
-    right_resolved = right.expanduser().resolve(strict=False)
-    if os.path.normcase(str(left_resolved)) == os.path.normcase(str(right_resolved)):
-        return True
-    try:
-        return (
-            left_resolved.exists()
-            and right_resolved.exists()
-            and left_resolved.samefile(right_resolved)
-        )
-    except OSError:
-        return False
-
-
 def _book_output_path(config: LoadedProjectConfig) -> Path:
     configured = config.values.get("book_output")
     if configured is not None:
@@ -164,7 +149,7 @@ def load_book_manifest(
                     path=path,
                 )
             )
-        if any(_same_path(path, previous) for previous in seen):
+        if any(paths_refer_to_same_file(path, previous) for previous in seen):
             diagnostics.append(
                 Diagnostic(
                     "MARDAS-E505",
@@ -190,7 +175,7 @@ def load_book_manifest(
         )
     protected_paths: Iterable[Path] = [config.path, *(chapter.path for chapter in chapters)]
     for protected in protected_paths:
-        if _same_path(output_path, protected):
+        if paths_refer_to_same_file(output_path, protected):
             diagnostics.append(
                 Diagnostic(
                     "MARDAS-E507",
@@ -671,14 +656,14 @@ def convert_book(
         *(chapter.path for chapter in manifest.chapters),
         *(Path(path) for path in manifest.config.values.get("bibliography_sources", ())),
         *bundle.result.source_assets,
-        options.cover_logo,
-        options.brand_logo,
-        options.watermark_image,
+        *(path for _, path in options.artwork_inputs),
     ]
     for candidate in (options.output_path, options.debug_html, options.quality_report):
         if candidate is None:
             continue
-        if any(path is not None and _same_path(candidate, path) for path in protected):
+        if any(
+            path is not None and paths_refer_to_same_file(candidate, path) for path in protected
+        ):
             return (
                 None,
                 bundle,
@@ -692,7 +677,9 @@ def convert_book(
                     ),
                 ),
             )
-    if options.debug_html is not None and _same_path(options.output_path, options.debug_html):
+    if options.debug_html is not None and paths_refer_to_same_file(
+        options.output_path, options.debug_html
+    ):
         return (
             None,
             bundle,

@@ -233,11 +233,7 @@ def publish_text(
         *result.bibliography_sources,
         *result.source_assets,
         *(path for _, path in options.protected_inputs),
-        *(
-            path
-            for path in (options.cover_logo, options.brand_logo, options.watermark_image)
-            if path
-        ),
+        *(path for _, path in options.artwork_inputs),
     )
 
     def before_commit() -> None:

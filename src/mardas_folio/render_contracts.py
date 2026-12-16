@@ -155,6 +155,19 @@ class PdfOptions:
     output_create_only: bool = False
     output_pdf_only: bool = False
 
+    @property
+    def artwork_inputs(self) -> tuple[tuple[str, Path], ...]:
+        """Source artwork supplied by the caller, including disabled cover artwork."""
+        return tuple(
+            (label, path)
+            for label, path in (
+                ("cover logo", self.cover_logo),
+                ("brand logo", self.brand_logo),
+                ("watermark image", self.watermark_image),
+            )
+            if path is not None
+        )
+
 
 @contextmanager
 def publication_execution(request: PdfOptions) -> Iterator[PdfOptions]:

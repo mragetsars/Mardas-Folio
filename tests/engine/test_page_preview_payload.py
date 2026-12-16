@@ -372,6 +372,28 @@ def test_printed_preview_is_reused_only_while_its_inputs_are_unchanged(
     assert not preview(page_size="A5").get("reused")
 
 
+@pytest.mark.parametrize("option", ["cover_logo", "brand_logo", "watermark_image"])
+def test_pdf_preview_invalidates_when_external_artwork_changes(
+    tmp_path: Path, engine_service: EngineService, option: str
+) -> None:
+    pytest.importorskip("pypdfium2")
+    source_dir = tmp_path / "source"
+    source_dir.mkdir()
+    source = source_dir / "document.md"
+    source.write_text("# Title\n\nBody text.\n", encoding="utf-8")
+    artwork = tmp_path / "outside-source-tree.svg"
+    image = '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"/>'
+    artwork.write_text(image, encoding="utf-8")
+    params = {"input_path": str(source), "options": {option: str(artwork), "cover": False}}
+
+    first = engine_service.dispatch("preview.pdf", params)
+    same = engine_service.dispatch("preview.pdf", params)
+    assert same["reused"] and same["pdf_id"] == first["pdf_id"]
+    artwork.write_text(image + "\n", encoding="utf-8")
+    changed = engine_service.dispatch("preview.pdf", params)
+    assert not changed.get("reused") and changed["pdf_id"] != first["pdf_id"]
+
+
 def test_preview_reuse_ignores_prose_that_only_mentions_paths(
     tmp_path: Path, engine_service: EngineService
 ) -> None:

@@ -208,8 +208,9 @@ def test_safe_text_publication_replaces_only_a_complete_artifact(
 
 
 @pytest.mark.parametrize("suffix", ["pdf", "html", "tex"])
+@pytest.mark.parametrize("option", ["cover_logo", "brand_logo", "watermark_image"])
 def test_publication_protects_resources_reached_through_path_aliases(
-    tmp_path: Path, suffix: str
+    tmp_path: Path, suffix: str, option: str
 ) -> None:
     source = tmp_path / "source.md"
     source.write_text("# Document\n", encoding="utf-8")
@@ -223,7 +224,7 @@ def test_publication_protects_resources_reached_through_path_aliases(
         pytest.skip(f"Hard links are unavailable: {exc}")
 
     with pytest.raises(EngineError) as caught:
-        render_document(PdfOptions(source, output, watermark_image=resource))
+        render_document(PdfOptions(source, output, cover_logo_enabled=False, **{option: resource}))
     assert caught.value.code == "MARDAS-OUTPUT-PATH-COLLISION"
     assert output.read_bytes() == resource.read_bytes() == original
 

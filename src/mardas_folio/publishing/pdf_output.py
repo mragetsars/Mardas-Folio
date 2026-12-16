@@ -279,15 +279,7 @@ def _validate_conversion_paths(options: PdfOptions) -> None:
                 ("bibliography source", bibliography_path, "quality report", quality_report)
             )
     protected = list(options.protected_inputs)
-    protected.extend(
-        (label, Path(path))
-        for label, path in (
-            ("cover logo", options.cover_logo),
-            ("brand logo", options.brand_logo),
-            ("watermark image", options.watermark_image),
-        )
-        if path is not None
-    )
+    protected.extend((label, Path(path)) for label, path in options.artwork_inputs)
     for label, path in protected:
         for output_label, candidate in (
             ("output PDF", output_path),
