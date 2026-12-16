@@ -35,6 +35,7 @@ export function createDocumentPersistence({
 }) {
   let closing = false;
   const savingPaths = new Map();
+  const recoveryTimers = new Map();
 
   async function saveActiveDocument({ saveAs = false, force = false } = {}) {
     if (!commitDrafts()) return false;
@@ -281,9 +282,9 @@ export function createDocumentPersistence({
 
   function cancelRecoveryTimer(model) {
     if (!model?.id) return;
-    const timer = state.recoveryTimers.get(model.id);
+    const timer = recoveryTimers.get(model.id);
     if (timer !== undefined) clearTimeout(timer);
-    state.recoveryTimers.delete(model.id);
+    recoveryTimers.delete(model.id);
   }
 
   function scheduleRecovery(model = activeDocument()) {
@@ -295,7 +296,7 @@ export function createDocumentPersistence({
       return;
     }
     const timer = setTimeout(() => {
-      state.recoveryTimers.delete(model.id);
+      recoveryTimers.delete(model.id);
       if (!state.documents.includes(model) || !documentDirty(model)) return;
       const result = saveRecovery(model);
       if (activeDocument()?.id === model.id) {
@@ -311,7 +312,7 @@ export function createDocumentPersistence({
         }, 2500);
       }
     }, 700);
-    state.recoveryTimers.set(model.id, timer);
+    recoveryTimers.set(model.id, timer);
   }
   return {
     saveActiveDocument,

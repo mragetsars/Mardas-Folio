@@ -28,6 +28,21 @@ def authoring_page(component_browser, frontend_url):
             globalThis.__TAURI__ = {
               core: {invoke: async (command, args = {}) => {
                 if (command === 'take_launch_files') return [first, second];
+                if (command === 'pick_project_directory') return '/fixtures/alpha';
+                if (command === 'pick_markdown_output') return '/fixtures/renamed.md';
+                if (command === 'allow_document_images' && args.sources.includes('project.png')) {
+                  await new Promise(resolve => { window.releaseProjectImage = resolve; });
+                  return {};
+                }
+                if (args.method === 'project.open') {
+                  return {project: {path: '/fixtures/alpha', name: 'Alpha project',
+                      files: [{path: 'first.md', kind: 'markdown'}]}};
+                }
+                if (args.method === 'project.read') {
+                  return {absolute_path: first, path: 'first.md', kind: 'markdown',
+                      revision: 'external', sha256: 'external', read_only: false,
+                      content: '# On disk\\n\\n![Project](project.png)'};
+                }
                 if (command === 'pick_markdown_files')
                   return new Promise((resolve) => { window.finishPicker = resolve; });
                 if (command === 'pick_document_asset')
@@ -160,6 +175,99 @@ def test_delayed_save_keeps_newer_content_and_the_other_tab_clean(authoring_page
     assert [item["content"] for item in writes] == ["# first A", "# first A B"]
     assert [item["expected_revision"] for item in writes] == ["first", "r1"]
     assert all(item["path"] == "/fixtures/alpha/first.md" for item in writes)
+
+
+@pytest.mark.parametrize("save_finishes_first", [True, False], ids=["saved", "saving"])
+def test_project_reload_cannot_overwrite_a_document_moved_by_save_as(
+    authoring_page, save_finishes_first
+):
+    page = authoring_page
+    editor = page.locator("#markdown-editor")
+    paths = page.locator("#editor-path")
+    first = page.get_by_role("tab", name="first", exact=False)
+    first.click()
+    expect(editor).to_have_value("# first")
+
+    open_project = page.locator("#navigator-open-project")
+    if not open_project.is_visible():
+        page.locator("#workspace-layout-button").click()
+        page.locator("#workspace-toggle-files").click()
+    open_project.click()
+    page.locator('#project-file-tree [data-project-path="first.md"]').click()
+    page.wait_for_function("() => typeof window.releaseProjectImage === 'function'")
+
+    page.locator("#document-actions-menu > summary").click()
+    page.locator("#workspace-save-as").click()
+    page.wait_for_function("() => saves.length === 1")
+    if save_finishes_first:
+        page.evaluate("window.releaseDocumentSave()")
+        expect(paths).to_have_attribute("title", "/fixtures/renamed.md")
+
+    page.evaluate(
+        """async () => {
+            releaseProjectImage();
+            await new Promise(requestAnimationFrame);
+            await new Promise(requestAnimationFrame);
+        }"""
+    )
+    if not save_finishes_first:
+        expect(paths).to_have_attribute("title", "/fixtures/alpha/first.md")
+        expect(editor).to_have_value("# first")
+        page.evaluate("window.releaseDocumentSave()")
+    expect(paths).to_have_attribute("title", "/fixtures/renamed.md")
+    expect(editor).to_have_value("# first")
+
+
+@pytest.mark.parametrize("new_draft", [True, False], ids=["new-selection", "saved-selection"])
+def test_slow_session_project_restore_respects_the_current_selection(
+    component_browser, frontend_url, new_draft
+):
+    with component_browser.new_page(viewport={"width": 1280, "height": 860}) as page:
+        page.add_init_script(
+            """
+            localStorage.setItem('mardas.desktop.locale', 'en');
+            localStorage.setItem('mardas.desktop.preferences.v1',
+              JSON.stringify({onboardingComplete: true, autoPreview: false}));
+            const path = '/fixtures/restored/old.md';
+            const other = '/fixtures/restored/other.md';
+            localStorage.setItem('mardas.desktop.authoring-session.v1',
+              JSON.stringify({paths: [path, other], activePath: path, projectPath: '/fixtures/restored'}));
+            globalThis.__TAURI__ = {
+              core: {invoke: async (command, args={}) => {
+                if (command === 'take_launch_files') return [];
+                if (args.method === 'system.capabilities') return {methods: []};
+                if (args.method === 'library.read') return {items: [], revision: 0};
+                if (args.method === 'project.open') {
+                  await new Promise(resolve => { window.finishProjectRestore = resolve; });
+                  return {project: {path: '/fixtures/restored', name: 'Previous project', files: []}};
+                }
+                if (args.method === 'document.read') {
+                  return {path: args.params.path, kind: 'markdown', revision: 'v1',
+                    content: args.params.path === path ? '# Previous session' : '# Other restored tab'};
+                }
+                return {};
+              }},
+              event: {listen: async () => () => {}}
+            };
+            """
+        )
+        page.goto(frontend_url)
+        page.wait_for_function("() => typeof window.finishProjectRestore === 'function'")
+        page.locator('.area-nav [data-area="workspace"]').click()
+        if new_draft:
+            page.keyboard.press("Control+n")
+            page.locator(".cm-content").press("Control+End")
+            page.keyboard.insert_text("تازه")
+            expect(page.locator("#markdown-editor")).to_have_value("تازه")
+
+        page.evaluate("window.finishProjectRestore()")
+        expect(page.get_by_role("tab", name="other", exact=False)).to_be_visible()
+        expect(page.locator("#engine-state")).to_have_attribute("data-state", "ready")
+        expect(page.locator("#markdown-editor")).to_have_value(
+            "تازه" if new_draft else "# Previous session"
+        )
+        page.get_by_role("tab", name="old", exact=False).click()
+        expect(page.locator("#markdown-editor")).to_have_value("# Previous session")
 
 
 def show_assets(page):

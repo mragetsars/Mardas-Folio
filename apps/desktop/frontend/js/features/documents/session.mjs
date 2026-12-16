@@ -53,3 +53,38 @@ export function writeSession(documents, activeDocument, projectPath = null, stor
   }
   return session;
 }
+
+/** Recover the old tabs while leaving a newer selection in charge. */
+export async function restoreAuthoringSession({
+  openProject,
+  clearProject,
+  openPaths,
+  activatePath,
+  getActivation,
+}) {
+  const { projectPath, paths, activePath } = readSession();
+  let activation = getActivation();
+  if (projectPath) {
+    const opening = openProject(projectPath, {
+      announce: false,
+      openFirstChapter: false,
+      background: true,
+    });
+    activation = getActivation();
+    try {
+      await opening;
+    } catch {
+      if (activation === getActivation()) {
+        const clearing = clearProject();
+        activation = getActivation();
+        await clearing;
+      }
+    }
+  }
+  if (!paths.length) return;
+  const activate = activation === getActivation();
+  const opening = openPaths(paths, { catalogue: false, background: true, activate });
+  activation = getActivation();
+  await opening;
+  if (activate && activePath && activation === getActivation()) await activatePath(activePath);
+}

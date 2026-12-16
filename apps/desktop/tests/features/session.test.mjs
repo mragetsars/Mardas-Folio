@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readSession, writeSession } from "../../frontend/js/features/documents/session.mjs";
+import {
+  MAX_SESSION_PATHS,
+  SESSION_STORAGE_KEY,
+  readSession,
+  writeSession,
+} from "../../frontend/js/features/documents/session.mjs";
 
 function storage() {
   const values = new Map();
@@ -23,4 +28,40 @@ test("authoring session stores unique saved paths and active path", () => {
     activePath: "/b.md",
     projectPath: "C:\\Project",
   });
+});
+
+test("older or malformed session data does not prevent later session writes", () => {
+  const store = storage();
+  store.setItem(SESSION_STORAGE_KEY, "[");
+  assert.deepEqual(readSession(store), { paths: [], activePath: null, projectPath: null });
+
+  const paths = Array.from(
+    { length: MAX_SESSION_PATHS + 2 },
+    (_, index) => `/project/سند-${index}.md`,
+  );
+  store.setItem(SESSION_STORAGE_KEY, JSON.stringify({ paths: [null, 4, " ", ...paths] }));
+  assert.deepEqual(readSession(store), {
+    paths: paths.slice(0, MAX_SESSION_PATHS),
+    activePath: null,
+    projectPath: null,
+  });
+  const selected = { path: "/project/تازه.md" };
+  assert.deepEqual(writeSession([selected], selected, null, store), readSession(store));
+});
+
+test("writing a session survives unavailable storage and a failed write", () => {
+  const store = {
+    getItem: () => {
+      throw new Error("blocked");
+    },
+    setItem: () => {
+      throw new Error("quota");
+    },
+  };
+  const expected = { paths: ["/project/a.md"], activePath: "/project/a.md", projectPath: null };
+  const document = { path: expected.activePath };
+  for (const storage of [null, store]) {
+    assert.deepEqual(readSession(storage), { paths: [], activePath: null, projectPath: null });
+    assert.deepEqual(writeSession([document], document, null, storage), expected);
+  }
 });

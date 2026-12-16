@@ -23,7 +23,6 @@ test("closing a project detaches open documents but keeps their buffers and dirt
     projectRequestSequence: 7,
     projectSearchSequence: 2,
     activeProjectSearchRequestId: "search-1",
-    projectFileRequests: new Map([["4:chapters/one.md", Promise.resolve()]]),
     projectDiagnostics: [{ code: "BOOK" }],
     bibliographyEntries: [{ id: "ref" }],
     documentActivationSequence: 12,
@@ -37,7 +36,6 @@ test("closing a project detaches open documents but keeps their buffers and dirt
   assert.equal(state.projectRequestSequence, 8);
   assert.equal(state.projectSearchSequence, 3);
   assert.equal(state.activeProjectSearchRequestId, null);
-  assert.equal(state.projectFileRequests.size, 0);
   assert.deepEqual(state.projectDiagnostics, []);
   assert.deepEqual(state.bibliographyEntries, []);
   assert.equal(state.bookOutputPath, null);

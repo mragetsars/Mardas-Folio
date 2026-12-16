@@ -57,18 +57,15 @@ import {
   createDocument,
   documentDirty,
   findDocumentByPath,
-  markDocumentSaved,
   pathKey,
-  refreshDocumentFileState,
   updateDocumentContent,
 } from "./core/documents.mjs";
+import { saveRecovery } from "./features/documents/recovery.mjs";
 import {
-  readRecoveries,
-  recoveryForPath,
-  removeRecovery,
-  saveRecovery,
-} from "./features/documents/recovery.mjs";
-import { readSession, writeSession } from "./features/documents/session.mjs";
+  createDocumentRecovery,
+  recoverUntitledDocuments,
+} from "./features/documents/recovery-session.mjs";
+import { restoreAuthoringSession, writeSession } from "./features/documents/session.mjs";
 import {
   bodyStartOffset,
   extractCitationKeys,
@@ -83,6 +80,7 @@ import { createDocumentDiagnostics } from "./features/documents/document-diagnos
 import { createDocumentSearch } from "./features/documents/document-search.mjs";
 import { createEditorAdapter } from "./features/documents/editor-adapter.mjs";
 import { createAuthoringOpenRequests } from "./features/documents/open-requests.mjs";
+import { createProjectDocumentLoader } from "./features/documents/project-document-loader.mjs";
 import {
   captureDocumentContext,
   captureProjectContext,
@@ -119,7 +117,7 @@ import { bindWorkspaceLayoutMenu } from "./features/workspace/layout-menu.mjs";
 import { createPageDeck } from "./preview/page-deck.mjs";
 import { HTML_VIEWPORTS, createPublicationView } from "./preview/publication-view.mjs";
 import { typesetPreviewMath } from "./preview/math.mjs";
-import { openProject, readProjectFile } from "./adapters/project-api.mjs";
+import { openProject } from "./adapters/project-api.mjs";
 import { createBibliographyRequests } from "./features/documents/bibliography-requests.mjs";
 import {
   resetProjectSession,
@@ -164,14 +162,10 @@ const state = {
   newTabReturnId: null,
   tabOrder: [],
   documentActivationSequence: 0,
-  recoveryTimers: new Map(),
-  pendingRecovery: null,
-  recoveryQueue: [],
   activeSidebar: "frontmatter",
   project: null,
   projectGeneration: 0,
   projectRequestSequence: 0,
-  projectFileRequests: new Map(),
   projectSearchSequence: 0,
   activeProjectSearchRequestId: null,
   bibliographyEntries: [],
@@ -332,6 +326,13 @@ const documentImages = createDocumentImageScope({
     editorAdapter?.refreshAssets?.();
     sheetView.refreshAssets?.();
   },
+});
+const projectDocuments = createProjectDocumentLoader({
+  findDocument: (path) => findDocumentByPath(state.documents, path),
+  addDocument: (model) => state.documents.push(model),
+  isLibraryMember: (path) => library.contains(path),
+  prepareSource: prepareStudioSourceForEditor,
+  images: documentImages,
 });
 const documentAssets = createDocumentAssetsPanel({
   query: $,
@@ -517,6 +518,14 @@ const {
   closeCompactDrawer,
   closeNewTab: () => void closeNewTab(),
   persistSession,
+  t,
+});
+const documentRecovery = createDocumentRecovery({
+  query: $,
+  getModalManager: () => modalManager,
+  hasDocument: (model) => state.documents.includes(model),
+  activateDocument,
+  formatMoment,
   t,
 });
 const documentDiagnostics = createDocumentDiagnostics({
@@ -3095,7 +3104,7 @@ async function activateDocument(id, { focus = "editor" } = {}) {
   persistSession();
   renderWorkspace();
   if (focus === "background") return;
-  if (offerRecovery(model)) return;
+  if (documentRecovery.offer(model)) return;
   if (focus === "tab") {
     const tab = $$(".document-tab").find((element) => element.dataset.documentId === id);
     tab?.querySelector(".tab-activate")?.focus({ preventScroll: true });
@@ -3216,11 +3225,15 @@ async function importReferenceResumeDraft() {
   }
 }
 
-async function openAuthoringPaths(paths, { catalogue = true, background = false } = {}) {
+async function openAuthoringPaths(
+  paths,
+  { catalogue = true, background = false, activate = true } = {},
+) {
   const values = [...new Set((Array.isArray(paths) ? paths : [paths]).filter(Boolean))];
   if (!values.length) return;
   if (!background && !commitAuthoringDrafts()) return null;
-  const sequence = ++state.documentActivationSequence;
+  const sequence = activate ? ++state.documentActivationSequence : null;
+  const isCurrent = () => activate && sequence === state.documentActivationSequence;
   let intendedDocument = null;
   for (const path of values) {
     const existing = findDocumentByPath(state.documents, path);
@@ -3229,7 +3242,7 @@ async function openAuthoringPaths(paths, { catalogue = true, background = false 
       if (state.documents.includes(existing)) {
         if (catalogue) await library.remember(existing);
         intendedDocument = existing;
-        if (!background && sequence === state.documentActivationSequence) offerRecovery(existing);
+        if (!background && isCurrent()) documentRecovery.offer(existing);
       }
       continue;
     }
@@ -3257,12 +3270,8 @@ async function openAuthoringPaths(paths, { catalogue = true, background = false 
       }
       if (catalogue) await library.remember(model);
       saveRecent(model.path);
-      if (
-        !background &&
-        sequence === state.documentActivationSequence &&
-        state.documents.includes(model)
-      )
-        offerRecovery(model);
+      if (!background && isCurrent() && state.documents.includes(model))
+        documentRecovery.offer(model);
     } catch (error) {
       toast(errorText(error), "error");
     }
@@ -3270,7 +3279,7 @@ async function openAuthoringPaths(paths, { catalogue = true, background = false 
   // Keep the owner of the visible buffer unchanged throughout every file read
   // and scope grant, including when several files are opened together.
   if (
-    sequence === state.documentActivationSequence &&
+    isCurrent() &&
     state.documents.includes(intendedDocument) &&
     (activeDocument() === intendedDocument || commitAuthoringDrafts())
   ) {
@@ -3284,7 +3293,7 @@ async function openAuthoringPaths(paths, { catalogue = true, background = false 
   if (!background) {
     documentAssets.refresh();
   }
-  return sequence === state.documentActivationSequence ? intendedDocument : null;
+  return isCurrent() ? intendedDocument : null;
 }
 
 async function chooseAuthoringFiles() {
@@ -3297,84 +3306,41 @@ async function chooseAuthoringFiles() {
 }
 
 async function openProjectRelativeFile(relativePath, { line = null, column = 1 } = {}) {
-  const projectPath = state.project?.path;
-  const projectGeneration = state.projectGeneration;
-  if (!projectPath || !commitAuthoringDrafts()) return;
+  const project = state.project;
+  if (!project?.path || !commitAuthoringDrafts()) return;
+  const context = currentProjectContext();
   const sequence = ++state.documentActivationSequence;
+  const current = () =>
+    sequence === state.documentActivationSequence && projectContextIsCurrent(context);
   try {
-    const absolutePath = projectPath.replace(/[\\/]+$/, "") + "/" + relativePath;
-    if (!(await prepareStudioSourceForEditor(absolutePath))) return;
-    if (sequence !== state.documentActivationSequence) return;
-    const requestKey = `${projectGeneration}:${relativePath}`;
-    let request = state.projectFileRequests.get(requestKey);
-    if (!request) {
-      request = readProjectFile(projectPath, relativePath).finally(() =>
-        state.projectFileRequests.delete(requestKey),
-      );
-      state.projectFileRequests.set(requestKey, request);
-    }
-    const result = await request;
-    if (state.project?.path !== projectPath || state.projectGeneration !== projectGeneration)
-      return;
-    if (sequence !== state.documentActivationSequence) return;
-    const existing = findDocumentByPath(state.documents, result.absolute_path);
-    let model = existing;
-    const file = state.project.files?.find(
-      (item) => item.path === result.path || item.path === relativePath,
-    );
-    const kind = result.kind || file?.kind || "text";
-    if (!model) {
-      model = createDocument({
-        path: result.absolute_path,
-        content: result.content,
-        revision: result.revision,
-        readOnly: result.read_only,
-        kind,
-      });
-      model.libraryMember = library.contains(model.path);
-    }
-    const source =
-      existing && documentDirty(existing) ? existing : { ...model, kind, content: result.content };
-    const scope = await documentImages.request(source);
-    if (
-      sequence !== state.documentActivationSequence ||
-      (existing && !state.documents.includes(existing)) ||
-      state.project?.path !== projectPath ||
-      state.projectGeneration !== projectGeneration
-    )
-      return;
-    if (activeDocument() !== model && !commitAuthoringDrafts()) return;
-    if (!existing) state.documents.push(model);
-    // Recheck unsaved edits after the asynchronous grant. An existing document
-    // may still be visible and editable while this request is pending.
-    if (existing && result.content !== model.savedContent) {
-      if (documentDirty(model)) {
-        refreshDocumentFileState(model, { read_only: result.read_only });
-        documentImages.install(model, scope);
-        state.activeDocumentId = model.id;
-        renderWorkspace();
-        if (state.activeSidebar === "assets") void documentAssets.refresh();
-        toast(t("projectFileConflict"), "error");
-        return;
-      }
-      updateDocumentContent(model, result.content);
-      markDocumentSaved(model, { ...result, path: result.absolute_path }, result.content);
-    } else if (existing) {
-      refreshDocumentFileState(model, result);
-    }
-    model.kind = kind;
-    model.projectPath = projectPath;
-    model.projectRelativePath = result.path;
-    model.projectSha256 = result.sha256;
-    documentImages.install(model, scope);
+    const loaded = await projectDocuments.load({
+      project,
+      generation: context.projectGeneration,
+      relativePath,
+      current,
+      beforeApply: (model) =>
+        !saveCoordinator.isSaving(model.id) &&
+        (activeDocument() === model || commitAuthoringDrafts()),
+    });
+    if (!loaded || !current()) return;
+    const { model, conflict } = loaded;
     state.activeDocumentId = model.id;
-    showView("workspace");
+    if (!conflict) showView("workspace");
     renderWorkspace();
     if (state.activeSidebar === "assets") void documentAssets.refresh();
+    if (conflict) {
+      toast(t("projectFileConflict"), "error");
+      return;
+    }
     persistSession();
-    if (line) queueMicrotask(() => goToLine(line, column));
+    if (documentRecovery.offer(model)) return;
+    if (line) {
+      queueMicrotask(() => {
+        if (current() && activeDocument() === model) goToLine(line, column);
+      });
+    }
   } catch (error) {
-    toast(errorText(error), "error");
+    if (current()) toast(errorText(error), "error");
   }
 }
 
@@ -3495,46 +3461,6 @@ function renderBibliographyEntries(entries, usedKeys = []) {
     insert.addEventListener("click", () => insertAtCursor(`[@${key}]`));
     list.append(row);
   }
-}
-
-function offerRecovery(model) {
-  if (!model.path || documentDirty(model)) return false;
-  if (
-    state.pendingRecovery?.model === model ||
-    state.recoveryQueue.some((item) => item.model === model)
-  )
-    return true;
-  const recovery = recoveryForPath(model.path);
-  if (!recovery || recovery.content === model.content) return false;
-  showRecovery(model, recovery);
-  return true;
-}
-
-function showRecovery(model, recovery) {
-  const item = { model, recovery };
-  if (state.pendingRecovery) {
-    state.recoveryQueue.push(item);
-    return;
-  }
-  state.pendingRecovery = item;
-  $("#recovery-message").textContent =
-    `${t("recoveryMessage")} ${formatMoment(recovery.updatedAt)}`;
-  modalManager.open($("#recovery-modal"), {
-    initialFocus: "#restore-recovery",
-    escape: false,
-  });
-}
-
-function resolveRecovery(restore) {
-  const pending = state.pendingRecovery;
-  if (!pending) return;
-  if (restore) updateDocumentContent(pending.model, pending.recovery.content);
-  else removeRecovery(pending.recovery.key);
-  state.pendingRecovery = null;
-  modalManager.close($("#recovery-modal"));
-  activateDocument(pending.model.id);
-  const next = state.recoveryQueue.shift();
-  if (next) showRecovery(next.model, next.recovery);
 }
 
 function onEditorInput(content = currentEditor().value) {
@@ -4895,8 +4821,7 @@ function bindEvents() {
       target.focus();
     });
   });
-  $("#restore-recovery").addEventListener("click", () => resolveRecovery(true));
-  $("#discard-recovery").addEventListener("click", () => resolveRecovery(false));
+  documentRecovery.bind();
   $("#settings-form").addEventListener("submit", submitSettings);
   $("#close-settings").addEventListener("click", closeSettings);
   $("#cancel-settings").addEventListener("click", closeSettings);
@@ -5408,52 +5333,27 @@ async function boot() {
       await openAuthoringPaths(launchFiles);
       if (activeDocument() && !modalManager.hasOpenModal()) focusDocument();
     } else {
-      const session = readSession();
-      if (session.projectPath) {
-        try {
-          await loadProject(session.projectPath, {
-            announce: false,
-            openFirstChapter: false,
-            background: true,
-          });
-        } catch {
-          await clearProjectState();
-        }
-      }
-      if (session.paths.length) {
-        const restoration = openAuthoringPaths(session.paths, {
-          catalogue: false,
-          background: true,
-        });
-        const activationSequence = state.documentActivationSequence;
-        await restoration;
-        const active = findDocumentByPath(state.documents, session.activePath);
-        if (active && activationSequence === state.documentActivationSequence)
-          await activateDocument(active.id, { focus: "background" });
-      }
+      await restoreAuthoringSession({
+        openProject: loadProject,
+        clearProject: clearProjectState,
+        openPaths: openAuthoringPaths,
+        getActivation: () => state.documentActivationSequence,
+        activatePath(path) {
+          const model = findDocumentByPath(state.documents, path);
+          if (model) return activateDocument(model.id, { focus: "background" });
+        },
+      });
     }
   } catch (error) {
     toast(errorText(error), "error");
   }
   await engine.check();
   await initializeUpdater();
-  const drafts = readRecoveries().filter((item) => !item.path);
-  let restoredDrafts = 0;
-  for (const recovery of drafts) {
-    const recoveredId = recovery.key.startsWith("draft:")
-      ? recovery.key.slice("draft:".length)
-      : null;
-    if (recoveredId && state.documents.some((model) => model.id === recoveredId)) continue;
-    const model = createDocument({ content: recovery.content, kind: recovery.kind || "markdown" });
-    if (recovery.libraryType) model.libraryType = recovery.libraryType;
-    if (recovery.libraryAppearance) model.libraryAppearance = recovery.libraryAppearance;
-    if (recovery.libraryHidden) model.libraryMember = false;
-    if (recoveredId) model.id = recoveredId;
-    model.title = recovery.title || model.title;
-    state.documents.push(model);
-    restoredDrafts += 1;
+  const drafts = recoverUntitledDocuments(state.documents);
+  if (drafts.length) {
+    state.documents.push(...drafts);
+    renderWorkspace();
   }
-  if (restoredDrafts) renderWorkspace();
 }
 
 boot();
