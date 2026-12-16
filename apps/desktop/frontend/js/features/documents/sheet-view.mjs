@@ -993,6 +993,12 @@ export function createSheetView(
       });
       tile.addEventListener("keydown", (event) => {
         if (event.target !== tile || placing) return;
+        const command = historyShortcut(event);
+        if (command && writable) {
+          event.preventDefault();
+          historyStep(command);
+          return;
+        }
         if (event.key === "Enter" || event.key === "F2") {
           event.preventDefault();
           if (item !== cell && !focusCell(item.id)) return;

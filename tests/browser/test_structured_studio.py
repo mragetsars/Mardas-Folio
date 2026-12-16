@@ -548,7 +548,16 @@ def test_studio_saves_structured_source_before_export(
             expect(page.locator("#editor-path")).to_have_attribute("title", str(source))
             undo = page.locator('[data-editor-command="undo"]:visible')
             expect(undo).to_be_enabled()
-            undo.click()
             source_editor = page.locator("#markdown-editor")
+            if kind == "sheet":
+                tile = page.locator('.sheet-cell-tile[aria-current="true"]')
+                expect(tile).to_be_focused()
+                page.keyboard.press("Control+z")
+                expect(source_editor).to_have_value(json.dumps(content), timeout=2000)
+                expect(tile).to_be_focused()
+                page.keyboard.press("Control+Shift+z")
+                expect(source_editor).not_to_have_value(json.dumps(content))
+                assert json.loads(source_editor.input_value()) == actual
+            undo.click()
             expect(source_editor).to_have_value(json.dumps(content))
             assert json.loads(source.read_text(encoding="utf-8")) == actual
