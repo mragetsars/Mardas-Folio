@@ -113,8 +113,9 @@ test("validation claims once, saves project inputs and refreshes before starting
   updateDocumentContent(other, "Unrelated unsaved work");
   fixture.state.documents.push(other);
   updateDocumentContent(fixture.document, "# Latest chapter");
+  assert.equal(fixture.isPreparing(), false);
   const first = fixture.validateActiveBook();
-  assert.equal(fixture.state.bookPreparing, true);
+  assert.equal(fixture.isPreparing(), true);
   assert.equal(fixture.query("#book-validate").disabled, true);
   await fixture.validateActiveBook();
   await first;
@@ -135,7 +136,7 @@ test("validation claims once, saves project inputs and refreshes before starting
   assert.equal(fixture.query("#book-validate").disabled, false);
   assert.equal(fixture.query("#book-chapter-up").disabled, true);
   assert.equal(fixture.state.activeBookCompletion, null);
-  assert.equal(fixture.state.bookPreparing, false);
+  assert.equal(fixture.isPreparing(), false);
 });
 
 for (const reason of ["confirmation", "save"]) {
@@ -174,7 +175,7 @@ test("export claims before the native picker and a cancelled picker does not sav
   await first;
   assert.equal(fixture.document.savedContent, "# Saved");
   assert.equal(fixture.state.activeBookCompletion, null);
-  assert.equal(fixture.state.bookPreparing, false);
+  assert.equal(fixture.isPreparing(), false);
 });
 
 test("project transition cancels the old task and waits for settlement before allowing another", async (t) => {

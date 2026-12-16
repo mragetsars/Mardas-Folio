@@ -593,6 +593,7 @@ const { openChapterModal, closeChapterModal, bookProject, submitChapterModal, bo
     errorText,
   });
 const {
+  isPreparing: bookIsPreparing,
   setBookOperationStatus,
   syncBookOperationControls,
   cancelActiveBookOperation,
@@ -702,7 +703,7 @@ function activeDocument() {
 
 function documentEditable() {
   const model = activeDocument();
-  return Boolean(model && !model.readOnly && !state.updateInstalling && !state.bookPreparing);
+  return Boolean(model && !model.readOnly && !state.updateInstalling && !bookIsPreparing());
 }
 
 function supportsDocumentView(model) {

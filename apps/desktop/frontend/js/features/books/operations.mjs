@@ -35,6 +35,8 @@ export function createBookOperations({
   errorText,
   errorPayload,
 }) {
+  let preparing = false;
+
   function setBookOperationStatus(message = "", { kind = "info", running = false } = {}) {
     const container = $("#book-operation-status");
     const text = $("#book-operation-message");
@@ -90,7 +92,7 @@ export function createBookOperations({
     const requestId = state.activeBookRequestId;
     const completion = state.activeBookCompletion;
     state.bookRequestSequence += 1;
-    state.bookPreparing = false;
+    preparing = false;
     refreshAuthoring();
     state.activeBookRequestId = null;
     state.activeBookCompletion = null;
@@ -154,7 +156,7 @@ export function createBookOperations({
         const started = startTask();
         state.activeBookRequestId = started.requestId || null;
         setBookOperationStatus(t("bookOperationRunning"), { running: true });
-        state.bookPreparing = false;
+        preparing = false;
         refreshAuthoring();
         return started.promise;
       }),
@@ -166,7 +168,7 @@ export function createBookOperations({
     }
     const sequence = ++state.bookRequestSequence;
     const taskPromise = task.promise;
-    state.bookPreparing = true;
+    preparing = true;
     refreshAuthoring();
     setBookOperationStatus(t("bookOperationRunning"));
     try {
@@ -231,7 +233,7 @@ export function createBookOperations({
       return null;
     } finally {
       if (sequence === state.bookRequestSequence) {
-        state.bookPreparing = false;
+        preparing = false;
         refreshAuthoring();
         state.activeBookRequestId = null;
         state.activeBookCompletion = null;
@@ -369,6 +371,7 @@ export function createBookOperations({
   }
 
   return {
+    isPreparing: () => preparing,
     setBookOperationStatus,
     syncBookOperationControls,
     cancelActiveBookOperation,
