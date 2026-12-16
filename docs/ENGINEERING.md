@@ -118,7 +118,7 @@ publication, and raster cache. The page deck and publication view paint only
 the current revision. A superseded print may still be the engine's cached
 PDF until it is released, but its pages cannot be requested by the current view.
 
-Both editor adapters expose the active document, its text, selection direction,
+Both editor adapters expose the active buffer's text, selection direction,
 focus element and scroll coordinates. `setDocument` updates the active buffer and
 restores retained editor state when the text still matches. `retainDocuments`
 lets the workspace release the states of closed documents. In both adapters,
