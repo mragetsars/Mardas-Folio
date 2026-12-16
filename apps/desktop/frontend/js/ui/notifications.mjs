@@ -31,6 +31,17 @@ export function createNotifications({ query: $, t }) {
     notice.deadline = performance.now() + notice.remaining;
     notice.timer = setTimeout(() => dismiss(card), notice.remaining);
   }
+  function localize({ close, badge, count }) {
+    close.title = t("dismissNotification");
+    close.setAttribute("aria-label", close.title);
+    badge.hidden = count === 1;
+    if (count > 1)
+      badge.textContent =
+        "×" + new Intl.NumberFormat(document.documentElement.lang || "en").format(count);
+  }
+  function translate() {
+    for (const notice of notices.values()) localize(notice);
+  }
   function toast(message, kind = "info") {
     const region = $("#toast-region");
     const text = String(message ?? "").trim();
@@ -45,9 +56,7 @@ export function createNotifications({ query: $, t }) {
       pause(notice);
       notice.remaining = duration;
       notice.count += 1;
-      notice.badge.textContent =
-        "×" + new Intl.NumberFormat(document.documentElement.lang || "en").format(notice.count);
-      notice.badge.hidden = false;
+      localize(notice);
       schedule(card, notice);
       return;
     }
@@ -71,16 +80,14 @@ export function createNotifications({ query: $, t }) {
     const badge = document.createElement("span");
     badge.className = "toast-count";
     badge.dir = "ltr";
-    badge.hidden = true;
     const close = document.createElement("button");
     close.className = "icon-button toast-close";
     close.type = "button";
-    close.title = t("dismissNotification");
-    close.setAttribute("aria-label", close.title);
     close.append(spriteIcon("close"));
     card.append(indicator, label, badge, close);
 
-    const notice = { text, kind, badge, count: 1, remaining: duration };
+    const notice = { text, kind, badge, close, count: 1, remaining: duration };
+    localize(notice);
     notices.set(card, notice);
     close.addEventListener("click", () => dismiss(card));
     card.addEventListener("pointerenter", () => {
@@ -105,5 +112,5 @@ export function createNotifications({ query: $, t }) {
     if (announcement) announcement.textContent = text;
     schedule(card, notice);
   }
-  return { toast };
+  return { toast, translate };
 }

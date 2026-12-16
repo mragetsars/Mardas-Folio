@@ -307,7 +307,7 @@ function sheetCellEditor(textarea, { onChange, label, placeholder }) {
   adapter.setTextPresentation?.({ wrap: true, prompt: placeholder });
   return adapter;
 }
-const { toast } = createNotifications({ query: $, t });
+const { toast, translate: translateNotifications } = createNotifications({ query: $, t });
 const engine = createEngineRuntime({
   query: $,
   t,
@@ -851,6 +851,7 @@ function setLocale(value) {
   translator.locale = state.locale;
   document.documentElement.lang = state.locale;
   document.documentElement.dir = state.locale === "fa" ? "rtl" : "ltr";
+  translateNotifications();
   $$("[data-i18n]").forEach((element) => {
     element.textContent = t(element.dataset.i18n);
   });
