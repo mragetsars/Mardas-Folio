@@ -289,6 +289,11 @@ export function createDocumentPersistence({
   function scheduleRecovery(model = activeDocument()) {
     if (!model) return;
     cancelRecoveryTimer(model);
+    if (!documentDirty(model)) {
+      removeRecovery(model);
+      if (activeDocument()?.id === model.id) $("#recovery-status").textContent = "";
+      return;
+    }
     const timer = setTimeout(() => {
       state.recoveryTimers.delete(model.id);
       if (!state.documents.includes(model) || !documentDirty(model)) return;

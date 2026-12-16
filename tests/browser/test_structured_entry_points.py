@@ -201,6 +201,22 @@ def test_generic_sheet_keeps_its_tools_and_save_policy_across_entry_points(
         hits.click()
         assert_sheet("Index term outside inside retained")
         cell.press("Control+End")
+        page.keyboard.insert_text(" temporary draft")
+        page.wait_for_function(
+            """() => (localStorage.getItem('mardas.desktop.authoring-recovery.v1') || '').includes('temporary draft')"""
+        )
+        cell.press("Control+z")
+        expect(save).to_have_attribute("data-state", "saved")
+        overview_tab = tabs.filter(has=page.locator('.tab-activate[title*="overview.md"]'))
+        overview_tab.locator(".tab-activate").click()
+        sheet_tab.locator(".tab-activate").click()
+        expect(page.locator("#recovery-modal")).to_be_hidden()
+        assert_sheet("Index term outside inside retained")
+        assert "temporary draft" not in page.evaluate(
+            """() => localStorage.getItem('mardas.desktop.authoring-recovery.v1') || ''"""
+        )
+
+        cell.press("Control+End")
         page.keyboard.insert_text(" بازیابی")
         page.wait_for_function(
             """() => (localStorage.getItem('mardas.desktop.authoring-recovery.v1') || '').includes('بازیابی')"""
