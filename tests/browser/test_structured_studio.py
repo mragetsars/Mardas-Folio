@@ -174,6 +174,8 @@ def test_studio_retains_the_current_artifact_and_takes_new_saved_content(
         ("sheet", "conflict"),
         ("sheet", "cancel"),
         ("resume", "validate"),
+        ("sheet", "update"),
+        ("sheet", "close"),
     ],
 )
 def test_studio_saves_direct_source_before_export(
@@ -200,8 +202,18 @@ def test_studio_saves_direct_source_before_export(
     saved = []
     rendered = []
     validated = []
+    installed = []
 
     def native(command, args):
+        if command == "updater_status" and outcome == "update":
+            return {"configured": True, "channel": "stable", "current_version": "2.1.0"}
+        if command == "updater_check":
+            return {"available": True, "version": "2.1.1"}
+        if command == "updater_install":
+            installed.append(json.loads(source.read_text(encoding="utf-8")))
+            return None
+        if command == "pick_markdown_files":
+            return [str(source)]
         if command == "pick_publication_source":
             return str(source)
         if command == "take_launch_files":
@@ -224,7 +236,7 @@ def test_studio_saves_direct_source_before_export(
         except EngineError as error:
             return {"testEngineError": error.to_dict()}
 
-    with component_browser.new_context() as context:
+    with component_browser.new_context(viewport={"width": 1440, "height": 960}) as context:
         page = context.new_page()
         page.route("**/js/vendor/mathjax/tex-svg-full.js", serve_mathjax)
         page.expose_function("nativeInvoke", native)
@@ -247,6 +259,33 @@ def test_studio_saves_direct_source_before_export(
         design = page.locator("#export-document-design")
         design.locator("summary").first.click()
         design.locator(selector).select_option(value)
+        if outcome == "update":
+            page.locator("#settings-button").click()
+            page.locator('[aria-controls="settings-updates"]').click()
+            page.locator("#check-updates").click()
+            page.locator("#install-update").click()
+            page.wait_for_function("() => typeof window.releaseStudioSave === 'function'")
+            assert not installed
+            assert json.loads(source.read_text(encoding="utf-8")) == content
+            page.evaluate("window.releaseStudioSave()")
+            expect(page.locator("#update-state")).not_to_have_attribute("data-state", "working")
+            expect(page.locator("#toast-status")).to_contain_text("installed")
+            assert installed[0]["pages"][0]["layout"]["page_size"] == value
+            assert not rendered and not validated
+            return
+        if outcome == "close":
+            page.wait_for_function("() => typeof window.releaseStudioSave === 'function'")
+            assert not saved
+            page.reload()
+            expect(page.locator("#engine-state")).to_have_attribute("data-state", "ready")
+            assert json.loads(source.read_text(encoding="utf-8")) == content
+            page.locator('.area-nav [data-area="workspace"]').click()
+            page.keyboard.press("Control+o")
+            expect(page.locator("#recovery-modal")).to_be_visible()
+            page.locator("#restore-recovery").click()
+            expect(page.locator("#workspace-save")).to_have_attribute("data-state", "dirty")
+            assert not saved
+            return
         page.locator("#validate-button" if outcome == "validate" else "#export-button").click()
         page.wait_for_function("() => Boolean(globalThis.releaseStudioSave)", timeout=5000)
 
