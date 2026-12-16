@@ -317,20 +317,33 @@ def test_resume_preview_ignores_old_document_after_locale_change(
 
 
 @pytest.mark.parametrize(
-    ("kind", "outcome"),
+    ("kind", "outcome", "output_format"),
     [
-        ("sheet", "render"),
-        ("generic-sheet", "render"),
-        ("resume", "render"),
-        ("sheet", "conflict"),
-        ("sheet", "cancel"),
-        ("resume", "validate"),
-        ("sheet", "update"),
-        ("sheet", "close"),
+        ("sheet", "render", "pdf"),
+        ("sheet", "render", "html"),
+        ("sheet", "render", "latex"),
+        ("generic-sheet", "render", "pdf"),
+        ("resume", "render", "pdf"),
+        ("resume", "render", "html"),
+        ("resume", "render", "latex"),
+        ("sheet", "conflict", "pdf"),
+        ("sheet", "cancel", "pdf"),
+        ("resume", "conflict", "html"),
+        ("resume", "cancel", "latex"),
+        ("resume", "validate", "pdf"),
+        ("sheet", "update", "pdf"),
+        ("sheet", "close", "pdf"),
     ],
 )
 def test_studio_saves_direct_source_before_export(
-    kind, outcome, component_browser, frontend_url, tmp_path, monkeypatch, engine_service
+    kind,
+    outcome,
+    output_format,
+    component_browser,
+    frontend_url,
+    tmp_path,
+    monkeypatch,
+    engine_service,
 ):
     monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "library"))
     if kind != "resume":
@@ -347,8 +360,22 @@ def test_studio_saves_direct_source_before_export(
     else:
         source = tmp_path / "source.resume.json"
         content = {"kind": "mardas-resume", "version": 1, "basics": {"name": "Ari Quinn"}}
-        selector = '[data-resume-focus="page-numbers"]'
-        value = "always"
+        publication_key = "lang" if output_format == "html" else "pageNumbers"
+        selector = (
+            '[data-resume-focus="publication-language"]'
+            if output_format == "html"
+            else '[data-resume-focus="page-numbers"]'
+        )
+        value = "fa" if output_format == "html" else "always"
+    suffix = {"pdf": "pdf", "html": "html", "latex": "tex"}[output_format]
+    output = tmp_path / (f"source.resume.{suffix}" if kind == "resume" else f"source.{suffix}")
+
+    def assert_saved_design(document):
+        if kind == "resume":
+            assert document["publication"][publication_key] == value
+        else:
+            assert document["pages"][0]["layout"]["page_size"] == value
+
     source.write_text(json.dumps(content), encoding="utf-8")
     saved = []
     rendered = []
@@ -375,7 +402,10 @@ def test_studio_saves_direct_source_before_export(
         if method == "system.health":
             return engine_service.health()
         if method == "system.capabilities":
-            return {"methods": ["preview.document_page"], "output_formats": ["pdf"]}
+            return {
+                "methods": ["preview.document_page"],
+                "output_formats": ["pdf", "html", "latex"],
+            }
         if method in {"document.save", "document.save_text"}:
             saved.append((method, params))
         if method == "render.document":
@@ -409,9 +439,15 @@ def test_studio_saves_direct_source_before_export(
         )
         page.locator('.area-nav [data-area="export"]').click()
         page.locator("#choose-source").click()
+        expect(page.locator("#export-source-name")).to_have_text(source.name)
+        page.locator(f'#output-format label:has(input[value="{output_format}"])').click()
+        expect(page.locator("#output-path")).to_have_value(str(output))
         design = page.locator("#export-document-design")
         design.locator("summary").first.click()
-        design.locator(selector).select_option(value)
+        if kind == "resume" and output_format == "html":
+            design.locator(selector).fill(value)
+        else:
+            design.locator(selector).select_option(value)
         if outcome == "update":
             page.locator("#settings-button").click()
             page.locator('[aria-controls="settings-updates"]').click()
@@ -445,6 +481,7 @@ def test_studio_saves_direct_source_before_export(
         page.wait_for_function("() => Boolean(globalThis.releaseStudioSave)", timeout=5000)
 
         assert not rendered and not validated
+        assert not output.exists()
         assert json.loads(source.read_text(encoding="utf-8")) == content
         if outcome == "conflict":
             external = {**content, "title": "Edited outside Studio"}
@@ -455,11 +492,12 @@ def test_studio_saves_direct_source_before_export(
         if outcome == "conflict":
             expect(page.locator("#export-feedback")).to_have_attribute("data-state", "error")
             assert not rendered
+            assert not output.exists()
             assert json.loads(source.read_text(encoding="utf-8")) == external
             recovered = page.evaluate(
                 """() => JSON.parse(localStorage.getItem('mardas.desktop.authoring-recovery.v1'))"""
             )
-            assert json.loads(recovered[0]["content"])["pages"][0]["layout"]["page_size"] == value
+            assert_saved_design(json.loads(recovered[0]["content"]))
             expect(design.locator(selector)).to_have_value(value)
             return
         expect(page.locator("#export-feedback")).to_have_attribute(
@@ -469,24 +507,31 @@ def test_studio_saves_direct_source_before_export(
         assert method == "document.save_text"
         assert params["expected_revision"]
         actual = json.loads(source.read_text(encoding="utf-8"))
+        assert_saved_design(actual)
         if outcome == "cancel":
             assert not rendered and not validated
-            assert actual["pages"][0]["layout"]["page_size"] == value
+            assert not output.exists()
             return
         if outcome == "validate":
             assert not rendered and validated == [actual]
-            assert actual["publication"]["pageNumbers"] == value
             return
         assert rendered == [actual]
-        pdf = tmp_path / ("source.pdf" if kind != "resume" else "source.resume.pdf")
-        first_page = PdfReader(pdf).pages[0]
-        if kind != "resume":
-            assert actual["pages"][0]["layout"]["page_size"] == value
-            assert float(first_page.mediabox.width) == pytest.approx(419.53, abs=0.1)
+        if output_format == "pdf":
+            first_page = PdfReader(output).pages[0]
+            if kind == "resume":
+                assert "Ari Quinn" in first_page.extract_text()
+                assert first_page.extract_text().split()[-1] == "1/1"
+            else:
+                assert float(first_page.mediabox.width) == pytest.approx(419.53, abs=0.1)
         else:
-            assert actual["publication"]["pageNumbers"] == value
-            assert "Ari Quinn" in first_page.extract_text()
-            assert first_page.extract_text().split()[-1] == "1/1"
+            artifact = output.read_text(encoding="utf-8")
+            assert ("Ari Quinn" if kind == "resume" else "Studio design") in artifact
+            if output_format == "html":
+                assert "<html" in artifact
+                if kind == "resume":
+                    assert '<html lang="fa" dir="rtl">' in artifact
+            else:
+                assert r"\begin{document}" in artifact
 
         page.locator("#choose-source").click()
         expect(design.locator(selector)).to_have_value(value)
