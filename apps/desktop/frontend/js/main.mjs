@@ -161,9 +161,6 @@ const state = {
   studioDraftId: null,
   outputPath: "",
   outputFormat: "pdf",
-  activeRequestId: null,
-  cancelledExportRequestId: null,
-  outputResult: null,
   recents: readRecents(),
   documents: [],
   activeSidebar: "frontmatter",
@@ -189,7 +186,7 @@ const documentMetrics = createDocumentMetrics();
 let modalManager = null;
 const saveCoordinator = createSaveCoordinator({ isDirty: documentDirty });
 const studioPickers = createStudioPickerRequests(
-  () => document.body.dataset.view === "export" && !state.activeRequestId,
+  () => document.body.dataset.view === "export" && !studioIsBusy(),
 );
 const tabSelection = createDocumentTabSelection(() => state.documents);
 const { activeDocument, orderedTabs } = tabSelection;
@@ -372,7 +369,7 @@ const { updateUi, initializeUpdater, checkUpdates, installAvailableUpdate } = cr
   toast,
   errorText,
   isDirty: documentDirty,
-  hasActiveTasks: () => Boolean(state.activeRequestId || projectSearch.isBusy() || bookIsBusy()),
+  hasActiveTasks: () => Boolean(studioIsBusy() || projectSearch.isBusy() || bookIsBusy()),
   confirm: askConfirmation,
   save: (model) => saveCoordinator.save(model, () => persistDocumentModel(model)),
   refreshAuthoring: () => updateAuthoringMode(activeDocument()),
@@ -719,15 +716,20 @@ const {
   setExportStatus,
   renderExportStatus,
   invalidateExportStatus,
-  setExportProgress,
+  isBusy: studioIsBusy,
+  reportProgress: reportStudioProgress,
+  hideExportResult,
   syncExportControls,
   validateExportDocument,
   exportDocument,
   cancelExport,
   openResult,
-  updateExportMessage,
 } = createExportController({
-  state,
+  getSelection: () => ({
+    sourcePath: state.sourcePath,
+    outputPath: state.outputPath,
+    format: state.outputFormat,
+  }),
   query: $,
   t,
   toast,
@@ -739,8 +741,6 @@ const {
   onJobStart: studioPickers.invalidate,
   hasInvalidOptions: () => exportOptions.hasInvalidOptions(),
   exportOverrides,
-  hideExportResult,
-  showExportResult,
   saveRecent,
   releaseEngineForJob,
   prepareSource: prepareStudioSource,
@@ -1668,7 +1668,7 @@ const studioSaves = createStudioSaves({
 const { render: renderStudioDesign } = createStudioDesignController({
   panel: documentDesign,
   currentPath: () =>
-    document.body.dataset.view === "export" && !state.activeRequestId ? state.sourcePath : null,
+    document.body.dataset.view === "export" && !studioIsBusy() ? state.sourcePath : null,
   getLocale: () => state.locale,
   getOptions: exportOverrides,
   async openDocument(path) {
@@ -1767,7 +1767,7 @@ function setExportPane(pane) {
 const exportPreview = createExportPreviewSession({
   draw: drawExportPreview,
   isOpen: () => document.body.dataset.view === "export",
-  isPublishing: () => Boolean(state.activeRequestId),
+  isPublishing: studioIsBusy,
   cancel: async (id) => {
     try {
       await invoke("sidecar_cancel", { request_id: id });
@@ -2005,10 +2005,10 @@ function pagePayloadFromBodyPreview(result) {
  * is free.
  */
 async function drawExportPreview() {
-  if (state.activeRequestId || document.body.dataset.view !== "export") return;
+  if (studioIsBusy() || document.body.dataset.view !== "export") return;
   const sequence = exportPreview.revision;
   await exportPreview.whenPagesSettle();
-  if (!exportPreviewIsCurrent(sequence) || state.activeRequestId) return;
+  if (!exportPreviewIsCurrent(sequence) || studioIsBusy()) return;
   const kind = exportPreviewKind();
   setExportPreviewKind(kind);
   const deck = kind === "pages" ? exportPreviewDeck() : exportPublicationView();
@@ -2038,7 +2038,7 @@ async function drawExportPreview() {
     if (exportPreviewIsCurrent(sequence)) setExportPreviewState("exportNeedsCurrentSave");
     return;
   }
-  if (!exportPreviewIsCurrent(sequence) || state.activeRequestId) return;
+  if (!exportPreviewIsCurrent(sequence) || studioIsBusy()) return;
   if (/\.json$/i.test(path) && publicationSourceType(path) === "json") {
     if (studioSourceType !== null) {
       exportPreview.markClean(sequence);
@@ -2053,7 +2053,7 @@ async function drawExportPreview() {
     let result;
     if (kind !== "pages") {
       await exportPreview.releaseCache();
-      if (!exportPreviewIsCurrent(sequence) || state.activeRequestId) return;
+      if (!exportPreviewIsCurrent(sequence) || studioIsBusy()) return;
       const content = await readExportSource(path);
       if (!exportPreviewIsCurrent(sequence)) return;
       result = await previewPublication({
@@ -2075,7 +2075,7 @@ async function drawExportPreview() {
       exportPreview.rememberPrint(result.pdf_id, sequence);
     } else {
       await exportPreview.releaseCache();
-      if (!exportPreviewIsCurrent(sequence) || state.activeRequestId) return;
+      if (!exportPreviewIsCurrent(sequence) || studioIsBusy()) return;
       const content = await readExportSource(path);
       if (!exportPreviewIsCurrent(sequence)) return;
       const request = { path, content, options, requestId: id };
@@ -2273,19 +2273,6 @@ function saveRecent(path) {
   state.recents = writeRecents(addRecent(state.recents, path));
 }
 
-function hideExportResult() {
-  state.outputResult = null;
-  $("#export-result").hidden = true;
-}
-
-function showExportResult(path) {
-  const resultPath = String(path || "").trim();
-  const container = $("#export-result");
-  if (!resultPath) return;
-  container.title = resultPath;
-  container.hidden = false;
-}
-
 function outputAvailable(format) {
   return format === "pdf" || engine.offers(format);
 }
@@ -2441,7 +2428,7 @@ function renderExportFiles() {
 }
 
 function openExportSource(path, format = state.outputFormat, draft = null) {
-  if (state.activeRequestId) return;
+  if (studioIsBusy()) return;
   const entering = document.body.dataset.view !== "export";
   const sourceError = path ? publicationSourceError(path) : null;
   if (sourceError) {
@@ -4141,7 +4128,7 @@ function bindEvents() {
   function navigateArea(name) {
     if (name === document.body.dataset.view) return;
     if (!commitAuthoringDrafts()) return;
-    if (name === "export" && !state.activeRequestId) {
+    if (name === "export" && !studioIsBusy()) {
       const active = activeDocument();
       const selected = active && active.id !== state.publishedDocumentId;
       if (canPublishWorkspaceDocument(active)) {
@@ -5029,11 +5016,7 @@ async function boot() {
       const params = event.payload?.params || {};
       const percent = Math.round(Math.max(0, Math.min(1, Number(params.fraction) || 0)) * 100);
       if (reportBookProgress(params, percent)) return;
-      if (params.request_id !== state.activeRequestId) return;
-      setExportProgress(percent);
-      if (params.message && !state.cancelledExportRequestId) {
-        updateExportMessage(params.message);
-      }
+      reportStudioProgress(params, percent);
     });
     await listen("desktop-update-progress", (event) => {
       const payload = event.payload || {};

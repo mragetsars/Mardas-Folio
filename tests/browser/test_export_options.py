@@ -1007,3 +1007,78 @@ def test_typography_inheritance_is_a_real_value_without_an_implicit_override(exp
     page.locator('[data-option-key="body_size_pt"] .option-reset').click()
     expect(size).to_have_value("13")
     assert page.evaluate("window.panel.overrides()") == {}
+
+
+@pytest.mark.parametrize("accepted", [True, False], ids=["cancelled", "finalizing"])
+def test_studio_cancellation_keeps_progress_from_overwriting_its_feedback(
+    component_browser, frontend_url, accepted
+):
+    with component_browser.new_context(viewport={"width": 1280, "height": 860}) as context:
+        page = context.new_page()
+        page.add_init_script(
+            "window.acceptCancel = " + json.dumps(accepted) + ";"
+            """localStorage.setItem('mardas.desktop.locale', 'en');
+            localStorage.setItem('mardas.desktop.preferences.v1',
+              JSON.stringify({onboardingComplete:true,autoPreview:false}));
+            globalThis.__TAURI__={
+              core:{invoke:async(command,args={})=>{
+                if(command==='take_launch_files') return [];
+                if(command==='pick_publication_source') return '/fixtures/article.md';
+                if(command==='sidecar_cancel') {
+                  const ack = await new Promise(resolve => { window.releaseCancel = resolve; });
+                  return {cancel_requested:ack};
+                }
+                if(args.method==='library.read') return {items:[],revision:0};
+                if(args.method==='system.capabilities') return {methods:[]};
+                if(args.method==='publication.inspect_output') return {exists:false};
+                if(args.method==='render.document') {
+                  window.studioJobId=args.request_id;
+                  const finish = await new Promise(resolve => { window.finishStudioJob = resolve; });
+                  if(finish) throw JSON.stringify({message:'Cancelled',
+                    data:{application_code:'MARDAS-JOB-CANCELLED'}});
+                  return {output_path:args.params.output_path};
+                }
+                return {};
+              }},
+              event:{listen:async(event, callback)=>{
+                if(event==='sidecar-progress') window.progress = (id, fraction, message) =>
+                  callback({payload:{params:{request_id:id, fraction, message}}});
+                return ()=>{};
+              }},
+            };"""
+        )
+        page.goto(frontend_url)
+        expect(page.locator("#engine-state")).to_have_attribute("data-state", "ready")
+        page.locator('.area-nav [data-area="export"]').click()
+        page.locator("#choose-source").click()
+        expect(page.locator("#output-path")).to_have_value("/fixtures/article.pdf")
+        page.locator("#export-button").click()
+        page.wait_for_function("() => typeof finishStudioJob === 'function'")
+        progress = page.locator("#progress-label")
+        message = page.locator("#status-message")
+        page.evaluate("progress('unrelated-job', 0.9, 'Other job')")
+        expect(progress).to_have_text("0%")
+        page.evaluate("progress(studioJobId, 0.35, 'Preparing pages')")
+        expect(progress).to_have_text("35%")
+        expect(message).to_have_text("Preparing pages")
+
+        page.locator("#cancel-button").click()
+        page.wait_for_function("() => typeof releaseCancel === 'function'")
+        expect(message).to_have_text("Cancelling operation…")
+        page.evaluate("progress(studioJobId, 0.8, 'Late progress')")
+        expect(progress).to_have_text("35%")
+        expect(message).to_have_text("Cancelling operation…")
+        page.evaluate("releaseCancel(acceptCancel)")
+        if not accepted:
+            expect(message).to_have_text("Finalization has started. Waiting for the result…")
+        page.evaluate("finishStudioJob(acceptCancel)")
+        expect(page.locator("#export-feedback")).to_have_attribute(
+            "data-state", "notice" if accepted else "success"
+        )
+        result = page.locator("#export-result")
+        if accepted:
+            expect(result).to_be_hidden()
+        else:
+            expect(result).to_have_attribute("title", "/fixtures/article.pdf")
+        page.evaluate("progress(studioJobId, 0.98, 'After completion')")
+        expect(message).not_to_have_text("After completion")

@@ -3,7 +3,7 @@ import { buildDocumentParams } from "./export-request.mjs";
 import { spriteIcon } from "../../ui/icons.mjs";
 
 export function createExportController({
-  state,
+  getSelection,
   query: $,
   t,
   toast,
@@ -15,8 +15,6 @@ export function createExportController({
   onJobStart,
   hasInvalidOptions = () => false,
   exportOverrides,
-  hideExportResult,
-  showExportResult,
   saveRecent,
   releaseEngineForJob,
   prepareSource,
@@ -34,7 +32,25 @@ export function createExportController({
 
   let exportFeedback = { kind: "idle" };
   let exportActionFocus = null;
-  let submittedRequestId = null;
+  let activeJob = null;
+  let outputResultPath = null;
+
+  function isBusy() {
+    return activeJob !== null;
+  }
+
+  function hideExportResult() {
+    outputResultPath = null;
+    $("#export-result").hidden = true;
+  }
+
+  function showExportResult(path) {
+    outputResultPath = String(path || "").trim();
+    if (!outputResultPath) return;
+    const container = $("#export-result");
+    container.title = outputResultPath;
+    container.hidden = false;
+  }
 
   function setExportStatus(kind, titleKey, details = {}) {
     exportFeedback = { kind, titleKey, ...details };
@@ -68,7 +84,7 @@ export function createExportController({
   }
 
   function invalidateExportStatus() {
-    if (exportFeedback.kind === "idle") return;
+    if (isBusy() || exportFeedback.kind === "idle") return;
     hideExportResult();
     setExportStatus("idle");
   }
@@ -79,14 +95,14 @@ export function createExportController({
   }
 
   function syncExportControls() {
-    const busy = Boolean(state.activeRequestId);
+    const busy = isBusy();
+    const { sourcePath, outputPath } = getSelection();
     $("#export-back").disabled = busy;
     $("#export-inspector-controls").disabled = busy;
     $("#export-form").setAttribute("aria-busy", String(busy));
     $("#preview-choose-source").disabled = busy;
-    $("#choose-output").disabled = busy || !state.sourcePath;
-    $("#validate-button").disabled =
-      busy || !state.sourcePath || !state.outputPath || hasInvalidOptions();
+    $("#choose-output").disabled = busy || !sourcePath;
+    $("#validate-button").disabled = busy || !sourcePath || !outputPath || hasInvalidOptions();
     $("#export-button").disabled = $("#validate-button").disabled;
   }
 
@@ -124,27 +140,39 @@ export function createExportController({
     return payload?.application_code || payload?.data?.application_code || payload?.code;
   }
 
-  async function validateExportDocument() {
-    if (state.activeRequestId || !exportSelectionValid()) return;
-    const id = requestId("validate");
-    const params = buildDocumentParams({
-      sourcePath: state.sourcePath,
-      outputPath: state.outputPath,
-      format: state.outputFormat,
-      options: exportOverrides(),
-    });
-    state.activeRequestId = id;
-    state.cancelledExportRequestId = null;
+  function beginJob(mode) {
+    if (isBusy() || !exportSelectionValid()) return null;
+    const selection = getSelection();
+    const job = {
+      id: requestId(mode),
+      selection,
+      params: buildDocumentParams({ ...selection, options: exportOverrides() }),
+      submitted: false,
+      cancelling: false,
+    };
+    activeJob = job;
     hideExportResult();
-    working(true, "validate");
+    working(true, mode);
+    return job;
+  }
+
+  function finishJob() {
+    activeJob = null;
+    working(false);
+  }
+
+  async function validateExportDocument() {
+    const job = beginJob("validate");
+    if (!job) return;
+    const { id, params } = job;
     try {
       await releaseEngineForJob();
-      if (state.cancelledExportRequestId === id) {
+      if (job.cancelling) {
         markExportCancelled();
         return;
       }
       const ready = await prepareSource(params.input_path);
-      if (state.cancelledExportRequestId === id) {
+      if (job.cancelling) {
         markExportCancelled();
         return;
       }
@@ -152,7 +180,7 @@ export function createExportController({
         setExportStatus("error", "exportCheckFailed", { messageKey: "exportNeedsCurrentSave" });
         return;
       }
-      submittedRequestId = id;
+      job.submitted = true;
       const result = await invoke("sidecar_request", {
         request_id: id,
         method: "validate.document",
@@ -175,35 +203,24 @@ export function createExportController({
         setExportStatus("error", "exportCheckFailed", { message: errorText(error) });
       }
     } finally {
-      submittedRequestId = null;
-      state.activeRequestId = null;
-      working(false);
+      finishJob();
     }
   }
 
   async function exportDocument(event) {
     event?.preventDefault();
-    if (state.activeRequestId || !exportSelectionValid()) return;
-    const id = requestId("render");
-    const params = buildDocumentParams({
-      sourcePath: state.sourcePath,
-      outputPath: state.outputPath,
-      format: state.outputFormat,
-      options: exportOverrides(),
-    });
-    state.activeRequestId = id;
-    state.cancelledExportRequestId = null;
-    hideExportResult();
-    working(true);
+    const job = beginJob("render");
+    if (!job) return;
+    const { id, params, selection } = job;
     let replaceExisting = false;
     try {
       await releaseEngineForJob();
-      if (state.cancelledExportRequestId === id) {
+      if (job.cancelling) {
         markExportCancelled();
         return;
       }
       const ready = await prepareSource(params.input_path);
-      if (state.cancelledExportRequestId === id) {
+      if (job.cancelling) {
         markExportCancelled();
         return;
       }
@@ -216,19 +233,19 @@ export function createExportController({
         method: "publication.inspect_output",
         params: { output_path: params.output_path },
       });
-      if (state.cancelledExportRequestId === id) {
+      if (job.cancelling) {
         markExportCancelled();
         return;
       }
       if (inspection?.exists) {
-        const dialog = state.outputFormat === "pdf" ? "replacePdf" : "replacePublication";
+        const dialog = selection.format === "pdf" ? "replacePdf" : "replacePublication";
         replaceExisting = await askConfirmation({
           title: t(`${dialog}Title`),
           message: t(`${dialog}Message`).replace("%s", () => `\u2068${params.output_path}\u2069`),
           confirmLabel: t(`${dialog}Action`),
           danger: true,
         });
-        if (!replaceExisting || state.cancelledExportRequestId === id) {
+        if (!replaceExisting || job.cancelling) {
           markExportCancelled();
           return;
         }
@@ -237,7 +254,7 @@ export function createExportController({
         setExportStatus("error", "errorTitle", { messageKey: "exportNeedsCurrentSave" });
         return;
       }
-      submittedRequestId = id;
+      job.submitted = true;
       const result = await invoke("sidecar_request", {
         request_id: id,
         method: "render.document",
@@ -246,8 +263,7 @@ export function createExportController({
           ...(replaceExisting ? { replace_existing: true } : { create_only: true }),
         },
       });
-      state.outputResult = result;
-      const resultPath = result.output_path || state.outputPath;
+      const resultPath = result.output_path || params.output_path;
       const fitWarnings = (result.quality?.events || [])
         .filter(
           (item) =>
@@ -262,7 +278,7 @@ export function createExportController({
         },
       );
       showExportResult(resultPath);
-      saveRecent(state.sourcePath);
+      saveRecent(selection.sourcePath);
     } catch (error) {
       const payload = errorPayload(error);
       const code = exportErrorCode(payload);
@@ -277,30 +293,24 @@ export function createExportController({
         setExportStatus("error", "errorTitle", { message: errorText(error), diagnostics });
       }
     } finally {
-      submittedRequestId = null;
-      state.activeRequestId = null;
-      working(false);
+      finishJob();
     }
   }
 
   async function cancelExport() {
-    const id = state.activeRequestId;
-    if (!id || state.cancelledExportRequestId === id) return;
+    const job = activeJob;
+    if (!job || job.cancelling) return;
     const runningStatus = exportFeedback;
-    state.cancelledExportRequestId = id;
+    job.cancelling = true;
     $("#cancel-button").disabled = true;
     setExportStatus("working", null, { messageKey: "cancellingOperation" });
     try {
-      const result = await invoke("sidecar_cancel", { request_id: id });
-      if (
-        state.activeRequestId === id &&
-        submittedRequestId === id &&
-        result?.cancel_requested === false
-      )
+      const result = await invoke("sidecar_cancel", { request_id: job.id });
+      if (activeJob === job && job.submitted && result?.cancel_requested === false)
         setExportStatus("working", null, { messageKey: "publicationFinalizing" });
     } catch (error) {
-      if (state.activeRequestId === id) {
-        state.cancelledExportRequestId = null;
+      if (activeJob === job) {
+        job.cancelling = false;
         $("#cancel-button").disabled = false;
         exportFeedback = runningStatus;
         renderExportStatus();
@@ -310,30 +320,34 @@ export function createExportController({
   }
 
   async function openResult(reveal) {
-    const path = state.outputResult?.output_path || state.outputPath;
-    if (!path) return;
+    if (!outputResultPath) return;
     try {
-      await invoke(reveal ? "reveal_path" : "open_path", { path });
+      await invoke(reveal ? "reveal_path" : "open_path", { path: outputResultPath });
     } catch (error) {
       toast(errorText(error), "error");
     }
   }
 
-  function updateExportMessage(message) {
+  function reportProgress({ request_id, message }, percent) {
+    if (!activeJob || activeJob.id !== request_id || activeJob.cancelling) return;
+    setExportProgress(percent);
+    if (!message) return;
     exportFeedback.message = message;
     $("#status-message").textContent = message;
     $("#status-message").title = message;
   }
+
   return {
     setExportStatus,
     renderExportStatus,
     invalidateExportStatus,
-    setExportProgress,
+    isBusy,
+    reportProgress,
+    hideExportResult,
     syncExportControls,
     validateExportDocument,
     exportDocument,
     cancelExport,
     openResult,
-    updateExportMessage,
   };
 }

@@ -113,7 +113,7 @@ test("speculative preview work yields to a job the user asked for", () => {
   const main = readFileSync(new URL("../../frontend/js/main.mjs", import.meta.url), "utf8");
   assert.match(main, /return exportPreview\.yieldEngine\(\)/);
   assert.match(main, /sidecar_cancel/);
-  assert.match(main, /if \(state\.activeRequestId\) return;/);
+  assert.match(main, /if \(studioIsBusy\(\)\) return;/);
 });
 
 test("every option says what it decides, in one sentence", () => {
