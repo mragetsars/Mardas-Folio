@@ -14,6 +14,7 @@ import { createBookChapters } from "./features/books/chapters.mjs";
 import { createBookOperations } from "./features/books/operations.mjs";
 import { createBookCreation } from "./features/books/creation.mjs";
 import { createExportController } from "./features/export/controller.mjs";
+import { createStudioPickerRequests } from "./features/export/picker-requests.mjs";
 import { createPreviewSanitizer } from "./preview/sanitize.mjs";
 import { prepareEditorDiagram } from "./features/workspace/editor-diagram.mjs";
 import { createNotifications } from "./ui/notifications.mjs";
@@ -196,6 +197,9 @@ let outlineLocale = null;
 const documentMetrics = createDocumentMetrics();
 let modalManager = null;
 const saveCoordinator = createSaveCoordinator({ isDirty: documentDirty });
+const studioPickers = createStudioPickerRequests(
+  () => document.body.dataset.view === "export" && !state.activeRequestId,
+);
 const tabSelection = createDocumentTabSelection(() => state.documents);
 const { activeDocument, orderedTabs } = tabSelection;
 function captureAuthoringContext() {
@@ -718,6 +722,7 @@ const {
   requestId,
   askConfirmation,
   exportSelectionValid,
+  onJobStart: studioPickers.invalidate,
   hasInvalidOptions: () => exportOptions.hasInvalidOptions(),
   exportOverrides,
   hideExportResult,
@@ -877,7 +882,6 @@ function setLocale(value) {
 }
 
 let exportReturnArea = "library";
-let studioPickerGeneration = 0;
 function showView(name) {
   closeCommandPalette();
   documentSearch.dismiss();
@@ -885,7 +889,7 @@ function showView(name) {
   toggleWorkspaceLayoutMenu(false);
   toggleWorkspaceExportMenu(false);
   if (name !== "export" && document.body.dataset.view === "export") {
-    studioPickerGeneration += 1;
+    studioPickers.invalidate();
     // The engine keeps its one printed preview for a while after the Studio closes: it
     // reuses it when the same source and settings come back, and replaces it otherwise.
     // An idle timer returns the memory and temporary file if neither happens.
@@ -1595,9 +1599,7 @@ const exportOptions = createExportOptionsPanel({
   t,
   optionApplies: exportOptionApplies,
   onRevealSetup: () => setExportPane("setup"),
-  onCloseSettings: () => {
-    studioPickerGeneration += 1;
-  },
+  onCloseSettings: studioPickers.invalidate,
   onChange() {
     invalidateExportStatus();
     renderSummary();
@@ -1710,12 +1712,12 @@ async function prepareStudioSource(path) {
 async function importStudioResumeAsset(model) {
   const path = model?.path;
   if (!path) return null;
-  const generation = ++studioPickerGeneration;
-  const current = () =>
-    studioPickerIsCurrent(generation) &&
-    documentDesign.model === model &&
-    model.path === path &&
-    pathKey(path) === pathKey(state.sourcePath);
+  const current = studioPickers.begin(
+    () =>
+      documentDesign.model === model &&
+      model.path === path &&
+      pathKey(path) === pathKey(state.sourcePath),
+  );
   if (!current()) return null;
 
   try {
@@ -2434,7 +2436,7 @@ function openExportSource(path, format = state.outputFormat, draft = null) {
   const changed = state.sourcePath !== path || state.outputFormat !== format;
   hideExportResult();
   if (changed) {
-    studioPickerGeneration += 1;
+    studioPickers.invalidate();
     exportPreview.invalidate();
     setExportPreviewState("");
     renderPreviewNote(null);
@@ -2470,17 +2472,8 @@ function openExportSource(path, format = state.outputFormat, draft = null) {
   return true;
 }
 
-function studioPickerIsCurrent(generation) {
-  return (
-    generation === studioPickerGeneration &&
-    document.body.dataset.view === "export" &&
-    !state.activeRequestId
-  );
-}
-
 async function pickStudioOptionPath({ widget }) {
-  const generation = ++studioPickerGeneration;
-  const isCurrent = () => studioPickerIsCurrent(generation) && !$("#export-settings").hidden;
+  const isCurrent = studioPickers.begin(() => !$("#export-settings").hidden);
   if (!isCurrent()) return null;
   try {
     const path = await (widget === "directory" ? pickProjectDirectory() : pickDocumentAsset());
@@ -2492,14 +2485,14 @@ async function pickStudioOptionPath({ widget }) {
 }
 
 async function chooseExportSource(event) {
-  const generation = ++studioPickerGeneration;
+  const isCurrent = studioPickers.begin();
   try {
     const fromPreview = event.currentTarget.id === "preview-choose-source";
     const path = await pickPublicationSource();
-    if (!path || !studioPickerIsCurrent(generation) || !openExportSource(path)) return;
+    if (!path || !isCurrent() || !openExportSource(path)) return;
     $(fromPreview ? "#export-preview-title" : "#choose-source").focus({ preventScroll: true });
   } catch (error) {
-    if (studioPickerIsCurrent(generation)) toast(errorText(error), "error");
+    if (isCurrent()) toast(errorText(error), "error");
   }
 }
 
@@ -2508,20 +2501,20 @@ async function chooseExportOutput() {
     toast(t("selectSourceFirst"), "error");
     return;
   }
-  const generation = ++studioPickerGeneration;
+  const isCurrent = studioPickers.begin();
   try {
     const { sourcePath, outputFormat } = state;
     const path = await pickPublicationOutput(
       outputFormat,
       state.outputPath || defaultOutputPath(sourcePath, outputFormat),
     );
-    if (path && studioPickerIsCurrent(generation)) {
+    if (path && isCurrent()) {
       state.outputPath = path;
       renderExportFiles();
       invalidateExportStatus();
     }
   } catch (error) {
-    if (studioPickerIsCurrent(generation)) toast(errorText(error), "error");
+    if (isCurrent()) toast(errorText(error), "error");
   }
 }
 

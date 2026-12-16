@@ -26,6 +26,14 @@ def test_export_setup_shortcuts_and_error_recovery(
             globalThis.__TAURI__ = {
               core: {invoke: async (command, args = {}) => {
                 if (command === 'pick_publication_source') return '/fixtures/گزارش.md';
+                if (command === 'pick_pdf_output') {
+                  if (!window.releaseOutput) {
+                    return new Promise(resolve => {
+                      window.releaseOutput = () => resolve('/fixtures/late.pdf');
+                    });
+                  }
+                  return '/fixtures/fresh.pdf';
+                }
                 if (command === 'take_launch_files') return [];
                 if (args.method === 'system.capabilities')
                   return {methods: [], output_formats: ['pdf', 'html', 'latex']};
@@ -124,8 +132,24 @@ def test_export_setup_shortcuts_and_error_recovery(
         expect(page.locator("#export-invalid")).to_be_hidden()
         page.keyboard.press("Escape")
         expect(page.locator("#export-open-settings")).to_be_focused()
+        suggested = path.input_value()
+        page.locator("#choose-output").click()
+        page.wait_for_function("() => typeof window.releaseOutput === 'function'")
         page.locator("#export-button").click()
-        expect(page.locator("#export-result")).to_be_visible()
+        result = page.locator("#export-result")
+        expect(result).to_be_visible()
+        assert page.evaluate("renders[0].output_path") == suggested
+        page.evaluate(
+            """async () => {
+                window.releaseOutput();
+                await new Promise(requestAnimationFrame);
+                await new Promise(requestAnimationFrame);
+            }"""
+        )
+        expect(path).to_have_value(suggested, timeout=2000)
+        expect(result).to_be_visible()
+        page.locator("#choose-output").click()
+        expect(path).to_have_value("/fixtures/fresh.pdf")
         assert page.evaluate("renders[0].options.body_size_pt") == 11.25
         assert page.evaluate("renders[0].options.page_size") == "A4 landscape"
         assert page.evaluate("renders[0].options.margin_top") == "22mm"

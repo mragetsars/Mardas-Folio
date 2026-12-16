@@ -12,6 +12,7 @@ export function createExportController({
   requestId,
   askConfirmation,
   exportSelectionValid,
+  onJobStart,
   hasInvalidOptions = () => false,
   exportOverrides,
   hideExportResult,
@@ -92,9 +93,11 @@ export function createExportController({
   function working(enabled, mode = "render") {
     const cancel = $("#cancel-button");
     const focused = document.activeElement;
-    if (enabled)
+    if (enabled) {
+      onJobStart();
       exportActionFocus =
         focused === $("#validate-button") || focused === $("#export-button") ? focused : null;
+    }
     syncExportControls();
     cancel.disabled = false;
     cancel.hidden = !enabled;
