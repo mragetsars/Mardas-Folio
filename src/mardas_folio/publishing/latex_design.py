@@ -545,7 +545,12 @@ class LatexDesign:
         # Contents: titles in the ink (the first level bold in the heading colour), indented a
         # step per level, the page numbers muted at the end behind a dotted leader.
         leader = r"\titlerule*[3.2pt]{\textcolor{foliolinestrong}{.}}"
-        number = r"\foliodigits{\thecontentspage}" if self.persian else r"\contentspage"
+        # A mixed-language heading can leave the contents entry in the Latin font.
+        number = (
+            r"\foliopersiannumber{\foliodigits{\thecontentspage}}"
+            if self.persian
+            else r"\contentspage"
+        )
         page = rf"\hspace{{4pt}}\textcolor{{foliomuted}}{{\normalfont{number}}}"
         for index, command in enumerate(commands[:4]):
             indent = u * 1.4 * index
