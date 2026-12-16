@@ -216,6 +216,41 @@ def _generic_sheet_uses_its_own_geometry(source: Path, source_content: str | Non
     return source_kind(source, source_content) == "sheet"
 
 
+def pdf_options_from_project(
+    config: LoadedProjectConfig,
+    *,
+    source: Path,
+    target: Path,
+    options: Mapping[str, Any] | None = None,
+    defaults: Mapping[str, Any] | None = None,
+    progress: ProgressCallback | None = None,
+    cancelled: CancellationCallback | None = None,
+    replace_existing: bool = False,
+) -> PdfOptions:
+    """Resolve a loaded project and request overrides against the same publication contract."""
+    base_dir = config.root if config.discovered else source.parent
+    project_values = _config_option_values(config)
+    requested = _validate_option_values(dict(options or {}))
+    project_typography = frozenset(
+        key for key in BODY_TYPOGRAPHY_FIELDS if key in project_values and key not in requested
+    )
+    merged = merge_project_options(project_values, requested)
+    normalized = _normalize_option_values(merged, base_dir=base_dir)
+    return PdfOptions(
+        input_path=source,
+        output_path=target,
+        progress=progress,
+        cancelled=cancelled,
+        output_pdf_only=replace_existing,
+        explicit_options=frozenset(merged),
+        project_typography=project_typography,
+        protected_inputs=(("project configuration", config.path),)
+        if config.path is not None
+        else (),
+        **{**(defaults or {}), **normalized},
+    )
+
+
 def pdf_options_from_request(
     *,
     input_path: str | os.PathLike[str],
@@ -247,25 +282,14 @@ def pdf_options_from_request(
     )
     assert target is not None
 
-    project_values = _config_option_values(config)
-    requested = _validate_option_values(dict(options or {}))
-    project_typography = frozenset(
-        key for key in BODY_TYPOGRAPHY_FIELDS if key in project_values and key not in requested
-    )
-    merged = merge_project_options(project_values, requested)
-    normalized = _normalize_option_values(merged, base_dir=base_dir)
-    resolved = PdfOptions(
-        input_path=source,
-        output_path=target,
+    resolved = pdf_options_from_project(
+        config,
+        source=source,
+        target=target,
+        options=options,
         progress=progress,
         cancelled=cancelled,
-        output_pdf_only=replace_existing,
-        explicit_options=frozenset(merged),
-        project_typography=project_typography,
-        protected_inputs=(("project configuration", config.path),)
-        if config.path is not None
-        else (),
-        **normalized,
+        replace_existing=replace_existing,
     )
     if source_kind(source) != "sheet":
         geometry = page_geometry(resolved)

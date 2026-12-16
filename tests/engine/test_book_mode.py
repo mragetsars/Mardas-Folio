@@ -5,9 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from mardas_folio.book import convert_book, load_book_manifest, render_book
+from mardas_folio.book import book_pdf_options, convert_book, load_book_manifest, render_book
 from mardas_folio.cli import main
 from mardas_folio.config import load_project_config
+from mardas_folio.render_requests import pdf_options_from_request
 
 
 def _write_book_project(tmp_path: Path, *, chapter_page_break: bool = True) -> Path:
@@ -71,6 +72,30 @@ def test_book_manifest_preserves_declared_order_and_resolves_paths(tmp_path: Pat
     assert manifest.chapters[1].title_override == "Methods Override"
     assert manifest.output_path == (tmp_path / "dist/research-book.pdf").resolve()
     assert manifest.chapter_page_break is True
+
+
+def test_book_and_document_share_project_choices_and_keep_book_defaults(tmp_path: Path) -> None:
+    config_path = _write_book_project(tmp_path)
+    text = config_path.read_text(encoding="utf-8").replace("toc = true\n", "")
+    config_path.write_text(
+        text + '\n[appearance]\npalette = "rose"\naccent_color = "#254361"\nbody_leading = 1.6\n'
+        "[watermark]\nopacity = 0\n",
+        encoding="utf-8",
+    )
+    config = load_project_config(start=tmp_path, explicit_path=config_path).config
+    manifest, diagnostics = load_book_manifest(config)
+    assert manifest is not None and not diagnostics
+    book = book_pdf_options(manifest)
+    document = pdf_options_from_request(input_path=manifest.chapters[0].path)
+
+    assert book.toc and book.toc_page_break
+    assert not document.toc and not document.toc_page_break
+    for name in ("palette", "accent_color", "body_leading", "cover", "watermark_opacity"):
+        assert getattr(book, name) == getattr(document, name)
+        assert name in book.explicit_options
+    assert book.explicit_options == document.explicit_options
+    assert "toc" not in book.explicit_options
+    assert book.project_typography == document.project_typography == {"body_leading"}
 
 
 def test_book_create_only_rejects_existing_output(tmp_path: Path) -> None:

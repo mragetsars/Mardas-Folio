@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import tempfile
+from dataclasses import replace
 from pathlib import Path
 from typing import Callable
 
@@ -243,6 +244,7 @@ from .projects.validation import (  # noqa: F401 - compatibility facade
     project_config_diagnostics as project_config_diagnostics,
 )
 from .projects.validation import validate_book_project as validate_book_project
+from .render_requests import pdf_options_from_project
 from .renderer import CancellationCallback, PdfOptions, RenderSession, build_html
 from .renderer import (
     RenderCancelledError as RenderCancelledError,  # noqa: F401 - compatibility facade
@@ -362,63 +364,12 @@ def render_workspace_book_pdf(
 
 
 def _workspace_pdf_options(workspace: ProjectWorkspace, source_path: Path) -> PdfOptions:
-    values = workspace.config.values
+    target = workspace.root / ".mardas-studio-preview.pdf"
     if workspace.manifest is not None:
-        options = book_pdf_options(workspace.manifest)
-        options.input_path = source_path
-        options.output_path = workspace.root / ".mardas-studio-preview.pdf"
-        return options
-    return PdfOptions(
-        input_path=source_path,
-        output_path=workspace.root / ".mardas-studio-preview.pdf",
-        title=values.get("title"),
-        author=values.get("author"),
-        description=values.get("description"),
-        toc=bool(values.get("toc", False)),
-        toc_depth=int(values.get("toc_depth", 6)),
-        toc_page_break=bool(values.get("toc_page_break", False)),
-        h1_page_break=bool(values.get("h1_page_break", False)),
-        page_size=str(values.get("page_size", "A4")),
-        document_direction=values.get("document_direction"),
-        margin_top=str(values.get("margin_top", "18mm")),
-        margin_bottom=str(values.get("margin_bottom", "20mm")),
-        margin_x=str(values.get("margin_x", "16mm")),
-        body_font=str(values.get("body_font", "theme")),
-        body_size_pt=float(values.get("body_size_pt", 11)),
-        body_leading=float(values.get("body_leading", 1.6)),
-        paragraph_align=str(values.get("paragraph_align", "justify")),
-        heading_font=values.get("heading_font"),
-        type_scale=values.get("type_scale"),
-        accent_color=values.get("accent_color"),
-        font_dir=values.get("font_dir"),
-        chromium_path=values.get("chromium_path"),
-        chromium_sandbox=str(values.get("chromium_sandbox", "auto")),
-        no_header_footer=bool(values.get("no_header_footer", False)),
-        no_mathjax=bool(values.get("no_mathjax", False)),
-        timeout_ms=int(values.get("timeout_ms", 120_000)),
-        style=values.get("style"),
-        palette=values.get("palette"),
-        mode=values.get("mode"),
-        cover=not bool(values.get("no_cover", False)),
-        cover_logo=values.get("cover_logo"),
-        cover_logo_enabled=not bool(values.get("no_cover_logo", False)),
-        branding=values.get("branding"),
-        brand_name=values.get("brand_name"),
-        brand_logo=values.get("brand_logo"),
-        brand_footer=values.get("brand_footer"),
-        watermark_text=values.get("watermark"),
-        watermark_image=values.get("watermark_image"),
-        watermark_opacity=float(values.get("watermark_opacity", 0.065)),
-        watermark_width=str(values.get("watermark_width", "105mm")),
-        unsafe_html=bool(values.get("unsafe_html", False)),
-        allow_remote_assets=bool(values.get("allow_remote_assets", False)),
-        quality_profile=str(values.get("quality_profile", "standard")),
-        math_error_policy=values.get("math_error_policy"),
-        font_error_policy=values.get("font_error_policy"),
-        navigation_error_policy=values.get("navigation_error_policy"),
-        required_fonts=tuple(values.get("required_fonts") or ()),
-        quality_report=values.get("quality_report"),
-    )
+        return replace(
+            book_pdf_options(workspace.manifest), input_path=source_path, output_path=target
+        )
+    return pdf_options_from_project(workspace.config, source=source_path, target=target)
 
 
 _MISSING_REFERENCE_PREFIX = "Reference target is not defined: "
@@ -474,31 +425,33 @@ def render_workspace_file_html(
             code="project_preview_unsupported",
             status=422,
         )
-    values = refreshed.config.values
+    options = _workspace_pdf_options(refreshed, source_path)
     bibliography_library = None
-    bibliography_sources = tuple(values.get("bibliography_sources") or ())
     diagnostics: list[Diagnostic] = []
-    if bool(values.get("citations_enabled", False)) and bibliography_sources:
-        bibliography_library, bibliography_diagnostics = load_bibliography(bibliography_sources)
+    if options.citations_enabled and options.bibliography_sources:
+        bibliography_library, bibliography_diagnostics = load_bibliography(
+            options.bibliography_sources
+        )
         diagnostics.extend(bibliography_diagnostics)
     result = render_markdown(
         content,
-        toc=bool(values.get("toc", False)),
-        toc_depth=int(values.get("toc_depth", 6)),
-        appearance_style=values.get("style"),
-        appearance_mode=values.get("mode"),
-        unsafe_html=bool(values.get("unsafe_html", False)),
-        allow_remote_images=bool(values.get("allow_remote_assets", False)),
-        references_enabled=bool(values.get("references_enabled", False)),
-        numbering_scope=str(values.get("numbering_scope", "global")),
-        list_of_figures=bool(values.get("list_of_figures", False)),
-        list_of_tables=bool(values.get("list_of_tables", False)),
-        list_of_equations=bool(values.get("list_of_equations", False)),
-        list_of_listings=bool(values.get("list_of_listings", False)),
-        citations_enabled=bool(values.get("citations_enabled", False)),
-        citation_style=str(values.get("citation_style", "author-date")),
-        bibliography_title=values.get("bibliography_title"),
-        bibliography_include_uncited=bool(values.get("bibliography_include_uncited", False)),
+        toc="toc" in options.explicit_options and options.toc,
+        toc_depth=options.toc_depth,
+        appearance_style=options.style,
+        appearance_mode=options.mode,
+        language=options.document_language,
+        unsafe_html=options.unsafe_html,
+        allow_remote_images=options.allow_remote_assets,
+        references_enabled=bool(options.references_enabled),
+        numbering_scope=options.numbering_scope or "global",
+        list_of_figures=bool(options.list_of_figures),
+        list_of_tables=bool(options.list_of_tables),
+        list_of_equations=bool(options.list_of_equations),
+        list_of_listings=bool(options.list_of_listings),
+        citations_enabled=bool(options.citations_enabled),
+        citation_style=options.citation_style or "author-date",
+        bibliography_title=options.bibliography_title,
+        bibliography_include_uncited=bool(options.bibliography_include_uncited),
         bibliography_library=bibliography_library,
         source_path=source_path,
     )
@@ -506,7 +459,7 @@ def render_workspace_file_html(
         result.body_html,
         source_path.parent,
         document_root=refreshed.root,
-        allow_remote_images=bool(values.get("allow_remote_assets", False)),
+        allow_remote_images=options.allow_remote_assets,
     )
     known_cross_chapter_references = _cross_chapter_preview_reference_labels(refreshed, source_path)
     diagnostics.extend(
@@ -524,7 +477,7 @@ def render_workspace_file_html(
     return (
         build_html(
             result,
-            _workspace_pdf_options(refreshed, source_path),
+            options,
             include_cover=True,
             include_content=True,
             include_watermark=True,

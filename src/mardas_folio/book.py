@@ -22,6 +22,7 @@ from .markdown import (
 from .markup.fragments import namespace_fragment_ids
 from .publishing.publication import publication_format, publish_text
 from .references import ReferenceOptions, resolve_cross_references
+from .render_requests import pdf_options_from_project
 from .renderer import (
     CancellationCallback,
     PdfOptions,
@@ -599,76 +600,30 @@ def book_pdf_options(
     progress: Callable[[str, float], None] | None = None,
     cancelled: CancellationCallback | None = None,
 ) -> PdfOptions:
-    values = manifest.config.values
     requested = (output_path or manifest.output_path).expanduser()
     target = requested.parent.resolve() / requested.name
-    options = PdfOptions(
-        input_path=manifest.config.path or manifest.root / "mardas.toml",
-        output_path=target,
-        title=values.get("title"),
-        author=values.get("author"),
-        description=values.get("description"),
-        toc=bool(values.get("toc", True)),
-        toc_depth=int(values.get("toc_depth", 6)),
-        toc_page_break=bool(values.get("toc_page_break", True)),
-        h1_page_break=bool(values.get("h1_page_break", False)),
-        debug_html=debug_html.expanduser().resolve(strict=False) if debug_html else None,
-        page_size=str(values.get("page_size", "A4")),
-        document_language=values.get("document_language"),
-        document_direction=values.get("document_direction"),
-        margin_top=str(values.get("margin_top", "18mm")),
-        margin_bottom=str(values.get("margin_bottom", "20mm")),
-        margin_x=str(values.get("margin_x", "16mm")),
-        body_font=str(values.get("body_font", "theme")),
-        body_size_pt=float(values.get("body_size_pt", 11)),
-        body_leading=float(values.get("body_leading", 1.6)),
-        paragraph_align=str(values.get("paragraph_align", "justify")),
-        heading_font=values.get("heading_font"),
-        type_scale=values.get("type_scale"),
-        accent_color=values.get("accent_color"),
-        font_dir=values.get("font_dir"),
-        chromium_path=str(values["chromium_path"]) if values.get("chromium_path") else None,
-        chromium_sandbox=str(values.get("chromium_sandbox", "auto")),
-        no_header_footer=bool(values.get("no_header_footer", False)),
-        no_mathjax=bool(values.get("no_mathjax", False)),
-        timeout_ms=int(values.get("timeout_ms", 120_000)),
-        style=values.get("style"),
-        palette=values.get("palette"),
-        mode=values.get("mode"),
-        cover=not bool(values.get("no_cover", False)),
-        cover_logo=values.get("brand_logo"),
-        cover_logo_enabled=not bool(values.get("no_cover_logo", False)),
-        branding=values.get("branding"),
-        brand_name=values.get("brand_name"),
-        brand_logo=values.get("brand_logo"),
-        brand_footer=values.get("brand_footer"),
-        watermark_text=values.get("watermark"),
-        watermark_image=values.get("watermark_image"),
-        watermark_opacity=float(values.get("watermark_opacity", 0.065)),
-        watermark_width=str(values.get("watermark_width", "105mm")),
-        unsafe_html=bool(values.get("unsafe_html", False)),
-        allow_remote_assets=bool(values.get("allow_remote_assets", False)),
-        references_enabled=bool(values.get("references_enabled", False)),
-        numbering_scope=str(values.get("numbering_scope", "global")),
-        list_of_figures=bool(values.get("list_of_figures", False)),
-        list_of_tables=bool(values.get("list_of_tables", False)),
-        list_of_equations=bool(values.get("list_of_equations", False)),
-        list_of_listings=bool(values.get("list_of_listings", False)),
-        citations_enabled=bool(values.get("citations_enabled", False)),
-        bibliography_sources=tuple(values.get("bibliography_sources") or ()),
-        citation_style=str(values.get("citation_style", "author-date")),
-        bibliography_title=values.get("bibliography_title"),
-        bibliography_include_uncited=bool(values.get("bibliography_include_uncited", False)),
-        quality_profile=str(values.get("quality_profile", "standard")),
-        math_error_policy=values.get("math_error_policy"),
-        font_error_policy=values.get("font_error_policy"),
-        navigation_error_policy=values.get("navigation_error_policy"),
-        required_fonts=tuple(values.get("required_fonts") or ()),
-        quality_report=values.get("quality_report"),
+    overrides = {"debug_html": str(debug_html.expanduser().resolve())} if debug_html else None
+    return pdf_options_from_project(
+        manifest.config,
+        source=manifest.config.path or manifest.root / "mardas.toml",
+        target=target,
+        options=overrides,
+        defaults={
+            "toc": True,
+            "toc_page_break": True,
+            "references_enabled": False,
+            "numbering_scope": "global",
+            "list_of_figures": False,
+            "list_of_tables": False,
+            "list_of_equations": False,
+            "list_of_listings": False,
+            "citations_enabled": False,
+            "citation_style": "author-date",
+            "bibliography_include_uncited": False,
+        },
         progress=progress,
         cancelled=cancelled,
     )
-    return options
 
 
 def convert_book(

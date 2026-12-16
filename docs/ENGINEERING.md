@@ -124,6 +124,13 @@ explicit palette and its accent. Keep the provenance of explicit controls. A
 CLI flag equal to a default still overrides the corresponding Sheet cell value.
 Reuse the shared design context when adding support across output formats.
 
+The loaded-project resolver supplies normalized publication options to the
+sidecar, Book and renderer-backed Web Studio project previews. Book supplies
+its own defaults for the contents and page breaks. The resolver keeps the
+provenance of actual project values and per-request choices separate from
+those defaults. Web Studio uses the resolved document language in both
+Markdown composition and the publication preview.
+
 A document publication creates a quality report for that invocation. The
 application returns that report directly so concurrent renders cannot read one
 another's evidence. Python callers of the renderer can still read the last

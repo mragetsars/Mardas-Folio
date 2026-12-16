@@ -9,12 +9,15 @@ from pathlib import Path
 from threading import Lock, Thread
 
 import pytest
+from bs4 import BeautifulSoup
 
 from mardas_folio import gui
+from mardas_folio.application import EngineService
 from mardas_folio.workspace import (
     WorkspaceError,
     load_workspace,
     read_workspace_file,
+    render_workspace_file_html,
     search_workspace,
     workspace_bibliography,
     workspace_payload,
@@ -230,6 +233,31 @@ def test_gui_parser_accepts_explicit_project_workspace(tmp_path):
     args = gui.build_parser().parse_args(["--project", str(root), "--no-open"])
     assert args.project == root
     assert args.no_open is True
+
+
+def test_project_preview_honors_the_same_publication_language_as_sidecar(tmp_path):
+    config = tmp_path / "mardas.toml"
+    config.write_text(
+        'schema_version = 1\n[project]\nlanguage = "fa-IR"\n[output]\ncover = false\n',
+        encoding="utf-8",
+    )
+    source = tmp_path / "article.md"
+    content = "# English heading\n\nEnglish text without document metadata."
+    source.write_text(content, encoding="utf-8")
+    preview, _ = render_workspace_file_html(load_workspace(tmp_path), source.name, content)
+    document = BeautifulSoup(preview, "html.parser")
+    engine = EngineService()
+    try:
+        sidecar = engine.dispatch(
+            "preview.publication",
+            {"input_path": str(source), "content": content, "format": "html"},
+        )
+    finally:
+        engine.close()
+
+    assert document.html is not None
+    assert (document.html["lang"], document.html["dir"]) == (sidecar["lang"], sidecar["direction"])
+    assert sidecar["lang"].casefold() == "fa-ir"
 
 
 def test_project_renderer_preview_uses_unsaved_markdown_and_project_assets(tmp_path):
