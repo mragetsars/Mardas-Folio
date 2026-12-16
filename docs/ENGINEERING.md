@@ -97,6 +97,14 @@ Implementation packages must not import their legacy facade or transport entrypo
 the architecture tests enforce that direction. Shared cancellation types/errors come
 from `render_contracts`, not the renderer facade.
 
+| Change | Owners | Checks |
+| --- | --- | --- |
+| Document type | Recognize the source in `source_kind.py` and `features/documents/document-type.mjs`. Attach the model, editor and publication parser through their existing entry points. | Add a shared case in `tests/fixtures/document_sources.json` and exercise the relevant open and export paths. |
+| Publication option | Define request and project precedence through `render_contracts.py`, `render_requests.py` and the owning publisher. Declare desktop controls in `features/export/render-options.mjs`. | Extend the shared render-option contract and compare CLI, Sidecar and preview through the affected format. |
+| UI control | Put its interaction lifecycle in the feature controller or a shared `ui/` component. Keep native actions behind the relevant adapter. | Exercise keyboard focus and disposal in Chromium in English and Persian. |
+| Editor command | Add the command to `core/editor-commands.mjs` and implement it for the target surface. Use the same ID in the toolbar, palette and applicable key binding. | Exercise command availability and verify that the action targets the correct document and history. |
+| Output format | Define the writer and preview in `publishing/`, advertise supported formats through the engine and share their desktop labels and extensions through `core/publication-formats.mjs`. | Exercise output creation, cancellation, preview and existing-file protection in the publication matrix. |
+
 ESLint rejects imports of `main.mjs` from implementation modules.
 Feature controllers take explicit callbacks for cross-feature actions and receive
 the existing application state where workflows share ownership. They must not import
@@ -201,7 +209,7 @@ JSON snapshot for type-specific publication defaults and composition.
 | Source | Standalone editor and Studio | Project editor |
 | --- | --- | --- |
 | .md, .markdown | Article | Article |
-| .mdown, .mkd | Desktop file picker and Studio export selection exclude these extensions | Markdown |
+| .mdown, .mkd | Desktop file pickers exclude these extensions. Studio rejects a direct selection before preview. | Editable Markdown with whole-book publication. Use a copy saved as .md for separate publication. |
 | .txt | Note | Note |
 | .json | Sheet, résumé or generic JSON according to the source | Same editor, with the project save contract |
 
