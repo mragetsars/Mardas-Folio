@@ -738,6 +738,27 @@ def _compile(tmp_path: Path, tex: Path) -> tuple[str, str]:
 @pytest.mark.skipif(
     os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires the XeLaTeX environment"
 )
+def test_persian_latex_balances_direction_in_cover_brand_and_footer(tmp_path: Path) -> None:
+    source = tmp_path / "report.md"
+    source.write_text(
+        "---\nlang: fa\ndir: rtl\ntitle: راهنمای Folio\ncourse: انتشار Markdown\n---\n\n"
+        "# گزارش\n\nبخش یک.\n\n<!-- pagebreak -->\n\n## Second\n\nبخش دو.\n",
+        encoding="utf-8",
+    )
+    tex = tmp_path / "report.tex"
+    render_document(PdfOptions(source, tex, cover=True, branding="full"))
+    _, log = _compile(tmp_path, tex)
+    assert r"\endL or \endR problem" not in log
+    pages = PdfReader(tex.with_suffix(".pdf")).pages
+    assert len(pages) == 3
+    assert "Markdown to PDF Engine" in pages[0].extract_text()
+    assert "Folio" in pages[1].extract_text()
+    assert "Second" in pages[2].extract_text()
+
+
+@pytest.mark.skipif(
+    os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires the XeLaTeX environment"
+)
 def test_persian_latex_contents_keeps_page_digits_after_english_title(tmp_path: Path) -> None:
     source = tmp_path / "report.md"
     source.write_text(

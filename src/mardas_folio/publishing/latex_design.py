@@ -587,7 +587,6 @@ class LatexDesign:
     def footer(self, *, title: str, meta: str, persian: bool, numbering: str) -> str:
         """The native running footer: a hairline, the title at the start edge, the
         document's details in the middle and "Page n/N" at the end edge."""
-        theme = self.theme
         size = 7.6
         persian = persian and self.persian
         number = r"\foliodigits{\number\value{page}}"
@@ -623,6 +622,16 @@ class LatexDesign:
             main = r"\textpersian" if self.base == "rtl" else r"\textenglish"
             title = rf"{main}{{{title}}}"
             meta = rf"{main}{{{meta}}}"
+
+        def field(slot: str, color: str, value: str, *, bold: bool = False) -> str:
+            weight = r"\bfseries " if bold else ""
+            body = rf"{font}\color{{{color}}}{weight}{value}"
+            if self.base == "rtl":
+                # Keep the direction switches inside each fancyhdr paragraph. The strut
+                # remains outside that group, so its placement cannot inherit the last language.
+                body = rf"{{\setRL {body}}}"
+            return rf"\fancyfoot[{slot}]{{{open_line}\iffoliofooter{body}\fi}}"
+
         lines += [
             r"\pagestyle{fancy}\fancyhf{}\renewcommand{\headrulewidth}{0pt}",
             r"\renewcommand{\footrulewidth}{\iffoliofooter 0.6pt\else 0pt\fi}",
@@ -630,15 +639,12 @@ class LatexDesign:
             rf" height\footrulewidth}}\vskip{_pt(gap)}\relax}}",
             r"\renewcommand{\footruleskip}{0pt}",
             # The title on one line, shortened with an ellipsis when it is too long, as printed.
-            rf"\fancyfoot[{start}]{{{open_line}\iffoliofooter{font}\color{{foliomuted}}\bfseries"
-            rf" \truncate{{0.36\headwidth}}{{{title}}}\fi}}",
-            rf"\fancyfoot[C]{{{open_line}\iffoliofooter{font}\color{{foliomuted}}{meta}\fi}}",
-            rf"\fancyfoot[{end}]{{{open_line}\iffoliofooter{font}\color{{folioink}}\bfseries"
-            rf" {label}\fi}}",
+            field(start, "foliomuted", rf"\truncate{{0.36\headwidth}}{{{title}}}", bold=True),
+            field("C", "foliomuted", meta),
+            field(end, "folioink", label, bold=True),
             # Chapter and contents pages carry the same footer; only the cover has none.
             r"\fancypagestyle{plain}{}",
         ]
-        del theme
         return "\n".join(lines)
 
     # Cover -----------------------------------------------------------------------------
@@ -678,8 +684,9 @@ class LatexDesign:
         # left in a minipage, a one-line node with \RL{...}, the details table with \setRL.
         direction = r"\setRL " if rtl else ""
 
-        def line(body: str) -> str:
-            return rf"\RL{{{body}}}" if rtl else body
+        def line(body: str, raw_text: str) -> str:
+            # An English-only label already has an LTR language group from inline().
+            return rf"\RL{{{body}}}" if rtl and text.has_rtl(raw_text) else body
 
         def at(x: float, y: float) -> str:
             """A point ``x`` from the page's left edge and ``y`` below its top."""
@@ -760,7 +767,8 @@ class LatexDesign:
             name_base = middle - 1.2 if cover.brand_footer else middle + 3.2
             name = line(
                 r"\fontsize{9.2pt}{11pt}\selectfont\bfseries\color{folioheading}"
-                + inline(cover.brand_name)
+                + inline(cover.brand_name),
+                cover.brand_name,
             )
             parts.append(
                 rf"\node[anchor=base {side},inner sep=0pt] at {at(text_x, name_base)} {{{name}}};"
@@ -768,7 +776,8 @@ class LatexDesign:
             if cover.brand_footer:
                 footer = line(
                     r"\fontsize{7.8pt}{9.75pt}\selectfont\color{foliomuted}"
-                    + inline(cover.brand_footer)
+                    + inline(cover.brand_footer),
+                    cover.brand_footer,
                 )
                 parts.append(
                     rf"\node[anchor=base {side},inner sep=0pt] at {at(text_x, middle + 9.2)}"
@@ -785,7 +794,7 @@ class LatexDesign:
                 r"rounded corners=9pt,text=folioaccent,"
                 rf"text height={_pt(pill_height)},text depth={_pt(pill_depth)},"
                 r"font=\normalfont\bfseries\fontsize{8.4pt}{10.08pt}\selectfont]"
-                rf" (eyebrow) at {at(start, height * 0.3)} {{{line(label)}}};"
+                rf" (eyebrow) at {at(start, height * 0.3)} {{{line(label, cover.eyebrow)}}};"
             )
             previous = ("eyebrow", 9 * MM)
 
