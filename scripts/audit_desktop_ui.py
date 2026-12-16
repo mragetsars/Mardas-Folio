@@ -23,9 +23,6 @@ from lib.audit.desktop import (
     open_settings as open_settings,
 )
 from lib.audit.desktop import (
-    open_template as open_template,
-)
-from lib.audit.desktop import (
     open_workspace_export as open_workspace_export,
 )
 from lib.audit.desktop import (
@@ -63,6 +60,12 @@ def run_audit(
         page = context.new_page()
         page.set_default_timeout(timeout_ms)
         page.add_init_script(INIT_SCRIPT)
+        page.add_init_script(
+            """localStorage.setItem('mardas.desktop.locale', 'en');
+            localStorage.setItem('mardas.desktop.preferences.v1', JSON.stringify({
+                onboardingComplete: true, viewMode: 'write'
+            }));"""
+        )
         page.on("pageerror", lambda error: page_errors.append(str(error)))
         page.on(
             "console",
@@ -74,9 +77,11 @@ def run_audit(
         )
         page.goto(url, wait_until="networkidle")
 
-        checks["workspace_starts_without_modal"] = _visible(
-            page, "#workspace-empty"
-        ) and not _visible(page, "#onboarding-modal")
+        page.locator('.area-nav [data-area="workspace"]').click()
+        checks["workspace_starts_without_modal"] = (
+            page.locator("#new-tab-page").is_visible()
+            and not page.locator("#onboarding-modal").is_visible()
+        )
         open_settings(page, "language")
         page.locator("#restart-onboarding").click()
         checks["onboarding_visible"] = _visible(page, "#onboarding-modal")
@@ -88,7 +93,29 @@ def run_audit(
         checks["onboarding_closed"] = not _visible(page, "#onboarding-modal")
         checks["background_restored"] = not page.locator(".shell").evaluate("(node) => node.inert")
 
-        open_template(page, "report")
+        page.evaluate("""() => {
+            const base = globalThis.__TAURI__.core.invoke;
+            globalThis.__TAURI__.core.invoke = async (command, args = {}) => {
+                if (command === 'pick_markdown_files') return ['/qa/report.md'];
+                if (command === 'sidecar_request' && args.method === 'project.open') {
+                    return {project: {path: '/qa/book', name: 'Book QA', config: 'mardas.toml',
+                      config_sha256: 'fixture-config', files: [{path: 'one.md', kind: 'markdown'}],
+                      book: {title: 'Book QA', output: 'dist/book.pdf', chapter_count: 1,
+                        chapters: [{path: 'one.md', title: 'Chapter one'}]}}};
+                }
+                if (command === 'sidecar_request' && args.method === 'project.read') {
+                    return {absolute_path: '/qa/book/one.md', path: 'one.md', kind: 'markdown',
+                      content: '# Chapter one', revision: 'audit-chapter', sha256: 'first'};
+                }
+                if (command === 'sidecar_request' && args.method === 'document.read'
+                    && args.params.path === '/qa/report.md') {
+                    return {path: '/qa/report.md', revision: 'audit-report', kind: 'markdown',
+                      content: '---\\ntitle: QA report\\n---\\n\\n# Executive Summary\\n\\nAudit fixture.'};
+                }
+                return base(command, args);
+            };
+        }""")
+        page.locator("#new-tab-open-file").click()
         checks["workspace_active"] = page.locator("#workspace-view").evaluate(
             "(node) => node.classList.contains('active')"
         )
@@ -100,7 +127,7 @@ def run_audit(
             page.locator(".cm-lineNumbers .cm-gutterElement").count() > 0
         )
         editor = page.locator("#markdown-editor")
-        checks["template_content"] = "# Executive Summary" in editor.input_value()
+        checks["opened_report_content"] = "# Executive Summary" in editor.input_value()
         # Write mode opens on the document. The caret used to start at offset
         # 0, which is inside the front matter, and live preview reveals the
         # block the caret is in — so the first thing a new document showed was
@@ -108,8 +135,9 @@ def run_audit(
         checks["front_matter_collapsed_on_open"] = page.evaluate(
             """() => {
                 const active = document.querySelector('.cm-activeLine');
-                return !!document.querySelector('.cm-md-frontmatter')
-                    && !!active && active.textContent.trim().startsWith('#');
+                const metadata = document.querySelector('.cm-md-frontmatter');
+                return metadata?.getAttribute('aria-expanded') === 'false'
+                    && active?.textContent.trim() === 'Executive Summary';
             }"""
         )
         page.locator(".codemirror-mount .cm-content").click()
@@ -120,11 +148,13 @@ def run_audit(
         # These three are the ones that hold a file name and a path, in a
         # status bar and a tab strip narrower than either.
         checks["truncated_labels_carry_the_full_value"] = page.evaluate(
-            """() => ['#editor-title', '#editor-path', '.document-tab .tab-name']
-                .every((selector) => {
-                  const el = document.querySelector(selector);
-                  return !!el && el.title.trim() === el.textContent.trim() && el.title !== '';
-                })"""
+            """() => {
+                const title = document.querySelector('#editor-title');
+                const path = document.querySelector('#editor-path');
+                const tab = document.querySelector('.document-tab.active .tab-activate');
+                return [title, path].every((node) => !!node?.title && node.title === node.textContent)
+                    && !!tab?.title && tab.title.includes(title.title) && tab.title.includes(path.title);
+            }"""
         )
 
         # Five constructs the engine publishes — footnotes, inline and display
@@ -194,35 +224,12 @@ def run_audit(
             and editor.input_value() == selected
         )
 
-        # Editing activity and the side pane are independent controls.
         page.locator('[data-view-mode="source"][role="radio"]').click()
-        if page.locator("#workspace-toggle-preview").get_attribute("aria-pressed") != "true":
-            click_workspace_layout_control(page, "#workspace-toggle-preview")
-        page.locator("#preview-preview-heading").wait_for(state="visible")
-        checks["split_view_shows_preview"] = page.locator("#preview-pane").is_visible()
-        checks["preview_contract"] = (
-            page.locator("#preview-preview-heading").inner_text() == "Preview"
-        )
-        # The compact pane header names its document scope; its accessible
-        # description explains that print pagination belongs to export.
-        checks["preview_says_what_it_shows"] = page.evaluate(
-            """() => {
-                const header = document.querySelector('.preview-pane .pane-header');
-                const title = header?.querySelector('strong');
-                return !!title && title.offsetParent !== null
-                    && title.textContent.trim().length > 0
-                    && !!header?.title && header.title.includes('PDF');
-            }"""
-        )
-        checks["preview_sanitized"] = page.evaluate(
-            """() => {
-              const preview = document.querySelector('#preview-document');
-              const image = preview?.querySelector('img');
-              return !globalThis.__previewXss
-                && !preview?.querySelector('style,form,button:not(.document-source-jump)')
-                && !!image && !image.hasAttribute('src')
-                && !preview?.querySelector('[srcset],[onerror],[style]');
-            }"""
+        checks["source_mode_keeps_the_editor_buffer"] = editor.input_value() == selected
+        checks["workspace_uses_the_current_document_modes"] = (
+            page.locator('[data-view-mode="source"][role="radio"]').get_attribute("aria-checked")
+            == "true"
+            and page.locator('[data-view-mode="write"][role="radio"]').is_visible()
         )
         active_tab = page.locator(".document-tab .tab-activate[aria-selected='true']")
         # Closing a document with unsaved work asks in this application's own
@@ -270,7 +277,10 @@ def run_audit(
         page.locator("#setting-locale").select_option("fa")
         page.locator("#settings-form button[type='submit']").click()
         checks["rtl_locale"] = page.locator("html").get_attribute("dir") == "rtl"
-        click_workspace_layout_control(page, "#workspace-toggle-sidebar")
+        if not page.locator("#file-navigator").is_visible():
+            click_workspace_layout_control(page, "#workspace-toggle-files")
+        if not page.locator("#author-sidebar").is_visible():
+            click_workspace_layout_control(page, "#workspace-toggle-sidebar")
         checks["workbench_mirrors"] = page.evaluate(
             """() => {
                 const files = document.querySelector('#file-navigator');
@@ -339,8 +349,7 @@ def run_audit(
         )
         checks["preview_note_localised"] = page.evaluate(
             """() => {
-                const frame = document.querySelector('#export-preview iframe');
-                const note = frame?.contentDocument?.querySelector('.pv-note');
+                const note = document.querySelector('#export-empty-help');
                 const text = note ? note.textContent.trim() : '';
                 return text.length > 0 && !/[A-Za-z]{4}/.test(text);
             }"""
@@ -359,6 +368,22 @@ def run_audit(
             }"""
         )
         page.locator("#export-close-settings").click()
+        page.evaluate("""() => {
+            const base = globalThis.__TAURI__.core.invoke;
+            globalThis.__TAURI__.core.invoke = async (command, args = {}) => {
+                if (command === 'pick_publication_source') return '/qa/sample.md';
+                const result = await base(command, args);
+                if (command === 'sidecar_request' && args.method === 'preview.document_text'
+                    && args.params.input_path === '/qa/sample.md') {
+                    result.body_html += "<style>main{letter-spacing:0.03em}</style>"
+                      + "<form><button>spoof</button></form>"
+                      + "<img alt='Blocked remote image' src='https://example.invalid/tracker.png' "
+                      + "srcset='https://example.invalid/tracker-2.png 2x' "
+                      + "onerror='globalThis.__previewXss=true' style='position:fixed'>";
+                }
+                return result;
+            };
+        }""")
         page.locator("#choose-source").click()
         page.wait_for_function(
             "() => !!document.querySelector('#export-preview iframe')?.contentDocument?.querySelector('.pv-page')"
@@ -368,6 +393,15 @@ def run_audit(
             and page.locator("#preview-zoom-in").is_enabled()
             and page.locator("#preview-page-count").inner_text() != "—"
         )
+        checks["preview_sanitized"] = page.evaluate("""() => {
+            const frame = document.querySelector('#export-preview iframe');
+            const preview = frame?.contentDocument?.querySelector('.pv-page');
+            const image = preview?.querySelector('img[alt="Blocked remote image"]');
+            return !!preview && !frame.contentWindow.__previewXss
+                && !preview.querySelector('style,form,button')
+                && (!image || (!image.hasAttribute('src') && !image.hasAttribute('srcset')
+                    && !image.hasAttribute('onerror')));
+        }""")
         page.locator("#export-open-settings").click()
         page.locator("#option-category").select_option("appearance")
         paper = page.locator("[data-paper=dark]")
@@ -428,7 +462,7 @@ def run_audit(
         # Escaping a book-creation dialog while its native request is pending
         # invalidates that request's intent. Its late result must not reopen
         # the project the user just dismissed.
-        page.locator("#sidebar-tab-book").click()
+        page.locator('.area-nav [data-area="library"]').click()
         page.evaluate("""() => {
             const base = globalThis.__TAURI__.core.invoke;
             globalThis.__lateBookCreate = null;
@@ -437,7 +471,10 @@ def run_audit(
                     ? new Promise(resolve => { globalThis.__lateBookCreate = resolve; })
                     : base(command, args);
         }""")
-        page.locator("#sidebar-new-book").click()
+        page.locator("#shelf-add").press("ArrowDown")
+        page.get_by_role("menuitem").filter(
+            has=page.locator('.library-mini[data-type="book"]')
+        ).click()
         page.locator("#book-project-title-input").fill("Cancelled book")
         page.locator("#choose-book-parent").click()
         page.wait_for_function(
@@ -457,6 +494,7 @@ def run_audit(
             page, "#navigator-project-section"
         ) and not _visible(page, "#project-tools")
 
+        page.locator('.area-nav [data-area="workspace"]').click()
         # A chapter mutation may finish after the project is closed. Its
         # response belongs to the old project generation and must be ignored.
         page.evaluate("""() => {

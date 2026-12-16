@@ -557,7 +557,8 @@ def test_pdf_preview_falls_back_when_raster_capability_is_incomplete(
                 if (args.method === 'document.read') return {content: '# Source content'};
                 if (args.method?.startsWith('preview.')) {
                   calls.push(args.method);
-                  const html = '<p>Source content</p>';
+                  const html = '<p style="text-align:right">Source content</p>'
+                    + '<style>main{letter-spacing:0.03em}</style>';
                   if (args.method === 'preview.document_text') return {body_html: html};
                   if (args.method === 'preview.document_page') {
                     return {content_html: html, page: {width_mm: 210, height_mm: 297},
@@ -575,7 +576,10 @@ def test_pdf_preview_falls_back_when_raster_capability_is_incomplete(
         page.locator('.area-nav [data-area="export"]').click()
         page.locator("#choose-source").click()
         frame = page.frame_locator("#export-preview iframe")
-        expect(frame.get_by_text("Source content", exact=True)).to_be_visible()
+        content = frame.get_by_text("Source content", exact=True)
+        expect(content).to_be_visible()
+        expect(content).to_have_css("text-align", "right")
+        expect(frame.locator(".md2pdf-article style")).to_have_count(0, timeout=1000)
         expect(page.locator("#export-preview-state")).to_be_empty()
         expect(page.locator('#output-format input[value="pdf"]')).to_be_enabled()
         assert set(page.evaluate("calls")) == {layout_method}

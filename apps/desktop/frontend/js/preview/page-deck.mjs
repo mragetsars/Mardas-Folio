@@ -71,6 +71,12 @@ export function sanitizePageHtml(ownerDocument, value) {
   const template = ownerDocument.createElement("template");
   template.innerHTML = String(value || "");
   for (const element of template.content.querySelectorAll(FORBIDDEN_TAGS)) element.remove();
+
+  // Publication stylesheets arrive in the CSS payload. Preserve SVG-local
+  // styles and inline formatting used by the engine's composed elements.
+  for (const style of template.content.querySelectorAll("style")) {
+    if (style.namespaceURI === "http://www.w3.org/1999/xhtml") style.remove();
+  }
   for (const element of template.content.querySelectorAll("*")) {
     for (const attribute of [...element.attributes]) {
       const name = attribute.name.toLowerCase();
