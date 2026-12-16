@@ -317,28 +317,31 @@ def test_resume_preview_ignores_old_document_after_locale_change(
 
 
 @pytest.mark.parametrize(
-    ("kind", "outcome", "output_format"),
+    ("kind", "outcome", "output_format", "entry"),
     [
-        ("sheet", "render", "pdf"),
-        ("sheet", "render", "html"),
-        ("sheet", "render", "latex"),
-        ("generic-sheet", "render", "pdf"),
-        ("resume", "render", "pdf"),
-        ("resume", "render", "html"),
-        ("resume", "render", "latex"),
-        ("sheet", "conflict", "pdf"),
-        ("sheet", "cancel", "pdf"),
-        ("resume", "conflict", "html"),
-        ("resume", "cancel", "latex"),
-        ("resume", "validate", "pdf"),
-        ("sheet", "update", "pdf"),
-        ("sheet", "close", "pdf"),
+        (kind, "render", output_format, entry)
+        for kind in ("sheet", "resume")
+        for entry in ("direct", "open-tab")
+        for output_format in ("pdf", "html", "latex")
+    ]
+    + [
+        ("generic-sheet", "render", "pdf", "direct"),
+        ("sheet", "conflict", "pdf", "direct"),
+        ("sheet", "cancel", "pdf", "direct"),
+        ("resume", "conflict", "html", "direct"),
+        ("resume", "cancel", "latex", "direct"),
+        ("resume", "validate", "pdf", "direct"),
+        ("sheet", "update", "pdf", "direct"),
+        ("sheet", "close", "pdf", "direct"),
+        ("sheet", "conflict", "html", "open-tab"),
+        ("resume", "cancel", "latex", "open-tab"),
     ],
 )
-def test_studio_saves_direct_source_before_export(
+def test_studio_saves_structured_source_before_export(
     kind,
     outcome,
     output_format,
+    entry,
     component_browser,
     frontend_url,
     tmp_path,
@@ -395,7 +398,7 @@ def test_studio_saves_direct_source_before_export(
         if command == "pick_publication_source":
             return str(source)
         if command == "take_launch_files":
-            return []
+            return [str(source)] if entry == "open-tab" else []
         if command != "sidecar_request":
             return None
         method, params = args["method"], args["params"]
@@ -437,8 +440,12 @@ def test_studio_saves_direct_source_before_export(
         expect(page.locator("#engine-state")).to_have_attribute(
             "data-state", "ready", timeout=15000
         )
-        page.locator('.area-nav [data-area="export"]').click()
-        page.locator("#choose-source").click()
+        if entry == "open-tab":
+            expect(page.locator("#editor-path")).to_have_attribute("title", str(source))
+            page.locator("#workspace-export").click()
+        else:
+            page.locator('.area-nav [data-area="export"]').click()
+            page.locator("#choose-source").click()
         expect(page.locator("#export-source-name")).to_have_text(source.name)
         page.locator(f'#output-format label:has(input[value="{output_format}"])').click()
         expect(page.locator("#output-path")).to_have_value(str(output))
@@ -533,5 +540,15 @@ def test_studio_saves_direct_source_before_export(
             else:
                 assert r"\begin{document}" in artifact
 
-        page.locator("#choose-source").click()
-        expect(design.locator(selector)).to_have_value(value)
+        if entry == "direct":
+            page.locator("#choose-source").click()
+            expect(design.locator(selector)).to_have_value(value)
+        else:
+            page.locator("#export-back").click()
+            expect(page.locator("#editor-path")).to_have_attribute("title", str(source))
+            undo = page.locator('[data-editor-command="undo"]:visible')
+            expect(undo).to_be_enabled()
+            undo.click()
+            source_editor = page.locator("#markdown-editor")
+            expect(source_editor).to_have_value(json.dumps(content))
+            assert json.loads(source.read_text(encoding="utf-8")) == actual
