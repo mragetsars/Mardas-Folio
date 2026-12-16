@@ -10,7 +10,7 @@ critical_modules=(
   document_store document_assets render_requests request_validation engine_errors file_io
   render_contracts page_geometry print_layout projects publishing source_documents sheet resume
   typeset.bidi typeset.linebreak typeset.paragraph typeset.table_layout
-  markup.footnotes markup.headings markup.captions markup.resources
+  markup.footnotes markup.headings markup.captions markup.resources markup.sanitization
 )
 critical_sources=()
 for module in "${critical_modules[@]}"; do

@@ -27,6 +27,7 @@
     "src/mardas_folio/markup/footnotes.py",
     "src/mardas_folio/markup/headings.py",
     "src/mardas_folio/markup/resources.py",
+    "src/mardas_folio/markup/sanitization.py",
     "src/mardas_folio/typeset",
     "src/mardas_folio/page_geometry.py",
     "src/mardas_folio/print_layout.py",
