@@ -14,6 +14,8 @@ export function createWorkspacePanes({
   isMarkdownModel,
   focusDocument,
 }) {
+  let compactDrawer = null;
+
   function usesDrawers() {
     return ($(".authoring-grid")?.clientWidth || innerWidth) < INLINE_PANE_WIDTH;
   }
@@ -101,14 +103,12 @@ export function createWorkspacePanes({
   }
 
   function workspacePaneOpen(name) {
-    return isCompactDrawer(name)
-      ? state.compactDrawer === name
-      : state.workspaceLayout[`${name}Open`];
+    return isCompactDrawer(name) ? compactDrawer === name : state.workspaceLayout[`${name}Open`];
   }
 
   function setWorkspacePaneOpen(name, open) {
     if (isCompactDrawer(name)) {
-      if (open || state.compactDrawer === name) state.compactDrawer = open ? name : null;
+      if (open || compactDrawer === name) compactDrawer = open ? name : null;
       return;
     }
     state.workspaceLayout[`${name}Open`] = open;
@@ -128,9 +128,34 @@ export function createWorkspacePanes({
     applyWorkspaceLayout({ persist: true });
   }
 
-  function closeCompactDrawer(name = state.compactDrawer) {
-    if (!name || state.compactDrawer !== name) return;
-    state.compactDrawer = null;
+  function hasCompactDrawer() {
+    return usesDrawers() && Boolean(compactDrawer);
+  }
+
+  function resetWorkspaceLayout() {
+    compactDrawer = null;
+    state.workspaceLayout = { ...DEFAULT_WORKSPACE_LAYOUT };
+    applyWorkspaceLayout({ persist: true });
+  }
+
+  function resizeWorkspace() {
+    const drawers = usesDrawers();
+    const previous = $(".authoring-grid")?.dataset.sideDrawers;
+    let focusedPane = null;
+    if (previous !== String(drawers)) {
+      const current = document.activeElement;
+      if ($("#author-sidebar").contains(current)) focusedPane = "sidebar";
+      else if ($("#file-navigator").contains(current)) focusedPane = "files";
+      compactDrawer = drawers ? focusedPane : null;
+    }
+    const willCloseFocusedPane = focusedPane && !workspacePaneOpen(focusedPane);
+    applyWorkspaceLayout();
+    if (willCloseFocusedPane) focusDocument();
+  }
+
+  function closeCompactDrawer(name = compactDrawer) {
+    if (!name || compactDrawer !== name) return;
+    compactDrawer = null;
     applyWorkspaceLayout();
   }
 
@@ -232,6 +257,9 @@ export function createWorkspacePanes({
     setWorkspacePaneOpen,
     toggleWorkspacePane,
     resetWorkspacePaneSizes,
+    resetWorkspaceLayout,
+    resizeWorkspace,
+    hasCompactDrawer,
     closeCompactDrawer,
     beginPaneResize,
     resizePaneWithKeyboard,

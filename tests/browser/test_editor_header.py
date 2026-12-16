@@ -915,3 +915,62 @@ def test_shortcuts_follow_the_focused_surface_and_keyboard_layout(
         page.keyboard.press("Escape")
         page.locator('.area-nav [data-area="workspace"]').click()
         expect(page.locator("#workspace-save")).to_have_attribute("data-state", "saved")
+
+
+@pytest.mark.parametrize("locale", ["en", "fa"])
+def test_widening_workspace_recovers_focus_from_closing_drawer(
+    component_browser, frontend_url, engine_service, tmp_path, locale
+):
+    source = tmp_path / "draft.md"
+    source.write_text('---\ntitle: "Existing"\n---\n\n# Draft\n', encoding="utf-8")
+
+    def native(command, args):
+        if command == "take_launch_files":
+            return [str(source)]
+        if command == "sidecar_request":
+            return engine_service.dispatch(args["method"], args.get("params", {}))
+        return None
+
+    with component_browser.new_context(viewport={"width": 740, "height": 820}) as context:
+        page = context.new_page()
+        page.expose_function("nativeInvoke", native)
+        page.add_init_script(
+            f"localStorage.setItem('mardas.desktop.locale', '{locale}');"
+            """localStorage.setItem('mardas.desktop.preferences.v1', JSON.stringify({
+              onboardingComplete:true, autoPreview:false, viewMode:'source'}));
+            globalThis.__TAURI__={core:{invoke:(c,a={})=>nativeInvoke(c,a)},
+              event:{listen:async()=>()=>{}}};"""
+        )
+        page.goto(frontend_url)
+        expect(page.locator("#editor-path")).to_have_attribute("title", str(source))
+        grid = page.locator(".authoring-grid")
+        expect(grid).to_have_attribute("data-side-drawers", "true")
+        page.locator("#workspace-layout-button").click()
+        page.locator("#workspace-toggle-sidebar").click()
+        title = page.locator("#frontmatter-form input[name=title]")
+        title.focus()
+        expect(title).to_be_focused()
+
+        page.set_viewport_size({"width": 1500, "height": 820})
+        expect(grid).to_have_attribute("data-side-drawers", "false")
+        expect(grid).to_have_attribute("data-sidebar-open", "false")
+        expect(page.locator("#markdown-editor")).to_have_value(source.read_text(encoding="utf-8"))
+        expect(page.locator(".cm-content")).to_be_focused(timeout=2000)
+
+        page.set_viewport_size({"width": 740, "height": 820})
+        expect(grid).to_have_attribute("data-side-drawers", "true")
+        expect(grid).to_have_attribute("data-sidebar-open", "false")
+        expect(page.locator(".cm-content")).to_be_focused()
+
+        page.set_viewport_size({"width": 1500, "height": 820})
+        expect(grid).to_have_attribute("data-side-drawers", "false")
+        page.locator("#workspace-layout-button").click()
+        page.locator("#workspace-toggle-sidebar").click()
+        expect(grid).to_have_attribute("data-sidebar-open", "true")
+        title.focus()
+
+        for width, drawers in [(740, "true"), (1500, "false")]:
+            page.set_viewport_size({"width": width, "height": 820})
+            expect(grid).to_have_attribute("data-side-drawers", drawers)
+            expect(grid).to_have_attribute("data-sidebar-open", "true")
+            expect(title).to_be_focused()

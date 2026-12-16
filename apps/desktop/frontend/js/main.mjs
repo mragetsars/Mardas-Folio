@@ -1,6 +1,5 @@
 import { createEngineRuntime } from "./features/settings/engine-runtime.mjs";
 import { createStructuredViewSession } from "./features/documents/structured-view-session.mjs";
-import { DEFAULT_WORKSPACE_LAYOUT as cleanLayout } from "./features/workspace/workspace-layout.mjs";
 import { createJsonView } from "./features/documents/json-view.mjs";
 import { createResumeDocumentView } from "./features/documents/resume-native-view.mjs";
 import { createResumeReferenceImport } from "./features/documents/resume-import-controller.mjs";
@@ -181,7 +180,6 @@ const state = {
   bookRequestSequence: 0,
   preferences: readPreferences(),
   workspaceLayout: readWorkspaceLayout(),
-  compactDrawer: null,
   onboardingStep: 0,
   onboardingIntent: null,
   updateStatus: null,
@@ -461,6 +459,9 @@ const {
   setWorkspacePaneOpen,
   toggleWorkspacePane,
   resetWorkspacePaneSizes,
+  resetWorkspaceLayout,
+  resizeWorkspace,
+  hasCompactDrawer,
   closeCompactDrawer,
   beginPaneResize,
   resizePaneWithKeyboard,
@@ -4104,10 +4105,8 @@ function bindEvents() {
     toggle: toggleWorkspaceLayoutMenu,
   });
   $("#workspace-reset-layout").addEventListener("click", () => {
-    state.compactDrawer = null;
-    state.workspaceLayout = { ...cleanLayout };
     updatePreference({ focusMode: false });
-    applyWorkspaceLayout({ persist: true });
+    resetWorkspaceLayout();
     toggleWorkspaceLayoutMenu(false);
     $("#workspace-layout-button").focus();
   });
@@ -4398,21 +4397,8 @@ function bindEvents() {
     if (!event.target.closest("#document-actions-menu"))
       $("#document-actions-menu")?.removeAttribute("open");
   });
-  let compactWorkspace = isCompactDrawer("files");
   window.addEventListener("resize", () => {
-    const next = isCompactDrawer("files");
-    if (next !== compactWorkspace) {
-      const current = document.activeElement;
-      state.compactDrawer = next
-        ? $("#author-sidebar").contains(current)
-          ? "sidebar"
-          : $("#file-navigator").contains(current)
-            ? "files"
-            : null
-        : null;
-    }
-    compactWorkspace = next;
-    applyWorkspaceLayout();
+    resizeWorkspace();
     requestAnimationFrame(() => revealActiveTab(true));
     for (const id of [
       "insert-menu",
@@ -4686,7 +4672,7 @@ function bindEvents() {
         if (state.preferences.focusMode) {
           updatePreference({ focusMode: false });
           focusDocument();
-        } else if (isCompactDrawer("files") && state.compactDrawer) {
+        } else if (hasCompactDrawer()) {
           closeCompactDrawer();
           focusDocument();
         }
@@ -4711,11 +4697,8 @@ function bindEvents() {
         documentSearch.isOpen()
       )
         return;
-      const compactDrawer =
-        event.target.closest?.(".editor-surface") &&
-        isCompactDrawer("files") &&
-        state.compactDrawer;
-      if (!state.preferences.focusMode && !compactDrawer) return;
+      const closesDrawer = event.target.closest?.(".editor-surface") && hasCompactDrawer();
+      if (!state.preferences.focusMode && !closesDrawer) return;
       const completion = $(".cm-tooltip-autocomplete");
       const editorPopupFocused = event.target.closest?.(".cm-selection-toolbar");
       if (completion?.getClientRects().length || editorPopupFocused) return;
