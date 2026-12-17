@@ -861,15 +861,13 @@ def test_desktop_ux_is_offline_and_exposes_guided_entry_points() -> None:
     assert 'id="settings-button"' in index
     assert "createDocumentFromTemplate" in main
     assert "openCommandPalette" in main
-    assert "openOnboarding" in main
     assert "saveSupportBundle" in main
     assert '"system.support_bundle"' in main
     assert 'data-reduced-motion="reduce"' in styles
     assert 'data-theme="dark"' in tokens
     assert "https://" not in index
     assert "fetch(" not in main
-    assert "openOnboarding({ force: true })" in main
-    assert "openOnboarding();" not in main
+    assert 'onboarding.open($("#settings-button"))' in main
 
 
 def _frontmatter_cases() -> list[dict[str, object]]:

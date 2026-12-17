@@ -21,6 +21,7 @@ import { createNotifications } from "./ui/notifications.mjs";
 import { spriteIcon } from "./ui/icons.mjs";
 import { createUpdater } from "./features/settings/updater.mjs";
 import { createSettingsController } from "./features/settings/controller.mjs";
+import { createOnboarding } from "./features/settings/onboarding.mjs";
 import { createCommandPalette } from "./ui/command-palette.mjs";
 import { createWorkspacePanes } from "./features/workspace/panes.mjs";
 import { createWorkspaceInspector } from "./features/workspace/inspector.mjs";
@@ -35,11 +36,6 @@ import {
   validateExportSelection,
 } from "./features/export/export-request.mjs";
 import { createTranslator, readLocalePreference, writeLocalePreference } from "./core/i18n.mjs";
-import {
-  onboardingIntentPresentation,
-  onboardingPrimaryActionKey,
-  normalizeOnboardingIntent,
-} from "./core/onboarding.mjs";
 import { bindExportResizer } from "./features/export/resizer.mjs";
 import { optionAppliesTo } from "./features/export/render-options.mjs";
 import { createExportOptionsPanel } from "./features/export/export-options-panel.mjs";
@@ -144,8 +140,6 @@ const state = {
   locale: readLocalePreference(undefined, "en"),
   preferences: readPreferences(),
   workspaceLayout: readWorkspaceLayout(),
-  onboardingStep: 0,
-  onboardingIntent: null,
 };
 const openDocuments = createOpenDocuments();
 const recentDocuments = createRecentDocuments();
@@ -1101,66 +1095,20 @@ async function saveSupportBundle() {
   }
 }
 
-function renderOnboardingIntent() {
-  const presentation = onboardingIntentPresentation(state.onboardingIntent);
-  const container = $("#onboarding-intent-summary");
-  if (!container) return;
-  container.classList.toggle("hidden", !presentation);
-  if (!presentation) return;
-  $("#onboarding-intent-icon").textContent = presentation.icon;
-  $("#onboarding-intent-title").textContent = t(presentation.titleKey);
-  $("#onboarding-intent-detail").textContent = t(presentation.detailKey);
-}
-
-function setOnboardingStep(step) {
-  state.onboardingStep = Math.max(0, Math.min(2, Number(step) || 0));
-  $$("[data-onboarding-step]").forEach((section) => {
-    section.classList.toggle(
-      "hidden",
-      Number(section.dataset.onboardingStep) !== state.onboardingStep,
-    );
-  });
-  $$("[data-onboarding-dot]").forEach((dot) => {
-    dot.classList.toggle("active", Number(dot.dataset.onboardingDot) <= state.onboardingStep);
-  });
-  $("#onboarding-back").classList.toggle("hidden", state.onboardingStep === 0);
-  $("#onboarding-next").textContent = t(
-    onboardingPrimaryActionKey(state.onboardingStep, state.onboardingIntent),
-  );
-  renderOnboardingIntent();
-}
-
-function openOnboarding({ force = false } = {}) {
-  if (!force && state.preferences.onboardingComplete) return false;
-  state.onboardingIntent = null;
-  setOnboardingStep(0);
-  modalManager.open($("#onboarding-modal"), {
-    initialFocus: "[data-onboarding-action='document']",
-  });
-  return true;
-}
-
-function completeOnboarding({ runIntent = false } = {}) {
-  const intent = state.onboardingIntent;
-  state.preferences = writePreferences({ ...state.preferences, onboardingComplete: true });
-  applyInterfacePreferences();
-  modalManager.close($("#onboarding-modal"));
-  toast(t("tourCompleted"), "success");
-  if (runIntent && intent === "document") createDocumentFromTemplate("blank");
-  if (runIntent && intent === "book") openNewBookModal();
-}
-
-function onboardingNext() {
-  if (state.onboardingStep < 2) {
-    setOnboardingStep(state.onboardingStep + 1);
-    return;
-  }
-  completeOnboarding({ runIntent: Boolean(state.onboardingIntent) });
-}
-
-function onboardingBack() {
-  if (state.onboardingStep > 0) setOnboardingStep(state.onboardingStep - 1);
-}
+const onboarding = createOnboarding({
+  root: $("#onboarding-modal"),
+  getModalManager: () => modalManager,
+  t,
+  onComplete() {
+    state.preferences = writePreferences({ ...state.preferences, onboardingComplete: true });
+    applyInterfacePreferences();
+    toast(t("tourCompleted"), "success");
+  },
+  start(intent) {
+    if (intent === "document") createDocumentFromTemplate("blank");
+    if (intent === "book") openNewBookModal({ returnFocus: $("#settings-button") });
+  },
+});
 
 function commandDefinitions() {
   const hasDocument = document.body.dataset.view === "workspace" && Boolean(activeDocument());
@@ -4373,21 +4321,13 @@ function bindEvents() {
   $("#restart-onboarding").addEventListener("click", () => {
     closeSettings();
     state.preferences = writePreferences({ ...state.preferences, onboardingComplete: false });
-    openOnboarding({ force: true });
+    onboarding.open($("#settings-button"));
   });
   $("#close-help").addEventListener("click", closeHelp);
   $("#help-done").addEventListener("click", closeHelp);
   $("#save-support-bundle").addEventListener("click", saveSupportBundle);
   updater.bind();
-  $("#skip-onboarding").addEventListener("click", () => completeOnboarding({ runIntent: false }));
-  $("#onboarding-next").addEventListener("click", onboardingNext);
-  $("#onboarding-back").addEventListener("click", onboardingBack);
-  $$("[data-onboarding-action]").forEach((button) =>
-    button.addEventListener("click", () => {
-      state.onboardingIntent = normalizeOnboardingIntent(button.dataset.onboardingAction);
-      setOnboardingStep(1);
-    }),
-  );
+  onboarding.bind();
   bindAuthoringShortcuts({
     document,
     hasModal: () => modalManager.hasOpenModal(),

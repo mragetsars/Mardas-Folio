@@ -29,7 +29,7 @@ export function createBookCreation({
     return normalized || "mardas-book";
   }
 
-  function openNewBookModal({ stayInLibrary = false } = {}) {
+  function openNewBookModal({ stayInLibrary = false, returnFocus = null } = {}) {
     if (form) return;
     form = { stayInLibrary, pickerGeneration: 0, submitting: false };
     const titleInput = $("#book-project-title-input");
@@ -43,6 +43,7 @@ export function createBookCreation({
     $("#book-project-direction").value = persian ? "rtl" : "ltr";
     getModalManager().open($("#book-project-modal"), {
       initialFocus: "#book-project-title-input",
+      returnFocus,
       onClose: () => {
         form = null;
         $("#book-project-form").reset();

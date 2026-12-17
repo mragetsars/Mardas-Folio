@@ -187,6 +187,61 @@ def submit_book_and_open_card(page):
     page.locator('[data-type="book"] .library-open').click()
 
 
+def test_onboarding_keeps_keyboard_focus_and_runs_the_latest_intent(book_page):
+    page, locale = book_page
+    page.locator("#settings-button").click()
+    page.locator('[aria-controls="settings-language"]').click()
+    page.locator("#restart-onboarding").click()
+    tour = page.locator("#onboarding-modal")
+    book = tour.locator('[data-onboarding-action="book"]')
+    document = tour.locator('[data-onboarding-action="document"]')
+    next_step = tour.locator("#onboarding-next")
+    back = tour.locator("#onboarding-back")
+
+    expect(document).to_be_focused()
+    book.focus()
+    book.press("Enter")
+    expect(next_step).to_be_focused()
+    expect(tour.locator('[data-onboarding-step="1"]')).to_be_visible()
+    expect(tour).to_have_accessible_name(
+        "فایل‌هایت امن می‌مانند" if locale == "fa" else "Your files stay protected"
+    )
+
+    back.focus()
+    back.press("Enter")
+    expect(book).to_be_focused()
+    expect(tour.locator('[data-onboarding-step="0"]')).to_be_visible()
+    document.focus()
+    document.press("Enter")
+    next_step.press("Enter")
+    expect(next_step).to_have_text("ساخت سند" if locale == "fa" else "Create document")
+    expect(tour.locator("#onboarding-intent-title")).to_have_text(
+        "سند جدید" if locale == "fa" else "New document"
+    )
+    next_step.press("Enter")
+
+    expect(tour).to_be_hidden()
+    expect(page.locator("#book-project-modal")).to_be_hidden()
+    expect(page.locator("body")).to_have_attribute("data-view", "workspace")
+    expect(page.locator("#document-tabs .document-tab[data-document-id]")).to_have_count(1)
+    expect(page.locator(".cm-content")).to_be_focused()
+    assert page.evaluate(
+        "JSON.parse(localStorage.getItem('mardas.desktop.preferences.v1')).onboardingComplete"
+    )
+
+    settings = page.locator("#settings-button")
+    settings.click()
+    page.locator('[aria-controls="settings-language"]').click()
+    page.locator("#restart-onboarding").click()
+    book.click()
+    next_step.press("Enter")
+    next_step.press("Enter")
+    expect(page.locator("#book-project-title-input")).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(page.locator("#book-project-modal")).to_be_hidden()
+    expect(settings).to_be_focused()
+
+
 def test_book_creation_and_review_preserve_editor_focus_and_publication_scope(book_page):
     page, locale = book_page
     fill_book_form(page)
