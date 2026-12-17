@@ -182,6 +182,11 @@ keyboard listeners. Rebinding the same element releases the previous
 listeners. Layout keeps focus until the tab boundary, and the publication menu
 dismisses on Tab.
 
+The Workspace inspector owns the requested and effective tool tabs. It selects
+a supported panel when the active document changes, and its keyboard navigation
+uses the enabled tabs in the current locale's direction. The shell still
+coordinates panel visibility and loads the selected panel's resources.
+
 Workspace project navigation and search own their control bindings, request
 generations and result UI. Search labels live in `core/messages/project-search.mjs`.
 The shell updates translated notices in place, preserving search result buttons.

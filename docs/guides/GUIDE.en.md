@@ -197,7 +197,7 @@ The former textarea editor has been replaced by CodeMirror 6 behind the tested e
 
 Search Folio in the middle of the title bar from the Library, Editor or Publishing Studio. Type a command, setting or file name. Select a setting to jump to its control. In Publishing Studio the results also include options for the current output. Use **Ctrl+Shift+P** for commands, **Ctrl+P** for files and **Ctrl+Shift+O** for Markdown headings. Choose with the arrow keys and **Enter**, or press **Esc** to return.
 
-With a document open, choose **Workspace layout** beside the bookmark to show or hide files, the inspector and formatting tools. The same menu opens the outline for Markdown documents and résumés, switches to focus mode and resets the layout.
+With a document open, choose **Workspace layout** beside the bookmark to show or hide files, the inspector and formatting tools. The same menu opens the outline for Markdown documents and résumés, switches to focus mode and resets the layout. With an inspector tab focused, use the arrow keys to move between available tabs or press **Home** or **End** to jump to the first or last one.
 
 **+** (**Ctrl+T**) opens a new tab: open a recent or another document, start a document of any type, or go to the Library. What you open or start takes the new tab's place, and closing the new tab returns to the tab you left. Use **Open tabs** to search open document names and full paths. Tabs with the same file name show the folders that distinguish them. Hover a tab for its full name and path. Drag a tab along the strip to move it, or press **Ctrl+Shift+Left/Right** on a focused tab. **Tab actions** closes the selected tab or a group of tabs. **Ctrl+Tab** and **Ctrl+Shift+Tab** follow the strip order. **Ctrl+W** closes the current tab. Each open document keeps its **Document** or **Source** view. Use **Ctrl+F** to find text and **Ctrl+H** to show replacement. In a résumé, search finds fields. In a sheet, it searches cell text across pages. Press **Esc** to edit the match. Use **Source** for replacement in JSON. Switch to **Source** to replace syntax, code or equations.
 
@@ -913,7 +913,7 @@ Each document type has one template. Publishing Studio shows its name under the 
 
 On a Sheet, the scale also adjusts sizes saved in the grid. For example, 150% turns a 10 pt cell into a 15 pt cell. A cell set to shrink may still reduce the size to fit. Changes made here leave the saved grid intact.
 
-Margins accept a number in millimetres or a length such as `1.5cm`. In **Watermark**, choose text or an image, then adjust opacity. At 0% the mark disappears. Image width accepts a length or a percentage of the page width.
+Margins accept a number in millimetres or a length such as `1.5cm`. In **Watermark**, choose text or an image, then adjust opacity. At 0% the exported file contains no watermark text or image. Image width accepts a length or a percentage of the page width.
 
 **PDF** uses pure white paper in Light mode and pure black paper in Dark mode. Use the settings below the font controls for page size, margins and the options available for your document.
 
