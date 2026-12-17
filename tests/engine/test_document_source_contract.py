@@ -6,6 +6,7 @@ import pytest
 
 from mardas_folio.markdown import MarkdownInputError
 from mardas_folio.render_contracts import PdfOptions
+from mardas_folio.resume import parse_resume
 from mardas_folio.sheet import SheetSourceError
 from mardas_folio.source_documents import compose_source, document_type
 from tests._paths import ROOT
@@ -30,6 +31,13 @@ def test_shared_document_source_contract(example, tmp_path):
             assert result.fixed_sheet_pages == 1
         elif expected == "resume":
             assert result.is_resume
+            if example.get("legacy_resume"):
+                parsed = parse_resume(content)
+                assert parsed.legacy
+                assert parsed.sections[0].entries[0].organization == "کارگاه آوا"
+                assert parsed.source["work"][0]["archiveId"] == 90071992547409931231
+                assert "کارگاه آوا" in result.body_html
+                assert "حروف‌چینی" in result.body_html
         elif expected == "note":
             assert result.layout == "note"
             assert "# Plain [^1]" in result.body_html

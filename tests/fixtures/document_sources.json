@@ -46,7 +46,8 @@
     "case": "legacy resume",
     "file": "guide.json",
     "kind": "json",
-    "content": "{\"basics\":{\"name\":\"Ari\",\"x-keep\":\"نمونه\"}}",
+    "content": "{\"basics\":{\"name\":\"Ari\",\"x-keep\":\"نمونه\"},\"work\":[{\"name\":\"کارگاه آوا\",\"position\":\"صفحه‌آرا\",\"startDate\":\"2020\",\"archiveId\":90071992547409931231}],\"skills\":[\"ویرایش\",{\"name\":\"حروف‌چینی\"}]}",
+    "legacy_resume": true,
     "editor_kind": "resume",
     "publication_kind": "resume"
   },

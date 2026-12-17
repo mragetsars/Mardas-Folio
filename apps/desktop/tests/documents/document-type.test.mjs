@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { documentType } from "../../frontend/js/features/documents/document-type.mjs";
+import { resumeData, setResumeField } from "../../frontend/js/features/documents/resume-source.mjs";
 import { editableSheet } from "../../frontend/js/features/documents/sheet-source.mjs";
 
 const sourceCases = JSON.parse(
@@ -17,6 +18,12 @@ for (const example of sourceCases) {
     assert.equal(documentType(model).type, example.editor_kind);
     if (Object.hasOwn(example, "editable_sheet")) {
       assert.equal(Boolean(editableSheet(example.content)), example.editable_sheet);
+    }
+    if (example.legacy_resume) {
+      const updated = setResumeField(example.content, ["basics", "name"], "آری");
+      assert.equal(updated, example.content.replace('"Ari"', '"آری"'));
+      assert.equal(resumeData(updated).work[0].name, "کارگاه آوا");
+      assert.equal(documentType({ ...model, content: updated }).type, "resume");
     }
   });
 }
