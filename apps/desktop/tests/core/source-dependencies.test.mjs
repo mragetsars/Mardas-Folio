@@ -4,18 +4,26 @@ import { createRequire } from "node:module";
 import { dirname, relative, resolve, sep } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { ESLint } from "eslint";
 
 const require = createRequire(import.meta.url);
 const { parse } = createRequire(require.resolve("eslint"))("espree");
 
-function moduleDependencies(source) {
+const root = fileURLToPath(new URL("../../", import.meta.url));
+
+function moduleDependencies(source, { dynamicOnly = false } = {}) {
   const ast = parse(source, { ecmaVersion: "latest", sourceType: "module" });
   const nodes = [ast];
   const imports = new Set();
   while (nodes.length) {
     const node = nodes.pop();
     const specifier = node.source?.value;
-    if (typeof specifier === "string" && specifier.startsWith(".")) imports.add(specifier);
+    if (
+      typeof specifier === "string" &&
+      specifier.startsWith(".") &&
+      (!dynamicOnly || node.type === "ImportExpression")
+    )
+      imports.add(specifier);
     for (const value of Object.values(node)) {
       if (Array.isArray(value)) nodes.push(...value.filter((entry) => entry?.type));
       else if (value?.type) nodes.push(value);
@@ -50,10 +58,9 @@ function findCycle(graph) {
 }
 
 test("source dependency check follows re-exports and fixed dynamic imports", () => {
-  assert.deepEqual(
-    [...moduleDependencies('export { x } from "./x.mjs"; import("./y.mjs"); import(foo);')],
-    ["./y.mjs", "./x.mjs"],
-  );
+  const source = 'export { x } from "./x.mjs"; import("./y.mjs"); import(foo);';
+  assert.deepEqual([...moduleDependencies(source)], ["./y.mjs", "./x.mjs"]);
+  assert.deepEqual([...moduleDependencies(source, { dynamicOnly: true })], ["./y.mjs"]);
   assert.deepEqual(
     findCycle(
       new Map([
@@ -74,22 +81,52 @@ test("source dependency check follows re-exports and fixed dynamic imports", () 
   );
 });
 
-test("desktop source modules form an acyclic dependency graph", () => {
-  const root = fileURLToPath(new URL("../../", import.meta.url));
+test("ESLint enforces desktop dependency boundaries and the storage exception", async () => {
+  const eslint = new ESLint({ cwd: root });
+  const fixtures = [
+    ["core/example.mjs", "../adapters/storage.mjs", "../adapters/window-chrome.mjs"],
+    ["core/example.mjs", "./path-names.mjs", "../features/export/selection.mjs"],
+    ["ui/example.mjs", "../core/path-names.mjs", "../adapters/tauri.mjs"],
+    ["features/books/example.mjs", "../../adapters/book-api.mjs", "../../main.mjs"],
+    ["preview/example.mjs", "../core/path-names.mjs", "../main.mjs"],
+    ["adapters/example.mjs", "../core/path-names.mjs", "../main.mjs"],
+  ];
+  for (const [file, allowed, forbidden] of fixtures) {
+    const filePath = `frontend/js/${file}`;
+    const [valid] = await eslint.lintText(`import ${JSON.stringify(allowed)};`, { filePath });
+    const [invalid] = await eslint.lintText(`import ${JSON.stringify(forbidden)};`, { filePath });
+    assert.equal(valid.errorCount, 0, `${file} importing ${allowed}`);
+    assert.deepEqual(
+      invalid.messages.map(({ ruleId }) => ruleId),
+      ["no-restricted-imports"],
+      `${file} importing ${forbidden}`,
+    );
+  }
+});
+
+test("desktop source modules honor dependency boundaries and contain no cycles", async () => {
+  const eslint = new ESLint({ cwd: root });
   const paths = ["frontend/js", "editor-src"].flatMap((folder) =>
     readdirSync(resolve(root, folder), { recursive: true })
       .filter((path) => path.endsWith(".mjs") && !path.split(sep).includes("vendor"))
       .map((path) => resolve(root, folder, path)),
   );
   const known = new Set(paths);
-  const graph = new Map(
-    paths.map((path) => [
-      path,
-      [...moduleDependencies(readFileSync(path, "utf8"))]
-        .map((specifier) => resolve(dirname(path), specifier))
-        .filter((dependency) => known.has(dependency)),
-    ]),
-  );
+  const graph = new Map();
+  for (const path of paths) {
+    const source = readFileSync(path, "utf8");
+    const dependencies = [...moduleDependencies(source)]
+      .map((specifier) => resolve(dirname(path), specifier))
+      .filter((dependency) => known.has(dependency));
+    graph.set(path, dependencies);
+    // ESLint's static import rule can check the same specifiers as a dynamic import.
+    for (const specifier of moduleDependencies(source, { dynamicOnly: true })) {
+      const [result] = await eslint.lintText(`import ${JSON.stringify(specifier)};`, {
+        filePath: path,
+      });
+      assert.equal(result.errorCount, 0, `${relative(root, path)} importing ${specifier}`);
+    }
+  }
   const cycle = findCycle(graph);
   assert.equal(cycle, null, cycle?.map((path) => relative(root, path)).join(" -> "));
 });

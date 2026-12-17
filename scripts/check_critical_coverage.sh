@@ -8,10 +8,10 @@ export PYTEST_DISABLE_PLUGIN_AUTOLOAD=1
 critical_modules=(
   quality pdf_navigation protocol runtime application sidecar workspace
   document_store document_assets render_requests request_validation engine_errors file_io
-  render_contracts page_geometry print_layout projects publishing source_documents sheet resume
-  typeset.bidi typeset.linebreak typeset.paragraph typeset.table_layout
+  render_contracts page_geometry print_layout projects publishing source_documents source_kind sheet resume
+  typeset.theme typeset.bidi typeset.linebreak typeset.paragraph typeset.table_layout
   typeset.canvas typeset.flow typeset.fonts typeset.pdf typeset.mathparse typeset.mathlayout
-  markup.footnotes markup.headings markup.captions markup.resources markup.sanitization
+  markup.footnotes markup.headings markup.captions markup.resources markup.sanitization markup.github
 )
 critical_sources=()
 for module in "${critical_modules[@]}"; do
@@ -45,6 +45,9 @@ coverage run \
   tests/engine/test_sheet_measure.py \
   tests/engine/test_resume.py \
   tests/engine/test_resume_structure.py \
+  tests/engine/test_document_source_contract.py \
+  tests/engine/test_publication_formats.py::test_latex_watermark_preserves_supported_widths_and_uses_pdf_fallback \
+  tests/engine/test_publication_formats.py::test_text_watermark_ignores_image_width_in_latex \
   tests/engine/test_publication_formats.py::test_generic_json_sheet_uses_native_sheet_publication_rules \
   tests/engine/test_studio_project_workspace.py \
   tests/engine/test_workspace_discovery.py

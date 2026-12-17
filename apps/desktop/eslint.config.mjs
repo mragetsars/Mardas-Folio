@@ -57,8 +57,8 @@ export default [
                 "**/ui/**",
                 "**/preview/**",
                 "**/main.mjs",
-                "**/adapters/*-api.mjs",
-                "**/adapters/tauri.mjs",
+                "**/adapters/**",
+                "!**/adapters/storage.mjs",
               ],
               message:
                 "Core rules must not depend on feature controllers, DOM components, or native commands.",

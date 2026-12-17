@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import re
 
-from bs4 import BeautifulSoup, Comment, NavigableString
+from bs4 import BeautifulSoup
+from bs4.element import Comment, NavigableString
 
 from .bidi import _add_classes, ui_label
 
@@ -97,13 +98,10 @@ def normalize_github_callouts(soup: BeautifulSoup, *, lang: str | None = None) -
         if not canonical:
             continue
         custom_title = match.group("title").strip()
-        classes = set(blockquote.get("class", []))
-        classes.update({"callout", f"callout-{canonical}"})
-        if match.group("fold"):
-            classes.add("callout-foldable")
-        blockquote["class"] = sorted(classes)
+        folded_class = "callout-foldable" if match.group("fold") else ""
+        _add_classes(blockquote, "callout", f"callout-{canonical}", folded_class)
         title_tag = soup.new_tag("strong")
-        title_tag["class"] = ["callout-title"]
+        _add_classes(title_tag, "callout-title")
         title_tag.string = custom_title or callout_titles.get(canonical, canonical.title())
         # Keep the paragraph's inline markup: only the marker line is replaced by the title.
         for node in consumed:
