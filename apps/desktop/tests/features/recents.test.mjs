@@ -2,10 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   addRecent,
+  createRecentDocuments,
+  RECENT_STORAGE_KEY,
   normalizeRecents,
   removeRecent,
   writeRecents,
 } from "../../frontend/js/features/documents/recents.mjs";
+import { librarySourceContains } from "../../frontend/js/features/library/catalog.mjs";
 import { openedAgo, recentType } from "../../frontend/js/features/workspace/new-tab.mjs";
 test("a recent document is forgotten by path identity", () => {
   const items = [
@@ -54,4 +57,23 @@ test("storage failures are non-fatal", () => {
   assert.deepEqual(writeRecents([{ path: "/saved.md", openedAt: 1 }], storage), [
     { path: "/saved.md", openedAt: 1 },
   ]);
+});
+
+test("forgetting a deleted Book removes its descendants without touching similarly named paths", () => {
+  const items = [
+    { path: "C:/Books/کتاب/فصل.md", openedAt: 4 },
+    { path: "C:/Books/کتاب/extra/notes.txt", openedAt: 3 },
+    { path: "C:/Books/کتاب-old/keep.md", openedAt: 2 },
+    { path: "C:/Books/keep.md", openedAt: 1 },
+  ];
+  const stored = new Map([[RECENT_STORAGE_KEY, JSON.stringify(items)]]);
+  const recents = createRecentDocuments({
+    getItem: (key) => stored.get(key),
+    setItem: (key, value) => stored.set(key, value),
+  });
+  const book = { type: "book", path: "c:/books/کتاب/" };
+  recents.forgetMatching((path) => librarySourceContains(book, path));
+
+  assert.deepEqual(recents.list(), items.slice(2));
+  assert.deepEqual(JSON.parse(stored.get(RECENT_STORAGE_KEY)), items.slice(2));
 });

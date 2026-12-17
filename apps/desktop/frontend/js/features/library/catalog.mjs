@@ -141,6 +141,15 @@ export function privatePreview() {
   return Object.fromEntries(["title", ...previewFields].map((key) => [key, ""]));
 }
 
+export function librarySourceContains(item, path) {
+  const source = pathIdentity(item.path);
+  const candidate = pathIdentity(path);
+  if (!source || !candidate) return false;
+  if (item.type !== "book") return source === candidate;
+  const directory = source.replace(/[/]+$/, "");
+  return candidate === directory || candidate.startsWith(directory + "/");
+}
+
 export function upsert(items, record) {
   const key = pathIdentity(record.path);
   const prior = items.find((item) => pathIdentity(item.path) === key);

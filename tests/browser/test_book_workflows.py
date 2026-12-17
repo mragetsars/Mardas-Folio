@@ -10,7 +10,8 @@ localStorage.setItem("mardas.desktop.preferences.v1", JSON.stringify({
   onboardingComplete: true, viewMode: "source", autoPreview: false
 }));
 globalThis.calls = [];
-let library = {revision: 0, items: []};
+let library = JSON.parse(sessionStorage.getItem("legacy-book-library") || "null") ||
+  {revision: 0, items: []};
 globalThis.project = {
   path: "/fixtures/book", name: "کتاب Sample", config: "mardas.toml", config_sha256: "config-v1",
   files: [{path: "one.md", kind: "markdown"}],
@@ -541,6 +542,39 @@ def test_detaching_project_clears_its_bibliography_diagnostics_and_keeps_draft(b
     expect(page.locator("#citation-list")).not_to_contain_text("Book reference")
     expect(editor).to_have_value(content)
     expect(page.locator("#editor-path")).to_have_attribute("title", "/fixtures/book/one.md")
+
+
+def test_book_folder_with_a_trailing_separator_is_protected_while_a_chapter_is_open(book_page):
+    page, locale = book_page
+    page.evaluate(
+        """() => sessionStorage.setItem('legacy-book-library', JSON.stringify({
+          revision: 1, items: [{ id: 'legacy', path: '/fixtures/book/',
+            type: 'book', title: 'Archived Book', appearance: {} }]
+        }))"""
+    )
+    page.reload()
+    card = page.locator('.library-item[data-type="book"]')
+    card.locator(".library-open").click()
+    expect(page.locator("#editor-path")).to_have_attribute("title", "/fixtures/book/one.md")
+    if not page.locator("#author-sidebar").is_visible():
+        page.locator("#workspace-layout-button").click()
+        page.locator("#workspace-toggle-sidebar").click()
+    page.locator('[data-sidebar="book"]').click()
+    page.locator("#close-book-project").click()
+    expect(page.locator("#navigator-project-section")).to_be_hidden()
+
+    page.locator('.area-nav [data-area="library"]').click()
+    card.locator(".library-open").hover()
+    card.locator(".library-remove").click()
+    dialog = page.locator(".library-remove-dialog")
+    expect(dialog.locator(".library-source-path")).to_have_text("/fixtures/book/")
+    dialog.locator(".modal-actions .danger").click()
+    expect(dialog.locator("[role=alert]")).to_have_text(
+        "Close the source document or book project before deleting it."
+        if locale == "en"
+        else "پیش از حذف، سند اصلی یا پروژهٔ باز کتاب را ببندید."
+    )
+    expect(dialog.locator(".library-source-path")).to_be_hidden()
 
 
 def test_closing_project_discards_pending_book_review_before_opening_another(book_page):

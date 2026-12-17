@@ -5,7 +5,7 @@ import { createResumeDocumentView } from "./features/documents/resume-native-vie
 import { createResumeReferenceImport } from "./features/documents/resume-import-controller.mjs";
 import { createSheetView } from "./features/documents/sheet-view.mjs";
 import { createShelf } from "./features/library/shelf.mjs";
-import { describe, draftFor } from "./features/library/catalog.mjs";
+import { describe, draftFor, librarySourceContains } from "./features/library/catalog.mjs";
 import { createDocumentPersistence } from "./features/documents/persistence.mjs";
 import { createOpenDocuments } from "./features/documents/open-documents.mjs";
 import { createDocumentTabs } from "./features/documents/tabs.mjs";
@@ -46,12 +46,7 @@ import { createDocumentDesign } from "./features/export/document-design.mjs";
 import { createStudioSaves } from "./features/export/studio-saves.mjs";
 import { createStudioDesignController } from "./features/export/studio-design-controller.mjs";
 import { documentType } from "./features/documents/document-type.mjs";
-import {
-  addRecent,
-  readRecents,
-  removeRecent,
-  writeRecents,
-} from "./features/documents/recents.mjs";
+import { createRecentDocuments } from "./features/documents/recents.mjs";
 import { invoke, listen } from "./adapters/tauri.mjs";
 import { createWindowChrome } from "./adapters/window-chrome.mjs";
 import {
@@ -146,7 +141,6 @@ const $$ = (selector) => [...document.querySelectorAll(selector)];
 const studioSelection = createStudioSelection();
 const state = {
   locale: readLocalePreference(undefined, "en"),
-  recents: readRecents(),
   activeSidebar: "frontmatter",
   preferences: readPreferences(),
   workspaceLayout: readWorkspaceLayout(),
@@ -154,6 +148,7 @@ const state = {
   onboardingIntent: null,
 };
 const openDocuments = createOpenDocuments();
+const recentDocuments = createRecentDocuments();
 const { activeDocument, list: getDocuments, findByPath: findOpenDocument } = openDocuments;
 const projectSession = createProjectSession(getDocuments);
 const { capture: currentProjectContext, isCurrent: projectContextIsCurrent } = projectSession;
@@ -393,7 +388,7 @@ const { openCommandPalette, closeCommandPalette } = createCommandPalette({
       : documentNavigationEntries(
           getDocuments(),
           projectSession.project,
-          state.recents,
+          recentDocuments.list(),
           library.items(),
         ),
   onChoose: async (entry, scope) => {
@@ -505,7 +500,7 @@ const {
   saveCoordinator,
   activateDocument,
   focusDocument,
-  saveRecent,
+  saveRecent: recentDocuments.remember,
   onSaved: (model) => library.remember({ ...model, content: model.savedContent }),
   persistSession,
   renderWorkspace,
@@ -719,7 +714,7 @@ const {
   onJobStart: studioPickers.invalidate,
   hasInvalidOptions: () => exportOptions.hasInvalidOptions(),
   exportOverrides,
-  saveRecent,
+  saveRecent: recentDocuments.remember,
   releaseEngineForJob,
   prepareSource: prepareStudioSource,
   sourceIsCurrent: studioSourceIsCurrent,
@@ -2234,11 +2229,6 @@ function renderSummary() {
   );
 }
 
-function saveRecent(path) {
-  if (!path) return;
-  state.recents = writeRecents(addRecent(state.recents, path));
-}
-
 function outputAvailable(format) {
   return format === "pdf" || engine.offers(format);
 }
@@ -3163,7 +3153,7 @@ async function openAuthoringPaths(
       const loaded = await fileDocuments.load(path, { catalogue });
       if (!loaded) continue;
       intended = loaded;
-      if (loaded.readFromDisk) saveRecent(loaded.path);
+      if (loaded.readFromDisk) recentDocuments.remember(loaded.path);
       if (!background && isCurrent()) documentRecovery.offer(loaded.model);
     } catch (error) {
       if (isCurrent()) toast(errorText(error), "error");
@@ -4683,23 +4673,13 @@ const library = createShelf({
   },
   discardDraft: requestCloseDocument,
   sourceIsOpen(item) {
-    const key = pathKey(item.path);
-    const matches = (value) => {
-      const path = pathKey(value);
-      return path && (path === key || (item.type === "book" && path.startsWith(key + "/")));
-    };
     return (
-      matches(projectSession.project?.path) || getDocuments().some((model) => matches(model.path))
+      librarySourceContains(item, projectSession.path) ||
+      getDocuments().some(({ path }) => librarySourceContains(item, path))
     );
   },
   sourceDeleted(item) {
-    const key = pathKey(item.path);
-    for (const { path } of state.recents) {
-      const current = pathKey(path);
-      if (current === key || (item.type === "book" && current.startsWith(key + "/")))
-        state.recents = removeRecent(state.recents, path);
-    }
-    state.recents = writeRecents(state.recents);
+    recentDocuments.forgetMatching((path) => librarySourceContains(item, path));
     newTabPage.render();
     toast(t("shelfSourceDeleted"), "success");
   },
@@ -4713,13 +4693,13 @@ const library = createShelf({
 const newTabPage = createNewTabPage($("#new-tab-page"), {
   t,
   locale: () => state.locale,
-  recents: () => state.recents,
+  recents: recentDocuments.list,
   typeOf: (path) => library.typeFor(path),
   libraryCount: () => library.count(),
   openFile: () => chooseAuthoringFiles(),
   openRecent: (path) => openAuthoringPaths([path]),
   forgetRecent(path) {
-    state.recents = writeRecents(removeRecent(state.recents, path));
+    recentDocuments.forget(path);
     newTabPage.render();
   },
   create: startDocument,

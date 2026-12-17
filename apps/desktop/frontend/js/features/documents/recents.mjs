@@ -47,3 +47,24 @@ export function writeRecents(recents, storage = undefined) {
   }
   return normalized;
 }
+
+export function createRecentDocuments(storage) {
+  let items = Object.freeze(readRecents(storage));
+
+  function persist(next) {
+    items = Object.freeze(writeRecents(next, storage));
+  }
+
+  return {
+    list: () => items,
+    remember(path) {
+      if (path) persist(addRecent(items, path));
+    },
+    forget(path) {
+      persist(removeRecent(items, path));
+    },
+    forgetMatching(matches) {
+      persist(items.filter(({ path }) => !matches(path)));
+    },
+  };
+}
