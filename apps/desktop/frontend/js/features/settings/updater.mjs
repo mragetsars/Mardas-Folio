@@ -1,80 +1,91 @@
 import { updaterStatus, checkForUpdates, installUpdate } from "../../adapters/updater-api.mjs";
 import { saveDocumentsBeforeUpdate } from "../../core/update-preparation.mjs";
-/** Owns this feature's DOM interactions; cross-feature actions are injected. */
+
 export function createUpdater({
-  state,
+  getDocuments,
   query: $,
   t,
   toast,
   errorText,
   isDirty,
   hasActiveTasks,
+  flushStudioSaves,
   confirm,
   save,
   refreshAuthoring,
 }) {
+  let status = null;
+  let check = null;
+  let checking = false;
+  let installation = null;
+  let failure = null;
+  let listeners;
+
+  function isInstalling() {
+    return Boolean(installation && installation.phase !== "flushing");
+  }
+
+  function showState(state, label, detail) {
+    const indicator = $("#update-state");
+    indicator.dataset.state = state;
+    indicator.textContent = t(label);
+    $("#update-detail").textContent = detail;
+  }
+
   function updateUi() {
-    const status = state.updateStatus;
-    const check = state.updateCheck;
     const configured = Boolean(status?.configured);
     const current = status?.current_version || $("#app-version")?.textContent || "";
+    const available = Boolean(check?.available);
+    const busy = checking || Boolean(installation);
     $("#update-current-version").textContent = current;
     $("#update-channel").textContent = status?.channel || "stable";
-    $("#check-updates").disabled = !configured || state.updateInstalling;
-    $("#install-update").disabled = state.updateInstalling || !check?.available;
-    $("#install-update").classList.toggle("hidden", !check?.available);
-    $("#update-progress").classList.toggle("hidden", !state.updateInstalling);
+    $("#check-updates").disabled = !configured || busy;
+    $("#install-update").disabled = !configured || busy || !available;
+    $("#install-update").classList.toggle("hidden", !available);
+    $("#update-progress").classList.toggle("hidden", !installation);
+    const notes = $("#update-notes");
+    notes.classList.toggle("hidden", !available || checking);
+    if (available) notes.textContent = check.notes || t("noReleaseNotes");
+
     if (!configured) {
-      $("#update-state").dataset.state = "disabled";
-      $("#update-state").textContent = t("updatesUnavailable");
-      $("#update-detail").textContent = t(
-        status?.reason === "trial_disabled"
-          ? "updatesTrialUnavailableHelp"
-          : "updatesUnavailableHelp",
+      showState(
+        "disabled",
+        "updatesUnavailable",
+        t(
+          status?.reason === "trial_disabled"
+            ? "updatesTrialUnavailableHelp"
+            : "updatesUnavailableHelp",
+        ),
       );
-      return;
-    }
-    if (state.updateInstalling) {
-      $("#update-state").dataset.state = "working";
-      $("#update-state").textContent = t(
-        state.updatePreparing ? "updateSavingDocuments" : "updateInstalling",
-      );
-      const total = Number(state.updateTotal) || 0;
-      const downloaded = Number(state.updateDownloaded) || 0;
+    } else if (checking) {
+      showState("working", "checkingUpdates", t("checkingUpdatesHelp"));
+    } else if (installation) {
+      const { phase, total, downloaded, version } = installation;
       const percent = total > 0 ? Math.min(100, Math.round((downloaded / total) * 100)) : 0;
       $("#update-progress-bar").value = percent;
       $("#update-progress-label").textContent = total > 0 ? `${percent}%` : "…";
-      $("#update-detail").textContent = check?.version
-        ? `${t("updateVersion")} ${check.version}`
-        : "";
-      return;
-    }
-    if (check?.available) {
-      $("#update-state").dataset.state = "available";
-      $("#update-state").textContent = t("updateAvailable");
-      $("#update-detail").textContent =
-        `${t("updateVersion")} ${check.version}${check.pub_date ? ` · ${check.pub_date}` : ""}`;
-      $("#update-notes").textContent = check.notes || t("noReleaseNotes");
-      $("#update-notes").classList.remove("hidden");
-      return;
-    }
-    $("#update-notes").classList.add("hidden");
-    if (check && !check.available) {
-      $("#update-state").dataset.state = "ready";
-      $("#update-state").textContent = t("upToDate");
-      $("#update-detail").textContent = `${t("currentVersion")} ${current}`;
+      showState(
+        "working",
+        phase === "installing" ? "updateInstalling" : "updateSavingDocuments",
+        version ? `${t("updateVersion")} ${version}` : "",
+      );
+    } else if (failure) {
+      showState("error", failure.label, failure.detail);
+    } else if (available) {
+      const date = check.pub_date ? ` · ${check.pub_date}` : "";
+      showState("available", "updateAvailable", `${t("updateVersion")} ${check.version}${date}`);
+    } else if (check) {
+      showState("ready", "upToDate", `${t("currentVersion")} ${current}`);
     } else {
-      $("#update-state").dataset.state = "ready";
-      $("#update-state").textContent = t("updatesReady");
-      $("#update-detail").textContent = t("updatesManualHelp");
+      showState("ready", "updatesReady", t("updatesManualHelp"));
     }
   }
 
   async function initializeUpdater() {
     try {
-      state.updateStatus = await updaterStatus();
+      status = await updaterStatus();
     } catch {
-      state.updateStatus = {
+      status = {
         configured: false,
         current_version: $("#app-version")?.textContent || "",
         channel: "stable",
@@ -85,44 +96,45 @@ export function createUpdater({
   }
 
   async function checkUpdates() {
-    if (!state.updateStatus?.configured || state.updateInstalling) {
-      updateUi();
-      return;
-    }
-    const button = $("#check-updates");
-    button.disabled = true;
-    $("#update-state").dataset.state = "working";
-    $("#update-state").textContent = t("checkingUpdates");
-    $("#update-detail").textContent = t("checkingUpdatesHelp");
-    $("#update-notes").classList.add("hidden");
+    if (!status?.configured || checking || installation) return;
+    checking = true;
+    failure = null;
+    updateUi();
     try {
-      state.updateCheck = await checkForUpdates();
-      updateUi();
-      if (!state.updateCheck?.available) toast(t("upToDate"), "success");
+      check = await checkForUpdates();
+      if (!check?.available) toast(t("upToDate"), "success");
     } catch (error) {
-      state.updateCheck = null;
-      $("#update-state").dataset.state = "error";
-      $("#update-state").textContent = t("updateCheckFailed");
-      $("#update-detail").textContent = errorText(error);
-      button.disabled = false;
+      check = null;
+      failure = { label: "updateCheckFailed", detail: errorText(error) };
+    } finally {
+      checking = false;
+      updateUi();
     }
   }
 
   async function installAvailableUpdate() {
-    if (!state.updateCheck?.available || state.updateInstalling) return;
-    if (hasActiveTasks()) {
-      toast(t("updateFinishTasks"), "info");
-      return;
-    }
-    state.updateInstalling = true;
-    state.updatePreparing = true;
-    state.updateDownloaded = 0;
-    state.updateTotal = 0;
-    refreshAuthoring();
+    if (!status?.configured || !check?.available || checking || installation) return;
+    const job = {
+      version: check.version,
+      phase: "flushing",
+      downloaded: 0,
+      total: 0,
+      finished: false,
+    };
+    installation = job;
+    failure = null;
     updateUi();
     try {
+      if (!(await flushStudioSaves())) return;
+      if (hasActiveTasks()) {
+        toast(t("updateFinishTasks"), "info");
+        return;
+      }
+      job.phase = "saving";
+      refreshAuthoring();
+      updateUi();
       const ready = await saveDocumentsBeforeUpdate({
-        getDocuments: () => state.documents,
+        getDocuments,
         isDirty,
         confirm: () =>
           confirm({
@@ -136,23 +148,42 @@ export function createUpdater({
         toast(t("updatePostponed"), "info");
         return;
       }
-      state.updatePreparing = false;
+      job.phase = "installing";
       updateUi();
-      await installUpdate(state.updateCheck.version);
+      await installUpdate(job.version);
       toast(t("updateInstalled"), "success");
     } catch (error) {
-      $("#update-state").dataset.state = "error";
-      $("#update-state").textContent = t("updateInstallFailed");
-      $("#update-detail").textContent = errorText(error);
-      $("#check-updates").disabled = false;
-      $("#install-update").disabled = false;
+      failure = { label: "updateInstallFailed", detail: errorText(error) };
     } finally {
-      state.updateInstalling = false;
-      state.updatePreparing = false;
-      refreshAuthoring();
-      if ($("#update-state").dataset.state !== "error") updateUi();
-      $("#update-progress").classList.add("hidden");
+      const wasInstalling = isInstalling();
+      installation = null;
+      if (wasInstalling) refreshAuthoring();
+      updateUi();
     }
   }
-  return { updateUi, initializeUpdater, checkUpdates, installAvailableUpdate };
+
+  function reportProgress({ event, version, chunk_length, content_length }) {
+    const job = installation;
+    if (job?.phase !== "installing" || job.finished || version !== job.version) return;
+    if (event === "progress") {
+      job.downloaded += Number(chunk_length) || 0;
+      if (Number(content_length) > 0) job.total = Number(content_length);
+    } else if (event === "finished") {
+      job.downloaded = job.total || job.downloaded;
+      job.finished = true;
+    } else {
+      return;
+    }
+    updateUi();
+  }
+
+  function bind() {
+    listeners?.abort();
+    listeners = new AbortController();
+    const { signal } = listeners;
+    $("#check-updates").addEventListener("click", checkUpdates, { signal });
+    $("#install-update").addEventListener("click", installAvailableUpdate, { signal });
+  }
+
+  return { bind, updateUi, initializeUpdater, checkUpdates, isInstalling, reportProgress };
 }

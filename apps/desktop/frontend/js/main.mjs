@@ -167,12 +167,6 @@ const state = {
   workspaceLayout: readWorkspaceLayout(),
   onboardingStep: 0,
   onboardingIntent: null,
-  updateStatus: null,
-  updateCheck: null,
-  updateInstalling: false,
-  updatePreparing: false,
-  updateDownloaded: 0,
-  updateTotal: 0,
 };
 let editorAdapter = null;
 let outlineNavigator = null;
@@ -357,8 +351,9 @@ const documentAssets = createDocumentAssetsPanel({
   toast,
   errorText,
 });
-const { updateUi, initializeUpdater, checkUpdates, installAvailableUpdate } = createUpdater({
-  state,
+const updater = createUpdater({
+  getDocuments: () => state.documents,
+  flushStudioSaves: () => studioSaves.flushAll(),
   query: $,
   t,
   toast,
@@ -760,7 +755,7 @@ function requestId(prefix) {
 
 function documentEditable() {
   const model = activeDocument();
-  return Boolean(model && !model.readOnly && !state.updateInstalling && !bookIsPreparing());
+  return Boolean(model && !model.readOnly && !updater.isInstalling() && !bookIsPreparing());
 }
 
 function supportsDocumentView(model) {
@@ -871,6 +866,7 @@ function setLocale(value) {
     element.setAttribute("aria-label", t(element.dataset.i18nAriaLabel));
   });
   projectSearch.renderButton();
+  updater.updateUi();
   editorAdapter?.setAriaLabel?.(t("markdownEditor"));
   editorAdapter?.setLocale?.(state.locale, editorStrings());
   renderDocumentViewControls();
@@ -1464,7 +1460,7 @@ function commandDefinitions() {
       priority: 37,
       run: () => {
         openSettings("settings-updates");
-        setTimeout(() => checkUpdates(), 0);
+        setTimeout(updater.checkUpdates, 0);
       },
     },
     {
@@ -4456,10 +4452,7 @@ function bindEvents() {
   $("#close-help").addEventListener("click", closeHelp);
   $("#help-done").addEventListener("click", closeHelp);
   $("#save-support-bundle").addEventListener("click", saveSupportBundle);
-  $("#check-updates").addEventListener("click", checkUpdates);
-  $("#install-update").addEventListener("click", async () => {
-    if (await studioSaves.flushAll()) await installAvailableUpdate();
-  });
+  updater.bind();
   $("#skip-onboarding").addEventListener("click", () => completeOnboarding({ runIntent: false }));
   $("#onboarding-next").addEventListener("click", onboardingNext);
   $("#onboarding-back").addEventListener("click", onboardingBack);
@@ -4857,18 +4850,7 @@ async function boot() {
       if (reportBookProgress(params, percent)) return;
       reportStudioProgress(params, percent);
     });
-    await listen("desktop-update-progress", (event) => {
-      const payload = event.payload || {};
-      if (!state.updateInstalling) return;
-      if (payload.event === "progress") {
-        state.updateDownloaded += Number(payload.chunk_length) || 0;
-        if (Number(payload.content_length) > 0) state.updateTotal = Number(payload.content_length);
-        updateUi();
-      } else if (payload.event === "finished") {
-        state.updateDownloaded = state.updateTotal || state.updateDownloaded;
-        updateUi();
-      }
-    });
+    await listen("desktop-update-progress", (event) => updater.reportProgress(event.payload || {}));
     await listen("desktop-open-files", (event) => openAuthoringPaths(event.payload || []));
     const launchFiles = await invoke("take_launch_files");
     if (launchFiles?.length) {
@@ -4890,7 +4872,7 @@ async function boot() {
     toast(errorText(error), "error");
   }
   await engine.check();
-  await initializeUpdater();
+  await updater.initializeUpdater();
   const drafts = recoverUntitledDocuments(state.documents);
   if (drafts.length) {
     state.documents.push(...drafts);

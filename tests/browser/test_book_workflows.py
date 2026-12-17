@@ -22,7 +22,13 @@ globalThis.__TAURI__ = {
     calls.push({command, ...args});
     if (command === "take_launch_files") return [];
     if (command === "updater_status") return {configured: true, current_version: "2.1.0"};
-    if (command === "updater_check") return {available: true, version: "2.1.1"};
+    if (command === "updater_check") {
+      if (globalThis.holdUpdateCheck)
+        await new Promise(resolve => {globalThis.releaseUpdateCheck = resolve;});
+      return {available: true, version: "2.1.1"};
+    }
+    if (command === "updater_install" && globalThis.holdUpdateInstall)
+      return new Promise(resolve => {globalThis.releaseUpdateInstall = resolve;});
     if (command === "pick_project_directory") {
       if (globalThis.holdBookParent) {
         globalThis.holdBookParent = false;
@@ -120,7 +126,10 @@ globalThis.__TAURI__ = {
       default: return {};
     }
   }},
-  event: {listen: async () => () => {}}
+  event: {listen: async (name, handler) => {
+    (globalThis.nativeEvents ??= {})[name] = handler;
+    return () => { delete globalThis.nativeEvents[name]; };
+  }}
 };
 """
 
@@ -654,6 +663,59 @@ def test_update_waits_while_book_task_refreshes_project(book_page):
     expect(page.locator("#book-tools")).not_to_have_attribute("aria-busy", "true")
     install.click()
     page.wait_for_function("() => calls.some(call => call.command === 'updater_install')")
+
+
+def test_update_check_and_install_progress_stay_current_after_language_change(book_page):
+    page, locale = book_page
+    new_locale = "fa" if locale == "en" else "en"
+    checking = {"en": "Checking for updates", "fa": "در حال بررسی بروزرسانی"}
+    page.evaluate("window.holdUpdateCheck = true; window.holdUpdateInstall = true")
+
+    def open_settings(section):
+        page.locator("#app-utilities > summary").click()
+        page.locator("#settings-button").click()
+        page.locator(f'[aria-controls="settings-{section}"]').click()
+
+    page.keyboard.press("Control+Shift+P")
+    page.locator("#command-query").fill("upgrade release")
+    page.locator('[data-command-id="updates"]').click()
+    check = page.locator("#check-updates")
+    status = page.locator("#update-state")
+    page.wait_for_function("() => typeof releaseUpdateCheck === 'function'")
+    expect(status).to_have_text(checking[locale])
+    page.keyboard.press("Escape")
+    open_settings("language")
+    page.locator("#setting-locale").select_option(new_locale)
+    page.locator("#settings-form button[type=submit]").click()
+    expect(page.locator("html")).to_have_attribute("lang", new_locale)
+    open_settings("updates")
+    expect(status).to_have_text(checking[new_locale])
+    expect(check).to_be_disabled()
+    assert page.evaluate("calls.filter(call => call.command === 'updater_check').length") == 1
+
+    page.evaluate("releaseUpdateCheck()")
+    expect(status).to_have_attribute("data-state", "available")
+    page.locator("#install-update").click()
+    page.wait_for_function("() => typeof releaseUpdateInstall === 'function'")
+    bar = page.locator("#update-progress-bar")
+    expect(bar).to_have_js_property("value", 0)
+
+    def send_progress(version, chunk):
+        page.evaluate(
+            """([version, chunk]) => nativeEvents['desktop-update-progress']({
+              payload: {event: 'progress', version, chunk_length: chunk, content_length: 10}
+            })""",
+            [version, chunk],
+        )
+
+    send_progress("2.0.0", 8)
+    expect(bar).to_have_js_property("value", 0)
+    send_progress("2.1.1", 3)
+    expect(bar).to_have_js_property("value", 30)
+    send_progress("2.0.0", 5)
+    expect(bar).to_have_js_property("value", 30)
+    page.evaluate("releaseUpdateInstall(true)")
+    expect(page.locator("#update-progress")).to_be_hidden()
 
 
 def test_replacing_project_abandons_search_started_during_project_load(book_page):
