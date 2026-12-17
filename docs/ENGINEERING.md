@@ -66,7 +66,10 @@ placement lives in `markup/footnotes.py` and heading positions, anchors and TOC
 generation live in `markup/headings.py`. `markup/captions.py` owns figure
 and table caption promotion, direction profiles and the HTML associations used
 for accessibility. `markup/github.py` handles callouts and task markers on the
-existing tree before mixed-script isolation.
+existing tree before mixed-script isolation. `markup/tables.py` then profiles
+cell direction and numerals and adds table alignment and print density hints.
+The coordinator calls it on the existing tree before page-break and disclosure
+handling.
 
 ## Naming and source organization
 
