@@ -11,8 +11,7 @@ import { recoveryKey, removeRecovery, saveRecovery } from "./recovery.mjs";
 import { documentType } from "./document-type.mjs";
 
 export function createDocumentPersistence({
-  state,
-  selection,
+  openDocuments,
   query: $,
   commitDrafts,
   activeDocument,
@@ -56,7 +55,7 @@ export function createDocumentPersistence({
       confirmConflict = true,
     } = {},
   ) {
-    if (studioSource ? !model.path || !model.revision : !state.documents.includes(model))
+    if (studioSource ? !model.path || !model.revision : !openDocuments.contains(model))
       return false;
     if (model.readOnly && !saveAs) {
       toast(t("readOnlyDocument"), "error");
@@ -95,7 +94,7 @@ export function createDocumentPersistence({
       toast(t("shelfExtension"), "error");
       return false;
     }
-    const collision = findSavePathCollision(state.documents, model, path);
+    const collision = findSavePathCollision(openDocuments.list(), model, path);
     const destinationKey = pathKey(path);
     const writing = savingPaths.get(destinationKey);
     if (collision || (writing && writing !== model)) {
@@ -210,7 +209,7 @@ export function createDocumentPersistence({
   async function requestCloseDocuments(ids) {
     if (closing) return false;
     const requested = new Set(ids);
-    const models = selection.orderedTabs().filter(({ id }) => requested.has(id));
+    const models = openDocuments.orderedTabs().filter(({ id }) => requested.has(id));
     if (!models.length) return false;
     if (models.includes(activeDocument()) && !commitDrafts()) return false;
     closing = true;
@@ -253,8 +252,7 @@ export function createDocumentPersistence({
         cancelRecoveryTimer(model);
         removeRecovery(model);
       }
-      const { previous, activeId: next } = selection.close(closingIds);
-      state.documents = state.documents.filter(({ id }) => !closingIds.has(id));
+      const { previous, activeId: next } = openDocuments.close(closingIds);
       persistSession();
       if (previous !== next && next) {
         await activateDocument(next, {
@@ -287,7 +285,7 @@ export function createDocumentPersistence({
     }
     const timer = setTimeout(() => {
       recoveryTimers.delete(model.id);
-      if (!state.documents.includes(model) || !documentDirty(model)) return;
+      if (!openDocuments.contains(model) || !documentDirty(model)) return;
       const result = saveRecovery(model);
       if (activeDocument()?.id === model.id) {
         $("#recovery-status").textContent = result.ok

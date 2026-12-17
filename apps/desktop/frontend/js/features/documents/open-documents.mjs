@@ -1,17 +1,24 @@
+import { findDocumentByPath } from "../../core/documents.mjs";
+import { writeSession } from "./session.mjs";
 import { moveTab, nextTabAfterClose, normalizedTabOrder } from "./tab-order.mjs";
 
-export function createDocumentTabSelection(getDocuments) {
+export function createOpenDocuments() {
+  let documents = Object.freeze([]);
   let activeId = null;
   let returnId = null;
   let activation = 0;
   let order = [];
 
+  function findById(id) {
+    return documents.find((model) => model.id === id) ?? null;
+  }
+
   function activeDocument() {
-    return getDocuments().find(({ id }) => id === activeId) ?? null;
+    return findById(activeId);
   }
 
   function orderedTabs() {
-    const models = new Map(getDocuments().map((model) => [model.id, model]));
+    const models = new Map(documents.map((model) => [model.id, model]));
     order = normalizedTabOrder(order, [...models.keys()]);
     return order.map((id) => models.get(id));
   }
@@ -28,6 +35,13 @@ export function createDocumentTabSelection(getDocuments) {
   return {
     activeDocument,
     orderedTabs,
+    list: () => documents,
+    findById,
+    findByPath: (path) => findDocumentByPath(documents, path),
+    contains: (model) => documents.includes(model),
+    add(...models) {
+      documents = Object.freeze([...documents, ...models]);
+    },
     get activeId() {
       return activeId;
     },
@@ -49,8 +63,14 @@ export function createDocumentTabSelection(getDocuments) {
       if (activeId !== null) returnId = activeId;
       activeId = null;
     },
-    get selectedForSession() {
-      return activeDocument() ?? getDocuments().find(({ id }) => id === returnId) ?? null;
+    persist(projectPath, storage) {
+      // The New Tab page leaves the previous document selected for restoration.
+      return writeSession(
+        orderedTabs(),
+        activeDocument() ?? findById(returnId),
+        projectPath,
+        storage,
+      );
     },
     get returnFromNewTab() {
       const tabs = orderedTabs();
@@ -69,6 +89,7 @@ export function createDocumentTabSelection(getDocuments) {
       const previous = activeId;
       activeId = nextTabAfterClose(order, previous, closingIds);
       order = order.filter((id) => !closingIds.has(id));
+      documents = Object.freeze(documents.filter(({ id }) => !closingIds.has(id)));
       if (closingIds.has(returnId)) returnId = null;
       return { previous, activeId };
     },

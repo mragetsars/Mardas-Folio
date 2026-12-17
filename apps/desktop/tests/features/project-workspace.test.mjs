@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createProjectWorkspace } from "../../frontend/js/features/workspace/project.mjs";
-import { createDocumentTabSelection } from "../../frontend/js/features/documents/tab-selection.mjs";
+import { createOpenDocuments } from "../../frontend/js/features/documents/open-documents.mjs";
 import { installTauriFixture } from "../fixtures/tauri.mjs";
 
 function deferred() {
@@ -15,7 +15,7 @@ function deferred() {
 
 function setup(t, { invoke, query, activeDocument = () => null } = {}) {
   const state = { project: null, generation: 0 };
-  const selection = createDocumentTabSelection(() => []);
+  const selection = createOpenDocuments();
   const events = [];
   const notices = [];
   const native = installTauriFixture(t, { invoke });

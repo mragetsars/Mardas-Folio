@@ -22,7 +22,8 @@ import { enableDialogBackdrop } from "../../ui/dialog-backdrop.mjs";
 import { installShelfDrag, shelfGeometry } from "./shelf-layout.mjs";
 
 export function createShelf({
-  state,
+  getLocale,
+  getDocuments,
   t,
   create,
   open,
@@ -121,7 +122,7 @@ export function createShelf({
           ? t("shelfRemoved")
           : t("shelfRemovedMany").replace(
               "{count}",
-              new Intl.NumberFormat(state.locale).format(recentlyRemoved.entries.length),
+              new Intl.NumberFormat(getLocale()).format(recentlyRemoved.entries.length),
             );
       undoButton.textContent = t("undo");
       notice.append(undoNotice);
@@ -133,7 +134,7 @@ export function createShelf({
     const seconds = Math.max(0, Math.ceil((recentlyRemoved.deadline - performance.now()) / 1000));
     countdown.textContent = t("shelfUndoTime").replace(
       "{seconds}",
-      new Intl.NumberFormat(state.locale).format(seconds),
+      new Intl.NumberFormat(getLocale()).format(seconds),
     );
   }
   function clearUndo() {
@@ -230,7 +231,7 @@ export function createShelf({
    * through the same appearance editor the shelf uses, with its live proof.
    */
   function previewFor(item) {
-    const model = state.documents.find((m) =>
+    const model = getDocuments().find((m) =>
       item.path ? pathIdentity(m.path) === pathIdentity(item.path) : m.id === item.id,
     );
     if (model && item.type !== "book") return describe(model, item);
@@ -300,14 +301,16 @@ export function createShelf({
     );
   }
   function shelfDrafts() {
-    return state.documents
+    return getDocuments()
       .filter((model) => !model.path && model.libraryMember !== false)
       .map((model) => record(model))
       .filter(Boolean);
   }
   function listing() {
     const records = new Map(
-      state.documents.filter((m) => m.path).map((m) => [pathIdentity(m.path), m]),
+      getDocuments()
+        .filter((m) => m.path)
+        .map((m) => [pathIdentity(m.path), m]),
     );
     const saved = catalogue.items.map((item) => {
       const model = records.get(pathIdentity(item.path));
@@ -431,7 +434,7 @@ export function createShelf({
     return button;
   }
   async function changeAppearance(item, appearance, type = item.type, preview) {
-    const model = state.documents.find((m) => m.id === item.id && !m.path);
+    const model = getDocuments().find((m) => m.id === item.id && !m.path);
     if (model) {
       editDraft({ ...model, libraryAppearance: appearance, libraryType: type });
       model.libraryType = type;
@@ -443,12 +446,12 @@ export function createShelf({
       items.map((row) => {
         if (row.id !== item.id) return row;
         const updated = { ...row, ...preview, path: row.path, appearance, type };
-        const model = state.documents.find((m) => pathIdentity(m.path) === pathIdentity(row.path));
+        const model = getDocuments().find((m) => pathIdentity(m.path) === pathIdentity(row.path));
         if (row.type !== "book" && model) return record(model, updated);
         return appearance.privacy === "hidden" ? { ...updated, ...privatePreview() } : updated;
       }),
     );
-    const opened = state.documents.find((m) => pathIdentity(m.path) === pathIdentity(item.path));
+    const opened = getDocuments().find((m) => pathIdentity(m.path) === pathIdentity(item.path));
     if (opened) opened.libraryType = type;
   }
   async function remove(item) {
@@ -714,7 +717,7 @@ export function createShelf({
     if (document.body.dataset.view !== "library" || drag.active()) return;
     const items = listing();
     const count = filter.querySelector(".library-filter-count");
-    if (count) count.textContent = new Intl.NumberFormat(state.locale).format(items.length);
+    if (count) count.textContent = new Intl.NumberFormat(getLocale()).format(items.length);
     visible = items.filter(
       (i) =>
         (!filterType || primaryType(i) === filterType) &&
@@ -735,12 +738,12 @@ export function createShelf({
     if (sort.value !== "manual")
       visible.sort((a, b) =>
         sort.value === "type"
-          ? t(shelfTypeLabel(a)).localeCompare(t(shelfTypeLabel(b)), state.locale) ||
-            displayName(a).localeCompare(displayName(b), state.locale)
-          : displayName(a).localeCompare(displayName(b), state.locale),
+          ? t(shelfTypeLabel(a)).localeCompare(t(shelfTypeLabel(b)), getLocale()) ||
+            displayName(a).localeCompare(displayName(b), getLocale())
+          : displayName(a).localeCompare(displayName(b), getLocale()),
       );
     // Do not discard keyboard focus or an expanded deck on an unchanged engine refresh.
-    const key = JSON.stringify([state.locale, sort.value, filterType, search.value, visible]);
+    const key = JSON.stringify([getLocale(), sort.value, filterType, search.value, visible]);
     if (key === currentKey) return;
     currentKey = key;
     const active = document.activeElement;

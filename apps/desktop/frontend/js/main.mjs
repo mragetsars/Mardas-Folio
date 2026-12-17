@@ -7,7 +7,7 @@ import { createSheetView } from "./features/documents/sheet-view.mjs";
 import { createShelf } from "./features/library/shelf.mjs";
 import { describe, draftFor } from "./features/library/catalog.mjs";
 import { createDocumentPersistence } from "./features/documents/persistence.mjs";
-import { createDocumentTabSelection } from "./features/documents/tab-selection.mjs";
+import { createOpenDocuments } from "./features/documents/open-documents.mjs";
 import { createDocumentTabs } from "./features/documents/tabs.mjs";
 import { createBookChapters } from "./features/books/chapters.mjs";
 import { createBookOperations } from "./features/books/operations.mjs";
@@ -57,7 +57,6 @@ import { createWindowChrome } from "./adapters/window-chrome.mjs";
 import {
   createDocument,
   documentDirty,
-  findDocumentByPath,
   pathKey,
   updateDocumentContent,
 } from "./core/documents.mjs";
@@ -66,7 +65,7 @@ import {
   createDocumentRecovery,
   recoverUntitledDocuments,
 } from "./features/documents/recovery-session.mjs";
-import { restoreAuthoringSession, writeSession } from "./features/documents/session.mjs";
+import { restoreAuthoringSession } from "./features/documents/session.mjs";
 import {
   bodyStartOffset,
   extractCitationKeys,
@@ -148,14 +147,15 @@ const studioSelection = createStudioSelection();
 const state = {
   locale: readLocalePreference(undefined, "en"),
   recents: readRecents(),
-  documents: [],
   activeSidebar: "frontmatter",
   preferences: readPreferences(),
   workspaceLayout: readWorkspaceLayout(),
   onboardingStep: 0,
   onboardingIntent: null,
 };
-const projectSession = createProjectSession(() => state.documents);
+const openDocuments = createOpenDocuments();
+const { activeDocument, list: getDocuments, findByPath: findOpenDocument } = openDocuments;
+const projectSession = createProjectSession(getDocuments);
 const { capture: currentProjectContext, isCurrent: projectContextIsCurrent } = projectSession;
 let editorAdapter = null;
 let outlineNavigator = null;
@@ -166,10 +166,8 @@ const saveCoordinator = createSaveCoordinator({ isDirty: documentDirty });
 const studioPickers = createStudioPickerRequests(
   () => document.body.dataset.view === "export" && !studioIsBusy(),
 );
-const tabSelection = createDocumentTabSelection(() => state.documents);
-const { activeDocument, orderedTabs } = tabSelection;
 function captureAuthoringContext() {
-  const activationIsCurrent = tabSelection.captureActivation();
+  const activationIsCurrent = openDocuments.captureActivation();
   const view = document.body.dataset.view;
   return () => activationIsCurrent() && view === document.body.dataset.view;
 }
@@ -299,7 +297,7 @@ const documentMetadata = createMetadataForm({
 });
 const documentImages = createDocumentImageScope({
   activeDocument,
-  hasDocument: (model) => state.documents.includes(model),
+  hasDocument: openDocuments.contains,
   typeOf: documentType,
   isNote: isNoteModel,
   onChange() {
@@ -309,8 +307,8 @@ const documentImages = createDocumentImageScope({
 });
 const fileDocuments = createFileDocumentLoader({
   read: authoringOpenRequests.read,
-  findDocument: (path) => findDocumentByPath(state.documents, path),
-  addDocument: (model) => state.documents.push(model),
+  findDocument: findOpenDocument,
+  addDocument: openDocuments.add,
   prepareSource: prepareStudioSourceForEditor,
   attachProject: projectSession.attach,
   allowImages: documentImages.allow,
@@ -321,8 +319,8 @@ const fileDocuments = createFileDocumentLoader({
   },
 });
 const projectDocuments = createProjectDocumentLoader({
-  findDocument: (path) => findDocumentByPath(state.documents, path),
-  addDocument: (model) => state.documents.push(model),
+  findDocument: findOpenDocument,
+  addDocument: openDocuments.add,
   isLibraryMember: (path) => library.contains(path),
   prepareSource: prepareStudioSourceForEditor,
   images: documentImages,
@@ -341,7 +339,7 @@ const documentAssets = createDocumentAssetsPanel({
   errorText,
 });
 const updater = createUpdater({
-  getDocuments: () => state.documents,
+  getDocuments,
   flushStudioSaves: () => studioSaves.flushAll(),
   query: $,
   t,
@@ -393,7 +391,7 @@ const { openCommandPalette, closeCommandPalette } = createCommandPalette({
           contentVersion: activeDocument()?.contentVersion,
         }))
       : documentNavigationEntries(
-          state.documents,
+          getDocuments(),
           projectSession.project,
           state.recents,
           library.items(),
@@ -476,7 +474,7 @@ const {
   search: projectSearch,
   query: $,
   activeDocument,
-  beginDocumentActivation: tabSelection.beginActivation,
+  beginDocumentActivation: openDocuments.beginActivation,
   openProjectRelativeFile,
   invalidateBookTaskForProjectChange: () => invalidateBookTaskForProjectChange(),
   applyProjectPayload,
@@ -498,8 +496,7 @@ const {
   requestCloseDocuments,
   scheduleRecovery,
 } = createDocumentPersistence({
-  state,
-  selection: tabSelection,
+  openDocuments,
   query: $,
   commitDrafts: (model = activeDocument()) =>
     (model !== activeDocument() || commitAuthoringDrafts()) && documentMetadata.commit(model),
@@ -529,7 +526,7 @@ const {
   cycle: cycleDocuments,
   closePopup: closeTabPopup,
 } = createDocumentTabs({
-  selection: tabSelection,
+  selection: openDocuments,
   getLocale: () => state.locale,
   query: $,
   activateDocument,
@@ -542,7 +539,7 @@ const {
 const documentRecovery = createDocumentRecovery({
   query: $,
   getModalManager: () => modalManager,
-  hasDocument: (model) => state.documents.includes(model),
+  hasDocument: openDocuments.contains,
   activateDocument,
   formatMoment,
   t,
@@ -555,7 +552,7 @@ const documentLinks = createDocumentLinkNavigation({
   navigate(resolved, projectPath) {
     if (projectPath && resolved.relative_path)
       return openProjectRelativeFile(resolved.relative_path);
-    const existing = findDocumentByPath(state.documents, resolved.path);
+    const existing = findOpenDocument(resolved.path);
     return existing ? activateDocument(existing.id) : openAuthoringPaths([resolved.path]);
   },
   goToLine,
@@ -653,7 +650,7 @@ const {
   clearBookOutput,
 } = createBookOperations({
   getProject: () => projectSession.project,
-  getDocuments: () => state.documents,
+  getDocuments,
   query: $,
   queryAll: $$,
   getModalManager: () => modalManager,
@@ -793,8 +790,8 @@ function contextIsCurrent(context, options = {}) {
   return documentContextCurrent(
     context,
     {
-      documents: state.documents,
-      activeDocumentId: tabSelection.activeId,
+      documents: getDocuments(),
+      activeDocumentId: openDocuments.activeId,
       projectPath: activeProjectPath(),
     },
     options,
@@ -805,7 +802,7 @@ function activeDocumentRequest({ requireView = false, requireContent = true } = 
   const model = activeDocument();
   if (!model) return null;
   const context = requestContext(model);
-  const activationIsCurrent = tabSelection.captureActivation();
+  const activationIsCurrent = openDocuments.captureActivation();
   const project = projectSession.generation;
   const view = document.body.dataset.view;
   return {
@@ -883,7 +880,7 @@ function showView(name) {
     exportPreview.leave();
   }
   // Leaving the workspace is a newer intent than any pending file activation.
-  if (name !== "workspace") tabSelection.invalidateActivation();
+  if (name !== "workspace") openDocuments.invalidateActivation();
   const previous = document.body.dataset.view;
   if (previous === "workspace" && name !== "workspace") releaseStructuredView();
   if (name === "export" && previous !== "export") exportReturnArea = previous || "library";
@@ -1619,7 +1616,7 @@ const documentDesign = createDocumentDesign($("#export-document-design"), {
 });
 const studioSaves = createStudioSaves({
   persist(model) {
-    const studioSource = !state.documents.includes(model);
+    const studioSource = !openDocuments.contains(model);
     if (studioSource) projectSession.attach(model);
     return saveCoordinator.save(model, () =>
       persistDocumentModel(model, { studioSource, confirmConflict: false }),
@@ -1640,7 +1637,7 @@ const { render: renderStudioDesign } = createStudioDesignController({
   getLocale: () => state.locale,
   getOptions: exportOverrides,
   async openDocument(path) {
-    const model = findDocumentByPath(state.documents, path);
+    const model = findOpenDocument(path);
     if (!model) return null;
     if (model !== activeDocument()) await activateDocument(model.id, { focus: "background" });
     if (model !== activeDocument()) return false;
@@ -1675,13 +1672,13 @@ async function prepareStudioSourceForEditor(path) {
 function studioSourceIsCurrent(path) {
   if (path !== studioSelection.current.sourcePath || document.body.dataset.view !== "export")
     return false;
-  const model = findDocumentByPath(state.documents, path) || studioSaves.pendingModel(path);
+  const model = findOpenDocument(path) || studioSaves.pendingModel(path);
   return !model || !documentDirty(model);
 }
 
 async function prepareStudioSource(path) {
   if (!commitAuthoringDrafts() || !(await studioSaves.flush(path, { retry: true }))) return false;
-  const model = findDocumentByPath(state.documents, path);
+  const model = findOpenDocument(path);
   if (
     model &&
     (!documentMetadata.commit(model) ||
@@ -2286,7 +2283,7 @@ const workspaceExports = new Set();
 async function openWorkspaceExport(format = "pdf", originIsCurrent = () => true) {
   if (!commitAuthoringDrafts() || !documentMetadata.commit(activeDocument())) return;
   const model = activeDocument();
-  const activationIsCurrent = tabSelection.captureActivation();
+  const activationIsCurrent = openDocuments.captureActivation();
   const current = () => activationIsCurrent() && activeDocument()?.id === model?.id;
   if (model && workspaceExports.has(model.id)) return;
   if (model) workspaceExports.add(model.id);
@@ -2516,12 +2513,7 @@ function exportSelectionValid() {
 // Authoring workspace
 // ---------------------------------------------------------------------------
 function persistSession() {
-  // A new tab is not restored: the next session reopens the document it replaced.
-  writeSession(
-    orderedTabs(),
-    tabSelection.selectedForSession,
-    projectSession.project?.path ?? null,
-  );
+  openDocuments.persist(projectSession.path);
 }
 
 function setSaveState(kind) {
@@ -3027,7 +3019,7 @@ function renderWorkspace() {
   renderDocumentTabs();
   requestAnimationFrame(revealActiveTab);
   const editor = currentEditor();
-  editor.retainDocuments?.(state.documents.map((document) => document.id));
+  editor.retainDocuments?.(getDocuments().map((document) => document.id));
   renderProjectWorkspace();
   renderBookWorkspace();
   if (!model) {
@@ -3071,18 +3063,18 @@ function renderWorkspace() {
 }
 
 async function activateDocument(id, { focus = "editor" } = {}) {
-  const model = state.documents.find((document) => document.id === id);
+  const model = openDocuments.findById(id);
   if (!model) return;
-  if (tabSelection.activeId !== id && !commitAuthoringDrafts()) return;
+  if (openDocuments.activeId !== id && !commitAuthoringDrafts()) return;
   closeTabPopup();
   toggleHeadingMenu(false);
   toggleInsertMenu(false);
   toggleFormatOverflowMenu(false);
-  const isCurrent = tabSelection.beginActivation();
+  const isCurrent = openDocuments.beginActivation();
   await documentImages.allow(model);
-  if (!isCurrent() || !state.documents.includes(model)) return;
-  if (tabSelection.activeId !== id && !commitAuthoringDrafts()) return;
-  tabSelection.select(id);
+  if (!isCurrent() || !openDocuments.contains(model)) return;
+  if (openDocuments.activeId !== id && !commitAuthoringDrafts()) return;
+  openDocuments.select(id);
   if (focus !== "background") showView("workspace");
   documentAssets.invalidate();
   bibliographyRequests.invalidate();
@@ -3130,14 +3122,14 @@ function createTypedDraft(type) {
  */
 function openNewTab() {
   if (activeDocument() && !commitAuthoringDrafts()) return;
-  tabSelection.openNewTab();
+  openDocuments.openNewTab();
   showView("workspace");
   renderWorkspace();
   newTabPage.focus();
 }
 
 async function closeNewTab() {
-  const back = tabSelection.returnFromNewTab;
+  const back = openDocuments.returnFromNewTab;
   if (back) await activateDocument(back.id, { focus: "tab" });
   else {
     showView("library");
@@ -3147,9 +3139,9 @@ async function closeNewTab() {
 
 function activateNewDraft(model) {
   if (!commitAuthoringDrafts()) return null;
-  tabSelection.invalidateActivation();
-  state.documents.push(model);
-  tabSelection.select(model.id);
+  openDocuments.invalidateActivation();
+  openDocuments.add(model);
+  openDocuments.select(model.id);
   showView("workspace");
   renderWorkspace();
   scheduleRecovery();
@@ -3164,7 +3156,7 @@ async function openAuthoringPaths(
   const values = [...new Set((Array.isArray(paths) ? paths : [paths]).filter(Boolean))];
   if (!values.length) return;
   if (!background && !commitAuthoringDrafts()) return null;
-  const isCurrent = activate ? tabSelection.beginActivation() : () => false;
+  const isCurrent = activate ? openDocuments.beginActivation() : () => false;
   let intended = null;
   for (const path of values) {
     try {
@@ -3182,11 +3174,11 @@ async function openAuthoringPaths(
   if (
     intended &&
     isCurrent() &&
-    findDocumentByPath(state.documents, intended.path) === intended.model &&
+    findOpenDocument(intended.path) === intended.model &&
     (activeDocument() === intended.model || commitAuthoringDrafts())
   ) {
     selected = intended.model;
-    tabSelection.select(selected.id);
+    openDocuments.select(selected.id);
     if (!background) showView("workspace");
     documentAssets.invalidate();
     bibliographyRequests.invalidate();
@@ -3210,7 +3202,7 @@ async function openProjectRelativeFile(relativePath, { line = null, column = 1 }
   const project = projectSession.project;
   if (!project?.path || !commitAuthoringDrafts()) return;
   const context = currentProjectContext();
-  const activationIsCurrent = tabSelection.beginActivation();
+  const activationIsCurrent = openDocuments.beginActivation();
   const current = () => activationIsCurrent() && projectContextIsCurrent(context);
   try {
     const loaded = await projectDocuments.load({
@@ -3224,7 +3216,7 @@ async function openProjectRelativeFile(relativePath, { line = null, column = 1 }
     });
     if (!loaded || !current()) return;
     const { model, conflict } = loaded;
-    tabSelection.select(model.id);
+    openDocuments.select(model.id);
     if (!conflict) showView("workspace");
     renderWorkspace();
     if (state.activeSidebar === "assets") void documentAssets.refresh();
@@ -3276,7 +3268,7 @@ function clearProjectState() {
   const searchHandoff = projectSearch.clear();
   bibliographyRequests.resetProject();
   documentAssets.invalidate();
-  tabSelection.invalidateActivation();
+  openDocuments.invalidateActivation();
   projectSession.reset();
   clearBookOutput();
   updateAuthoringMode(activeDocument());
@@ -3723,7 +3715,7 @@ async function pasteAsPlainText() {
   const model = activeDocument();
   if (!documentEditable()) return;
   const context = requestContext(model);
-  const activationIsCurrent = tabSelection.captureActivation();
+  const activationIsCurrent = openDocuments.captureActivation();
   const editor = textCommandTarget();
   if (!editor) return;
   const start = editor.selectionStart;
@@ -4547,11 +4539,11 @@ function bindEvents() {
 
   window.addEventListener("beforeunload", (event) => {
     // Flush contextual edits before serializing recovery, even without blur.
-    if (!commitAuthoringDrafts() || !state.documents.every(documentMetadata.commit)) {
+    if (!commitAuthoringDrafts() || !getDocuments().every(documentMetadata.commit)) {
       event.preventDefault();
       event.returnValue = "";
     }
-    for (const model of state.documents) if (documentDirty(model)) saveRecovery(model);
+    for (const model of getDocuments()) if (documentDirty(model)) saveRecovery(model);
     for (const model of studioSaves.pendingDocuments()) {
       if (documentDirty(model) && !saveRecovery(model).ok) {
         event.preventDefault();
@@ -4624,7 +4616,8 @@ async function readShelfSource(item, path) {
 
 const library = createShelf({
   readShelfSource,
-  state,
+  getLocale: () => state.locale,
+  getDocuments,
   isBookChapter: projectSession.isBookChapter,
   t,
   create(type) {
@@ -4633,13 +4626,13 @@ const library = createShelf({
       return;
     }
     const model = createTypedDraft(type);
-    state.documents.push(model);
+    openDocuments.add(model);
     renderWorkspace();
     return model.id;
   },
   async open(item) {
     if (!item.path) {
-      if (!state.documents.some((m) => m.id === item.id)) return false;
+      if (!openDocuments.findById(item.id)) return false;
       await activateDocument(item.id);
       return true;
     }
@@ -4696,7 +4689,7 @@ const library = createShelf({
       return path && (path === key || (item.type === "book" && path.startsWith(key + "/")));
     };
     return (
-      matches(projectSession.project?.path) || state.documents.some((model) => matches(model.path))
+      matches(projectSession.project?.path) || getDocuments().some((model) => matches(model.path))
     );
   },
   sourceDeleted(item) {
@@ -4848,9 +4841,9 @@ async function boot() {
         openProject: loadProject,
         clearProject: clearProjectState,
         openPaths: openAuthoringPaths,
-        getActivation: () => tabSelection.activation,
+        getActivation: () => openDocuments.activation,
         activatePath(path) {
-          const model = findDocumentByPath(state.documents, path);
+          const model = findOpenDocument(path);
           if (model) return activateDocument(model.id, { focus: "background" });
         },
       });
@@ -4860,9 +4853,9 @@ async function boot() {
   }
   await engine.check();
   await updater.initializeUpdater();
-  const drafts = recoverUntitledDocuments(state.documents);
+  const drafts = recoverUntitledDocuments(getDocuments());
   if (drafts.length) {
-    state.documents.push(...drafts);
+    openDocuments.add(...drafts);
     renderWorkspace();
   }
 }
