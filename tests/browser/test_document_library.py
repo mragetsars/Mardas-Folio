@@ -383,7 +383,18 @@ def test_opened_documents_join_the_library_only_when_added(
             globalThis.__TAURI__={core:{invoke:(c,a={})=>nativeInvoke(c,a)},
             event:{listen:async()=>()=>{}}};"""
         )
-        page.goto(frontend_url)
+        pending_bundle = []
+        bundle_url = "**/js/vendor/codemirror-editor.bundle.mjs"
+        page.route(bundle_url, lambda route: pending_bundle.append(route), times=1)
+        with page.expect_request(bundle_url):
+            page.goto(frontend_url)
+        import_button = page.locator("#shelf-import")
+        try:
+            expect(import_button).to_be_disabled()
+        finally:
+            assert len(pending_bundle) == 1
+            pending_bundle[0].continue_()
+        expect(import_button).to_be_enabled()
         cards = page.locator(".library-item")
         editor_area = page.locator('.activity-button[data-area="workspace"]')
         membership = page.locator("#workspace-library")
@@ -393,7 +404,7 @@ def test_opened_documents_join_the_library_only_when_added(
         expect(cards).to_have_count(0)
 
         # Opening a file does not put it on the shelf.
-        page.locator("#shelf-import").click()
+        import_button.click()
         expect(page.locator("body")).to_have_attribute("data-view", "workspace")
         expect(page.locator("#editor-title")).to_contain_text("field notes")
         expect(membership).to_have_attribute("data-member", "false")

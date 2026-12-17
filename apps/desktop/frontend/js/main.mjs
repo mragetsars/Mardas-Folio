@@ -3977,7 +3977,9 @@ function bindEvents() {
     navigateArea("library");
     if (document.body.dataset.view === "library") library.openNew();
   }
-  $("#shelf-import").addEventListener("click", () => chooseAuthoringFiles(pickLibraryFiles));
+  const libraryImport = $("#shelf-import");
+  libraryImport.addEventListener("click", () => chooseAuthoringFiles(pickLibraryFiles));
+  libraryImport.disabled = false;
   $("#shelf-resume-fields").addEventListener("click", () => {
     const model = activeDocument();
     $("#document-actions-menu").open = false;
