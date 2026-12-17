@@ -172,6 +172,16 @@ used to tell whether a project or chapter is still open. Book paths may include
 a trailing separator in an older catalogue. Their chapter paths match on a
 directory boundary.
 
+Document-level watermarks use the activation policy in `WatermarkOptions`.
+The HTML, PDF and LaTeX writers skip disabled artwork before loading it. Each
+writer retains its own format support and width interpretation. The flat
+`PdfOptions` fields remain the CLI, Python and Sidecar request contract.
+
+The Workspace menu binding owns its trigger, outside-pointer handling and
+keyboard listeners. Rebinding the same element releases the previous
+listeners. Layout keeps focus until the tab boundary, and the publication menu
+dismisses on Tab.
+
 Workspace project navigation and search own their control bindings, request
 generations and result UI. Search labels live in `core/messages/project-search.mjs`.
 The shell updates translated notices in place, preserving search result buttons.
