@@ -26,6 +26,7 @@ from ..quality import MathJaxRenderError
 from ..render_contracts import (
     BODY_TYPOGRAPHY_FIELDS,
     PdfOptions,
+    WatermarkOptions,
 )
 from ..resume_assets import PublishedWatermark
 from . import web_design
@@ -536,20 +537,23 @@ def _watermark_html(options: PdfOptions, publication: PublishedWatermark | None 
             f'style="--watermark-opacity: {opacity}; --resume-watermark-width: {publication.width_mm}mm;">'
             f'<bdi dir="auto">{html.escape(publication.text)}</bdi></div>'
         )
-    if options.watermark_image:
-        image_uri = _image_data_uri(options.watermark_image)
+    watermark = WatermarkOptions.from_options(options)
+    if not watermark.enabled:
+        return ""
+    if watermark.image:
+        image_uri = _image_data_uri(watermark.image)
         if image_uri:
             return (
                 '<div class="md2pdf-watermark md2pdf-watermark--image" aria-hidden="true" '
-                f'style="--watermark-opacity: {options.watermark_opacity}; --watermark-width: {html.escape(options.watermark_width)};">'
+                f'style="--watermark-opacity: {watermark.opacity}; --watermark-width: {html.escape(watermark.width)};">'
                 f'<img src="{html.escape(image_uri)}" alt="">'
                 "</div>"
             )
-    if options.watermark_text:
+    if watermark.text:
         return (
             '<div class="md2pdf-watermark md2pdf-watermark--text" aria-hidden="true" '
-            f'style="--watermark-opacity: {options.watermark_opacity};">'
-            f"{html.escape(options.watermark_text)}"
+            f'style="--watermark-opacity: {watermark.opacity};">'
+            f"{html.escape(watermark.text)}"
             "</div>"
         )
     return ""

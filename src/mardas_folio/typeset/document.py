@@ -23,6 +23,7 @@ from ..publishing.design_context import (
     resolved_appearance,
     stringify_metadata_value,
 )
+from ..render_contracts import WatermarkOptions
 from .canvas import Page, mix
 from .flow import draw_flow_page, page_of_names, paginate
 from .fonts import library_for
@@ -260,27 +261,31 @@ def _footer(
 # Watermark ------------------------------------------------------------------------
 def _watermark(result: Any, options: Any, theme: Theme, composer: Composer):
     publication = getattr(result, "publication_watermark", None)
-    opacity = float(getattr(options, "watermark_opacity", 0.065))
-    text = str(getattr(options, "watermark_text", "") or "")
     image: Image | None = None
-    width = length_pt(
-        getattr(options, "watermark_width", "105mm"), 105 * MM, relative_to=theme.page_width
-    )
     if publication is not None:
         opacity = float(publication.opacity)
         width = float(publication.width_mm) * MM
         text = publication.text or ""
+        if opacity == 0:
+            return None
         if publication.image is not None:
             try:
                 image = load_image(publication.image.data)
             except ImageError:
                 image = None
-    elif getattr(options, "watermark_image", None):
-        try:
-            image = load_image_file(Path(options.watermark_image))
-        except (ImageError, OSError):
-            image = None
-    if opacity == 0 or (image is None and not text):
+    else:
+        watermark = WatermarkOptions.from_options(options)
+        if not watermark.enabled:
+            return None
+        opacity = float(watermark.opacity)
+        text = watermark.text
+        width = length_pt(watermark.width, 105 * MM, relative_to=theme.page_width)
+        if watermark.image:
+            try:
+                image = load_image_file(Path(watermark.image))
+            except (ImageError, OSError):
+                image = None
+    if image is None and not text:
         return None
     center_x = theme.page_width / 2
     center_y = theme.page_height / 2

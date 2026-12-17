@@ -50,6 +50,7 @@ coverage run \
   tests/engine/test_document_source_contract.py \
   tests/engine/test_publication_formats.py::test_latex_watermark_preserves_supported_widths_and_uses_pdf_fallback \
   tests/engine/test_publication_formats.py::test_text_watermark_ignores_image_width_in_latex \
+  tests/engine/test_publication_formats.py::test_a_zero_opacity_watermark_does_not_embed_artwork \
   tests/engine/test_publication_formats.py::test_generic_json_sheet_uses_native_sheet_publication_rules \
   tests/engine/test_studio_project_workspace.py \
   tests/engine/test_workspace_discovery.py

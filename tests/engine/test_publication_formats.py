@@ -237,6 +237,30 @@ def test_text_watermark_ignores_image_width_in_latex(tmp_path: Path) -> None:
     assert "DRAFT" in tex and r"\AddToShipoutPictureBG" in tex
 
 
+@pytest.mark.parametrize("kind", ["text", "image"])
+@pytest.mark.parametrize("suffix", ["html", "tex"])
+def test_a_zero_opacity_watermark_does_not_embed_artwork(
+    tmp_path: Path, suffix: str, kind: str
+) -> None:
+    source = tmp_path / "source.md"
+    source.write_text("# Document\n", encoding="utf-8")
+    option = PdfOptions(source, tmp_path / f"output.{suffix}", cover=False)
+    option.watermark_text = "Disabled watermark"
+    if kind == "image":
+        option.watermark_image = _png(tmp_path / "mark.png")
+    option.watermark_opacity = 0
+
+    render_document(option)
+
+    output = option.output_path.read_text(encoding="utf-8")
+    assert "Disabled watermark" not in output
+    if suffix == "html":
+        assert not BeautifulSoup(output, "html.parser").select(".md2pdf-watermark")
+    else:
+        assert r"\AddToShipoutPictureBG" not in output
+        assert not list((tmp_path / asset_directory(option.output_path.name)).glob("*.png"))
+
+
 @pytest.mark.skipif(
     os.environ.get("MARDAS_RENDER_SMOKE") != "1", reason="Requires the XeLaTeX environment"
 )

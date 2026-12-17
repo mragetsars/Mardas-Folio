@@ -79,6 +79,29 @@ def validate_branding_mode(value: str | None) -> str:
     return normalized
 
 
+@dataclass(frozen=True, slots=True)
+class WatermarkOptions:
+    """The document-level watermark request before format-specific drawing."""
+
+    text: str
+    image: Path | None
+    opacity: float
+    width: str
+
+    @classmethod
+    def from_options(cls, options: object) -> WatermarkOptions:
+        return cls(
+            text=str(getattr(options, "watermark_text", "") or ""),
+            image=getattr(options, "watermark_image", None),
+            opacity=getattr(options, "watermark_opacity", 0.065),
+            width=getattr(options, "watermark_width", "105mm"),
+        )
+
+    @property
+    def enabled(self) -> bool:
+        return bool(self.image or self.text) and float(self.opacity) != 0
+
+
 @dataclass(slots=True)
 class PdfOptions:
     input_path: Path

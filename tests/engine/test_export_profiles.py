@@ -140,7 +140,7 @@ def test_sheet_export_scales_cell_sizes_and_uses_its_palette(fmt: str, tmp_path:
         assert "--sheet-font-size:15pt" in style
         assert "--sheet-align:end" in style
         assert "--sheet-line-height:1.5" in style
-        assert "--watermark-opacity: 0" in doc.select_one(".md2pdf-watermark")["style"]
+        assert doc.select_one(".md2pdf-watermark") is None
     elif fmt == "tex":
         tex = target.read_text(encoding="utf-8")
         assert r"\FolioSheetSize=15bp\FolioSheetLeading=22.5bp" in tex
