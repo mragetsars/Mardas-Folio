@@ -135,6 +135,10 @@ The Studio preview session owns its revision, scheduled requests, handoff to
 publication, and raster cache. The page deck and publication view paint only
 the current revision. A superseded print may still be the engine's cached
 PDF until it is released, but its pages cannot be requested by the current view.
+The updater owns update checks, save preparation, install state and progress.
+The shell forwards native progress and asks the updater when authoring must
+be locked. Progress belongs to the selected update version during installation.
+The updater renders its current state again when the interface language changes.
 
 Both editor adapters expose the active buffer's text, selection direction,
 focus element and scroll coordinates. `setDocument` updates the active buffer and
