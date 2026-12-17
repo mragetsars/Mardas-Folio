@@ -1,8 +1,21 @@
 import { bindMenuKeyboard } from "../../ui/menu-keyboard.mjs";
 
+const bindings = new WeakMap();
+
 export function bindWorkspaceMenu({ menu, trigger, toggle, dismissOnTab = "boundary" }) {
-  trigger.addEventListener("click", () => toggle());
-  bindMenuKeyboard(menu, {
+  bindings.get(menu)?.();
+  const controller = new AbortController();
+  const { signal } = controller;
+
+  trigger.addEventListener("click", () => toggle(), { signal });
+  menu.ownerDocument.addEventListener(
+    "pointerdown",
+    ({ target }) => {
+      if (!menu.contains(target) && !trigger.contains(target)) toggle(false);
+    },
+    { signal },
+  );
+  const unbindKeyboard = bindMenuKeyboard(menu, {
     trigger,
     open: () => toggle(true),
     dismissOnTab,
@@ -12,4 +25,13 @@ export function bindWorkspaceMenu({ menu, trigger, toggle, dismissOnTab = "bound
       if (reason !== "focusout") trigger.focus({ preventScroll: true });
     },
   });
+
+  function unbind() {
+    controller.abort();
+    unbindKeyboard();
+    if (bindings.get(menu) === unbind) bindings.delete(menu);
+  }
+
+  bindings.set(menu, unbind);
+  return unbind;
 }

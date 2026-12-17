@@ -4370,8 +4370,6 @@ function bindEvents() {
       (structuredView.current || target?.closest(".editor-header, .document-toolbar"))
     )
       documentSearch.dismiss();
-    if (!target?.closest("#workspace-layout-menu, #workspace-layout-button"))
-      toggleWorkspaceLayoutMenu(false);
     if (!target?.closest("#heading-menu, #heading-menu-button")) toggleHeadingMenu(false);
     if (!target?.closest("#insert-menu, #insert-menu-button, .cm-line-insert"))
       toggleInsertMenu(false);
@@ -4381,8 +4379,6 @@ function bindEvents() {
       toggleFormatOverflowMenu(false);
     }
     if (!target?.closest("#editor-context-menu")) closeEditorContextMenu();
-    if (!target?.closest("#workspace-export-menu, #workspace-export-formats"))
-      toggleWorkspaceExportMenu(false);
   });
   const sidebarButtons = $$("[data-sidebar]");
   sidebarButtons.forEach((button) => {
