@@ -159,6 +159,13 @@ The structured view session renders the active model, asks the current view
 to commit drafts before handoff, and deactivates it when the view or its document
 changes. A failed draft commit keeps the current view active.
 
+`features/documents/open-documents.mjs` owns open model membership, tab order,
+the active selection and its activation generation. It writes the tab snapshot
+via `session.mjs`, which retains the storage key, path cap and fallback for older
+data. Loaders register models through the owner. Persistence asks it to remove
+closed models after confirmation, while Library reads a fixed membership list
+and may still edit the individual draft models through its own operations.
+
 Workspace project navigation and search own their control bindings, request
 generations and result UI. Search labels live in `core/messages/project-search.mjs`.
 The shell updates translated notices in place, preserving search result buttons.
