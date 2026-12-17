@@ -3,6 +3,7 @@ import { pathKey } from "../../core/documents.mjs";
 
 export function createProjectWorkspace({
   getProject,
+  getProjectGeneration,
   search,
   query: $,
   activeDocument,
@@ -27,7 +28,11 @@ export function createProjectWorkspace({
   async function chooseProjectDirectory() {
     const generation = ++pickerGeneration;
     const projectSequence = openingGeneration;
-    const current = () => generation === pickerGeneration && projectSequence === openingGeneration;
+    const projectIdentity = pathKey(getProject()?.path);
+    const current = () =>
+      generation === pickerGeneration &&
+      projectSequence === openingGeneration &&
+      projectIdentity === pathKey(getProject()?.path);
     const path = await pickProjectDirectory().catch((error) => {
       if (current()) toast(errorText(error), "error");
       return null;
@@ -53,9 +58,9 @@ export function createProjectWorkspace({
     const previousProjectPath = getProject()?.path || null;
     const activationIsCurrent = beginDocumentActivation();
     const sequence = ++openingGeneration;
-    let attachedPath = previousProjectPath;
+    let projectGeneration = getProjectGeneration();
     const current = () =>
-      sequence === openingGeneration && pathKey(getProject()?.path) === pathKey(attachedPath);
+      sequence === openingGeneration && projectGeneration === getProjectGeneration();
     try {
       const handoff =
         pathKey(path) !== pathKey(previousProjectPath)
@@ -69,7 +74,7 @@ export function createProjectWorkspace({
       const book = payload.book || project.book;
       if (requireBook && !book) return null;
       applyProjectPayload(payload);
-      attachedPath = project.path;
+      projectGeneration = getProjectGeneration();
       if (announce && book) await onBookOpened({ ...project, book });
       if (!current()) return null;
       if (background || !activationIsCurrent()) return payload;
@@ -95,7 +100,9 @@ export function createProjectWorkspace({
       return;
     }
     const sequence = ++openingGeneration;
-    const current = () => sequence === openingGeneration && getProject()?.path === projectPath;
+    const projectGeneration = getProjectGeneration();
+    const current = () =>
+      sequence === openingGeneration && projectGeneration === getProjectGeneration();
     try {
       await search.cancel({ announce: false });
       if (!current()) return;

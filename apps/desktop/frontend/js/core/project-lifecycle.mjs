@@ -1,27 +1,5 @@
 import { pathKey } from "./documents.mjs";
-
-/**
- * Detach a project workspace without closing or rewriting any open documents.
- *
- * Open chapters are still ordinary files after a project closes. Their buffers
- * (including unsaved edits), paths and recovery snapshots therefore survive;
- * only project-owned metadata and pending request generations are invalidated.
- */
-export function resetProjectSession(state) {
-  const project = state.project || null;
-  state.project = null;
-  state.projectGeneration = (Number(state.projectGeneration) || 0) + 1;
-  state.projectDiagnostics = [];
-  state.bibliographyEntries = [];
-
-  for (const document of state.documents || []) {
-    delete document.projectPath;
-    delete document.projectRelativePath;
-    delete document.projectSha256;
-  }
-
-  return project;
-}
+import { captureProjectContext, projectContextCurrent } from "./request-context.mjs";
 
 export function attachProjectMembership(model, project) {
   delete model.projectPath;
@@ -40,10 +18,62 @@ export function attachProjectMembership(model, project) {
   model.projectSha256 = String(model.revision || "").match(/:([a-f0-9]{64})$/i)?.[1] || "";
 }
 
-/** Attach the loaded snapshot without replacing any document buffer or revision. */
-export function applyProjectSession(state, project) {
-  state.project = project;
-  for (const model of state.documents) attachProjectMembership(model, project);
-  state.projectGeneration += 1;
-  state.projectDiagnostics = Array.isArray(project.diagnostics) ? project.diagnostics : [];
+/** Own the project snapshot and membership without replacing open document buffers. */
+export function createProjectSession(getDocuments) {
+  let project = null;
+  let generation = 0;
+  let diagnostics = [];
+
+  function apply(next) {
+    project = next;
+    generation += 1;
+    diagnostics = Array.isArray(project?.diagnostics) ? project.diagnostics : [];
+    for (const model of getDocuments()) {
+      attachProjectMembership(model, project);
+      model.bibliographyDiagnostics = [];
+    }
+    return project;
+  }
+
+  function contains(model) {
+    const identity = pathKey(project?.path);
+    return Boolean(identity && pathKey(model?.projectPath) === identity);
+  }
+
+  return {
+    get project() {
+      return project;
+    },
+    get path() {
+      return project?.path ?? null;
+    },
+    get generation() {
+      return generation;
+    },
+    get diagnostics() {
+      return diagnostics;
+    },
+    apply,
+    reset() {
+      const previous = project;
+      apply(null);
+      return previous;
+    },
+    attach: (model) => attachProjectMembership(model, project),
+    contains,
+    isBookChapter(model) {
+      const relativePath = pathKey(model?.projectRelativePath);
+      return Boolean(
+        relativePath &&
+        contains(model) &&
+        project.book?.chapters?.some(({ path }) => pathKey(path) === relativePath),
+      );
+    },
+    setDiagnostics(entries) {
+      diagnostics = project && Array.isArray(entries) ? entries : [];
+    },
+    capture: () => captureProjectContext(project?.path, generation),
+    isCurrent: (context) =>
+      projectContextCurrent(context, { projectPath: project?.path, projectGeneration: generation }),
+  };
 }

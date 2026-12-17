@@ -1,8 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  resetProjectSession,
-  applyProjectSession,
+  createProjectSession,
   attachProjectMembership,
 } from "../../frontend/js/core/project-lifecycle.mjs";
 
@@ -16,21 +15,21 @@ test("closing a project detaches open documents but keeps their buffers and dirt
     projectRelativePath: "chapters/one.md",
     projectSha256: "revision",
   };
-  const state = {
-    project,
-    documents: [chapter],
-    projectGeneration: 4,
-    projectDiagnostics: [{ code: "BOOK" }],
-    bibliographyEntries: [{ id: "ref" }],
-  };
+  const documents = [chapter];
+  const session = createProjectSession(() => documents);
+  session.apply(project);
+  session.setDiagnostics([{ code: "BOOK" }]);
+  chapter.bibliographyDiagnostics = [{ code: "BIB-OLD" }];
+  const context = session.capture();
 
-  assert.equal(resetProjectSession(state), project);
+  assert.equal(session.reset(), project);
 
-  assert.equal(state.project, null);
-  assert.equal(state.projectGeneration, 5);
-  assert.deepEqual(state.projectDiagnostics, []);
-  assert.deepEqual(state.bibliographyEntries, []);
-  assert.equal(state.documents.length, 1);
+  assert.equal(session.project, null);
+  assert.equal(session.generation, 2);
+  assert.equal(session.isCurrent(context), false);
+  assert.deepEqual(session.diagnostics, []);
+  assert.deepEqual(chapter.bibliographyDiagnostics, []);
+  assert.equal(documents.length, 1);
   assert.equal(chapter.content, "unsaved chapter edit");
   assert.equal(chapter.savedContent, "saved chapter");
   assert.equal(chapter.path, "/books/novel/chapters/one.md");
@@ -40,9 +39,10 @@ test("closing a project detaches open documents but keeps their buffers and dirt
 });
 
 test("closing an empty project session is safe and still invalidates stale requests", () => {
-  const state = { documents: [], projectGeneration: 0 };
-  assert.equal(resetProjectSession(state), null);
-  assert.equal(state.projectGeneration, 1);
+  const session = createProjectSession(() => []);
+  assert.equal(session.reset(), null);
+  assert.equal(session.generation, 1);
+  assert.equal(session.capture(), null);
 });
 
 test("a refreshed manifest reattaches files without changing dirty buffers or read revisions", () => {
@@ -63,19 +63,21 @@ test("a refreshed manifest reattaches files without changing dirty buffers or re
     projectRelativePath: "old.md",
     projectSha256: "old",
   };
-  const state = {
-    documents: [chapter, unrelated],
-    projectGeneration: 2,
-  };
+  const session = createProjectSession(() => [chapter, unrelated]);
   const project = {
     path: "c:/books/thesis/",
     files: [{ path: "one.md", sha256: "new-disk-hash" }],
     diagnostics: [{ severity: "warning", message: "Title missing" }],
   };
-  applyProjectSession(state, project);
-  assert.equal(state.project, project);
-  assert.equal(state.projectGeneration, 3);
-  assert.deepEqual(state.projectDiagnostics, project.diagnostics);
+  session.apply({ path: project.path });
+  const previous = session.capture();
+  chapter.bibliographyDiagnostics = [{ code: "STALE" }];
+  session.apply(project);
+  assert.equal(session.project, project);
+  assert.equal(session.generation, 2);
+  assert.equal(session.isCurrent(previous), false);
+  assert.deepEqual(session.diagnostics, project.diagnostics);
+  assert.deepEqual(chapter.bibliographyDiagnostics, []);
   assert.equal(chapter.content, "Unsaved edits");
   assert.equal(chapter.savedContent, "Original");
   assert.equal(chapter.revision, "old:" + hash);
@@ -100,4 +102,23 @@ test("membership removal leaves drafts intact and never invents an optimistic re
   assert.equal(document.projectSha256, "");
   attachProjectMembership(document, null);
   assert.equal(document.projectPath, undefined);
+});
+
+test("book chapter membership is scoped to the current project's canonical path", () => {
+  const session = createProjectSession(() => []);
+  session.apply({ path: "C:/Books/Thesis", book: { chapters: [{ path: "chapter.md" }] } });
+  assert.equal(
+    session.isBookChapter({
+      projectPath: "c:\\books\\thesis",
+      projectRelativePath: "chapter.md",
+    }),
+    true,
+  );
+  assert.equal(
+    session.isBookChapter({
+      projectPath: "C:/Books/Other",
+      projectRelativePath: "chapter.md",
+    }),
+    false,
+  );
 });

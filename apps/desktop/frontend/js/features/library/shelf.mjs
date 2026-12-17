@@ -31,6 +31,7 @@ export function createShelf({
   editDraft,
   discardDraft,
   sourceIsOpen,
+  isBookChapter,
   sourceDeleted,
   errorCode,
   onChange = () => {},
@@ -174,12 +175,7 @@ export function createShelf({
           const existing = items.find((i) => pathIdentity(i.path) === pathIdentity(model.path));
           if (!existing && model.libraryMember === false) return items;
           // A chapter is represented by its project unless explicitly catalogued on its own.
-          if (
-            model.projectPath &&
-            !existing &&
-            state.project?.book?.chapters?.some((c) => c.path === model.projectRelativePath)
-          )
-            return items;
+          if (!existing && isBookChapter(model)) return items;
           const entry = record(model, existing);
           if (!entry) return items;
           if (!existing && pins.some((p) => p.id === entry.id)) {

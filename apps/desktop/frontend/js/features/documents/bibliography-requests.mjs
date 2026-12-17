@@ -11,6 +11,7 @@ export function createBibliographyRequests({
 }) {
   let generation = 0;
   let timer;
+  let entries = [];
 
   function invalidate() {
     generation += 1;
@@ -27,10 +28,13 @@ export function createBibliographyRequests({
     const isCurrent = () => revision === generation && contextIsCurrent(context);
 
     try {
-      if (projectPath && model.projectPath === projectPath) {
+      if (projectPath) {
         const used = extractCitationKeys(model.content);
         const result = await bibliographyIndex({ projectPath, query, citedKeys: used });
-        if (isCurrent()) onProject(model, result, used);
+        if (isCurrent()) {
+          entries = Array.isArray(result.entries) ? result.entries : [];
+          onProject(model, result, used);
+        }
       } else {
         if (model.citationContentVersion !== model.contentVersion && model.content.trim()) {
           const result = await previewDocumentText({ path: model.path, content: model.content });
@@ -55,5 +59,16 @@ export function createBibliographyRequests({
     }, 220);
   }
 
-  return { refresh, schedule, invalidate };
+  return {
+    refresh,
+    schedule,
+    invalidate,
+    get entries() {
+      return entries;
+    },
+    resetProject() {
+      invalidate();
+      entries = [];
+    },
+  };
 }

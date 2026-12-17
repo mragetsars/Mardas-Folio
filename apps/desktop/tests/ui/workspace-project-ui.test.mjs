@@ -12,7 +12,10 @@ const main = readFileSync(new URL("../../frontend/js/main.mjs", import.meta.url)
 test("an open project exposes one close action with an explicit keep-open-tabs contract", () => {
   assert.match(index, /id="close-project"[^>]*data-i18n-title="closeProjectHelp"/);
   assert.match(index, /id="close-project"[\s\S]*?<span data-i18n="closeProject">/);
-  assert.match(main, /\{\s*id: "close-project"[\s\S]*enabled: Boolean\(state\.project\?\.path\)/);
+  assert.match(
+    main,
+    /\{\s*id: "close-project"[\s\S]*enabled: Boolean\(projectSession\.project\?\.path\)/,
+  );
   assert.match(main, /bindProjectControls\(closeActiveProject\)/);
   assert.match(projectWorkspace, /on\("#close-project", "click", closeProject\)/);
   assert.match(
@@ -43,7 +46,7 @@ test("closing the project clears project state without closing open tabs", () =>
   const clear = main.slice(start, end);
   assert.notEqual(start, -1);
   assert.notEqual(end, -1);
-  assert.match(clear, /resetProjectSession\(state\)/);
+  assert.match(clear, /projectSession\.reset\(\)/);
   assert.match(clear, /persistSession\(\)/);
   assert.doesNotMatch(clear, /closeDocument\(/);
   assert.match(

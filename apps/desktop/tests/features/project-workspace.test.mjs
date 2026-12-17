@@ -14,13 +14,14 @@ function deferred() {
 }
 
 function setup(t, { invoke, query, activeDocument = () => null } = {}) {
-  const state = { project: null };
+  const state = { project: null, generation: 0 };
   const selection = createDocumentTabSelection(() => []);
   const events = [];
   const notices = [];
   const native = installTauriFixture(t, { invoke });
   const controller = createProjectWorkspace({
     getProject: () => state.project,
+    getProjectGeneration: () => state.generation,
     search: { cancel: async () => false, bind() {} },
     query,
     activeDocument,
@@ -31,6 +32,7 @@ function setup(t, { invoke, query, activeDocument = () => null } = {}) {
     },
     applyProjectPayload: (payload) => {
       state.project = payload.project || payload;
+      state.generation += 1;
       events.push(state.project.path);
     },
     showView: (name) => events.push("view:" + name),
@@ -157,6 +159,29 @@ test("refresh after project closure cannot reattach the old project", async (t) 
   pending.resolve({ path: "/book" });
   await refresh;
   assert.equal(fixture.state.project, null);
+  assert.deepEqual(fixture.events, []);
+  assert.deepEqual(fixture.notices, []);
+});
+
+test("a late refresh cannot replace a newer snapshot of the same workspace", async (t) => {
+  const pending = deferred();
+  const entered = deferred();
+  const fixture = setup(t, {
+    invoke: async () => {
+      entered.resolve();
+      return pending.promise;
+    },
+  });
+  const original = { path: "/book", config_sha256: "read-before-chapter-change" };
+  const newer = { path: "/book", config_sha256: "read-after-chapter-change" };
+  fixture.state.project = original;
+  const refresh = fixture.refreshActiveProject();
+  await entered.promise;
+  fixture.state.project = newer;
+  fixture.state.generation += 1;
+  pending.resolve({ project: original });
+  await refresh;
+  assert.equal(fixture.state.project, newer);
   assert.deepEqual(fixture.events, []);
   assert.deepEqual(fixture.notices, []);
 });

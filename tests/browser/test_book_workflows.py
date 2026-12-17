@@ -114,6 +114,10 @@ globalThis.__TAURI__ = {
           return {html: '<article class="md2pdf-article"><p>Replacement chapters</p></article>'};
         return {html: '<html lang="fa" dir="rtl"><head><style>body{display:none}</style></head><body dir="rtl"><article class="md2pdf-article"><section class="md2pdf-cover">COVER_ONLY</section><div class="md2pdf-watermark">WATERMARK_ONLY</div><a href="#one">فهرست</a><h1 id="one">فصل One</h1><p>Book review متن</p><script>window.previewExecuted=true</script></article></body></html>'};
       case "bibliography.index":
+        if (globalThis.bibliographyProblem) {
+          return {entries: [{key: 'active', title: 'Book reference'}],
+            diagnostics: [{code: 'MARDAS-E701', severity: 'error', message: 'Project bibliography cannot be read'}]};
+        }
         if (globalThis.releaseBibliography && args.params.query) {
           const key = args.params.query;
           await new Promise(resolve => { globalThis.releaseBibliography[key] = resolve; });
@@ -508,6 +512,35 @@ def test_bibliography_ignores_a_replaced_query_during_debounce(book_page):
     expect(results).not_to_contain_text("Result older")
     page.evaluate("releaseBibliography.current()")
     expect(results).to_contain_text("Result current")
+
+
+def test_detaching_project_clears_its_bibliography_diagnostics_and_keeps_draft(book_page):
+    page, _ = book_page
+    fill_book_form(page)
+    submit_book_and_open_card(page)
+    editor = page.locator("#markdown-editor")
+    expect(page.locator("#editor-path")).to_have_attribute("title", "/fixtures/book/one.md")
+    page.locator(".cm-content").press("End")
+    page.keyboard.insert_text(" — پیش‌نویس")
+    content = editor.input_value()
+    assert "پیش‌نویس" in content
+
+    if not page.locator("#author-sidebar").is_visible():
+        page.locator("#workspace-layout-button").click()
+        page.locator("#workspace-toggle-sidebar").click()
+    page.evaluate("window.bibliographyProblem = true")
+    page.locator('[data-sidebar="citations"]').click()
+    problems = page.locator("#problem-list")
+    expect(problems).to_contain_text("Project bibliography cannot be read")
+    expect(page.locator("#citation-list")).to_contain_text("Book reference")
+
+    page.locator('[data-sidebar="book"]').click()
+    page.locator("#close-book-project").click()
+    expect(page.locator("#navigator-project-section")).to_be_hidden()
+    expect(problems).not_to_contain_text("Project bibliography cannot be read")
+    expect(page.locator("#citation-list")).not_to_contain_text("Book reference")
+    expect(editor).to_have_value(content)
+    expect(page.locator("#editor-path")).to_have_attribute("title", "/fixtures/book/one.md")
 
 
 def test_closing_project_discards_pending_book_review_before_opening_another(book_page):

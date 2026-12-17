@@ -87,12 +87,7 @@ import {
 } from "./features/documents/link-navigation.mjs";
 import { createFileDocumentLoader } from "./features/documents/file-document-loader.mjs";
 import { createProjectDocumentLoader } from "./features/documents/project-document-loader.mjs";
-import {
-  captureDocumentContext,
-  captureProjectContext,
-  documentContextCurrent,
-  projectContextCurrent,
-} from "./core/request-context.mjs";
+import { captureDocumentContext, documentContextCurrent } from "./core/request-context.mjs";
 import { createSaveCoordinator } from "./core/save-coordinator.mjs";
 import { createOutlineNavigator } from "./ui/outline-navigator.mjs";
 import { createDocumentMetrics, structuredText } from "./core/document-metrics.mjs";
@@ -130,11 +125,7 @@ import { typesetPreviewMath } from "./preview/math.mjs";
 import { openProject, pickProjectDirectory } from "./adapters/project-api.mjs";
 import { pickPublicationOutput, pickPublicationSource } from "./adapters/publication-api.mjs";
 import { createBibliographyRequests } from "./features/documents/bibliography-requests.mjs";
-import {
-  resetProjectSession,
-  applyProjectSession,
-  attachProjectMembership,
-} from "./core/project-lifecycle.mjs";
+import { createProjectSession } from "./core/project-lifecycle.mjs";
 import {
   importDocumentAsset,
   pickDocumentAsset,
@@ -159,15 +150,13 @@ const state = {
   recents: readRecents(),
   documents: [],
   activeSidebar: "frontmatter",
-  project: null,
-  projectGeneration: 0,
-  bibliographyEntries: [],
-  projectDiagnostics: [],
   preferences: readPreferences(),
   workspaceLayout: readWorkspaceLayout(),
   onboardingStep: 0,
   onboardingIntent: null,
 };
+const projectSession = createProjectSession(() => state.documents);
+const { capture: currentProjectContext, isCurrent: projectContextIsCurrent } = projectSession;
 let editorAdapter = null;
 let outlineNavigator = null;
 let outlineLocale = null;
@@ -323,7 +312,7 @@ const fileDocuments = createFileDocumentLoader({
   findDocument: (path) => findDocumentByPath(state.documents, path),
   addDocument: (model) => state.documents.push(model),
   prepareSource: prepareStudioSourceForEditor,
-  attachProject: (model) => attachProjectMembership(model, state.project),
+  attachProject: projectSession.attach,
   allowImages: documentImages.allow,
   library: {
     contains: (path) => library.contains(path),
@@ -403,7 +392,12 @@ const { openCommandPalette, closeCommandPalette } = createCommandPalette({
           documentId: activeDocument()?.id,
           contentVersion: activeDocument()?.contentVersion,
         }))
-      : documentNavigationEntries(state.documents, state.project, state.recents, library.items()),
+      : documentNavigationEntries(
+          state.documents,
+          projectSession.project,
+          state.recents,
+          library.items(),
+        ),
   onChoose: async (entry, scope) => {
     if (scope === "headings") {
       if (
@@ -477,7 +471,8 @@ const {
   invalidateOpening: invalidateProjectOpening,
   bind: bindProjectControls,
 } = createProjectWorkspace({
-  getProject: () => state.project,
+  getProject: () => projectSession.project,
+  getProjectGeneration: () => projectSession.generation,
   search: projectSearch,
   query: $,
   activeDocument,
@@ -575,7 +570,7 @@ const documentDiagnostics = createDocumentDiagnostics({
   getLocale: () => state.locale,
   readTarget: () => activeDocumentRequest({ requireView: true }),
   isMarkdownModel,
-  projectDiagnostics: () => (state.project?.path ? state.projectDiagnostics : []),
+  projectDiagnostics: () => projectSession.diagnostics,
   setInline: (items) => editorAdapter?.setDiagnostics?.(items),
   goToLine,
   openProjectFile: openProjectRelativeFile,
@@ -613,14 +608,14 @@ const bibliographyRequests = createBibliographyRequests({
     return {
       model,
       context: requestContext(model),
-      projectPath: activeProjectPath(),
+      projectPath: projectSession.contains(model) ? activeProjectPath() : null,
       query: $("#citation-search").value.trim(),
     };
   },
   contextIsCurrent,
   onStandalone: renderCitations,
   onProject(model, result, used) {
-    renderBibliographyEntries(result.entries, used);
+    renderBibliographyEntries(used);
     model.bibliographyDiagnostics = Array.isArray(result.diagnostics) ? result.diagnostics : [];
     documentDiagnostics.render(model);
   },
@@ -632,7 +627,7 @@ const {
   bookProject,
   renderBookChapters,
 } = createBookChapters({
-  getProject: () => state.project,
+  getProject: () => projectSession.project,
   getLocale: () => state.locale,
   query: $,
   getModalManager: () => modalManager,
@@ -657,7 +652,7 @@ const {
   renderBookOutputResult,
   clearBookOutput,
 } = createBookOperations({
-  getProject: () => state.project,
+  getProject: () => projectSession.project,
   getDocuments: () => state.documents,
   query: $,
   queryAll: $$,
@@ -671,7 +666,7 @@ const {
     saveCoordinator.save(model, () => persistDocumentModel(model, { refreshProjectOnSave: false })),
   refreshAuthoring: () => updateAuthoringMode(activeDocument()),
   showProjectProblems(diagnostics) {
-    state.projectDiagnostics = diagnostics;
+    projectSession.setDiagnostics(diagnostics);
     documentDiagnostics.render(activeDocument());
     activateSidebar("problems");
   },
@@ -685,7 +680,7 @@ const {
 });
 const { bind: bindBookCreation, openNewBookModal } = createBookCreation({
   getLocale: () => state.locale,
-  getProjectGeneration: () => state.projectGeneration,
+  getProjectGeneration: () => projectSession.generation,
   query: $,
   getModalManager: () => modalManager,
   invalidateBookTaskForProjectChange,
@@ -787,7 +782,7 @@ function focusDocument() {
 }
 
 function activeProjectPath() {
-  return state.project?.path ?? null;
+  return projectSession.path;
 }
 
 function requestContext(model = activeDocument()) {
@@ -811,26 +806,15 @@ function activeDocumentRequest({ requireView = false, requireContent = true } = 
   if (!model) return null;
   const context = requestContext(model);
   const activationIsCurrent = tabSelection.captureActivation();
-  const project = state.projectGeneration;
+  const project = projectSession.generation;
   const view = document.body.dataset.view;
   return {
     model,
     current: () =>
-      project === state.projectGeneration &&
+      project === projectSession.generation &&
       (!requireView || (activationIsCurrent() && document.body.dataset.view === view)) &&
       contextIsCurrent(context, { requireContent }),
   };
-}
-
-function currentProjectContext() {
-  return captureProjectContext(activeProjectPath(), state.projectGeneration);
-}
-
-function projectContextIsCurrent(context) {
-  return projectContextCurrent(context, {
-    projectPath: activeProjectPath(),
-    projectGeneration: state.projectGeneration,
-  });
 }
 
 function isMarkdownModel(model) {
@@ -1368,7 +1352,7 @@ function commandDefinitions() {
       label: t("closeProject"),
       keywords: "close project workspace folder",
       priority: 55,
-      enabled: Boolean(state.project?.path),
+      enabled: Boolean(projectSession.project?.path),
       run: closeActiveProject,
     },
     {
@@ -1636,7 +1620,7 @@ const documentDesign = createDocumentDesign($("#export-document-design"), {
 const studioSaves = createStudioSaves({
   persist(model) {
     const studioSource = !state.documents.includes(model);
-    if (studioSource) attachProjectMembership(model, state.project);
+    if (studioSource) projectSession.attach(model);
     return saveCoordinator.save(model, () =>
       persistDocumentModel(model, { studioSource, confirmConflict: false }),
     );
@@ -2533,7 +2517,11 @@ function exportSelectionValid() {
 // ---------------------------------------------------------------------------
 function persistSession() {
   // A new tab is not restored: the next session reopens the document it replaced.
-  writeSession(orderedTabs(), tabSelection.selectedForSession, state.project?.path ?? null);
+  writeSession(
+    orderedTabs(),
+    tabSelection.selectedForSession,
+    projectSession.project?.path ?? null,
+  );
 }
 
 function setSaveState(kind) {
@@ -2696,8 +2684,8 @@ function openAdvancedMetadata(model) {
 
 function renderCitations(model) {
   const used = extractCitationKeys(model?.content || "");
-  if (state.project?.path && model?.projectPath === state.project.path) {
-    renderBibliographyEntries(state.bibliographyEntries, used);
+  if (projectSession.contains(model)) {
+    renderBibliographyEntries(used);
     return;
   }
   const entries =
@@ -2730,11 +2718,7 @@ function renderCitations(model) {
 }
 
 function updateWorkspaceExportLabel(model) {
-  const relativePath = model?.projectRelativePath;
-  const chapter =
-    relativePath &&
-    pathKey(model.projectPath) === pathKey(activeProjectPath()) &&
-    state.project?.book?.chapters?.some(({ path }) => pathKey(path) === pathKey(relativePath));
+  const chapter = projectSession.isBookChapter(model);
   const key = chapter ? "exportChapterPdf" : "exportAsPdf";
   $("#workspace-export span").dataset.chapterLabel = t("exportChapterPdf");
   const button = $("#workspace-export");
@@ -3223,7 +3207,7 @@ async function chooseAuthoringFiles(pick = pickAuthoringFiles) {
 }
 
 async function openProjectRelativeFile(relativePath, { line = null, column = 1 } = {}) {
-  const project = state.project;
+  const project = projectSession.project;
   if (!project?.path || !commitAuthoringDrafts()) return;
   const context = currentProjectContext();
   const activationIsCurrent = tabSelection.beginActivation();
@@ -3264,18 +3248,20 @@ async function openProjectRelativeFile(relativePath, { line = null, column = 1 }
 function applyProjectPayload(payload) {
   const project = payload?.project || payload;
   if (!project?.path) return null;
-  const changedProject = pathKey(project.path) !== pathKey(state.project?.path);
+  const changedProject = pathKey(project.path) !== pathKey(projectSession.project?.path);
   if (changedProject) {
     closeChapterModal();
     invalidateBookTaskForProjectChange();
     clearBookOutput();
     void projectSearch.clear();
-    state.bibliographyEntries = [];
   }
-  bibliographyRequests.invalidate();
+  bibliographyRequests.resetProject();
   documentAssets.invalidate();
-  applyProjectSession(state, project);
-  if (changedProject) renderCitations(activeDocument());
+  projectSession.apply(project);
+  const model = activeDocument();
+  renderCitations(model);
+  if (state.activeSidebar === "citations" && projectSession.contains(model))
+    void bibliographyRequests.refresh();
   persistSession();
   renderProjectWorkspace();
   renderBookWorkspace();
@@ -3288,10 +3274,10 @@ function clearProjectState() {
   const bookHandoff = invalidateBookTaskForProjectChange();
   invalidateProjectOpening();
   const searchHandoff = projectSearch.clear();
-  bibliographyRequests.invalidate();
+  bibliographyRequests.resetProject();
   documentAssets.invalidate();
   tabSelection.invalidateActivation();
-  resetProjectSession(state);
+  projectSession.reset();
   clearBookOutput();
   updateAuthoringMode(activeDocument());
   persistSession();
@@ -3305,8 +3291,8 @@ function clearProjectState() {
 }
 
 function closeActiveProject() {
-  if (!state.project?.path) return;
-  const projectName = state.project.name || t("projectWorkspace");
+  if (!projectSession.project?.path) return;
+  const projectName = projectSession.project.name || t("projectWorkspace");
   // Detach the UI and preserve open documents immediately. Search/book
   // cancellation can take a round trip through the engine, but a project
   // close should never feel like a hung command while that handoff completes.
@@ -3333,16 +3319,16 @@ function bibliographyEntryAuthors(entry) {
     .join("; ");
 }
 
-function renderBibliographyEntries(entries, usedKeys = []) {
-  state.bibliographyEntries = Array.isArray(entries) ? entries : [];
+function renderBibliographyEntries(usedKeys = []) {
+  const { entries } = bibliographyRequests;
   const list = $("#citation-list");
   list.replaceChildren();
-  $("#citation-count").textContent = String(state.bibliographyEntries.length);
-  if (!state.bibliographyEntries.length) {
-    list.innerHTML = `<div class="tool-empty">${t(state.project ? "noBibliography" : "noCitations")}</div>`;
+  $("#citation-count").textContent = String(entries.length);
+  if (!entries.length) {
+    list.innerHTML = `<div class="tool-empty">${t("noBibliography")}</div>`;
     return;
   }
-  for (const entry of state.bibliographyEntries) {
+  for (const entry of entries) {
     const key = entry.key || entry.id;
     if (!key) continue;
     const cited = usedKeys.includes(key);
@@ -3406,16 +3392,14 @@ function applySidebarContext() {
   const documentOnly = ["outline", "frontmatter", "assets", "citations"];
   const model = activeDocument();
   let name = state.activeSidebar;
-  const independent = Boolean(
-    model && state.project && pathKey(model.projectPath) !== pathKey(activeProjectPath()),
-  );
+  const independent = Boolean(model && projectSession.project && !projectSession.contains(model));
   for (const tab of $$("#sidebar-tab-book, #sidebar-tab-project")) tab.disabled = independent;
   if (independent && ["book", "project"].includes(name)) {
     name = isMarkdownModel(model) ? "frontmatter" : "problems";
   } else if (!model && (documentOnly.includes(name) || name === "problems")) {
     name = "project";
   } else if (!isMarkdownModel(model) && documentOnly.includes(name)) {
-    name = state.project && !independent ? "project" : "problems";
+    name = projectSession.project && !independent ? "project" : "problems";
   }
   for (const button of $$("[data-sidebar]")) {
     const active = button.dataset.sidebar === name;
@@ -4641,6 +4625,7 @@ async function readShelfSource(item, path) {
 const library = createShelf({
   readShelfSource,
   state,
+  isBookChapter: projectSession.isBookChapter,
   t,
   create(type) {
     if (type === "book") {
@@ -4710,7 +4695,9 @@ const library = createShelf({
       const path = pathKey(value);
       return path && (path === key || (item.type === "book" && path.startsWith(key + "/")));
     };
-    return matches(state.project?.path) || state.documents.some((model) => matches(model.path));
+    return (
+      matches(projectSession.project?.path) || state.documents.some((model) => matches(model.path))
+    );
   },
   sourceDeleted(item) {
     const key = pathKey(item.path);
@@ -4803,7 +4790,7 @@ async function boot() {
     renderMath: (container, { isCurrent } = {}) =>
       typesetPreviewMath(container, { isCurrent, errorLabel: t("previewMathFailed") }),
     getCompletions: () =>
-      activeDocument()?.projectPath === state.project?.path ? state.bibliographyEntries : [],
+      projectSession.contains(activeDocument()) ? bibliographyRequests.entries : [],
   };
   const editorOptions = {
     ...sharedEditorOptions,
