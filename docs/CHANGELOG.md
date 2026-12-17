@@ -10,6 +10,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 - Integrated platform title bars and Windows Snap Layouts.
 - Combined title bar search with workspace layout controls.
+- Removed unused desktop preview modules.
 
 ### Fixed
 

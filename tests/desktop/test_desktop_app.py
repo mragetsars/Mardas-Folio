@@ -502,7 +502,7 @@ def test_workbench_takes_its_direction_from_the_interface_language() -> None:
     assert 'id="book-review-document" tabindex="0" dir="auto"' in index
 
 
-def test_every_control_is_drawn_with_the_icon_set_the_app_ships() -> None:
+def test_every_control_is_drawn_with_the_icon_set_the_app_ships(authored_frontend_sources) -> None:
     """No control is labelled with a symbol the interface font may not have.
 
     The interface used to name its actions with whatever character looked
@@ -514,11 +514,7 @@ def test_every_control_is_drawn_with_the_icon_set_the_app_ships() -> None:
     box. Letterforms that *are* the notation stay: B, I, S, H1-H6, MD, BIB.
     """
     index = (DESKTOP / "frontend" / "index.html").read_text(encoding="utf-8")
-    main = (DESKTOP / "frontend" / "js" / "main.mjs").read_text(encoding="utf-8")
-    templates = (DESKTOP / "frontend" / "js" / "core" / "templates.mjs").read_text(encoding="utf-8")
-    document_renderer = (
-        DESKTOP / "frontend" / "js" / "preview" / "document-content.mjs"
-    ).read_text(encoding="utf-8")
+    frontend_sources = "\n".join(authored_frontend_sources.values())
 
     sprite = re.search(r'<svg class="ui-icon-sprite".*?</svg>', index, re.S)
     assert sprite is not None, "the sprite is missing"
@@ -527,16 +523,14 @@ def test_every_control_is_drawn_with_the_icon_set_the_app_ships() -> None:
 
     # Every reference resolves. A `<use href="#icon-x">` with no symbol behind
     # it renders as nothing at all, which looks like a blank button.
-    for source in (index, main, templates, document_renderer):
+    for source in (index, frontend_sources):
         for name in re.findall(r'href="#icon-([a-z0-9-]+)"', source):
             assert name in symbols, f"#icon-{name} has no symbol"
-    ui_sources = "\n".join(
-        path.read_text(encoding="utf-8")
-        for path in (DESKTOP / "frontend" / "js" / "ui").glob("*.mjs")
-    )
-    for name in re.findall(r'spriteIcon\("([a-z0-9-]+)"', main + ui_sources):
+    for name in re.findall(r'setAttribute\("href", "#icon-([a-z0-9-]+)"\)', frontend_sources):
+        assert name in symbols, f"#icon-{name} has no symbol"
+    for name in re.findall(r'spriteIcon\("([a-z0-9-]+)"', frontend_sources):
         assert name in symbols, f"spriteIcon({name!r}) has no symbol"
-    for name in re.findall(r'symbol: "([a-z0-9-]+)"', main + templates):
+    for name in re.findall(r'symbol: "([a-z0-9-]+)"', frontend_sources):
         assert name in symbols, f"symbol {name!r} has no drawing"
 
     # The same idea drawn twice is how an icon set stops being one.
@@ -562,11 +556,7 @@ def test_every_control_is_drawn_with_the_icon_set_the_app_ships() -> None:
     # `>\u00d7</button>` inside a template string both count: a multiplication
     # sign standing in for a close button is the same defect as a shaded block
     # standing in for a table.
-    for source, label in (
-        (main, "main.mjs"),
-        (templates, "templates.mjs"),
-        (document_renderer, "document-renderer.mjs"),
-    ):
+    for label, source in authored_frontend_sources.items():
         for body in re.findall(r'(?:icon|textContent) *[:=] *"([^"]{1,4})"', source):
             assert not _pictographs(body), f"{label} still writes the glyph {body!r}"
         for body in re.findall(r">([^<>{}`\n]{1,4})</button>", source):
