@@ -606,3 +606,36 @@ fb808e030f34dc71212a5fb5e18a32e372b3f9aa fix(workspace): share layout menu keybo
 - ESLint، Prettier، Ruff و کنترل Bundle گذشتند. ۵۱۱ آزمون Node و ۶۵ آزمون دسکتاپ موفق شدند و ۱۲ مورد از مجموعهٔ دسکتاپ Skip شد. خروجی ساخت Windows هر دو فایل را کنار گذاشت.
 - مرور Book و تولید PDF فصل در Studio پیش و پس از حذف روی Windows اجرا شدند. در پوستهٔ `62CF7F5E3AE7706BEC02998175239E78C5257107BD4594E546554436E52D336C` و موتور `509227297C6C9A3EA1A786A18DB4E0E4B8ED7307E2FDE9DEBD6EE46AF7653D34`، متن و جهت مرور، پیوند درون‌سند، بازگشت تمرکز و PDF فصل تأیید شدند. PDF راهنماهای انگلیسی و فارسی با فهرست و پیوند ۵۲ و ۵۰ صفحه داشت.
 - در آخرین اجرا، مسیر بازکردن فایل از Library نیز در Trial تأیید شد. SHA-256 باینری‌های Stable و هر دو میان‌بر با مبنا تطبیق داشت.
+
+## اعتبارسنجی سراسری این نوبت
+
+- اجرای کامل `MARDAS_BROWSER_TESTS=1 python -m pytest -q tests/browser` پس از اصلاح راه‌اندازی Library و با بازبینی مسیرهای باقی‌ماندهٔ پیش‌نمایش، ۱۹۶ نتیجهٔ موفق و صفر شکست داشت. اجرای قبلی ۱۹۵ موفق و یک شکست داشت و دلیل و بازتولید آن در بخش راه‌اندازی Library ثبت شده است.
+- ۲۲ آزمون باینری محلی Rust روی Windows گذشتند. کنترل پوشش حاضرِ PDFium با ۵۷۶ موفق و ۱۱ Skip به ۷۴٪ رسید. اجرای جداگانهٔ کل دامنهٔ typeset بدون PDFium پیش از انتقال جدول با ۵۴۰ موفق و ۱۹ Skip به ۷۳٪ رسید. آخرین کنترل کامل WSL پس از انتقال جدول ۱۳۵۷ موفق و ۲۶۴ Skip داشت.
+- آخرین پوستهٔ Trial `62CF7F5E3AE7706BEC02998175239E78C5257107BD4594E546554436E52D336C` و آخرین موتور `509227297C6C9A3EA1A786A18DB4E0E4B8ED7307E2FDE9DEBD6EE46AF7653D34` هستند. باینری‌های Stable، میان‌برهای موجود و تغییرهای قبلی کاربر حفظ شدند. هشدار Build پوسته به نمادهای اشکال‌زدایی کتابخانهٔ MSVC مربوط بود. ساخت و اجرای WebView2 موفق شدند.
+- بررسی CI روی GitHub برای این کامیت‌های محلی و بازاجرای سراسر ماتریس پذیرش پس از تکمیل موارد باز همچنان باقی است. مالکیت تنظیمات و رویدادهای باقی‌مانده، قرارداد فرم و اعلان و بخش‌هایی از گردش‌کار Native در جدول مراحل ثبت شده‌اند.
+
+کامیت‌های محلی این نوبت
+
+```text
+283fe61 fix(project): own project snapshots and reject stale callbacks
+1da4cbc docs(architecture): record project session verification
+038fdbd test(architecture): cover the complete native typeset package
+e863e2e refactor(editor): centralize open document and tab lifecycle
+3205c49 docs(architecture): record document lifecycle and coverage verification
+04baadb test(documents): cover legacy resume edit and publication
+c086aba fix(ui): preserve the active lifecycle of reopened popovers
+2f18fb3 docs(architecture): record popover and legacy resume verification
+c7972ff fix(library): protect open book chapters through path aliases
+a83db45 docs(architecture): record library and optional runtime verification
+500b4d7 fix(publishing): share the disabled watermark policy across formats
+26ee552 fix(workspace): release replaced menu bindings
+aba6163 docs(architecture): record publication and workspace menu verification
+d70b3e4 fix(workspace): keep inspector navigation on available tabs
+cfdc865 docs(architecture): record inspector verification in both guides
+4f8a37d refactor(markup): give table profiling its own module
+f14e168 docs(architecture): record table profiling and final engine checks
+ee295a1 fix(library): enable opening files once startup binds the action
+000f787 docs(architecture): record library startup verification
+f02a3c5 refactor(desktop): remove two unreferenced preview modules
+2409cfd docs(architecture): record preview module and Trial verification
+```
