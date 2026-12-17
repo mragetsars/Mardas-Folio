@@ -166,6 +166,12 @@ data. Loaders register models through the owner. Persistence asks it to remove
 closed models after confirmation, while Library reads a fixed membership list
 and may still edit the individual draft models through its own operations.
 
+`features/documents/recents.mjs` owns the persisted recent document list. When
+a Library source is deleted, the shell supplies the same catalogue path match
+used to tell whether a project or chapter is still open. Book paths may include
+a trailing separator in an older catalogue. Their chapter paths match on a
+directory boundary.
+
 Workspace project navigation and search own their control bindings, request
 generations and result UI. Search labels live in `core/messages/project-search.mjs`.
 The shell updates translated notices in place, preserving search result buttons.
