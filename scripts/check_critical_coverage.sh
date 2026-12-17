@@ -9,8 +9,7 @@ critical_modules=(
   quality pdf_navigation protocol runtime application sidecar workspace
   document_store document_assets render_requests request_validation engine_errors file_io
   render_contracts page_geometry print_layout projects publishing source_documents source_kind sheet resume
-  typeset.theme typeset.bidi typeset.linebreak typeset.paragraph typeset.table_layout
-  typeset.canvas typeset.flow typeset.fonts typeset.pdf typeset.mathparse typeset.mathlayout
+  typeset
   markup.footnotes markup.headings markup.captions markup.resources markup.sanitization markup.github
 )
 critical_sources=()
@@ -41,6 +40,9 @@ coverage run \
   tests/engine/test_typeset_core.py \
   tests/engine/test_typeset_layout.py \
   tests/engine/test_typeset_math.py \
+  tests/engine/test_typeset_resume.py \
+  tests/engine/test_typeset_sheet.py \
+  tests/engine/test_remote_images.py \
   tests/engine/test_sheet.py \
   tests/engine/test_sheet_measure.py \
   tests/engine/test_resume.py \
