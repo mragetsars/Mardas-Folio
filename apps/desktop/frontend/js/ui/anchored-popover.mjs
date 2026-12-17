@@ -90,6 +90,9 @@ function watch(dialog) {
     dialog.close();
   });
   dialog.addEventListener("close", () => {
+    // A previous opening can deliver its close event after a new opening.
+    if (dialog.open) return;
+    cancelAnimationFrame(state.frame);
     document.removeEventListener("pointerdown", outside, true);
     window.removeEventListener("scroll", follow, true);
     window.removeEventListener("resize", follow);
@@ -132,6 +135,7 @@ export function anchorPopover(dialog, trigger) {
     state.trigger = trigger;
   trigger = state.trigger;
   if (opening) {
+    delete dialog.dataset.dismissedBy;
     dialog.show();
     state.open();
   }
