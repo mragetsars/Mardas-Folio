@@ -23,6 +23,7 @@ import { createUpdater } from "./features/settings/updater.mjs";
 import { createSettingsController } from "./features/settings/controller.mjs";
 import { createCommandPalette } from "./ui/command-palette.mjs";
 import { createWorkspacePanes } from "./features/workspace/panes.mjs";
+import { createWorkspaceInspector } from "./features/workspace/inspector.mjs";
 import { createProjectWorkspace } from "./features/workspace/project.mjs";
 import { createProjectSearch } from "./features/workspace/project-search.mjs";
 import { displayFilePath } from "./core/path-display.mjs";
@@ -141,7 +142,6 @@ const $$ = (selector) => [...document.querySelectorAll(selector)];
 const studioSelection = createStudioSelection();
 const state = {
   locale: readLocalePreference(undefined, "en"),
-  activeSidebar: "frontmatter",
   preferences: readPreferences(),
   workspaceLayout: readWorkspaceLayout(),
   onboardingStep: 0,
@@ -151,6 +151,10 @@ const openDocuments = createOpenDocuments();
 const recentDocuments = createRecentDocuments();
 const { activeDocument, list: getDocuments, findByPath: findOpenDocument } = openDocuments;
 const projectSession = createProjectSession(getDocuments);
+const inspector = createWorkspaceInspector({
+  root: $("#author-sidebar"),
+  onActivate: activateSidebar,
+});
 const { capture: currentProjectContext, isCurrent: projectContextIsCurrent } = projectSession;
 let editorAdapter = null;
 let outlineNavigator = null;
@@ -2781,11 +2785,7 @@ function updateAuthoringMode(model) {
   updateWorkspaceExportLabel(model);
   for (const element of $$("#import-asset, #refresh-assets"))
     element.disabled = !editable || !markdown;
-  for (const name of ["outline", "frontmatter", "assets", "citations"]) {
-    const button = $(`[data-sidebar="${name}"]`);
-    if (button) button.disabled = !hasDocument || !markdown;
-  }
-  applySidebarContext();
+  renderInspector(model);
   if (markdown) documentMetadata.render(activeDocument());
   $("#workspace-view")?.classList.toggle("plain-text-mode", hasDocument && !markdown);
   $("#workspace-show-outline").hidden = !(markdown || structuredView.current === resumeView);
@@ -3209,7 +3209,7 @@ async function openProjectRelativeFile(relativePath, { line = null, column = 1 }
     openDocuments.select(model.id);
     if (!conflict) showView("workspace");
     renderWorkspace();
-    if (state.activeSidebar === "assets") void documentAssets.refresh();
+    if (inspector.selected === "assets") void documentAssets.refresh();
     if (conflict) {
       toast(t("projectFileConflict"), "error");
       return;
@@ -3241,8 +3241,9 @@ function applyProjectPayload(payload) {
   documentAssets.invalidate();
   projectSession.apply(project);
   const model = activeDocument();
+  renderInspector(model);
   renderCitations(model);
-  if (state.activeSidebar === "citations" && projectSession.contains(model))
+  if (inspector.selected === "citations" && projectSession.contains(model))
     void bibliographyRequests.refresh();
   persistSession();
   renderProjectWorkspace();
@@ -3370,32 +3371,13 @@ function canFollowLink(href) {
   );
 }
 
-function applySidebarContext() {
-  const documentOnly = ["outline", "frontmatter", "assets", "citations"];
-  const model = activeDocument();
-  let name = state.activeSidebar;
-  const independent = Boolean(model && projectSession.project && !projectSession.contains(model));
-  for (const tab of $$("#sidebar-tab-book, #sidebar-tab-project")) tab.disabled = independent;
-  if (independent && ["book", "project"].includes(name)) {
-    name = isMarkdownModel(model) ? "frontmatter" : "problems";
-  } else if (!model && (documentOnly.includes(name) || name === "problems")) {
-    name = "project";
-  } else if (!isMarkdownModel(model) && documentOnly.includes(name)) {
-    name = projectSession.project && !independent ? "project" : "problems";
-  }
-  for (const button of $$("[data-sidebar]")) {
-    const active = button.dataset.sidebar === name;
-    button.classList.toggle("active", active);
-    button.setAttribute("aria-selected", String(active));
-    button.tabIndex = active ? 0 : -1;
-  }
-  for (const panel of $$("[data-panel]")) {
-    const active = panel.dataset.panel === name;
-    panel.classList.toggle("active", active);
-    panel.setAttribute("aria-hidden", String(!active));
-    panel.inert = !active;
-  }
-  return name;
+function renderInspector(model) {
+  inspector.render({
+    hasDocument: Boolean(model),
+    markdown: Boolean(model) && isMarkdownModel(model),
+    projectOpen: Boolean(projectSession.path),
+    projectMember: projectSession.contains(model),
+  });
 }
 
 function activateSidebar(name, { reveal = true } = {}) {
@@ -3403,13 +3385,13 @@ function activateSidebar(name, { reveal = true } = {}) {
     activateNavigator("outline");
     return;
   }
-  if (reveal && $(`[data-sidebar="${name}"]`)?.disabled) return;
+  if (reveal && !inspector.isAvailable(name)) return;
   if (reveal && !workspacePaneOpen("sidebar")) {
     setWorkspacePaneOpen("sidebar", true);
     applyWorkspaceLayout({ persist: !isCompactDrawer("sidebar") });
   }
-  state.activeSidebar = name;
-  applySidebarContext();
+  inspector.setRequested(name);
+  renderInspector(activeDocument());
   if (name === "assets") documentAssets.refresh();
   if (name === "frontmatter") documentMetadata.render(activeDocument());
   if (name === "project") renderProjectWorkspace();
@@ -4287,8 +4269,8 @@ function bindEvents() {
     toggleWorkspaceLayoutMenu(false);
     toggleWorkspacePane("sidebar");
     if (workspacePaneOpen("sidebar")) {
-      $("#author-sidebar [role=tab][aria-selected=true]")?.focus({ preventScroll: true });
-      if (state.activeSidebar === "citations") void bibliographyRequests.refresh();
+      inspector.focusSelected();
+      if (inspector.selected === "citations") void bibliographyRequests.refresh();
     }
   });
   $("#sidebar-resizer").addEventListener("pointerdown", (event) =>
@@ -4380,27 +4362,7 @@ function bindEvents() {
     }
     if (!target?.closest("#editor-context-menu")) closeEditorContextMenu();
   });
-  const sidebarButtons = $$("[data-sidebar]");
-  sidebarButtons.forEach((button) => {
-    button.addEventListener("click", () => activateSidebar(button.dataset.sidebar));
-    button.addEventListener("keydown", (event) => {
-      if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key))
-        return;
-      event.preventDefault();
-      const index = sidebarButtons.indexOf(button);
-      let targetIndex = index;
-      const rtl = document.documentElement.dir === "rtl";
-      if (event.key === "ArrowUp" || event.key === (rtl ? "ArrowRight" : "ArrowLeft"))
-        targetIndex = (index - 1 + sidebarButtons.length) % sidebarButtons.length;
-      if (event.key === "ArrowDown" || event.key === (rtl ? "ArrowLeft" : "ArrowRight"))
-        targetIndex = (index + 1) % sidebarButtons.length;
-      if (event.key === "Home") targetIndex = 0;
-      if (event.key === "End") targetIndex = sidebarButtons.length - 1;
-      const target = sidebarButtons[targetIndex];
-      activateSidebar(target.dataset.sidebar);
-      target.focus();
-    });
-  });
+  inspector.bind();
   documentRecovery.bind();
   $("#settings-form").addEventListener("submit", submitSettings);
   $("#close-settings").addEventListener("click", closeSettings);

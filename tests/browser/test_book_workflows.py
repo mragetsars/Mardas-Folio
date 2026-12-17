@@ -82,6 +82,8 @@ globalThis.__TAURI__ = {
         };
         return {...project, created_chapter: chapter};
       }
+      case "document.read":
+        return {path: args.params.path, kind: "markdown", content: "# Standalone", revision: "solo"};
       case "project.read":
         if (args.params.relative_path !== "one.md") {
           const chapter = project.book.chapters.find(({path}) => path === args.params.relative_path);
@@ -575,6 +577,37 @@ def test_book_folder_with_a_trailing_separator_is_protected_while_a_chapter_is_o
         else "پیش از حذف، سند اصلی یا پروژهٔ باز کتاب را ببندید."
     )
     expect(dialog.locator(".library-source-path")).to_be_hidden()
+
+
+def test_inspector_keyboard_navigation_skips_unavailable_project_tabs(book_page):
+    page, locale = book_page
+    fill_book_form(page)
+    submit_book_and_open_card(page)
+    page.evaluate(
+        """() => nativeEvents["desktop-open-files"]({payload: ["/fixtures/outside.md"]})"""
+    )
+    expect(page.locator("#editor-path")).to_have_attribute("title", "/fixtures/outside.md")
+    if not page.locator("#author-sidebar").is_visible():
+        page.locator("#workspace-layout-button").click()
+        page.locator("#workspace-toggle-sidebar").click()
+
+    expect(page.locator("#sidebar-tab-project")).to_be_disabled()
+    expect(page.locator("#sidebar-tab-book")).to_be_disabled()
+    metadata = page.locator("#sidebar-tab-frontmatter")
+    problems = page.locator("#sidebar-tab-problems")
+    metadata.click()
+    metadata.press("ArrowRight" if locale == "fa" else "ArrowLeft")
+    expect(problems).to_be_focused()
+    expect(problems).to_have_attribute("aria-selected", "true")
+    expect(metadata).to_have_attribute("tabindex", "-1")
+    problems.press("Home")
+    expect(metadata).to_be_focused()
+    expect(metadata).to_have_attribute("aria-selected", "true")
+    expect(page.locator("#sidebar-panel-frontmatter")).to_have_attribute("aria-hidden", "false")
+    metadata.press("End")
+    expect(problems).to_be_focused()
+    problems.press("ArrowDown")
+    expect(metadata).to_be_focused()
 
 
 def test_closing_project_discards_pending_book_review_before_opening_another(book_page):
