@@ -10,7 +10,7 @@ critical_modules=(
   document_store document_assets render_requests request_validation engine_errors file_io
   render_contracts page_geometry print_layout projects publishing source_documents source_kind sheet resume
   typeset
-  markup.footnotes markup.headings markup.captions markup.resources markup.sanitization markup.github
+  markup.footnotes markup.headings markup.captions markup.resources markup.sanitization markup.github markup.tables
 )
 critical_sources=()
 for module in "${critical_modules[@]}"; do
@@ -36,6 +36,7 @@ coverage run \
   tests/engine/test_book_workspace_lifecycle.py \
   tests/engine/test_markdown_links.py \
   tests/engine/test_markdown.py \
+  tests/engine/test_pdf_print_typography.py \
   tests/engine/test_page_preview_payload.py \
   tests/engine/test_typeset_core.py \
   tests/engine/test_typeset_layout.py \
