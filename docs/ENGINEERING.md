@@ -190,6 +190,10 @@ a supported panel when the active document changes, and its keyboard navigation
 uses the enabled tabs in the current locale's direction. The shell still
 coordinates panel visibility and loads the selected panel's resources.
 
+Library's Open Files button starts disabled. The shell enables it when its
+click handler is in place after editor initialization, including the textarea
+fallback. Library and session I/O can continue independently.
+
 Workspace project navigation and search own their control bindings, request
 generations and result UI. Search labels live in `core/messages/project-search.mjs`.
 The shell updates translated notices in place, preserving search result buttons.
