@@ -162,11 +162,13 @@ changes. A failed draft commit keeps the current view active.
 Workspace project navigation and search own their control bindings, request
 generations and result UI. Search labels live in `core/messages/project-search.mjs`.
 The shell updates translated notices in place, preserving search result buttons.
-A folder picker belongs to the project selection
-that launched it. Project membership and session invalidation
-belong to `core/project-lifecycle.mjs`. Applying/clearing a project and opening a
-project file still coordinate document buffers, image grants, previews, focus and
-multiple features in `main.mjs`; keep that orchestration explicit.
+A folder picker belongs to the project selection that launched it. The session
+in `core/project-lifecycle.mjs` owns the current snapshot, its generation, project
+diagnostics and open document membership. Refresh replies must match the captured
+generation even when the project path is the same. The bibliography controller
+owns the current index and resets it with the project session. Open document
+buffers and their read revisions survive a project change. The shell coordinates
+the session handoff with feature invalidation, focus and rendering.
 
 Preserve CLI names, Python compatibility imports, JSON-RPC schemas, Tauri commands,
 storage keys/recovery payloads, installation identifiers and emitted `md2pdf-*`
