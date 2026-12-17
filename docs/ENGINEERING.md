@@ -127,6 +127,10 @@ when a saved menu action runs. Built-in Markdown key bindings use the same
 command IDs as the catalog. CodeMirror owns keys on its own surface, while
 structured views retain their own history and selection. Workspace overlays
 outside the workspace section share the same delegated click binding.
+The Studio selection owns the source path, draft identity, format, destination
+and detected source type. A format change retains the selected draft. A save
+can finish after the selection changes. The picker context prevents that
+earlier action from replacing the newer Studio selection.
 The Studio preview session owns its revision, scheduled requests, handoff to
 publication, and raster cache. The page deck and publication view paint only
 the current revision. A superseded print may still be the engine's cached
