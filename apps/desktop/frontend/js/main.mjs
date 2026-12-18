@@ -91,14 +91,11 @@ import {
   DEFAULT_PREFERENCES,
   DOCUMENT_ZOOM_MIN,
   DOCUMENT_ZOOM_MAX,
-  applyPreferences,
+  createPreferences,
   editorModeForView,
   nextDocumentZoom,
-  readPreferences,
-  writePreferences,
 } from "./features/settings/preferences.mjs";
 import { templateContent, templateList } from "./core/templates.mjs";
-import { readWorkspaceLayout } from "./features/workspace/workspace-layout.mjs";
 import { createNewTabPage } from "./features/workspace/new-tab.mjs";
 import { documentNavigationEntries } from "./core/document-navigation.mjs";
 import { createEditorToolbar } from "./features/workspace/editor-toolbar.mjs";
@@ -136,11 +133,7 @@ import {
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 const studioSelection = createStudioSelection();
-const state = {
-  locale: readLocalePreference(undefined, "en"),
-  preferences: readPreferences(),
-  workspaceLayout: readWorkspaceLayout(),
-};
+const preferences = createPreferences({ root: document.documentElement });
 const openDocuments = createOpenDocuments();
 const recentDocuments = createRecentDocuments();
 const { activeDocument, list: getDocuments, findByPath: findOpenDocument } = openDocuments;
@@ -170,7 +163,7 @@ const authoringOpenRequests = createAuthoringOpenRequests({
   captureContext: captureAuthoringContext,
 });
 const askConfirmation = createConfirmationQueue(presentConfirmation);
-const translator = createTranslator(state.locale);
+const translator = createTranslator(readLocalePreference(undefined, "en"));
 const t = (key) => translator.t(key);
 const windowChrome = createWindowChrome(t);
 
@@ -197,7 +190,7 @@ const structuredOptions = {
 const importReferenceResumeDraft = createResumeReferenceImport({
   captureContext: captureAuthoringContext,
   activateDraft: activateNewDraft,
-  getLocale: () => state.locale,
+  getLocale: () => translator.locale,
   t,
   toast: (message, kind) => toast(message, kind),
 });
@@ -248,7 +241,7 @@ function sheetCellEditor(textarea, { onChange, label, placeholder }) {
   let adapter;
   adapter = markdownEditorFactory(textarea, {
     ...sharedEditorOptions,
-    locale: state.locale,
+    locale: translator.locale,
     strings: editorStrings(),
     theme: document.documentElement.dataset.theme,
     mode: "live",
@@ -344,16 +337,24 @@ const updater = createUpdater({
   save: (model) => saveCoordinator.save(model, () => persistDocumentModel(model)),
   refreshAuthoring: () => updateAuthoringMode(activeDocument()),
 });
-const { openSettings, closeSettings, submitSettings, resetSettings, settingEntries } =
-  createSettingsController({
-    state,
-    query: $,
-    getModalManager: () => modalManager,
-    applyInterfacePreferences,
-    setLocale,
-    t,
-    toast,
-  });
+const {
+  openSettings,
+  settingEntries,
+  bind: bindSettings,
+} = createSettingsController({
+  getPreferences: () => preferences.current,
+  getLocale: () => translator.locale,
+  updatePreferences: updatePreference,
+  restartOnboarding: () => {
+    preferences.update({ onboardingComplete: false });
+    onboarding.open($("#settings-button"));
+  },
+  query: $,
+  getModalManager: () => modalManager,
+  setLocale,
+  t,
+  toast,
+});
 const { openCommandPalette, closeCommandPalette } = createCommandPalette({
   query: $,
   settingEntries: () => {
@@ -419,20 +420,18 @@ const { openCommandPalette, closeCommandPalette } = createCommandPalette({
 const {
   applyWorkspaceLayout,
   applyNavigatorContext,
+  isNavigatorShown,
   activateNavigator,
   isCompactDrawer,
   workspacePaneOpen,
   setWorkspacePaneOpen,
   toggleWorkspacePane,
-  resetWorkspacePaneSizes,
   resetWorkspaceLayout,
   resizeWorkspace,
   hasCompactDrawer,
   closeCompactDrawer,
-  beginPaneResize,
-  resizePaneWithKeyboard,
+  bind: bindWorkspacePanes,
 } = createWorkspacePanes({
-  state,
   query: $,
   queryAll: $$,
   activeDocument,
@@ -520,7 +519,7 @@ const {
   closePopup: closeTabPopup,
 } = createDocumentTabs({
   selection: openDocuments,
-  getLocale: () => state.locale,
+  getLocale: () => translator.locale,
   query: $,
   activateDocument,
   requestCloseDocuments,
@@ -557,7 +556,7 @@ const documentLinks = createDocumentLinkNavigation({
 const documentDiagnostics = createDocumentDiagnostics({
   query: $,
   t,
-  getLocale: () => state.locale,
+  getLocale: () => translator.locale,
   readTarget: () => activeDocumentRequest({ requireView: true }),
   isMarkdownModel,
   projectDiagnostics: () => projectSession.diagnostics,
@@ -571,7 +570,7 @@ const documentDiagnostics = createDocumentDiagnostics({
 const documentSearch = createDocumentSearch({
   query: $,
   t,
-  getLocale: () => state.locale,
+  getLocale: () => translator.locale,
   readTarget: () => {
     const model = activeDocument();
     return {
@@ -618,7 +617,7 @@ const {
   renderBookChapters,
 } = createBookChapters({
   getProject: () => projectSession.project,
-  getLocale: () => state.locale,
+  getLocale: () => translator.locale,
   query: $,
   getModalManager: () => modalManager,
   activeDocument,
@@ -669,7 +668,7 @@ const {
   errorPayload,
 });
 const { bind: bindBookCreation, openNewBookModal } = createBookCreation({
-  getLocale: () => state.locale,
+  getLocale: () => translator.locale,
   getProjectGeneration: () => projectSession.generation,
   query: $,
   getModalManager: () => modalManager,
@@ -752,7 +751,9 @@ function effectiveViewMode() {
   if (!supportsDocumentView(model)) return "source";
   return (
     model.viewMode ||
-    (["sheet", "resume"].includes(documentType(model).type) ? "write" : state.preferences.viewMode)
+    (["sheet", "resume"].includes(documentType(model).type)
+      ? "write"
+      : preferences.current.viewMode)
   );
 }
 function focusDocument() {
@@ -820,10 +821,9 @@ function isNoteModel(model) {
 }
 
 function setLocale(value) {
-  state.locale = writeLocalePreference(value);
-  translator.locale = state.locale;
-  document.documentElement.lang = state.locale;
-  document.documentElement.dir = state.locale === "fa" ? "rtl" : "ltr";
+  translator.locale = writeLocalePreference(value);
+  document.documentElement.lang = translator.locale;
+  document.documentElement.dir = translator.locale === "fa" ? "rtl" : "ltr";
   translateNotifications();
   $$("[data-i18n]").forEach((element) => {
     element.textContent = t(element.dataset.i18n);
@@ -842,10 +842,10 @@ function setLocale(value) {
   projectSearch.renderButton();
   updater.updateUi();
   editorAdapter?.setAriaLabel?.(t("markdownEditor"));
-  editorAdapter?.setLocale?.(state.locale, editorStrings());
+  editorAdapter?.setLocale?.(translator.locale, editorStrings());
   renderDocumentViewControls();
   const localeSetting = $("#setting-locale");
-  if (localeSetting) localeSetting.value = state.locale;
+  if (localeSetting) localeSetting.value = translator.locale;
   renderExportFiles();
   renderExportStatus();
   library.translate();
@@ -886,7 +886,7 @@ function showView(name) {
   $(`#${name}-view`)?.classList.add("active");
   document.body.dataset.view = name;
   renderWindowTitle();
-  if (name !== "workspace" && state.preferences.focusMode) updatePreference({ focusMode: false });
+  if (name !== "workspace" && preferences.current.focusMode) updatePreference({ focusMode: false });
   if (name === "workspace") applyWorkspaceLayout();
   if (name === "library") library.render();
   $("#app-main")?.focus({ preventScroll: true });
@@ -957,7 +957,7 @@ function applyViewMode() {
     else if (resume) documentView = resumeView;
     else if (structured) documentView = jsonView;
   }
-  structuredView.mount(documentView, model, state.locale);
+  structuredView.mount(documentView, model, translator.locale);
   $(".editor-surface").inert = !model;
   $(".editor-surface").classList.toggle("structured-buffer", structured);
   $(".editor-surface").classList.toggle(
@@ -982,35 +982,33 @@ function setViewMode(mode) {
   focusDocument();
 }
 
-function applyInterfacePreferences({ persist = false } = {}) {
-  if (persist) state.preferences = writePreferences(state.preferences);
-  state.preferences = applyPreferences(document.documentElement, state.preferences);
-  windowChrome?.setTheme(state.preferences.theme);
+function applyInterfacePreferences() {
+  preferences.apply();
+  windowChrome?.setTheme(preferences.current.theme);
   renderDocumentViewControls();
   // The editor keeps its own light/dark state so CodeMirror's floating panels
   // match the workspace.
   editorAdapter?.setTheme?.(document.documentElement.dataset.theme);
   sheetView.setTheme(document.documentElement.dataset.theme);
-  editorAdapter?.setTypewriter?.(state.preferences.typewriter);
-  $("#workspace-focus")?.setAttribute("aria-pressed", String(state.preferences.focusMode));
+  editorAdapter?.setTypewriter?.(preferences.current.typewriter);
+  $("#workspace-focus")?.setAttribute("aria-pressed", String(preferences.current.focusMode));
   applyViewMode();
 }
 
-function updatePreference(next, { persist = true } = {}) {
-  state.preferences = { ...state.preferences, ...next };
-  if (persist) state.preferences = writePreferences(state.preferences);
+function updatePreference(next) {
+  preferences.update(next);
   applyInterfacePreferences();
 }
 
 function renderDocumentViewControls() {
-  if ($("#writing-font")) $("#writing-font").value = state.preferences.writingFont;
-  if ($("#writing-density")) $("#writing-density").value = state.preferences.writingDensity;
+  if ($("#writing-font")) $("#writing-font").value = preferences.current.writingFont;
+  if ($("#writing-density")) $("#writing-density").value = preferences.current.writingDensity;
   for (const selector of ["#writing-font", "#writing-density"])
     if ($(selector)) $(selector).disabled = effectiveViewMode() === "source";
-  if ($("#writing-zoom")) $("#writing-zoom").value = String(state.preferences.documentZoom);
+  if ($("#writing-zoom")) $("#writing-zoom").value = String(preferences.current.documentZoom);
   if ($("#writing-zoom-label"))
-    $("#writing-zoom-label").textContent = `${state.preferences.documentZoom}%`;
-  const zoom = state.preferences.documentZoom;
+    $("#writing-zoom-label").textContent = `${preferences.current.documentZoom}%`;
+  const zoom = preferences.current.documentZoom;
   const reset = $("#document-zoom-reset");
   if (reset) {
     reset.textContent = `${zoom}%`;
@@ -1026,15 +1024,15 @@ function renderDocumentViewControls() {
   if (larger) larger.disabled = zoom >= DOCUMENT_ZOOM_MAX;
   const width = $("#writing-width");
   if (width) {
-    width.value = String(state.preferences.writingWidth);
-    const auto = state.preferences.autoWidth;
-    const label = auto ? t("writingAuto") : state.preferences.writingWidth + "%";
+    width.value = String(preferences.current.writingWidth);
+    const auto = preferences.current.autoWidth;
+    const label = auto ? t("writingAuto") : preferences.current.writingWidth + "%";
     width.setAttribute("aria-valuetext", label);
     $("#document-width-label").textContent = label;
     $("#writing-readable").setAttribute("aria-pressed", String(auto));
     $("#writing-full").setAttribute(
       "aria-pressed",
-      String(!auto && state.preferences.writingWidth === 100),
+      String(!auto && preferences.current.writingWidth === 100),
     );
   }
 }
@@ -1043,8 +1041,8 @@ function updateDocumentView(next) {
   // A display adjustment does not reload the article, rerun the engine, or
   // touch Markdown. In particular a reader can resize text while scanning a
   // long document without losing the loaded result.
-  state.preferences = writePreferences({ ...state.preferences, ...next });
-  applyPreferences(document.documentElement, state.preferences);
+  preferences.update(next);
+  preferences.apply();
   renderDocumentViewControls();
   editorAdapter?.refreshLayout?.();
 }
@@ -1052,13 +1050,13 @@ function updateDocumentView(next) {
 function changeDocumentZoom(direction) {
   updateDocumentView({
     documentZoom:
-      direction === 0 ? 100 : nextDocumentZoom(state.preferences.documentZoom, direction),
+      direction === 0 ? 100 : nextDocumentZoom(preferences.current.documentZoom, direction),
   });
 }
 
 function createDocumentFromTemplate(templateId = "blank") {
   const metadata = templateList().find((item) => item.id === templateId) || templateList()[0];
-  const model = createDocument({ content: templateContent(templateId, state.locale) });
+  const model = createDocument({ content: templateContent(templateId, translator.locale) });
   model.title = t(metadata.titleKey);
   model.libraryType = "article";
   activateNewDraft(model);
@@ -1100,7 +1098,7 @@ const onboarding = createOnboarding({
   getModalManager: () => modalManager,
   t,
   onComplete() {
-    state.preferences = writePreferences({ ...state.preferences, onboardingComplete: true });
+    preferences.update({ onboardingComplete: true });
     applyInterfacePreferences();
     toast(t("tourCompleted"), "success");
   },
@@ -1132,7 +1130,7 @@ function commandDefinitions() {
       symbol: "layout",
       label: t("workspaceLayout"),
       keywords: "layout workspace panels چیدمان پنل",
-      enabled: hasDocument && !state.preferences.focusMode,
+      enabled: hasDocument && !preferences.current.focusMode,
       run: () => toggleWorkspaceLayoutMenu(true),
     },
     {
@@ -1140,7 +1138,7 @@ function commandDefinitions() {
       symbol: "bookmark",
       label: $("#workspace-library").getAttribute("aria-label"),
       keywords: "bookmark library نشانک کتابخانه",
-      enabled: hasDocument && !state.preferences.focusMode,
+      enabled: hasDocument && !preferences.current.focusMode,
       run: () => $("#workspace-library").click(),
     },
     ...editorCommands.paletteEntries(),
@@ -1423,7 +1421,7 @@ function commandDefinitions() {
       label: t("typewriterMode"),
       keywords: "typewriter scroll centre writing ماشین تحریر",
       priority: 39,
-      run: () => updatePreference({ typewriter: !state.preferences.typewriter }),
+      run: () => updatePreference({ typewriter: !preferences.current.typewriter }),
     },
     {
       id: "focus-mode",
@@ -1432,7 +1430,7 @@ function commandDefinitions() {
       keywords: "focus distraction free zen تمرکز",
       priority: 39,
       enabled: hasDocument,
-      run: () => updatePreference({ focusMode: !state.preferences.focusMode }),
+      run: () => updatePreference({ focusMode: !preferences.current.focusMode }),
     },
     {
       id: "document-zoom-in",
@@ -1581,7 +1579,7 @@ const { render: renderStudioDesign } = createStudioDesignController({
     document.body.dataset.view === "export" && !studioIsBusy()
       ? studioSelection.current.sourcePath
       : null,
-  getLocale: () => state.locale,
+  getLocale: () => translator.locale,
   getOptions: exportOverrides,
   async openDocument(path) {
     const model = findOpenDocument(path);
@@ -2046,7 +2044,7 @@ let publicationView = null;
 function exportPublicationView() {
   const surface = $("#export-publication");
   if (!surface) return null;
-  publicationView ??= createPublicationView(surface, { t, locale: () => state.locale });
+  publicationView ??= createPublicationView(surface, { t, locale: () => translator.locale });
   return publicationView;
 }
 
@@ -2141,7 +2139,7 @@ function renderSummary() {
       "body_size_pt",
       t("opt.body_size_pt"),
       options.body_size_pt !== undefined
-        ? new Intl.NumberFormat(state.locale).format(options.body_size_pt) + " pt"
+        ? new Intl.NumberFormat(translator.locale).format(options.body_size_pt) + " pt"
         : t("inherit"),
     ],
     [
@@ -2512,7 +2510,7 @@ function scheduleStructuredMetrics() {
   metricsTimer = setTimeout(updateEditorMetrics, 140);
 }
 
-function positionText(position, number = new Intl.NumberFormat(state.locale)) {
+function positionText(position, number = new Intl.NumberFormat(translator.locale)) {
   return (
     t("lineShort") +
     " " +
@@ -2541,7 +2539,7 @@ function updateEditorMetrics() {
     textMetrics(model?.content || "", currentEditor().selectionStart);
   const metrics = documentMetrics(model, position, structured ? structuredText : null);
   const cursor = $("#cursor-status");
-  const number = new Intl.NumberFormat(state.locale);
+  const number = new Intl.NumberFormat(translator.locale);
   const positionLabel = positionText(metrics, number);
   const heading =
     model && !structured && effectiveViewMode() === "write"
@@ -2565,7 +2563,7 @@ function updateFormattingState() {
   const { flags } = context;
   const headingButton = $("#heading-menu-button");
   const heading = flags.heading
-    ? `${t("heading")} ${new Intl.NumberFormat(state.locale).format(flags.heading)}`
+    ? `${t("heading")} ${new Intl.NumberFormat(translator.locale).format(flags.heading)}`
     : t("paragraphText");
   headingButton.setAttribute("aria-label", heading);
   headingButton.title = heading;
@@ -2576,14 +2574,14 @@ function updateFormattingState() {
 function renderOutline(model) {
   const outline = extractOutline(model?.content || "");
   currentOutline = outline;
-  $("#outline-count").textContent = new Intl.NumberFormat(state.locale).format(outline.length);
+  $("#outline-count").textContent = new Intl.NumberFormat(translator.locale).format(outline.length);
   if (!outlineNavigator)
     outlineNavigator = createOutlineNavigator({
       container: $("#outline-list"),
       onNavigate: (line) => goToLine(line),
     });
-  if (outlineLocale !== state.locale) {
-    outlineLocale = state.locale;
+  if (outlineLocale !== translator.locale) {
+    outlineLocale = translator.locale;
     outlineNavigator.setLabels({
       empty: t("noOutline"),
       noMatches: t("noOutlineMatches"),
@@ -2719,7 +2717,7 @@ function syncEditingTools() {
 function updateAuthoringMode(model) {
   const hasDocument = Boolean(model);
   $("#workspace-view").dataset.empty = String(!hasDocument);
-  document.documentElement.dataset.focusMode = String(hasDocument && state.preferences.focusMode);
+  document.documentElement.dataset.focusMode = String(hasDocument && preferences.current.focusMode);
   $(".document-toolbar").inert = !hasDocument;
   const markdown = isMarkdownModel(model);
   const note = isNoteModel(model);
@@ -2776,7 +2774,7 @@ function updateNotePresentation(note) {
  */
 function formatMoment(value) {
   const moment = new Date(Number(value) || Date.now());
-  const locale = state.locale === "fa" ? "fa-IR" : "en-GB";
+  const locale = translator.locale === "fa" ? "fa-IR" : "en-GB";
   try {
     return moment.toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" });
   } catch {
@@ -3866,7 +3864,7 @@ function bindEvents() {
     toggleWorkspaceLayoutMenu(false);
     $("#workspace-layout-button").focus();
   });
-  $("#workspace-reset-panel-sizes").addEventListener("click", resetWorkspacePaneSizes);
+  bindWorkspacePanes();
   $("#document-mode-help").addEventListener("click", () =>
     modalManager.open($("#view-guide-modal")),
   );
@@ -4021,21 +4019,6 @@ function bindEvents() {
   $("#open-pdf").addEventListener("click", () => openResult(false));
   $("#reveal-pdf").addEventListener("click", () => openResult(true));
 
-  $("#workspace-toggle-files").addEventListener("click", () => {
-    if (
-      workspacePaneOpen("files") &&
-      state.workspaceLayout.navigatorTab === "outline" &&
-      isMarkdownModel(activeDocument())
-    )
-      activateNavigator("files");
-    else {
-      state.workspaceLayout.navigatorTab = "files";
-      toggleWorkspacePane("files", { keepFocus: true });
-    }
-  });
-  $("#workspace-toggle-formatting")?.addEventListener("click", () =>
-    toggleWorkspacePane("formatting"),
-  );
   $("#writing-appearance-button")?.addEventListener("click", () => toggleWritingAppearance());
   $("#writing-appearance-close")?.addEventListener("click", () => {
     toggleWritingAppearance(false);
@@ -4066,28 +4049,6 @@ function bindEvents() {
     toggleWritingAppearance(false);
     focusToolbarControl("#writing-appearance-button");
   });
-  const navigatorTabs = $$("[data-navigator-tab]");
-  for (const button of navigatorTabs) {
-    button.addEventListener("click", () => activateNavigator(button.dataset.navigatorTab));
-    button.addEventListener("keydown", (event) => {
-      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-      event.preventDefault();
-      const tabs = navigatorTabs.filter((tab) => !tab.disabled);
-      const backwards =
-        event.key === (document.documentElement.dir === "rtl" ? "ArrowRight" : "ArrowLeft");
-      const index = tabs.indexOf(button);
-      const next =
-        event.key === "Home"
-          ? tabs[0]
-          : event.key === "End"
-            ? tabs.at(-1)
-            : tabs[(index + (backwards ? -1 : 1) + tabs.length) % tabs.length];
-      if (next) {
-        activateNavigator(next.dataset.navigatorTab);
-        next.focus();
-      }
-    });
-  }
   $("#outline-filter")?.addEventListener("input", (event) => {
     outlineNavigator?.setFilter(event.target.value);
     $("#outline-collapse-all").disabled = Boolean(event.target.value);
@@ -4132,8 +4093,7 @@ function bindEvents() {
   $("#workspace-show-outline").addEventListener("click", () => {
     toggleWorkspaceLayoutMenu(false);
     if (structuredView.current === resumeView) resumeView.openOutline(layoutTrigger);
-    else if (workspacePaneOpen("files") && state.workspaceLayout.navigatorTab === "outline")
-      toggleWorkspacePane("files");
+    else if (isNavigatorShown("outline")) toggleWorkspacePane("files");
     else revealOutline();
   });
   $("#editor-section-status").addEventListener("click", revealOutline);
@@ -4142,21 +4102,15 @@ function bindEvents() {
   bindDocumentTabs();
   $("#tab-new-document")?.addEventListener("click", openNewTab);
   $("#navigator-open")?.addEventListener("click", () => chooseAuthoringFiles());
-  $("#navigator-close")?.addEventListener("click", () => toggleWorkspacePane("files"));
-  $("#inspector-close")?.addEventListener("click", () => toggleWorkspacePane("sidebar"));
   $("#workspace-focus")?.addEventListener("click", () => {
     toggleWorkspaceLayoutMenu(false);
-    updatePreference({ focusMode: !state.preferences.focusMode });
+    updatePreference({ focusMode: !preferences.current.focusMode });
     focusDocument();
   });
   $("#exit-focus-mode")?.addEventListener("click", () => {
     updatePreference({ focusMode: false });
     focusDocument();
   });
-  $("#file-resizer")?.addEventListener("pointerdown", (event) => beginPaneResize(event, "files"));
-  $("#file-resizer")?.addEventListener("keydown", (event) =>
-    resizePaneWithKeyboard(event, "files"),
-  );
   $("#document-actions-menu").addEventListener("toggle", (event) => {
     if (event.currentTarget.open) documentSearch.dismiss();
   });
@@ -4223,12 +4177,6 @@ function bindEvents() {
       if (inspector.selected === "citations") void bibliographyRequests.refresh();
     }
   });
-  $("#sidebar-resizer").addEventListener("pointerdown", (event) =>
-    beginPaneResize(event, "sidebar"),
-  );
-  $("#sidebar-resizer").addEventListener("keydown", (event) =>
-    resizePaneWithKeyboard(event, "sidebar"),
-  );
   documentAssets.bind();
   bindProjectControls(closeActiveProject);
   bindBookCreation();
@@ -4314,15 +4262,7 @@ function bindEvents() {
   });
   inspector.bind();
   documentRecovery.bind();
-  $("#settings-form").addEventListener("submit", submitSettings);
-  $("#close-settings").addEventListener("click", closeSettings);
-  $("#cancel-settings").addEventListener("click", closeSettings);
-  $("#reset-settings").addEventListener("click", resetSettings);
-  $("#restart-onboarding").addEventListener("click", () => {
-    closeSettings();
-    state.preferences = writePreferences({ ...state.preferences, onboardingComplete: false });
-    onboarding.open($("#settings-button"));
-  });
+  bindSettings();
   $("#close-help").addEventListener("click", closeHelp);
   $("#help-done").addEventListener("click", closeHelp);
   $("#save-support-bundle").addEventListener("click", saveSupportBundle);
@@ -4375,7 +4315,7 @@ function bindEvents() {
           actions.querySelector("summary")?.focus();
           return;
         }
-        if (state.preferences.focusMode) {
+        if (preferences.current.focusMode) {
           updatePreference({ focusMode: false });
           focusDocument();
         } else if (hasCompactDrawer()) {
@@ -4404,7 +4344,7 @@ function bindEvents() {
       )
         return;
       const closesDrawer = event.target.closest?.(".editor-surface") && hasCompactDrawer();
-      if (!state.preferences.focusMode && !closesDrawer) return;
+      if (!preferences.current.focusMode && !closesDrawer) return;
       const completion = $(".cm-tooltip-autocomplete");
       const editorPopupFocused = event.target.closest?.(".cm-selection-toolbar");
       if (completion?.getClientRects().length || editorPopupFocused) return;
@@ -4420,7 +4360,7 @@ function bindEvents() {
         return;
       event.preventDefault();
       event.stopPropagation();
-      if (state.preferences.focusMode) updatePreference({ focusMode: false });
+      if (preferences.current.focusMode) updatePreference({ focusMode: false });
       else closeCompactDrawer();
       focusDocument();
     },
@@ -4506,7 +4446,7 @@ async function readShelfSource(item, path) {
 
 const library = createShelf({
   readShelfSource,
-  getLocale: () => state.locale,
+  getLocale: () => translator.locale,
   getDocuments,
   isBookChapter: projectSession.isBookChapter,
   t,
@@ -4592,7 +4532,7 @@ const library = createShelf({
 
 const newTabPage = createNewTabPage($("#new-tab-page"), {
   t,
-  locale: () => state.locale,
+  locale: () => translator.locale,
   recents: recentDocuments.list,
   typeOf: (path) => library.typeFor(path),
   libraryCount: () => library.count(),
@@ -4616,7 +4556,10 @@ async function boot() {
   for (const query of ["(prefers-color-scheme: dark)", "(prefers-reduced-motion: reduce)"]) {
     try {
       matchMedia(query).addEventListener("change", () => {
-        if (state.preferences.theme === "system" || state.preferences.reducedMotion === "system") {
+        if (
+          preferences.current.theme === "system" ||
+          preferences.current.reducedMotion === "system"
+        ) {
           applyInterfacePreferences();
         }
       });
@@ -4667,11 +4610,11 @@ async function boot() {
   };
   const editorOptions = {
     ...sharedEditorOptions,
-    locale: state.locale,
+    locale: translator.locale,
     strings: editorStrings(),
     theme: document.documentElement.dataset.theme,
-    mode: editorModeForView(state.preferences.viewMode),
-    typewriter: state.preferences.typewriter,
+    mode: editorModeForView(preferences.current.viewMode),
+    typewriter: preferences.current.typewriter,
     onLeaveEditor: moveFocusOutOfEditor,
     onChange: onEditorInput,
     onSelectionChange: () => {
@@ -4694,7 +4637,7 @@ async function boot() {
     editorAdapter = createEditorAdapter(textarea, editorOptions);
     textarea.closest(".editor-surface")?.setAttribute("data-editor", "textarea");
   }
-  setLocale(state.locale);
+  setLocale(translator.locale);
   exportOptions.render();
   renderSummary();
   bindEvents();

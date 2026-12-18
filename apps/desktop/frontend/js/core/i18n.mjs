@@ -923,6 +923,9 @@ export function writeLocalePreference(value, storage) {
 export function createTranslator(locale = "fa") {
   let current = supportedLocale(locale);
   return {
+    get locale() {
+      return current;
+    },
     set locale(value) {
       current = supportedLocale(value);
     },

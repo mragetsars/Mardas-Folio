@@ -435,12 +435,6 @@ def test_native_workspace_has_explicit_layout_controls_and_accessible_panes() ->
         assert separator.get("aria-valuemax")
         assert separator.get("aria-valuenow")
 
-    assert "readWorkspaceLayout" in main
-    assert "writeWorkspaceLayout" in (
-        DESKTOP / "frontend/js/features/workspace/panes.mjs"
-    ).read_text(encoding="utf-8")
-    assert "beginPaneResize" in main
-    assert "resizePaneWithKeyboard" in main
     panes = (DESKTOP / "frontend/js/features/workspace/panes.mjs").read_text(encoding="utf-8")
     assert 'sidebarResizer.setAttribute("aria-valuenow"' in panes
     assert '$("#file-resizer")?.setAttribute("aria-valuenow"' in panes

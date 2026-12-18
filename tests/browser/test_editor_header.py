@@ -1021,3 +1021,79 @@ def test_widening_workspace_recovers_focus_from_closing_drawer(
             expect(grid).to_have_attribute("data-side-drawers", drawers)
             expect(grid).to_have_attribute("data-sidebar-open", "true")
             expect(title).to_be_focused()
+
+
+@pytest.mark.parametrize("locale", ["en", "fa"])
+def test_workspace_and_settings_restore_their_own_preferences(
+    component_browser, frontend_url, engine_service, tmp_path, locale
+):
+    source = tmp_path / "layout.md"
+    content = "# Outline\n\nKeep these bytes.\n"
+    source.write_text(content, encoding="utf-8")
+    layout_key = "mardas.desktop.workspace-layout.v2"
+    settings_key = "mardas.desktop.preferences.v1"
+
+    launch_paths = [str(source)]
+
+    def native(command, args):
+        if command == "take_launch_files":
+            paths = launch_paths.copy()
+            launch_paths.clear()
+            return paths
+        if command == "sidecar_request":
+            return engine_service.dispatch(args["method"], args.get("params", {}))
+        return None
+
+    with component_browser.new_context(viewport={"width": 1500, "height": 820}) as context:
+        page = context.new_page()
+        page.expose_function("nativeInvoke", native)
+        page.add_init_script(
+            f"""if (!localStorage.getItem('{layout_key}')) {{
+              localStorage.setItem('{layout_key}', JSON.stringify({{
+                filesOpen:true, filesWidth:300, navigatorTab:'outline'
+              }}));
+              localStorage.setItem('{settings_key}', JSON.stringify({{
+                onboardingComplete:true, theme:'light', documentZoom:110
+              }}));
+              localStorage.setItem('mardas.desktop.locale', '{locale}');
+            }}
+            globalThis.__TAURI__={{core:{{invoke:(c,a={{}})=>nativeInvoke(c,a)}},
+              event:{{listen:async()=>()=>{{}}}}}};"""
+        )
+        page.goto(frontend_url)
+        expect(page.locator("#editor-path")).to_have_attribute("title", str(source))
+        file_tab = page.locator("#navigator-tab-files")
+        outline_tab = page.locator("#navigator-tab-outline")
+        expect(outline_tab).to_have_attribute("aria-selected", "true")
+        files_handle = page.locator("#file-resizer")
+        expect(files_handle).to_have_attribute("aria-valuenow", "300")
+        page.locator("#workspace-layout-button").click()
+        page.locator("#workspace-toggle-files").click()
+        page.keyboard.press("Escape")
+        expect(file_tab).to_have_attribute("aria-selected", "true")
+        file_tab.press("ArrowRight" if locale == "en" else "ArrowLeft")
+        expect(outline_tab).to_be_focused()
+        expect(outline_tab).to_have_attribute("aria-selected", "true")
+        files_handle.press("End")
+        expect(files_handle).to_have_attribute("aria-valuenow", "360")
+
+        page.locator("#settings-button").click()
+        page.locator('#setting-theme label:has(input[value="dark"])').click()
+        page.locator("#setting-document-zoom").fill("125")
+        page.locator("#settings-form button[type=submit]").click()
+        expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+        expect(page.locator("html")).to_have_attribute("lang", locale)
+        expect(page.locator("#document-zoom-reset")).to_have_text("125%")
+        assert page.evaluate(
+            "(key) => JSON.parse(localStorage.getItem(key)).onboardingComplete", settings_key
+        )
+
+        page.reload()
+        page.locator('.area-nav [data-area="workspace"]').click()
+        expect(page.locator("#editor-path")).to_have_attribute("title", str(source))
+        expect(outline_tab).to_have_attribute("aria-selected", "true")
+        expect(files_handle).to_have_attribute("aria-valuenow", "360")
+        expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+        expect(page.locator("html")).to_have_attribute("lang", locale)
+        expect(page.locator("#document-zoom-reset")).to_have_text("125%")
+        assert source.read_text(encoding="utf-8") == content

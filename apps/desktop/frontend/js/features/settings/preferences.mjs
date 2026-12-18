@@ -184,6 +184,21 @@ export function applyPreferences(documentElement, value, matchMedia = globalThis
   return normalized;
 }
 
+export function createPreferences({ root, storage } = {}) {
+  let current = Object.freeze(readPreferences(storage));
+  return {
+    get current() {
+      return current;
+    },
+    update(changes) {
+      current = Object.freeze(writePreferences({ ...current, ...changes }, storage));
+    },
+    apply() {
+      applyPreferences(root, current);
+    },
+  };
+}
+
 /** The editor rendering a view mode implies. */
 export function editorModeForView(viewMode) {
   return viewMode === "write" ? "live" : "source";

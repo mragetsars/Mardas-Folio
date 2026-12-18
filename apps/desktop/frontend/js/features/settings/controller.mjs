@@ -1,16 +1,13 @@
 import { createSettingsPanel } from "./settings-panel.mjs";
-import {
-  DEFAULT_PREFERENCES,
-  WRITING_WIDTH_MIN,
-  WRITING_WIDTH_MAX,
-  writePreferences,
-} from "./preferences.mjs";
+import { DEFAULT_PREFERENCES, WRITING_WIDTH_MIN, WRITING_WIDTH_MAX } from "./preferences.mjs";
 /** Owns this feature's DOM interactions; cross-feature actions are injected. */
 export function createSettingsController({
-  state,
+  getPreferences,
+  getLocale,
+  updatePreferences,
+  restartOnboarding,
   query: $,
   getModalManager,
-  applyInterfacePreferences,
   setLocale,
   t,
   toast,
@@ -38,7 +35,8 @@ export function createSettingsController({
   });
   const settingsPanel = createSettingsPanel(form);
   let resetPending = false;
-  function fillSettingsForm(preferences = state.preferences) {
+  let binding;
+  function fillSettingsForm(preferences = getPreferences()) {
     theme.value = preferences.theme;
     accent.value = preferences.accent;
     const zoomSetting = $("#setting-document-zoom");
@@ -48,7 +46,7 @@ export function createSettingsController({
     autoWidth = preferences.autoWidth;
     width.value = String(preferences.writingWidth);
     showWidth();
-    $("#setting-locale").value = state.locale;
+    $("#setting-locale").value = getLocale();
   }
 
   function openSettings(section = "settings-appearance", initialFocus = "#settings-search") {
@@ -64,9 +62,10 @@ export function createSettingsController({
 
   function submitSettings(event) {
     event.preventDefault();
-    state.preferences = writePreferences({
-      ...(resetPending ? DEFAULT_PREFERENCES : state.preferences),
-      onboardingComplete: state.preferences.onboardingComplete,
+    const current = getPreferences();
+    updatePreferences({
+      ...(resetPending ? DEFAULT_PREFERENCES : current),
+      onboardingComplete: current.onboardingComplete,
       theme: theme.value,
       accent: accent.value,
       documentZoom: Number($("#setting-document-zoom").value),
@@ -75,7 +74,6 @@ export function createSettingsController({
       reducedMotion: $("#setting-motion").value,
       typewriter: $("#setting-typewriter").checked,
     });
-    applyInterfacePreferences();
     setLocale($("#setting-locale").value);
     closeSettings();
     toast(t("settingsSaved"), "success");
@@ -89,8 +87,23 @@ export function createSettingsController({
   return {
     openSettings,
     closeSettings,
-    submitSettings,
-    resetSettings,
+    bind() {
+      binding?.abort();
+      binding = new AbortController();
+      const { signal } = binding;
+      form.addEventListener("submit", submitSettings, { signal });
+      $("#close-settings").addEventListener("click", closeSettings, { signal });
+      $("#cancel-settings").addEventListener("click", closeSettings, { signal });
+      $("#reset-settings").addEventListener("click", resetSettings, { signal });
+      $("#restart-onboarding").addEventListener(
+        "click",
+        () => {
+          closeSettings();
+          restartOnboarding();
+        },
+        { signal },
+      );
+    },
     settingEntries: () => settingsPanel.searchEntries(openSettings),
   };
 }

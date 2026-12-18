@@ -3,18 +3,20 @@ import {
   INLINE_PANE_WIDTH,
   clampWorkspaceWidth,
   fitWorkspaceWidths,
+  readWorkspaceLayout,
   writeWorkspaceLayout,
 } from "./workspace-layout.mjs";
 /** Owns this feature's DOM interactions; cross-feature actions are injected. */
 export function createWorkspacePanes({
-  state,
   query: $,
   queryAll: $$,
   activeDocument,
   isMarkdownModel,
   focusDocument,
 }) {
+  let layout = readWorkspaceLayout();
   let compactDrawer = null;
+  let binding;
 
   function usesDrawers() {
     return ($(".authoring-grid")?.clientWidth || innerWidth) < INLINE_PANE_WIDTH;
@@ -24,46 +26,58 @@ export function createWorkspacePanes({
     const grid = $(".authoring-grid");
     const workspace = $("#workspace-view");
     if (!grid || !workspace) return;
-    if (persist) state.workspaceLayout = writeWorkspaceLayout(state.workspaceLayout);
-    const layout = {
-      ...state.workspaceLayout,
+    if (persist) layout = writeWorkspaceLayout(layout);
+    const visible = {
+      ...layout,
       filesOpen: workspacePaneOpen("files"),
       sidebarOpen: workspacePaneOpen("sidebar"),
     };
     const drawers = usesDrawers();
     const fitted = fitWorkspaceWidths(
       {
-        ...layout,
-        filesOpen: !drawers && layout.filesOpen,
-        sidebarOpen: !drawers && layout.sidebarOpen,
+        ...visible,
+        filesOpen: !drawers && visible.filesOpen,
+        sidebarOpen: !drawers && visible.sidebarOpen,
       },
       grid.clientWidth || innerWidth,
     );
     grid.dataset.sideDrawers = String(drawers);
     for (const element of [workspace, grid]) {
-      element.dataset.filesOpen = String(layout.filesOpen);
-      element.dataset.formattingOpen = String(layout.formattingOpen);
-      element.dataset.sidebarOpen = String(layout.sidebarOpen);
+      element.dataset.filesOpen = String(visible.filesOpen);
+      element.dataset.formattingOpen = String(visible.formattingOpen);
+      element.dataset.sidebarOpen = String(visible.sidebarOpen);
       element.style.setProperty("--sidebar-width", `${fitted.sidebarWidth}px`);
       element.style.setProperty("--files-width", `${fitted.filesWidth}px`);
     }
     const sidebarButton = $("#workspace-toggle-sidebar");
     const sidebarResizer = $("#sidebar-resizer");
-    $("#workspace-toggle-formatting")?.setAttribute("aria-pressed", String(layout.formattingOpen));
-    $("#workspace-toggle-formatting")?.setAttribute("aria-expanded", String(layout.formattingOpen));
+    $("#workspace-toggle-formatting")?.setAttribute("aria-pressed", String(visible.formattingOpen));
+    $("#workspace-toggle-formatting")?.setAttribute(
+      "aria-expanded",
+      String(visible.formattingOpen),
+    );
     $("#file-resizer")?.setAttribute("aria-valuenow", String(fitted.filesWidth));
-    $("#file-navigator").inert = !layout.filesOpen;
-    $("#author-sidebar").inert = !layout.sidebarOpen;
-    sidebarButton?.setAttribute("aria-pressed", String(layout.sidebarOpen));
+    $("#file-navigator").inert = !visible.filesOpen;
+    $("#author-sidebar").inert = !visible.sidebarOpen;
+    sidebarButton?.setAttribute("aria-pressed", String(visible.sidebarOpen));
     if (sidebarResizer) sidebarResizer.setAttribute("aria-valuenow", String(fitted.sidebarWidth));
-    sidebarButton?.setAttribute("aria-expanded", String(layout.sidebarOpen));
+    sidebarButton?.setAttribute("aria-expanded", String(visible.sidebarOpen));
     applyNavigatorContext();
   }
 
-  function applyNavigatorContext() {
+  function supportsOutline() {
     const model = activeDocument();
-    const markdown = Boolean(model && isMarkdownModel(model));
-    const tab = markdown ? state.workspaceLayout.navigatorTab : "files";
+    return Boolean(model && isMarkdownModel(model));
+  }
+
+  function isNavigatorShown(name) {
+    const tab = supportsOutline() ? layout.navigatorTab : "files";
+    return workspacePaneOpen("files") && tab === name;
+  }
+
+  function applyNavigatorContext() {
+    const markdown = supportsOutline();
+    const tab = markdown ? layout.navigatorTab : "files";
     for (const [name, id] of [
       ["files", "#workspace-toggle-files"],
       ["outline", "#workspace-show-outline"],
@@ -92,8 +106,8 @@ export function createWorkspacePanes({
   }
 
   function activateNavigator(name) {
-    if (name === "outline" && (!activeDocument() || !isMarkdownModel(activeDocument()))) return;
-    state.workspaceLayout.navigatorTab = name;
+    if (name === "outline" && !supportsOutline()) return;
+    layout.navigatorTab = name;
     setWorkspacePaneOpen("files", true);
     applyWorkspaceLayout({ persist: true });
   }
@@ -103,7 +117,7 @@ export function createWorkspacePanes({
   }
 
   function workspacePaneOpen(name) {
-    return isCompactDrawer(name) ? compactDrawer === name : state.workspaceLayout[`${name}Open`];
+    return isCompactDrawer(name) ? compactDrawer === name : layout[`${name}Open`];
   }
 
   function setWorkspacePaneOpen(name, open) {
@@ -111,7 +125,7 @@ export function createWorkspacePanes({
       if (open || compactDrawer === name) compactDrawer = open ? name : null;
       return;
     }
-    state.workspaceLayout[`${name}Open`] = open;
+    layout[`${name}Open`] = open;
   }
 
   function toggleWorkspacePane(name, { keepFocus = false } = {}) {
@@ -123,7 +137,7 @@ export function createWorkspacePanes({
 
   function resetWorkspacePaneSizes() {
     for (const pane of ["files", "sidebar"]) {
-      state.workspaceLayout[`${pane}Width`] = DEFAULT_WORKSPACE_LAYOUT[`${pane}Width`];
+      layout[`${pane}Width`] = DEFAULT_WORKSPACE_LAYOUT[`${pane}Width`];
     }
     applyWorkspaceLayout({ persist: true });
   }
@@ -134,7 +148,7 @@ export function createWorkspacePanes({
 
   function resetWorkspaceLayout() {
     compactDrawer = null;
-    state.workspaceLayout = { ...DEFAULT_WORKSPACE_LAYOUT };
+    layout = { ...DEFAULT_WORKSPACE_LAYOUT };
     applyWorkspaceLayout({ persist: true });
   }
 
@@ -161,8 +175,8 @@ export function createWorkspacePanes({
 
   function setWorkspacePaneWidth(name, value, { persist = false } = {}) {
     const key = `${name}Width`;
-    state.workspaceLayout = {
-      ...state.workspaceLayout,
+    layout = {
+      ...layout,
       [key]: clampWorkspaceWidth(name, value),
     };
     applyWorkspaceLayout({ persist });
@@ -190,7 +204,7 @@ export function createWorkspacePanes({
     const handle = event.currentTarget;
     const startX = event.clientX;
     const sign = paneResizeSign(name);
-    const preferredWidth = state.workspaceLayout[`${name}Width`];
+    const preferredWidth = layout[`${name}Width`];
     const startWidth = Number(handle.getAttribute("aria-valuenow")) || preferredWidth;
     handle.classList.add("is-dragging");
     document.documentElement.dataset.paneResizing = name;
@@ -215,7 +229,7 @@ export function createWorkspacePanes({
       window.removeEventListener("blur", end);
       if (handle.hasPointerCapture?.(event.pointerId))
         handle.releasePointerCapture(event.pointerId);
-      state.workspaceLayout = writeWorkspaceLayout(state.workspaceLayout);
+      layout = writeWorkspaceLayout(layout);
       finishPaneResize = null;
     };
     const end = () => finish();
@@ -238,8 +252,7 @@ export function createWorkspacePanes({
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
     const current =
-      Number(event.currentTarget.getAttribute("aria-valuenow")) ||
-      state.workspaceLayout[`${name}Width`];
+      Number(event.currentTarget.getAttribute("aria-valuenow")) || layout[`${name}Width`];
     const sign = paneResizeSign(name);
     let next = current;
     if (event.key === "ArrowLeft") next -= sign * 16;
@@ -248,7 +261,80 @@ export function createWorkspacePanes({
     if (event.key === "End") next = clampWorkspaceWidth(name, 9999);
     setWorkspacePaneWidth(name, next, { persist: true });
   }
+  function bind() {
+    finishPaneResize?.();
+    binding?.abort();
+    binding = new AbortController();
+    const { signal } = binding;
+    $("#workspace-toggle-files").addEventListener(
+      "click",
+      () => {
+        if (isNavigatorShown("outline")) activateNavigator("files");
+        else {
+          layout.navigatorTab = "files";
+          toggleWorkspacePane("files", { keepFocus: true });
+        }
+      },
+      { signal },
+    );
+    $("#workspace-toggle-formatting")?.addEventListener(
+      "click",
+      () => toggleWorkspacePane("formatting"),
+      { signal },
+    );
+    $("#navigator-close")?.addEventListener("click", () => toggleWorkspacePane("files"), {
+      signal,
+    });
+    $("#inspector-close")?.addEventListener("click", () => toggleWorkspacePane("sidebar"), {
+      signal,
+    });
+    $("#workspace-reset-panel-sizes").addEventListener("click", resetWorkspacePaneSizes, {
+      signal,
+    });
+    for (const [pane, selector] of [
+      ["files", "#file-resizer"],
+      ["sidebar", "#sidebar-resizer"],
+    ]) {
+      const handle = $(selector);
+      handle?.addEventListener("pointerdown", (event) => beginPaneResize(event, pane), { signal });
+      handle?.addEventListener("keydown", (event) => resizePaneWithKeyboard(event, pane), {
+        signal,
+      });
+    }
+
+    const navigatorTabs = $$("[data-navigator-tab]");
+    for (const button of navigatorTabs) {
+      button.addEventListener("click", () => activateNavigator(button.dataset.navigatorTab), {
+        signal,
+      });
+      button.addEventListener(
+        "keydown",
+        (event) => {
+          if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+          event.preventDefault();
+          const tabs = navigatorTabs.filter((tab) => !tab.disabled);
+          const backwards =
+            event.key === (document.documentElement.dir === "rtl" ? "ArrowRight" : "ArrowLeft");
+          const index = tabs.indexOf(button);
+          const next =
+            event.key === "Home"
+              ? tabs[0]
+              : event.key === "End"
+                ? tabs.at(-1)
+                : tabs[(index + (backwards ? -1 : 1) + tabs.length) % tabs.length];
+          if (next) {
+            activateNavigator(next.dataset.navigatorTab);
+            next.focus();
+          }
+        },
+        { signal },
+      );
+    }
+  }
+
   return {
+    bind,
+    isNavigatorShown,
     applyWorkspaceLayout,
     applyNavigatorContext,
     activateNavigator,
@@ -256,12 +342,9 @@ export function createWorkspacePanes({
     workspacePaneOpen,
     setWorkspacePaneOpen,
     toggleWorkspacePane,
-    resetWorkspacePaneSizes,
     resetWorkspaceLayout,
     resizeWorkspace,
     hasCompactDrawer,
     closeCompactDrawer,
-    beginPaneResize,
-    resizePaneWithKeyboard,
   };
 }
