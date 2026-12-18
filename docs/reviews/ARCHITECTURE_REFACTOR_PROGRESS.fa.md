@@ -691,3 +691,9 @@ cdd0563 refactor(workspace): give editor status and outline a shared owner
 c8ff47d docs(architecture): record outline and editor status checks
 23d7a07 refactor(i18n): give Sheet and resume messages domain owners
 ```
+
+### لغو انتشار در صف بومی موتور
+
+- مرحلهٔ ۱۲ و ردیف‌های A01 و A17. در Trial قبلی، هنگام انتشار PDF راهنما، درخواست انتشار HTML دیگری به صف بومی رسید. لغو مقدار false برگرداند و آن HTML ساخته شد. در `94aef52b3e88b19e10a0329817e65e091021ca52` با پیام `fix(runtime): cancel work waiting for the native engine slot`، Tauri درخواست را تا زمان تحویل به موتور مالک است. درخواست منتظر با `MARDAS-JOB-CANCELLED` از صف خارج می‌شود. فرمان لغو پس از تحویل به خود موتور می‌رسد.
+- اجرای واقعی Trial در همان مسیر نصب، لغو را پیش از پایان PDF اول دریافت کرد، فایل منتظر را نساخت، پاسخ سلامت را در زمان کار دریافت کرد و HTML بعدی را منتشر کرد. آزمون بازخوانی WebView هنگام کار پس‌زمینه، بازیابی تنظیمات و بازکردن سند در هر دو زبان، چرخهٔ پیش‌نمایش PDF، HTML و LaTeX و PDF دارای ناوبری راهنمای انگلیسی ۵۲ صفحه و فارسی ۵۰ صفحه هم موفق بودند. شواهد در لاگ‌های `native-cancel-handoff-before-*` و `native-cancel-handoff-final-*` در مسیر آزمون Trial ثبت شدند.
+- نسخهٔ Windows در WSL ساخته شد و هر ۲۶ آزمون Rust روی Windows گذشت. هش Shell نصب‌شده و Build برابر `73E7DB15688E20577C88CAA05AD17AE054A7EE10FB709295BAEB3FE9E19B462C` بود. هش Shell نصب Stable برابر `BC64766AF8745037FDFF80A26E7994EE903981EA017A6F67308694C80444D912` ماند. از بستهٔ فعلی موتور در Trial استفاده شد. `scripts/check.sh -q` در WSL با ۱۳۵۸ موفق و ۲۷۴ ردشده بر اساس شرایط محیط پایان یافت.

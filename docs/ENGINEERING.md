@@ -499,9 +499,11 @@ Sheet page layout and Résumé templates remain source-owned: the Studio edits t
 The desktop adapter schedules authoring, Library, and Studio requests through the
 same engine queue. Interactive requests take priority over queued preview and fit
 measurements. The native process manager holds the engine work slot across a
-WebView reload. Health, capability negotiation, and the dedicated cancellation
-command remain available during that work. A superseded résumé revision cancels
-pending print measurement, and the engine checks cancellation between attempts.
+WebView reload. Health and capability negotiation remain available while the
+engine is busy. The dedicated cancellation command removes queued work from the
+native slot and forwards cancellation for submitted requests to the engine. A
+superseded résumé revision cancels pending print measurement, and the engine
+checks cancellation between attempts.
 
 **Editor and Studio boundary.** The Editor owns content and intrinsic
 structure; Publishing Studio owns presentation. Keep each control on its side of that line:
