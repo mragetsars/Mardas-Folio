@@ -12,6 +12,72 @@ from mardas_folio.application import EngineService
 SOURCE = "# Heading\n\nneedle needle کار‌بر كار‌بر\n\nFormula $q^2$.\n"
 
 
+@pytest.mark.parametrize("implementation", ["textarea", "codemirror"])
+def test_editor_adapters_share_the_document_and_selection_contract(
+    component_browser, frontend_url, implementation
+):
+    with component_browser.new_page() as page:
+        page.route(
+            "**/__editor_contract__.html",
+            lambda route: route.fulfill(
+                body="<main><textarea></textarea></main>", content_type="text/html"
+            ),
+        )
+        page.goto(f"{frontend_url}/__editor_contract__.html")
+        result = page.evaluate(
+            """async implementation => {
+                const textarea = document.querySelector('textarea');
+                const {createEditorAdapter} = await import('/js/features/documents/editor-adapter.mjs');
+                const {createCodeMirrorEditorAdapter} = await import('/js/vendor/codemirror-editor.bundle.mjs');
+                const create = implementation === 'codemirror'
+                  ? createCodeMirrorEditorAdapter : createEditorAdapter;
+                const changes = [];
+                const editor = create(textarea, {
+                  locale: 'fa', mode: 'source', onChange: () => changes.push(editor.value),
+                });
+                editor.retainDocuments(['article', 'other']);
+                editor.setDocument('article', 'ABC متن XYZ');
+                editor.setSelectionRange(4, 7, 'backward');
+                editor.setDocument('other', 'Another draft', {initialSelection: 2});
+                const other = [editor.value, editor.selectionStart, editor.selectionEnd];
+                editor.setDocument('article', 'ABC متن XYZ');
+                const savedSelection = [
+                  editor.selectionStart, editor.selectionEnd, editor.selectionDirection,
+                ];
+
+                editor.focus();
+                const hasFocus = document.activeElement === editor.element;
+                editor.setReadOnly(true);
+                const blocked = editor.replaceRange(4, 7, 'ویرایش');
+                editor.setReadOnly(false);
+                const applied = editor.replaceRange(4, 7, 'ویرایش');
+                const buffer = editor.value;
+                editor.retainDocuments(['other']);
+                editor.setDocument('other', 'Another draft');
+                editor.setDocument('article', buffer, {initialSelection: 1});
+                const resetSelection = [editor.selectionStart, editor.selectionEnd];
+                editor.destroy();
+                textarea.dispatchEvent(new Event('input'));
+                return {
+                  applied, blocked, buffer, changes, hasFocus, other, resetSelection, savedSelection,
+                  restoredTextarea: !textarea.hidden && !document.querySelector('.cm-editor'),
+                };
+            }""",
+            implementation,
+        )
+        assert result == {
+            "applied": True,
+            "blocked": False,
+            "buffer": "ABC ویرایش XYZ",
+            "changes": ["ABC ویرایش XYZ"],
+            "hasFocus": True,
+            "other": ["Another draft", 2, 2],
+            "resetSelection": [1, 1],
+            "savedSelection": [4, 7, "backward"],
+            "restoredTextarea": True,
+        }
+
+
 @pytest.mark.parametrize("locale", ["en", "fa"])
 def test_textarea_fallback_offers_only_supported_commands(
     component_browser, frontend_url, engine_service, tmp_path, monkeypatch, locale
