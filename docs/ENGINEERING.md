@@ -429,6 +429,12 @@ intentional exception: their values must match `appearance.PALETTES`.
 Publication layout is separate: edit native CSS in `assets/print-layout.css`;
 `print_layout.py` only composes option-dependent page rules and CSS variables.
 
+The shared translator uses the same keys in both languages. Sheet and Résumé
+labels live in `core/messages/sheet.mjs` and `core/messages/resume.mjs`. Keep both
+languages beside the same feature vocabulary and leave the document's own
+language in its source model. The locale contract test includes every
+`core/messages/` module.
+
 Use one shared interaction implementation for controls with the same semantics.
 `ui/radio-group.mjs` supplies roving focus and directional keys to both tri-state
 toggles and palette swatches. Include an explicit inherit choice rather than making
