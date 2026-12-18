@@ -341,6 +341,7 @@ def test_export_preview_displays_engine_pages_and_loads_later_pages_on_demand(
         page.add_init_script(
             """localStorage.setItem('mardas.desktop.preferences.v1',
                 JSON.stringify({onboardingComplete: true}));
+            localStorage.setItem('mardas.desktop.locale', 'en');
             globalThis.requestedPages = [];
             globalThis.__TAURI__ = {
               core: {invoke: async (command, args = {}) => {
@@ -353,6 +354,8 @@ def test_export_preview_displays_engine_pages_and_loads_later_pages_on_demand(
                   return {pdf_id: 'printed', page_count: 8, has_cover: true};
                 if (args.method === 'preview.pdf_page') {
                   requestedPages.push(args.params.page_number);
+                  if (requestedPages.length === 1)
+                    await new Promise(resolve => { window.releaseFirstPage = resolve; });
                   return {png_base64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII='};
                 }
                 if (args.method === 'preview.pdf_release') return {released: true};
@@ -364,10 +367,14 @@ def test_export_preview_displays_engine_pages_and_loads_later_pages_on_demand(
         page.goto(frontend_url, wait_until="networkidle")
         page.locator('.area-nav [data-area="export"]').click()
         page.locator("#choose-source").click()
+        page.wait_for_function("() => typeof window.releaseFirstPage === 'function'")
+        expect(page.locator("#export-preview-state")).to_have_text("Updating…")
+        page.evaluate("window.releaseFirstPage()")
         deck = page.frame_locator("#export-preview iframe")
         sheets = deck.locator(".pv-page[data-rendered=true]")
         expect(sheets).to_have_count(8)
         expect(sheets.first.locator("img")).to_be_visible()
+        expect(page.locator("#export-preview-state")).to_be_empty()
         expect(sheets.first).to_have_attribute("data-kind", "cover")
         expect(page.locator("#export-preview-note")).to_be_hidden()
         assert 8 not in page.evaluate("requestedPages")
@@ -753,6 +760,11 @@ def test_pdf_preview_falls_back_when_raster_capability_is_incomplete(
         expect(frame.locator(".md2pdf-article style")).to_have_count(0, timeout=1000)
         expect(page.locator("#export-preview-state")).to_be_empty()
         expect(page.locator('#output-format input[value="pdf"]')).to_be_enabled()
+        note = page.locator("#export-preview-note")
+        if layout_method == "preview.document_text":
+            expect(note).to_contain_text("The local engine is older than this interface")
+        else:
+            expect(note).not_to_contain_text("The local engine is older than this interface")
         assert set(page.evaluate("calls")) == {layout_method}
 
 

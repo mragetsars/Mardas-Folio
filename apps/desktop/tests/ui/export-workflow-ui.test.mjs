@@ -7,7 +7,6 @@ const panel = readFileSync(
   new URL("../../frontend/js/features/export/export-options-panel.mjs", import.meta.url),
   "utf8",
 );
-const main = readFileSync(new URL("../../frontend/js/main.mjs", import.meta.url), "utf8");
 
 test("PDF creation submits the export form from the separate action bar", () => {
   assert.match(index, /stylesheet" href="\.\/styles\/export-workflow\.css"/);
@@ -26,10 +25,6 @@ test("dependent export controls are disabled, and changing a value keeps keyboar
     panel,
     /function setOptionValue\([^)]+\) \{[\s\S]*const focusIndex = controls\.indexOf\(active\);[\s\S]*nextControl\?\.focus\(\{ preventScroll: true \}\)/,
   );
-});
-
-test("page preview reports ready only after the paper deck finishes laying out", () => {
-  assert.match(main, /await deck\.render\(result,[^\n]+\);[\s\S]*setExportPreviewState\(""\)/);
 });
 
 test("setup starts with one named template and advanced settings collapsed", () => {

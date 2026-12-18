@@ -86,7 +86,7 @@ import { historyShortcut } from "./core/keyboard-shortcuts.mjs";
 import { positionHeaderPopup } from "./features/workspace/header-popup.mjs";
 import { createConfirmationQueue } from "./core/confirmation-queue.mjs";
 import { createExportPreviewSession } from "./features/export/preview-session.mjs";
-import { diagnosticLines } from "./core/diagnostics.mjs";
+import { createStudioPreviewView } from "./features/export/preview-view.mjs";
 import {
   DEFAULT_PREFERENCES,
   DOCUMENT_ZOOM_MIN,
@@ -107,8 +107,6 @@ import {
   isKeyboardComposition,
 } from "./features/workspace/authoring-shortcuts.mjs";
 import { bindWorkspaceMenu } from "./features/workspace/workspace-menu.mjs";
-import { createPageDeck } from "./preview/page-deck.mjs";
-import { HTML_VIEWPORTS, createPublicationView } from "./preview/publication-view.mjs";
 import { typesetPreviewMath } from "./preview/math.mjs";
 import { openProject, pickProjectDirectory } from "./adapters/project-api.mjs";
 import { pickPublicationOutput, pickPublicationSource } from "./adapters/publication-api.mjs";
@@ -1600,7 +1598,7 @@ const { render: renderStudioDesign } = createStudioDesignController({
 
 function queueStudioDesignSave(model) {
   invalidateExportStatus();
-  setExportPreviewState("previewUpdating");
+  previewView.setState("previewUpdating");
   exportPreview.invalidate();
   saveRecovery(model);
   studioSaves.queue(model);
@@ -1705,164 +1703,37 @@ function releaseEngineForJob() {
   return exportPreview.yieldEngine();
 }
 
-/* The export preview is the one surface the language sweep cannot reach.
- *
- * `setLocale` retranslates everything carrying `data-i18n`, but the deck draws
- * into an iframe and the status chip and the note under it are plain text set
- * from code. None of the three were ever redrawn, so a Persian user who opened
- * Quick Export was told "Choose a source file to see a preview." in English
- * for the rest of the session. Remembering what was drawn is what makes
- * redrawing it possible. */
-let exportPreviewStateKey = "";
-let exportPreviewNotePayload = null;
+const previewView = createStudioPreviewView({
+  root: $("#export-preview-panel"),
+  t,
+  getLocale: () => translator.locale,
+  getSelection: () => {
+    const { sourcePath, draftId, format } = studioSelection.current;
+    return { sourcePath, draftId, format };
+  },
+  loadPage: exportPreview.loadPage,
+  isDirty: () => exportPreview.dirty,
+  isCurrent: exportPreview.isCurrent,
+  markClean: exportPreview.markClean,
+  errorPayload,
+  onRetry: () => schedulePdfPreview(0),
+  notify: toast,
+});
 
-function setExportPreviewState(key) {
-  exportPreviewStateKey = key || "";
-  const label = $("#export-preview-state");
-  label.textContent = key ? t(key) : "";
-  const retry = $("#export-preview-retry");
-  if (key !== "previewFailedShort" && document.activeElement === retry)
-    $("#export-preview-title").focus({ preventScroll: true });
-  retry.hidden = key !== "previewFailedShort";
-}
-
-function setExportPreviewHasSource(hasSource) {
-  const emptyState = $("#export-preview-empty");
-  if (emptyState) {
-    emptyState.hidden = Boolean(hasSource);
-    const draft = Boolean(studioSelection.current.draftId);
-    const title = $("#export-empty-help");
-    title.dataset.i18n = draft ? "exportPreviewDraftHelp" : "exportPreviewEmptyHelp";
-    title.textContent = t(title.dataset.i18n);
-    $("#preview-use-draft").hidden = !draft;
-  }
-  $("#export-preview")?.setAttribute("aria-hidden", String(!hasSource));
-  $("#export-preview iframe")?.setAttribute("tabindex", hasSource ? "0" : "-1");
-}
-
-/** Put the export preview back into the interface language. */
 function retranslateExportPreview() {
   if (documentDesign.model) void renderStudioDesign();
-  setExportPreviewState(exportPreviewStateKey);
-  renderPreviewNote(exportPreviewNotePayload);
-  if (!pageDeck && !publicationView) return;
-  // With no source there is nothing to ask the engine for; with one, the
-  // sheet itself carries translated furniture and has to be drawn again.
-  setExportPreviewHasSource(Boolean(studioSelection.current.sourcePath));
-  $("#export-preview iframe")?.setAttribute("title", t("exportPreview"));
-  if (!studioSelection.current.sourcePath) {
-    pageDeck?.showMessage(t("previewChooseSource"));
-    publicationView?.showMessage(t("previewChooseSource"));
-  } else schedulePdfPreview(0);
+  if (previewView.translate()) schedulePdfPreview(0);
 }
 
 function schedulePdfPreview(delay = 100) {
   exportPreview.schedule(delay, () => {
     if (exportOptions.hasInvalidOptions()) {
-      setExportPreviewState("previewInvalidOptions");
+      previewView.setState("previewInvalidOptions");
       return false;
     }
-    if (studioSelection.current.sourcePath) setExportPreviewState("previewUpdating");
+    if (studioSelection.current.sourcePath) previewView.setState("previewUpdating");
     return true;
   });
-}
-
-/** The paper deck, created the first time the export view needs it. */
-let pageDeck = null;
-
-function exportPreviewDeck() {
-  const surface = $("#export-preview");
-  if (!surface) return null;
-  if (!pageDeck) {
-    pageDeck = createPageDeck(surface, {
-      onState: renderPreviewToolbar,
-      loadPdfPage: exportPreview.loadPage,
-      onPdfPageError: (id) => {
-        if (!exportPreview.dirty && exportPreviewNotePayload?.pdf_id === id)
-          setExportPreviewState("previewFailedShort");
-      },
-    });
-  }
-  return pageDeck;
-}
-
-/**
- * Reflect the deck's state in its toolbar.
- *
- * The page count is the one number the export screen could never show before:
- * how long the document actually is once it is on paper.
- */
-function renderPreviewToolbar(deckState) {
-  const level = $("#preview-zoom-level");
-  const counter = $("#preview-page-count");
-  const hasPages = Boolean(deckState.pageCount);
-  if (level) level.textContent = hasPages ? `${Math.round((deckState.zoom || 1) * 100)}%` : "—";
-  if (counter) {
-    counter.textContent = deckState.pageCount
-      ? `${deckState.currentPage} / ${deckState.pageCount}`
-      : "—";
-  }
-  $("#preview-fit-width")?.setAttribute("aria-pressed", String(deckState.zoomMode === "fit-width"));
-  $("#preview-fit-page")?.setAttribute("aria-pressed", String(deckState.zoomMode === "fit-page"));
-  $("#preview-guides")?.setAttribute("aria-pressed", String(Boolean(deckState.guides)));
-  for (const id of [
-    "#preview-zoom-out",
-    "#preview-zoom-in",
-    "#preview-fit-width",
-    "#preview-fit-page",
-    "#preview-guides",
-  ]) {
-    const button = $(id);
-    if (button) button.disabled = !hasPages;
-  }
-  for (const [id, atEnd] of [
-    ["#preview-prev-page", deckState.currentPage <= 1],
-    ["#preview-next-page", deckState.currentPage >= deckState.pageCount],
-  ]) {
-    const button = $(id);
-    button.disabled = !hasPages;
-    button.setAttribute("aria-disabled", String(!hasPages || atEnd));
-  }
-}
-
-function movePreviewPage(delta) {
-  if (
-    $(delta < 0 ? "#preview-prev-page" : "#preview-next-page").getAttribute("aria-disabled") ===
-    "true"
-  )
-    return;
-  const deck = exportPreviewDeck();
-  if (!deck?.pageCount) return;
-  const counter = $("#preview-page-count");
-  const current =
-    Number(
-      String(counter?.textContent || "1")
-        .split("/")[0]
-        .trim(),
-    ) || 1;
-  deck.goToPage(current + delta);
-}
-
-/**
- * A note under the preview for the things it cannot show.
- *
- * An older engine can only supply body HTML; in that case the page furniture
- * is assumed rather than measured. Math is rendered locally in every preview.
- */
-function renderPreviewNote(payload) {
-  exportPreviewNotePayload = payload || null;
-  const note = $("#export-preview-note");
-  if (!note) return;
-  const lines = [];
-  if (payload?.format === "html") {
-    const width = HTML_VIEWPORTS[publicationView?.viewport] || HTML_VIEWPORTS.wide;
-    lines.push(t("htmlPreviewPublication").replace("%s", String(width)));
-  } else if (payload?.format === "latex") lines.push(t("latexPreviewSource"));
-  else if (payload && studioSelection.current.format === "html") lines.push(t("htmlPreviewLayout"));
-  else if (payload && !payload.pdf_id) lines.push(t("previewPaginationApproximate"));
-  if (payload?.degraded) lines.push(t("previewEngineOutdated"));
-  note.hidden = lines.length === 0;
-  $("#export-preview-note-copy").textContent = lines.join(" · ");
 }
 
 /**
@@ -1921,40 +1792,27 @@ async function drawExportPreview() {
   await exportPreview.whenPagesSettle();
   if (!exportPreviewIsCurrent(sequence) || studioIsBusy()) return;
   const kind = exportPreviewKind();
-  setExportPreviewKind(kind);
-  const deck = kind === "pages" ? exportPreviewDeck() : exportPublicationView();
-  if (!deck) return;
-  setExportPreviewHasSource(Boolean(studioSelection.current.sourcePath));
+  previewView.showKind(kind);
   if (!studioSelection.current.sourcePath) {
     await exportPreview.releaseCache();
-    if (!exportPreviewIsCurrent(sequence)) return;
-    exportPreview.markClean(sequence);
-    setExportPreviewState("");
-    renderPreviewNote(null);
-    deck.showMessage(t("previewChooseSource"));
+    previewView.showMessage(kind, "previewChooseSource", sequence);
     return;
   }
   if (studioSelection.current.format === "latex" && kind === "pages") {
     await exportPreview.releaseCache();
-    if (!exportPreviewIsCurrent(sequence)) return;
-    exportPreview.markClean(sequence);
-    setExportPreviewState("");
-    renderPreviewNote(null);
-    deck.showMessage(t("latexPreviewUnavailable"));
+    previewView.showMessage(kind, "latexPreviewUnavailable", sequence);
     return;
   }
   const id = `export-preview-${sequence}-${Date.now()}`;
   const path = studioSelection.current.sourcePath;
   if (!(await studioSaves.flush(path))) {
-    if (exportPreviewIsCurrent(sequence)) setExportPreviewState("exportNeedsCurrentSave");
+    if (exportPreviewIsCurrent(sequence)) previewView.setState("exportNeedsCurrentSave");
     return;
   }
   if (!exportPreviewIsCurrent(sequence) || studioIsBusy()) return;
   if (/\.json$/i.test(path) && studioSelection.sourceType() === "json") {
     if (studioSelection.current.detectedType !== null) {
-      exportPreview.markClean(sequence);
-      setExportPreviewState("");
-      deck.showMessage(t("structuredPublicationRequired"));
+      previewView.showMessage(kind, "structuredPublicationRequired", sequence);
     }
     return;
   }
@@ -1978,7 +1836,7 @@ async function drawExportPreview() {
       exportOptions.setAppearance(result?.appearance, result?.settings);
       exportOptions.setEffectiveTypography(result?.typography);
       renderSummary();
-      void paintPublicationPreview(deck, result, sequence);
+      void previewView.paint(kind, result, sequence);
       return;
     }
     if (studioSelection.current.format === "pdf" && engine.pdfPreview) {
@@ -2000,9 +1858,9 @@ async function drawExportPreview() {
     renderSummary();
     // Layout and MathJax run in the webview. They must not keep the engine
     // flight occupied when the user changes files or starts a PDF job.
-    void paintExportPreview(deck, result, sequence);
+    void previewView.paint(kind, result, sequence);
   } catch (error) {
-    failExportPreview(deck, sequence, error);
+    previewView.fail(kind, error, sequence);
   } finally {
     exportPreview.finishRequest(id);
   }
@@ -2030,76 +1888,6 @@ function exportPreviewKind() {
   if ((format === "html" || format === "latex") && engine.supports("preview.publication"))
     return format;
   return "pages";
-}
-
-function setExportPreviewKind(kind) {
-  $("#export-preview-panel").dataset.previewKind = kind;
-  $("#export-preview").hidden = kind !== "pages";
-  $("#export-publication").hidden = kind === "pages";
-}
-
-/** The HTML and LaTeX view, created the first time the export view needs it. */
-let publicationView = null;
-
-function exportPublicationView() {
-  const surface = $("#export-publication");
-  if (!surface) return null;
-  publicationView ??= createPublicationView(surface, { t, locale: () => translator.locale });
-  return publicationView;
-}
-
-function setPublicationViewport(name) {
-  const view = exportPublicationView();
-  if (!view || !HTML_VIEWPORTS[name]) return;
-  view.setViewport(name);
-  for (const button of document.querySelectorAll(".preview-viewports [data-viewport]"))
-    button.setAttribute("aria-pressed", String(button.dataset.viewport === name));
-  renderPreviewNote(exportPreviewNotePayload);
-}
-
-async function copyLatexSource() {
-  const source = publicationView?.source;
-  if (!source) return;
-  try {
-    await navigator.clipboard.writeText(source);
-    toast(t("copied"));
-  } catch {
-    toast(t("clipboardUnavailable"), "error");
-  }
-}
-
-async function paintPublicationPreview(view, result, sequence) {
-  try {
-    if (result?.format === "latex") view.showLatex(result);
-    else await view.showHtml(result, { isCurrent: () => exportPreviewIsCurrent(sequence) });
-    if (!exportPreviewIsCurrent(sequence)) return;
-    exportPreview.markClean(sequence);
-    renderPreviewNote(result);
-    setExportPreviewState("");
-  } catch (error) {
-    failExportPreview(view, sequence, error);
-  }
-}
-
-async function paintExportPreview(deck, result, sequence) {
-  try {
-    await deck.render(result, { isCurrent: () => exportPreviewIsCurrent(sequence) });
-    if (!exportPreviewIsCurrent(sequence)) return;
-    exportPreview.markClean(sequence);
-    renderPreviewNote(result);
-    setExportPreviewState("");
-  } catch (error) {
-    failExportPreview(deck, sequence, error);
-  }
-}
-
-function failExportPreview(deck, sequence, error) {
-  if (!exportPreviewIsCurrent(sequence)) return;
-  exportPreview.markClean(sequence);
-  setExportPreviewState("previewFailedShort");
-  const payload = errorPayload(error);
-  renderPreviewNote(null);
-  deck.showMessage(payload?.message || t("previewFailed"), diagnosticLines(payload));
 }
 
 /**
@@ -2355,10 +2143,7 @@ function finishStudioSelection({ changed, sourceChanged }, entering = false) {
   if (changed) {
     studioPickers.invalidate();
     exportPreview.invalidate();
-    setExportPreviewState("");
-    renderPreviewNote(null);
-    pageDeck?.showMessage(t(path ? "previewUpdating" : "previewChooseSource"));
-    publicationView?.showMessage(t(path ? "previewUpdating" : "previewChooseSource"));
+    previewView.reset();
     exportOptions.setAppearance();
     exportOptions.setEffectiveTypography(null);
   }
@@ -2366,7 +2151,7 @@ function finishStudioSelection({ changed, sourceChanged }, entering = false) {
   exportOptions.render();
   renderSummary();
   renderExportFiles();
-  setExportPreviewHasSource(Boolean(path));
+  previewView.syncSource();
   setExportStatus("idle");
   if (entering) {
     setExportPane("setup");
@@ -3965,22 +3750,7 @@ function bindEvents() {
   for (const button of $$("[data-export-pane]")) {
     button.addEventListener("click", () => setExportPane(button.dataset.exportPane));
   }
-  $("#preview-zoom-in").addEventListener("click", () => exportPreviewDeck()?.zoomBy(1));
-  $("#preview-zoom-out").addEventListener("click", () => exportPreviewDeck()?.zoomBy(-1));
-  $("#preview-fit-width").addEventListener("click", () =>
-    exportPreviewDeck()?.setZoomMode("fit-width"),
-  );
-  $("#preview-fit-page").addEventListener("click", () =>
-    exportPreviewDeck()?.setZoomMode("fit-page"),
-  );
-  $("#preview-guides").addEventListener("click", () => exportPreviewDeck()?.toggleGuides());
-  $("#preview-prev-page").addEventListener("click", () => movePreviewPage(-1));
-  $("#preview-next-page").addEventListener("click", () => movePreviewPage(1));
-  for (const button of $$(".preview-viewports [data-viewport]")) {
-    button.addEventListener("click", () => setPublicationViewport(button.dataset.viewport));
-  }
-  $("#preview-copy-latex").addEventListener("click", () => void copyLatexSource());
-  $("#export-preview-retry").addEventListener("click", () => schedulePdfPreview(0));
+  previewView.bind();
   $("#preview-use-draft").addEventListener("click", () => {
     const { draftId, format } = studioSelection.current;
     if (activeDocument()?.id !== draftId) return;

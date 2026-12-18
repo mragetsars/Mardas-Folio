@@ -259,23 +259,6 @@ test("choosing a source file starts the preview", () => {
   assert.match(main.slice(start, end), /schedulePdfPreview\(/);
 });
 
-test("the preview stands down gracefully on an engine that predates it", () => {
-  // A desktop build carries a compiled engine, so a rebuilt interface on an
-  // unrebuilt runtime is a normal state — and answering it with the raw string
-  // "Unknown method: preview.document_page" in the panel is not.
-  const main = readFileSync(new URL("../../frontend/js/main.mjs", import.meta.url), "utf8");
-  const runtime = readFileSync(
-    new URL("../../frontend/js/features/settings/engine-runtime.mjs", import.meta.url),
-    "utf8",
-  );
-  assert.match(runtime, /sidecarRequest\("system\.capabilities"/);
-  assert.match(main, /engine\.supports\("preview\.document_page"\)/);
-  assert.match(main, /function pagePayloadFromBodyPreview/);
-  // The fallback says what it is assuming rather than pretending to be exact.
-  assert.match(main, /payload\?\.degraded/);
-  assert.match(main, /previewEngineOutdated/);
-});
-
 test("the deck restores itself if the webview replaces the frame document", () => {
   // Writing into the initial about:blank is the standard way to own a frame's
   // document, but WebView2, WKWebView and WebKitGTK do not sequence that load
