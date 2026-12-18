@@ -8,6 +8,40 @@ from playwright.sync_api import expect
 pytestmark = pytest.mark.browser
 
 
+@pytest.mark.parametrize(("locale", "year"), [("en", "2023"), ("fa", "۱۴۰۲")])
+def test_recovery_timestamp_uses_the_interface_calendar(
+    component_browser, frontend_url, locale, year
+):
+    with component_browser.new_context(locale="en-US", timezone_id="UTC") as context:
+        page = context.new_page()
+        page.add_init_script(
+            f"""(() => {{
+              const path = '/fixtures/recovery.md';
+              localStorage.setItem('mardas.desktop.locale', '{locale}');
+              localStorage.setItem('mardas.desktop.authoring-recovery.v1', JSON.stringify([{{
+                key: 'path:' + path, path, title: 'Recovery',
+                content: '# Local recovery', updatedAt: 1700012580000
+              }}]));
+              globalThis.__TAURI__ = {{
+                core: {{invoke: async (command, args={{}}) => {{
+                  if (command === 'take_launch_files') return [path];
+                  if (args.method === 'document.read')
+                    return {{path, kind: 'markdown', revision: 'v1', content: '# Saved'}};
+                  if (args.method === 'library.read') return {{items: [], revision: 0}};
+                  return {{}};
+                }}}},
+                event: {{listen: async () => () => {{}}}}
+              }};
+            }})();"""
+        )
+        page.goto(frontend_url)
+        expect(page.locator("#recovery-modal")).to_be_visible()
+        expect(page.locator("#recovery-message")).to_contain_text(year)
+        expect(page.locator("#restore-recovery")).to_be_focused()
+        page.locator("#restore-recovery").click()
+        expect(page.locator("#markdown-editor")).to_have_value("# Local recovery")
+
+
 @pytest.fixture
 def authoring_page(component_browser, frontend_url):
     with component_browser.new_page(viewport={"width": 1280, "height": 860}) as page:
