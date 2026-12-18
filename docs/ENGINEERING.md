@@ -456,6 +456,13 @@ security settings and asset manifests. Do not increase tests by repeating the
 same implementation in the expected result. Use deterministic coordination
 (events, barriers, controlled promises) instead of sleep-based race tests.
 
+`features/settings/preferences.mjs` owns the current interface preferences and
+exposes a read-only snapshot. The Settings controller owns its draft form until
+submission. The translator owns the active locale and the onboarding controller
+owns the tour step, selection, and focus. `features/workspace/panes.mjs` owns
+persisted pane widths and selection, plus the compact drawer for the current
+window. The desktop entry point wires changes that affect multiple features.
+
 ## Local verification
 
 Publishing Studio starts with the Automatic profile. An omitted setting lets
@@ -468,10 +475,12 @@ requests inheritance. Reset per option, per category or for the whole panel
 removes the explicit choices in that scope and restores the current profile.
 Sheet page layout and Résumé templates remain source-owned: the Studio edits them in the source.
 
-The authoring and Studio previews share the serial engine queue. A superseded
-résumé revision cancels pending print measurement, and the engine checks the
-cancellation between print attempts. The composition can be inspected separately
-from the print check.
+The desktop adapter schedules authoring, Library, and Studio requests through the
+same engine queue. Interactive requests take priority over queued preview and fit
+measurements. The native process manager holds the engine work slot across a
+WebView reload. Health, capability negotiation, and the dedicated cancellation
+command remain available during that work. A superseded résumé revision cancels
+pending print measurement, and the engine checks cancellation between attempts.
 
 **Editor and Studio boundary.** The Editor owns content and intrinsic
 structure; Publishing Studio owns presentation. Keep each control on its side of that line:
