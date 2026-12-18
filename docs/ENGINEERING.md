@@ -193,8 +193,10 @@ dismisses on Tab.
 
 The Workspace inspector owns the requested and effective tool tabs. It selects
 a supported panel when the active document changes, and its keyboard navigation
-uses the enabled tabs in the current locale's direction. The shell still
-coordinates panel visibility and loads the selected panel's resources.
+uses the enabled tabs in the current locale's direction. The Assets panel reads
+the inventory only while it is visible. Its request checks the active document,
+view and panel when the response arrives. File opening still grants image
+references in the current buffer.
 
 Library's Open Files button starts disabled. The shell enables it when its
 click handler is in place after editor initialization, including the textarea
@@ -429,8 +431,10 @@ a checked radio silently toggle itself off. Preserve focus when rebuilding contr
 test both RTL and LTR. Associate validation messages with their inputs.
 
 DOM components take native actions and error presentation as callbacks. They expose
-a small lifecycle (`render`, feature actions, `destroy`), own their draft state,
-and must not mutate a request merely because they were displayed or translated.
+a small lifecycle (`render`, feature actions, `destroy`) and own their draft state.
+Displaying or translating a draft preserves the request. Settings and Studio
+use `ui/field-error.mjs` to update the visible message and invalid state. Each form
+associates the message with the input and defines its own validation rules.
 Watch for synchronous `blur`/`change` reentry when replacing a focused control.
 
 ## Tests and fixtures
