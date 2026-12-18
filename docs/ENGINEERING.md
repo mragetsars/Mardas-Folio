@@ -33,8 +33,12 @@ boundary over introducing a new framework or duplicating behavior.
 | `docs/reviews/` | Historical evidence; this file is the current engineering standard |
 
 `application` re-exports its existing document and option APIs. Move implementation
-without forcing every CLI/sidecar consumer to migrate. Leaf modules must not import
-their orchestrator; `test_engine_boundaries.py` checks this architectural constraint.
+without forcing every CLI/sidecar consumer to migrate. Leaf modules use their dependencies directly. `test_engine_boundaries.py`
+checks that they avoid importing the orchestrator. The Markdown coordinator applies
+task list markers before delegating prose and code direction to `markup/bidi.py`.
+Table profiles and final accessibility semantics follow on the same tree. Sheet
+and Résumé measurement resolve appearance on execution options derived from the
+caller's request.
 `renderer` similarly re-exports publication types and page helpers. Importing
 configuration or request resolution must not load Markdown, PDF or browser runtimes;
 fresh-process tests verify the transitive dependency boundary.
@@ -134,10 +138,12 @@ The Studio selection owns the source path, draft identity, format, destination
 and detected source type. A format change retains the selected draft. A save
 can finish after the selection changes. The picker context prevents that
 earlier action from replacing the newer Studio selection.
-The Studio preview session owns its revision, scheduled requests, handoff to
-publication, and raster cache. The page deck and publication view paint only
-the current revision. A superseded print may still be the engine's cached
-PDF until it is released, but its pages cannot be requested by the current view.
+`features/export/preview-session.mjs` owns the Studio preview revision,
+scheduled requests, publication handoff, and raster cache.
+`features/export/preview-view.mjs` owns the displayed status and note, toolbar,
+and active preview surface. It paints the current revision through the page deck
+or the HTML and LaTeX view. A superseded print can stay in the engine's cache
+until release. The active view requests pages only for the current PDF.
 The updater owns update checks, save preparation, install state and progress.
 The shell forwards native progress and asks the updater when authoring must
 be locked. Progress belongs to the selected update version during installation.
