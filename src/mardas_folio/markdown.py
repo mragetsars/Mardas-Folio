@@ -72,6 +72,7 @@ from .markup.bidi import (
 from .markup.bidi import (
     _parent_chain as _parent_chain,
 )
+from .markup.bidi import apply_document_direction
 from .markup.bidi import (
     direction_profile as direction_profile,
 )
@@ -672,34 +673,7 @@ def postprocess_soup(
     # Before any direction work: the Latin `x` of `[x]` is a marker, not text, and
     # must neither be isolated nor turn a Persian item left to right.
     normalize_task_lists(soup)
-    isolate_ltr_runs_in_mixed_persian_text(soup, lang=lang)
-
-    # Direction-aware blocks and inline content.
-    for tag in soup.find_all(
-        ["p", "li", "td", "th", "h1", "h2", "h3", "h4", "h5", "h6", "figcaption", "caption"]
-    ):
-        if "footnote-item" in tag.get("class", []):
-            continue
-        text = tag.get_text(" ", strip=True)
-        if not text:
-            continue
-        profile = direction_profile(text)
-        if profile == "mixed" and tag.name not in {"td", "th"}:
-            # The first Latin words may now be inside dir=ltr isolation spans.
-            # HTML's dir=auto skips those descendants, so determine the base
-            # direction from the visible text instead of the transformed DOM.
-            _add_classes(tag, "md2pdf-mixed-prose")
-            if not tag.get("dir") or str(tag.get("dir")).lower() == "auto":
-                tag["dir"] = dominant_direction(text)
-        elif not tag.get("dir"):
-            tag["dir"] = _dir_for_profile(profile)
-        _add_classes(tag, *text_quality_classes(text))
-
-    isolate_rtl_phrase_lists_in_ltr_prose(soup)
-
-    # Make code and pre blocks strictly LTR.
-    for tag in soup.find_all(["pre", "code"]):
-        tag["dir"] = "ltr"
+    apply_document_direction(soup, lang=lang)
 
     profile_tables(soup, lang=lang)
 
