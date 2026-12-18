@@ -312,6 +312,10 @@ const projectDocuments = createProjectDocumentLoader({
 const documentAssets = createDocumentAssetsPanel({
   query: $,
   readTarget: (options) => activeDocumentRequest({ ...options, requireContent: false }),
+  isVisible: () =>
+    document.body.dataset.view === "workspace" &&
+    workspacePaneOpen("sidebar") &&
+    inspector.selected === "assets",
   canEdit: documentEditable,
   isMarkdown: isMarkdownModel,
   allowImages: documentImages.allow,
@@ -3892,7 +3896,9 @@ function bindEvents() {
       $("#document-actions-menu")?.removeAttribute("open");
   });
   window.addEventListener("resize", () => {
+    const sidebarWasOpen = $("#workspace-view").dataset.sidebarOpen === "true";
     resizeWorkspace();
+    if (!sidebarWasOpen) void documentAssets.refresh();
     requestAnimationFrame(() => revealActiveTab(true));
     for (const id of [
       "insert-menu",
@@ -3944,6 +3950,7 @@ function bindEvents() {
     toggleWorkspacePane("sidebar");
     if (workspacePaneOpen("sidebar")) {
       inspector.focusSelected();
+      if (inspector.selected === "assets") void documentAssets.refresh();
       if (inspector.selected === "citations") void bibliographyRequests.refresh();
     }
   });

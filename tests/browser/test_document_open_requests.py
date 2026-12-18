@@ -55,6 +55,7 @@ def authoring_page(component_browser, frontend_url):
             globalThis.reads = [];
             globalThis.saves = [];
             globalThis.assetImports = [];
+            globalThis.assetLists = [];
             function documentResult(path) {
                 const name = path.split('/').at(-1).replace('.md', '');
                 return {path, kind: 'markdown', content: '# ' + name, revision: name};
@@ -89,6 +90,7 @@ def authoring_page(component_browser, frontend_url):
                 }
                 if (args.method === 'document.list_assets') {
                   const {path} = args.params;
+                  assetLists.push(path);
                   if (path === window.heldAssetPath) {
                     await new Promise(resolve => { window.releaseAssets = resolve; });
                   }
@@ -459,6 +461,45 @@ def show_assets(page):
         page.locator("#workspace-layout-button").click()
         page.locator("#workspace-toggle-sidebar").click()
     page.locator("#sidebar-tab-assets").click()
+
+
+def test_asset_inventory_waits_until_its_panel_is_shown(authoring_page):
+    page = authoring_page
+    assert page.evaluate("assetLists") == []
+
+    show_assets(page)
+    rows = page.locator("#asset-list")
+    expect(rows.get_by_role("button", name="png second.png")).to_be_visible()
+    assert page.evaluate("assetLists") == ["/fixtures/beta/second.md"]
+
+    page.locator("#inspector-close").click()
+    page.get_by_role("tab", name="first", exact=False).click()
+    expect(page.locator("#markdown-editor")).to_have_value("# first")
+    assert page.evaluate("assetLists") == ["/fixtures/beta/second.md"]
+
+    page.evaluate("window.heldAssetPath = '/fixtures/alpha/first.md'")
+    page.locator("#workspace-layout-button").click()
+    page.locator("#workspace-toggle-sidebar").click()
+    page.wait_for_function("() => typeof window.releaseAssets === 'function'")
+    page.locator("#inspector-close").click()
+    page.evaluate(
+        """async () => {
+            window.heldAssetPath = null;
+            releaseAssets();
+            await new Promise(requestAnimationFrame);
+            await new Promise(requestAnimationFrame);
+        }"""
+    )
+    expect(rows.locator("button")).to_have_count(0)
+
+    page.locator("#workspace-layout-button").click()
+    page.locator("#workspace-toggle-sidebar").click()
+    expect(rows.get_by_role("button", name="png first.png")).to_be_visible()
+    assert page.evaluate("assetLists") == [
+        "/fixtures/beta/second.md",
+        "/fixtures/alpha/first.md",
+        "/fixtures/alpha/first.md",
+    ]
 
 
 def test_asset_rows_are_bound_to_the_active_document(authoring_page):

@@ -11,6 +11,7 @@ const resumeImageExtension = /\.(?:png|jpe?g)$/i;
 export function createDocumentAssetsPanel({
   query: $,
   readTarget,
+  isVisible,
   canEdit,
   isMarkdown,
   allowImages,
@@ -84,11 +85,12 @@ export function createDocumentAssetsPanel({
   }
 
   async function refresh() {
-    const target = readTarget();
+    if (!isVisible()) return;
+    const target = readTarget({ requireView: true });
     show(target?.model ?? null);
     if (!target?.model.path) return;
     const generation = ++revision;
-    const current = () => generation === revision && target.current();
+    const current = () => generation === revision && isVisible() && target.current();
     try {
       const result = await listDocumentAssets(target.model.path);
       if (!current()) return;
