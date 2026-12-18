@@ -4,9 +4,13 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
-from bs4 import BeautifulSoup, NavigableString, Tag
+from bs4 import BeautifulSoup, Tag
+from bs4.element import NavigableString
+
+if TYPE_CHECKING:
+    from bs4.element import AttributeValueList
 
 ARABIC_RANGES = re.compile(r"[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]")
 LATIN_RANGES = re.compile(r"[A-Za-z]")
@@ -304,10 +308,10 @@ def text_quality_classes(text: str) -> list[str]:
 
 
 def _add_classes(tag: Tag, *classes: str) -> None:
-    existing = set(tag.get("class", []))
+    existing = set(tag.get("class") or ())
     existing.update(item for item in classes if item)
     if existing:
-        tag["class"] = sorted(existing)
+        tag["class"] = cast("AttributeValueList", sorted(existing))
 
 
 def _parent_chain(tag: Tag | None) -> list[Tag]:
@@ -325,7 +329,7 @@ def _inside_tag(tag: Tag | None, names: set[str]) -> bool:
 
 def _inside_class(tag: Tag | None, classes: set[str]) -> bool:
     for ancestor in _parent_chain(tag):
-        ancestor_classes = {str(item) for item in ancestor.get("class", [])}
+        ancestor_classes = {str(item) for item in (ancestor.get("class") or ())}
         if ancestor_classes & classes:
             return True
     return False
@@ -349,7 +353,7 @@ def _mixed_script_context(tag: Tag | None, *, lang: str | None = None) -> bool:
         direction = str(ancestor.get("dir") or "").lower()
         if direction in {"ltr", "rtl"}:
             return direction == "rtl"
-        if "md2pdf-rtl-text" in ancestor.get("class", []):
+        if "md2pdf-rtl-text" in (ancestor.get("class") or ()):
             return True
         if not has_persian(text):
             return False
@@ -370,7 +374,7 @@ def _new_ltr_isolate_span(
     classes = ["md2pdf-ltr-isolate"]
     if has_trailing_punctuation:
         classes.append("md2pdf-ltr-isolate--punct")
-    span["class"] = classes
+    span["class"] = cast("AttributeValueList", classes)
     span["dir"] = "ltr"
     span["lang"] = "en"
     span.string = text
@@ -386,15 +390,21 @@ def _next_meaningful_sibling(tag: Tag) -> Tag | None:
 
 def _group_ltr_isolate_footnote_refs(soup: BeautifulSoup) -> None:
     for span in list(
-        soup.find_all("span", class_=lambda c: c and "md2pdf-ltr-isolate--punct" in c)
+        soup.find_all("span", class_=lambda c: bool(c and "md2pdf-ltr-isolate--punct" in c))
     ):
-        if span.parent and "md2pdf-ltr-isolate-group" in span.parent.get("class", []):
+        if span.parent and "md2pdf-ltr-isolate-group" in (span.parent.get("class") or ()):
             continue
         sibling = _next_meaningful_sibling(span)
-        if not sibling or sibling.name != "sup" or "footnote-ref" not in sibling.get("class", []):
+        if (
+            not sibling
+            or sibling.name != "sup"
+            or "footnote-ref" not in (sibling.get("class") or ())
+        ):
             continue
         wrapper = soup.new_tag("span")
-        wrapper["class"] = ["md2pdf-ltr-isolate-group", "md2pdf-ltr-isolate-group--footnote"]
+        wrapper["class"] = cast(
+            "AttributeValueList", ["md2pdf-ltr-isolate-group", "md2pdf-ltr-isolate-group--footnote"]
+        )
         wrapper["dir"] = "ltr"
         wrapper["lang"] = "en"
         span.wrap(wrapper)
@@ -508,7 +518,7 @@ def isolate_rtl_phrase_lists_in_ltr_prose(soup: BeautifulSoup) -> None:
             if match.start() > position:
                 fragments.append(text[position : match.start()])
             span = soup.new_tag("span")
-            span["class"] = ["md2pdf-rtl-isolate"]
+            span["class"] = cast("AttributeValueList", ["md2pdf-rtl-isolate"])
             span["dir"] = "rtl"
             span.string = match.group()
             fragments.append(span)
@@ -538,7 +548,7 @@ def apply_document_direction(soup: BeautifulSoup, *, lang: str | None) -> None:
     for tag in soup.find_all(
         ["p", "li", "td", "th", "h1", "h2", "h3", "h4", "h5", "h6", "figcaption", "caption"]
     ):
-        if "footnote-item" in tag.get("class", []):
+        if "footnote-item" in (tag.get("class") or ()):
             continue
         text = tag.get_text(" ", strip=True)
         if not text:

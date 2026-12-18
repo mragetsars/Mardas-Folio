@@ -24,6 +24,7 @@
     "src/mardas_folio/source_kind.py",
     "src/mardas_folio/sheet.py",
     "src/mardas_folio/resume.py",
+    "src/mardas_folio/markup/bidi.py",
     "src/mardas_folio/markup/captions.py",
     "src/mardas_folio/markup/footnotes.py",
     "src/mardas_folio/markup/github.py",
