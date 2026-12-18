@@ -627,6 +627,10 @@ fb808e030f34dc71212a5fb5e18a32e372b3f9aa fix(workspace): share layout menu keybo
 
 ## اعتبارسنجی سراسری این نوبت
 
+- اجرای جاری `MARDAS_BROWSER_TESTS=1 python -m pytest -q tests/browser tests/desktop` با ۲۷۰ موفق و ۱۲ Skip گذشت. شامل ۲۰۵ سناریوی مرورگر و ۶۵ قرارداد دسکتاپ بود. اجرای قبلی ۲۶۷ موفق و ۱۲ Skip داشت. Build نهایی برای کد محصولی `d7e51b8` روی همان Trial نصب شد.
+- در اجرای تکمیلی Windows، هر سه قالب با ذخیرهٔ معلق آزموده شدند. لغو PDF و تعارض فایل خارجی خروجی ناخواسته ایجاد نکردند و تغییر تازه و سند تب دیگر باقی ماندند. Sheet و رزومه از انتخابگر بومی تشخیص داده و به PDF و HTML واقعی منتشر شدند. بازگشت از تغییر پروژه، تعویض فصل در زمان مرور، عکس رزومه، منوی چیدمان، راه‌اندازی Library و بازیابی تب فارسی نیز در همان نسخه تأیید شدند.
+- دو راهنمای Markdown به‌روز در Trial دوباره به PDF قابل‌پیمایش ۵۲ و ۵۰ صفحه‌ای تبدیل شدند. نسخهٔ کپی هر شش راهنما در WSL با گزینه‌های واقعی در PDF، HTML و LaTeX منتشر شد و XeLaTeX هر شش را بی‌خطا کامپایل کرد. تعداد صفحه‌های PDF بومی برای راهنمای انگلیسی و فارسی، Sheet و رزومه به‌ترتیب ۵۲ و ۵۰، ۶ و ۶، و ۳ و ۳ بود.
+
 - اجرای کامل `MARDAS_BROWSER_TESTS=1 python -m pytest -q tests/browser` پس از اصلاح راه‌اندازی Library و با بازبینی مسیرهای باقی‌ماندهٔ پیش‌نمایش، ۱۹۶ نتیجهٔ موفق و صفر شکست داشت. اجرای قبلی ۱۹۵ موفق و یک شکست داشت و دلیل و بازتولید آن در بخش راه‌اندازی Library ثبت شده است.
 - ۲۲ آزمون باینری محلی Rust روی Windows گذشتند. کنترل پوشش حاضرِ PDFium با ۵۷۶ موفق و ۱۱ Skip به ۷۴٪ رسید. اجرای جداگانهٔ کل دامنهٔ typeset بدون PDFium پیش از انتقال جدول با ۵۴۰ موفق و ۱۹ Skip به ۷۳٪ رسید. آخرین کنترل کامل WSL پس از انتقال جدول ۱۳۵۷ موفق و ۲۶۴ Skip داشت.
 - آخرین پوستهٔ Trial `DBF32E4F5FA4CA7BC2AC6A7DC78EAF51BB29E4347CF4570E9872D7A7990EDD1C` و آخرین موتور `A1710BFE6277831D0B94FAFB73B605DB0DB9B9CEED0EC2FB0491CE38D1922570` هستند. باینری‌های Stable، میان‌برهای موجود و تغییرهای قبلی کاربر حفظ شدند. هشدار Build پوسته به نمادهای اشکال‌زدایی کتابخانهٔ MSVC مربوط بود. ساخت و اجرای WebView2 موفق شدند.
@@ -671,4 +675,5 @@ e83a5c4 docs(architecture): record preferences and engine continuity checks
 214be12 test(editor): exercise the same contract with both adapters
 3978363 test(markup): include bilingual direction in critical checks
 d7e51b8 fix(settings): keep the saved text size when validation fails
+eef9f8a docs(architecture): record form, editor and coverage verification
 ```
