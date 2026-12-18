@@ -233,7 +233,7 @@ Chapter changes use the current project-configuration revision. If `mardas.toml`
 
 ## Guided desktop experience and accessibility
 
-On first launch, Mardas Folio presents a short onboarding flow instead of dropping a new user directly into technical controls. The flow explains document and Book Project choices, offline operation, recovery safety, and the main keyboard shortcuts. It can be skipped and restarted later from **Settings**.
+Open **Settings → Language and help → Run tour again** for a short introduction to offline work, recovery and keyboard shortcuts. After choosing a document or Book Project, press **Enter** to continue to the next step. At the end, focus moves to the editor for a document or to the title field for a Book Project. You can skip the tour at any step.
 
 Start with a blank document. Use the publishing controls to adjust its appearance.
 
