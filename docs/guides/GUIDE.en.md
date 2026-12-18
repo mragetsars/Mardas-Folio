@@ -201,7 +201,7 @@ With a document open, choose **Workspace layout** beside the bookmark to show or
 
 **+** (**Ctrl+T**) opens a new tab: open a recent or another document, start a document of any type, or go to the Library. What you open or start takes the new tab's place, and closing the new tab returns to the tab you left. Use **Open tabs** to search open document names and full paths. Tabs with the same file name show the folders that distinguish them. Hover a tab for its full name and path. Drag a tab along the strip to move it, or press **Ctrl+Shift+Left/Right** on a focused tab. **Tab actions** closes the selected tab or a group of tabs. **Ctrl+Tab** and **Ctrl+Shift+Tab** follow the strip order. **Ctrl+W** closes the current tab. Each open document keeps its **Document** or **Source** view. Use **Ctrl+F** to find text and **Ctrl+H** to show replacement. In a résumé, search finds fields. In a sheet, it searches cell text across pages. Press **Esc** to edit the match. Use **Source** for replacement in JSON. Switch to **Source** to replace syntax, code or equations.
 
-On an empty Markdown line, click **+** to open **Insert** at the caret or type `/` to search common blocks. Read and edit formatted Markdown in **Document**. Use **Source** to see the Markdown syntax. The top row is for tabs. The second row keeps shared actions such as Undo, Find, Save and Export in the same places across documents.
+On an empty Markdown line, click **+** to open **Insert** at the caret or type `/` to search common blocks. Press **Esc** from the Insert menu to return to the text after opening it at the caret, or to the toolbar after opening it there. Read and edit formatted Markdown in **Document**. Use **Source** to see the Markdown syntax. The top row is for tabs. The second row keeps shared actions such as Undo, Find, Save and Export in the same places across documents.
 
 In a note or plain text document, hover beside a line to reveal its grip. Drag it or focus the grip and press **Up** or **Down**. Wrapped text moves as one line. In a JSON document, edit values in place and use **Ctrl+F** to find keys or values. Use **Source** to change the structure or type of a field.
 
@@ -508,7 +508,7 @@ Callouts use GitHub-style markers and are translated according to the document l
 > Use callouts for explanatory notes that should stand out visually.
 
 > [!TIP]
-> Use `--debug-html output.html` when you need to inspect the structured HTML the typesetter lays out.
+> Use `--debug-html output.html` when you need to inspect the structured HTML the typesetter lays out. Choose separate paths for the PDF, debug HTML, and quality report so the bibliography and other publication inputs stay intact.
 
 > [!WARNING]
 > Use `--unsafe-html` only for trusted local Markdown because it disables the built-in sanitizer.
