@@ -229,11 +229,8 @@ def publish_text(
         )
     inputs = (
         options.input_path,
-        *options.bibliography_sources,
-        *result.bibliography_sources,
-        *result.source_assets,
-        *(path for _, path in options.protected_inputs),
-        *(path for _, path in options.artwork_inputs),
+        *(path for _, path in options.auxiliary_source_files),
+        *(path for _, path in result.referenced_files),
     )
 
     def before_commit() -> None:

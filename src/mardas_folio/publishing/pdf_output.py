@@ -269,18 +269,7 @@ def _validate_conversion_paths(options: PdfOptions) -> None:
         )
         if debug_html:
             pairs.append(("debug HTML", debug_html, "quality report", quality_report))
-    for source in options.bibliography_sources:
-        bibliography_path = Path(source)
-        pairs.append(("bibliography source", bibliography_path, "output PDF", output_path))
-        if debug_html:
-            pairs.append(("bibliography source", bibliography_path, "debug HTML", debug_html))
-        if quality_report:
-            pairs.append(
-                ("bibliography source", bibliography_path, "quality report", quality_report)
-            )
-    protected = list(options.protected_inputs)
-    protected.extend((label, Path(path)) for label, path in options.artwork_inputs)
-    for label, path in protected:
+    for label, path in options.auxiliary_source_files:
         for output_label, candidate in (
             ("output PDF", output_path),
             ("debug HTML", debug_html),

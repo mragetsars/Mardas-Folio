@@ -482,6 +482,13 @@ class MarkdownRenderResult:
     page_numbers: str = ""
 
     @property
+    def referenced_files(self) -> tuple[tuple[str, Path], ...]:
+        """Bibliographies and images used while composing the document."""
+        bibliography = tuple(("bibliography source", path) for path in self.bibliography_sources)
+        images = tuple(("document image", path) for path in self.source_assets)
+        return bibliography + images
+
+    @property
     def is_resume(self) -> bool:
         kind, _, profile = self.layout.partition(":")
         return kind == "resume" and bool(profile)

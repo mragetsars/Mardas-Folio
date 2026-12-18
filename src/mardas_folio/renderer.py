@@ -364,8 +364,7 @@ def _render_pdf_result(result: MarkdownRenderResult, options: PdfOptions) -> Pat
         output_path=Path(options.output_path),
         debug_html=Path(options.debug_html) if options.debug_html else None,
         quality_report=Path(options.quality_report) if options.quality_report else None,
-        protected_inputs=tuple(options.protected_inputs)
-        + tuple(("document image", path) for path in result.source_assets),
+        protected_inputs=tuple(options.protected_inputs) + result.referenced_files,
     )
     options = prepare_quality_options(options, report=options.quality_log)
     _validate_conversion_paths(options)
@@ -461,6 +460,4 @@ def _render_pdf_source(options: PdfOptions) -> Path:
     _check_cancel(options)
     if has_errors(result.diagnostics):
         raise MarkdownInputError("\n".join(format_diagnostic(item) for item in result.diagnostics))
-    if not options.bibliography_sources and result.bibliography_sources:
-        options = replace(options, bibliography_sources=result.bibliography_sources)
     return _render_pdf_result(result, options)

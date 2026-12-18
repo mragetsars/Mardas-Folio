@@ -214,6 +214,38 @@ def test_quality_report_cannot_overwrite_a_bibliography_source(tmp_path: Path) -
     assert bibliography.read_text(encoding="utf-8") == original
 
 
+@pytest.mark.parametrize("destination", ["output_path", "debug_html", "quality_report"])
+def test_precomposed_pdf_protects_bibliography_discovered_in_the_source(
+    tmp_path: Path, destination: str
+) -> None:
+    document = tmp_path / "document.md"
+    document.write_text(
+        "---\nbibliography: references.bib\ncitations:\n  enabled: true\n---\n\n# Document\n\nSee [@source].\n",
+        encoding="utf-8",
+    )
+    bibliography = tmp_path / "references.bib"
+    original = b"@book{source, title={Preserve me}, author={Ada Example}, year={2026}}\n"
+    bibliography.write_bytes(original)
+    result = markdown.render_markdown_file(document)
+    assert result.bibliography_sources == (bibliography,)
+    requested = tmp_path / "explicit.bib"
+    requested.write_bytes(b"@book{other, title={Independent}}\n")
+    output = tmp_path / "document.pdf"
+    alias = output if destination == "output_path" else tmp_path / "auxiliary.html"
+    os.link(bibliography, alias)
+    options = renderer.PdfOptions(
+        input_path=document,
+        output_path=output,
+        bibliography_sources=(requested,),
+    )
+    setattr(options, destination, alias)
+
+    with pytest.raises(renderer.OutputPathError, match="bibliography source"):
+        renderer.convert_render_result(result, options)
+    assert alias.read_bytes() == bibliography.read_bytes() == original
+    assert options.bibliography_sources == (requested,)
+
+
 @pytest.mark.parametrize("quote", ['"""', "'''"])
 def test_chapter_edit_preserves_table_like_text_in_multiline_strings(
     tmp_path: Path, quote: str

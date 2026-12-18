@@ -191,6 +191,15 @@ class PdfOptions:
             if path is not None
         )
 
+    @property
+    def auxiliary_source_files(self) -> tuple[tuple[str, Path], ...]:
+        """Files supplied by the request that a publication must preserve."""
+        bibliography = tuple(
+            ("bibliography source", Path(path)) for path in self.bibliography_sources
+        )
+        artwork = tuple((label, Path(path)) for label, path in self.artwork_inputs)
+        return bibliography + self.protected_inputs + artwork
+
 
 @contextmanager
 def publication_execution(request: PdfOptions) -> Iterator[PdfOptions]:
