@@ -77,7 +77,7 @@ import { captureDocumentContext, documentContextCurrent } from "./core/request-c
 import { createSaveCoordinator } from "./core/save-coordinator.mjs";
 import { createEditorStatus } from "./features/workspace/editor-status.mjs";
 import { historyShortcut } from "./core/keyboard-shortcuts.mjs";
-import { positionHeaderPopup } from "./features/workspace/header-popup.mjs";
+import { createHeaderPopovers } from "./features/workspace/header-popovers.mjs";
 import { createConfirmationQueue } from "./core/confirmation-queue.mjs";
 import { createExportPreviewSession } from "./features/export/preview-session.mjs";
 import { createStudioPreviewView } from "./features/export/preview-view.mjs";
@@ -100,7 +100,6 @@ import {
   bindAuthoringShortcuts,
   isKeyboardComposition,
 } from "./features/workspace/authoring-shortcuts.mjs";
-import { bindWorkspaceMenu } from "./features/workspace/workspace-menu.mjs";
 import { typesetPreviewMath } from "./preview/math.mjs";
 import { openProject, pickProjectDirectory } from "./adapters/project-api.mjs";
 import { pickPublicationOutput, pickPublicationSource } from "./adapters/publication-api.mjs";
@@ -125,6 +124,16 @@ import {
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 const studioSelection = createStudioSelection();
+const headerPopovers = createHeaderPopovers({
+  root: document,
+  beforeOpen() {
+    documentSearch.dismiss();
+    closeTabPopup();
+  },
+  buildOverflow: () => editorToolbar?.buildMenu(),
+  prepareExport: prepareWorkspaceExportMenu,
+  focusDocument,
+});
 const preferences = createPreferences({ root: document.documentElement });
 const openDocuments = createOpenDocuments();
 const recentDocuments = createRecentDocuments();
@@ -875,8 +884,7 @@ function showView(name) {
   closeCommandPalette();
   documentSearch.dismiss();
   closeTabPopup();
-  toggleWorkspaceLayoutMenu(false);
-  toggleWorkspaceExportMenu(false);
+  headerPopovers.close();
   if (name !== "export" && document.body.dataset.view === "export") {
     studioPickers.invalidate();
     // The engine keeps its one printed preview for a while after the Studio closes: it
@@ -932,10 +940,7 @@ function syncExportToastPlacement() {
  * same buffer's markup.
  */
 function applyViewMode() {
-  toggleHeadingMenu(false);
-  toggleInsertMenu(false);
-  toggleFormatOverflowMenu(false);
-  toggleWritingAppearance(false);
+  headerPopovers.close("heading", "insert", "overflow", "appearance");
   const mode = effectiveViewMode();
   const model = activeDocument();
   const markdown = Boolean(model && isMarkdownModel(model));
@@ -1143,7 +1148,7 @@ function commandDefinitions() {
       label: t("workspaceLayout"),
       keywords: "layout workspace panels چیدمان پنل",
       enabled: hasDocument && !preferences.current.focusMode,
-      run: () => toggleWorkspaceLayoutMenu(true),
+      run: () => headerPopovers.toggle("layout", true),
     },
     {
       id: "membership",
@@ -2070,24 +2075,20 @@ function canPublishWorkspaceDocument(model) {
   return ["article", "note", "sheet", "resume"].includes(documentType(model).type);
 }
 
-function toggleWorkspaceExportMenu(force) {
-  const menu = $("#workspace-export-menu");
-  if (force !== false) {
-    const model = activeDocument();
-    const projectOnly = isProjectMarkdownOnly(model?.path);
-    for (const option of menu.querySelectorAll("[data-export-format]")) {
-      const format = option.dataset.exportFormat;
-      if (format === "markdown") {
-        option.disabled = !model || !isMarkdownModel(model);
-      } else {
-        option.disabled =
-          projectOnly ||
-          (format !== "pdf" && (!canPublishWorkspaceDocument(model) || !outputAvailable(format)));
-        option.title = projectOnly ? t("source_project_markdown") : "";
-      }
+function prepareWorkspaceExportMenu(menu) {
+  const model = activeDocument();
+  const projectOnly = isProjectMarkdownOnly(model?.path);
+  for (const option of menu.querySelectorAll("[data-export-format]")) {
+    const format = option.dataset.exportFormat;
+    if (format === "markdown") {
+      option.disabled = !model || !isMarkdownModel(model);
+    } else {
+      option.disabled =
+        projectOnly ||
+        (format !== "pdf" && (!canPublishWorkspaceDocument(model) || !outputAvailable(format)));
+      option.title = projectOnly ? t("source_project_markdown") : "";
     }
   }
-  togglePopoverMenu("#workspace-export-menu", "#workspace-export-formats", force);
 }
 
 function renderExportFiles() {
@@ -2728,9 +2729,7 @@ async function activateDocument(id, { focus = "editor" } = {}) {
   if (!model) return;
   if (openDocuments.activeId !== id && !commitAuthoringDrafts()) return;
   closeTabPopup();
-  toggleHeadingMenu(false);
-  toggleInsertMenu(false);
-  toggleFormatOverflowMenu(false);
+  headerPopovers.close("heading", "insert", "overflow");
   const isCurrent = openDocuments.beginActivation();
   await documentImages.allow(model);
   if (!isCurrent() || !openDocuments.contains(model)) return;
@@ -3086,12 +3085,7 @@ function goToLine(line, column = 1) {
 
 function openFind({ replace = false } = {}) {
   if (!activeDocument() || !commitAuthoringDrafts()) return;
-  toggleWritingAppearance(false);
-  toggleWorkspaceLayoutMenu(false);
-  toggleHeadingMenu(false);
-  toggleInsertMenu(false);
-  toggleFormatOverflowMenu(false);
-  toggleWorkspaceExportMenu(false);
+  headerPopovers.close();
   closeTabPopup();
   $("#document-actions-menu").open = false;
   documentSearch.open({ replace });
@@ -3178,79 +3172,6 @@ function runEditorCommand(command, { trigger, preserveFocus = false } = {}) {
 // ---------------------------------------------------------------------------
 // Editor menus
 // ---------------------------------------------------------------------------
-
-/**
- * The heading chooser.
- *
- * A single "H2" button could only ever apply one level, so every other heading
- * had to be typed by hand. The menu shows each level at its own weight, because
- * the decision being made is about size, not about a number.
- */
-function togglePopoverMenu(menuSelector, buttonSelector, force, origin = null) {
-  const menu = $(menuSelector);
-  const button = $(buttonSelector);
-  if (!menu || !button) return;
-  const open = force === undefined ? menu.classList.contains("hidden") : force;
-  menu.classList.toggle("hidden", !open);
-  button.setAttribute("aria-expanded", String(open));
-  if (!open) return;
-  documentSearch.dismiss();
-  closeTabPopup();
-  for (const selector of [
-    "#workspace-layout-menu",
-    "#heading-menu",
-    "#insert-menu",
-    "#format-overflow-menu",
-    "#writing-appearance",
-  ]) {
-    if (selector !== menuSelector) {
-      const peer = $(selector);
-      if (peer?.classList.contains("hidden")) continue;
-      peer?.classList.add("hidden");
-      $("[aria-controls='" + selector.slice(1) + "']")?.setAttribute("aria-expanded", "false");
-    }
-  }
-  const anchor = origin || (button.getClientRects().length ? button : $("#format-overflow-button"));
-  positionToolbarPopover(menu, anchor);
-  menu.querySelector("button:not(:disabled)")?.focus({ preventScroll: true });
-}
-
-function positionToolbarPopover(menu, anchor) {
-  positionHeaderPopup(menu, anchor, { end: menu.id === "writing-appearance" });
-}
-
-function toggleWorkspaceLayoutMenu(force) {
-  togglePopoverMenu("#workspace-layout-menu", "#workspace-layout-button", force);
-}
-
-function toggleHeadingMenu(force) {
-  togglePopoverMenu("#heading-menu", "#heading-menu-button", force);
-}
-
-let insertOrigin = null;
-function toggleInsertMenu(force, origin = null) {
-  insertOrigin?.setAttribute("aria-expanded", "false");
-  insertOrigin = origin;
-  insertOrigin?.setAttribute("aria-expanded", "true");
-  togglePopoverMenu("#insert-menu", "#insert-menu-button", force, origin);
-}
-
-function toggleWritingAppearance(force) {
-  togglePopoverMenu("#writing-appearance", "#writing-appearance-button", force);
-  if (!$("#writing-appearance").classList.contains("hidden")) $("#writing-font")?.focus();
-}
-
-function focusToolbarControl(selector) {
-  const button = $(selector);
-  (button?.getClientRects().length ? button : $("#format-overflow-button"))?.focus({
-    preventScroll: true,
-  });
-}
-
-function toggleFormatOverflowMenu(force) {
-  if (force ?? $("#format-overflow-menu").classList.contains("hidden")) editorToolbar?.buildMenu();
-  togglePopoverMenu("#format-overflow-menu", "#format-overflow-button", force);
-}
 
 function syncToolbarTabStop(bar, focused) {
   const controls = [...bar.querySelectorAll("button:enabled")].filter(
@@ -3545,12 +3466,7 @@ function bindEvents() {
     modalManager,
     syncToolbarTabStop,
     dismiss: () => {
-      toggleFormatOverflowMenu(false);
-      toggleWorkspaceLayoutMenu(false);
-      toggleHeadingMenu(false);
-      toggleInsertMenu(false);
-      toggleWritingAppearance(false);
-      toggleWorkspaceExportMenu(false);
+      headerPopovers.close();
       documentSearch.dismiss();
       $("#document-actions-menu").open = false;
     },
@@ -3576,17 +3492,12 @@ function bindEvents() {
   // Fixed popovers belong to the viewport. Keeping them inside a size-query
   // container would change their containing block and clip them over a pane.
   for (const menu of $$(".popover-menu, #editor-context-menu")) document.body.append(menu);
-  const layoutMenu = $("#workspace-layout-menu");
   const layoutTrigger = $("#workspace-layout-button");
-  bindWorkspaceMenu({
-    menu: layoutMenu,
-    trigger: layoutTrigger,
-    toggle: toggleWorkspaceLayoutMenu,
-  });
+  headerPopovers.bind();
   $("#workspace-reset-layout").addEventListener("click", () => {
     updatePreference({ focusMode: false });
     resetWorkspaceLayout();
-    toggleWorkspaceLayoutMenu(false);
+    headerPopovers.close("layout");
     $("#workspace-layout-button").focus();
   });
   bindWorkspacePanes();
@@ -3729,11 +3640,6 @@ function bindEvents() {
   $("#open-pdf").addEventListener("click", () => openResult(false));
   $("#reveal-pdf").addEventListener("click", () => openResult(true));
 
-  $("#writing-appearance-button")?.addEventListener("click", () => toggleWritingAppearance());
-  $("#writing-appearance-close")?.addEventListener("click", () => {
-    toggleWritingAppearance(false);
-    focusToolbarControl("#writing-appearance-button");
-  });
   $("#writing-font")?.addEventListener("change", (event) =>
     updateDocumentView({ writingFont: event.target.value }),
   );
@@ -3752,13 +3658,6 @@ function bindEvents() {
       autoWidth: true,
     }),
   );
-  $("#writing-appearance")?.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
-    event.preventDefault();
-    event.stopPropagation();
-    toggleWritingAppearance(false);
-    focusToolbarControl("#writing-appearance-button");
-  });
   editorStatus.bind();
   let lastTextWheel = 0;
   document.addEventListener(
@@ -3793,7 +3692,7 @@ function bindEvents() {
     $("#navigator-tab-outline").focus({ preventScroll: true });
   };
   $("#workspace-show-outline").addEventListener("click", () => {
-    toggleWorkspaceLayoutMenu(false);
+    headerPopovers.close("layout");
     if (structuredView.current === resumeView) resumeView.openOutline(layoutTrigger);
     else if (isNavigatorShown("outline")) toggleWorkspacePane("files");
     else revealOutline();
@@ -3805,7 +3704,7 @@ function bindEvents() {
   $("#tab-new-document")?.addEventListener("click", openNewTab);
   $("#navigator-open")?.addEventListener("click", () => chooseAuthoringFiles());
   $("#workspace-focus")?.addEventListener("click", () => {
-    toggleWorkspaceLayoutMenu(false);
+    headerPopovers.close("layout");
     updatePreference({ focusMode: !preferences.current.focusMode });
     focusDocument();
   });
@@ -3828,25 +3727,7 @@ function bindEvents() {
     resizeWorkspace();
     if (!sidebarWasOpen) void documentAssets.refresh();
     requestAnimationFrame(() => revealActiveTab(true));
-    for (const id of [
-      "insert-menu",
-      "heading-menu",
-      "writing-appearance",
-      "format-overflow-menu",
-    ]) {
-      const menu = $("#" + id);
-      if (menu.classList.contains("hidden")) continue;
-      const button =
-        id === "insert-menu" && insertOrigin ? insertOrigin : $(`[aria-controls="${id}"]`);
-      if (button)
-        positionToolbarPopover(
-          menu,
-          button.getClientRects().length ? button : $("#format-overflow-button"),
-        );
-    }
-    if (!layoutMenu.classList.contains("hidden")) positionToolbarPopover(layoutMenu, layoutTrigger);
-    if (!$("#workspace-export-menu").classList.contains("hidden"))
-      positionToolbarPopover($("#workspace-export-menu"), $("#workspace-export-formats"));
+    headerPopovers.reposition();
   });
   $("#workspace-library").addEventListener("click", () => manageLibraryEntry("#workspace-library"));
   $("#workspace-library-manage").addEventListener("click", () =>
@@ -3859,22 +3740,16 @@ function bindEvents() {
   $("#workspace-export").addEventListener("click", () => void openWorkspaceExport());
   const exportTrigger = $("#workspace-export-formats");
   const exportMenu = $("#workspace-export-menu");
-  bindWorkspaceMenu({
-    menu: exportMenu,
-    trigger: exportTrigger,
-    toggle: toggleWorkspaceExportMenu,
-    dismissOnTab: true,
-  });
   exportMenu.addEventListener("click", (event) => {
     const item = event.target.closest("[data-export-format]");
     if (!item || item.disabled) return;
-    toggleWorkspaceExportMenu(false);
+    headerPopovers.close("export");
     exportTrigger.focus({ preventScroll: true });
     void openWorkspaceExport(item.dataset.exportFormat);
   });
 
   $("#workspace-toggle-sidebar").addEventListener("click", () => {
-    toggleWorkspaceLayoutMenu(false);
+    headerPopovers.close("layout");
     toggleWorkspacePane("sidebar");
     if (workspacePaneOpen("sidebar")) {
       inspector.focusSelected();
@@ -3895,23 +3770,7 @@ function bindEvents() {
   documentLinks.bindReview($("#book-review-document"));
   documentMetadata.bind();
   documentSearch.bind();
-  editorCommands.bindControls(document, (button) => {
-    if (button.closest("#heading-menu")) toggleHeadingMenu(false);
-    if (button.closest("#insert-menu")) toggleInsertMenu(false);
-    if (button.closest("#format-overflow-menu")) toggleFormatOverflowMenu(false);
-  });
-  $("#heading-menu-button").addEventListener("click", (event) => {
-    event.stopPropagation();
-    toggleHeadingMenu();
-  });
-  $("#insert-menu-button").addEventListener("click", (event) => {
-    event.stopPropagation();
-    toggleInsertMenu();
-  });
-  $("#format-overflow-button").addEventListener("click", (event) => {
-    event.stopPropagation();
-    toggleFormatOverflowMenu();
-  });
+  editorCommands.bindControls(document, headerPopovers.actionSelected);
   bindMenuKeyboard($("#editor-context-menu"), {
     dismissOnTab: true,
     dismiss: (reason) => {
@@ -3931,23 +3790,6 @@ function bindEvents() {
     note.noteWrap = note.noteWrap === false;
     updateNotePresentation(note);
   });
-  for (const [selector, trigger, close] of [
-    ["#heading-menu", "#heading-menu-button", toggleHeadingMenu],
-    ["#insert-menu", "#insert-menu-button", toggleInsertMenu],
-    ["#format-overflow-menu", "#format-overflow-button", toggleFormatOverflowMenu],
-  ]) {
-    bindMenuKeyboard($(selector), {
-      trigger: $(trigger),
-      open: () => close(true),
-      dismiss: (reason) => {
-        const fromLine = selector === "#insert-menu" && insertOrigin;
-        close(false);
-        if (reason !== "escape") return;
-        if (fromLine) focusDocument();
-        else focusToolbarControl(trigger);
-      },
-    });
-  }
   document.addEventListener("pointerdown", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (
@@ -3955,14 +3797,6 @@ function bindEvents() {
       (structuredView.current || target?.closest(".editor-header, .document-toolbar"))
     )
       documentSearch.dismiss();
-    if (!target?.closest("#heading-menu, #heading-menu-button")) toggleHeadingMenu(false);
-    if (!target?.closest("#insert-menu, #insert-menu-button, .cm-line-insert"))
-      toggleInsertMenu(false);
-    if (!target?.closest("#writing-appearance, #writing-appearance-button"))
-      toggleWritingAppearance(false);
-    if (!target?.closest("#format-overflow-menu, #format-overflow-button")) {
-      toggleFormatOverflowMenu(false);
-    }
     if (!target?.closest("#editor-context-menu")) closeEditorContextMenu();
   });
   inspector.bind();
@@ -4014,8 +3848,7 @@ function bindEvents() {
         const actionsOpen = actions?.open;
         closeEditorContextMenu();
         actions?.removeAttribute("open");
-        toggleHeadingMenu(false);
-        toggleInsertMenu(false);
+        headerPopovers.close("heading", "insert");
         if (actionsOpen) {
           actions.querySelector("summary")?.focus();
           return;
@@ -4299,7 +4132,7 @@ async function boot() {
   }
   sharedEditorOptions = {
     onContextMenu: openEditorContextMenu,
-    onLineInsert: (button) => toggleInsertMenu(true, button),
+    onLineInsert: (button) => headerPopovers.toggle("insert", true, button),
     onFollowLink: (href) => {
       if (!canFollowLink(href)) return false;
       void documentLinks.follow(href);

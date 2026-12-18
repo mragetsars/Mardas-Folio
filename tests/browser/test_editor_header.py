@@ -809,6 +809,73 @@ def test_header_formatting_and_insert(component_browser, frontend_url, tmp_path,
 
 
 @pytest.mark.parametrize("locale", ["en", "fa"])
+def test_insert_menu_keeps_visibility_and_focus_with_its_actual_trigger(
+    component_browser, frontend_url, engine_service, tmp_path, locale
+):
+    source = tmp_path / "insert.md"
+    source.write_text("Alpha", encoding="utf-8")
+
+    def native(command, args):
+        if command == "take_launch_files":
+            return [str(source)]
+        if command == "sidecar_request":
+            return engine_service.dispatch(args["method"], args.get("params", {}))
+        return None
+
+    with component_browser.new_context(viewport={"width": 1440, "height": 800}) as context:
+        page = context.new_page()
+        page.expose_function("nativeInvoke", native)
+        page.add_init_script(
+            f"""localStorage.setItem('mardas.desktop.locale', '{locale}');
+            localStorage.setItem('mardas.desktop.preferences.v1', JSON.stringify({{
+              onboardingComplete:true, autoPreview:false, viewMode:'write'}}));
+            globalThis.__TAURI__={{core:{{invoke:(c,a={{}})=>nativeInvoke(c,a)}},
+              event:{{listen:async()=>()=>{{}}}}}};"""
+        )
+        page.goto(frontend_url)
+        expect(page.locator("#markdown-editor")).to_have_value("Alpha")
+        editor = page.locator(".cm-content")
+        toolbar = page.locator("#insert-menu-button")
+        line = page.locator(".cm-line-insert")
+        menu = page.locator("#insert-menu")
+        first = menu.locator('[data-editor-command="table"]')
+        heading = page.locator("#heading-menu-button")
+        editor.press("Control+End")
+        page.keyboard.press("Enter")
+        page.keyboard.press("Enter")
+
+        line.click()
+        expect(first).to_be_focused()
+        expect(line).to_have_attribute("aria-expanded", "true")
+        expect(toolbar).to_have_attribute("aria-expanded", "false")
+        page.set_viewport_size({"width": 1360, "height": 760})
+        expect(first).to_be_focused()
+        first.press("Escape")
+        expect(editor).to_be_focused()
+        expect(line).to_have_attribute("aria-expanded", "false")
+
+        line.click()
+        heading.dispatch_event("click")
+        expect(page.locator("#heading-menu")).to_be_visible()
+        expect(menu).to_be_hidden()
+        expect(line).to_have_attribute("aria-expanded", "false")
+        page.keyboard.press("Escape")
+        expect(heading).to_be_focused()
+
+        toolbar.click()
+        expect(first).to_be_focused()
+        expect(toolbar).to_have_attribute("aria-expanded", "true")
+        toolbar.click()
+        expect(menu).to_be_hidden()
+        expect(toolbar).to_have_attribute("aria-expanded", "false")
+        toolbar.press("ArrowDown")
+        expect(first).to_be_focused()
+        first.press("Escape")
+        expect(toolbar).to_be_focused()
+        expect(page.locator("#markdown-editor")).to_have_value("Alpha\n\n")
+
+
+@pytest.mark.parametrize("locale", ["en", "fa"])
 def test_editor_retains_actions_when_panels_compete_for_space(
     component_browser, frontend_url, engine_service, tmp_path, monkeypatch, locale
 ):

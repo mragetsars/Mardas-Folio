@@ -11,11 +11,11 @@ export function bindMenuKeyboard(menu, { trigger, open, dismiss, dismissOnTab = 
   let lastKey = 0;
   let dismissed = false;
 
-  function close(reason) {
+  function close(reason, relatedTarget) {
     if (dismissed) return;
     dismissed = true;
     search = "";
-    dismiss(reason);
+    dismiss(reason, relatedTarget);
   }
 
   menu.addEventListener(
@@ -93,7 +93,7 @@ export function bindMenuKeyboard(menu, { trigger, open, dismiss, dismissOnTab = 
     ({ relatedTarget }) => {
       if (!relatedTarget || menu.contains(relatedTarget)) return;
       queueMicrotask(() => {
-        if (!signal.aborted && !ownsFocus()) close("focusout");
+        if (!signal.aborted && !ownsFocus()) close("focusout", relatedTarget);
       });
     },
     { signal },
