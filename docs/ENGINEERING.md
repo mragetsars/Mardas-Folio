@@ -191,10 +191,12 @@ The HTML, PDF and LaTeX writers skip disabled artwork before loading it. Each
 writer retains its own format support and width interpretation. The flat
 `PdfOptions` fields remain the CLI, Python and Sidecar request contract.
 
-The Workspace menu binding owns its trigger, outside-pointer handling and
-keyboard listeners. Rebinding the same element releases the previous
-listeners. Layout keeps focus until the tab boundary, and the publication menu
-dismisses on Tab.
+`features/workspace/header-popovers.mjs` owns the open Workspace popover, its
+trigger, and its keyboard and pointer listeners. Insert marks the button that
+opened it. Escape returns focus to the editor for an inline Insert and to the
+toolbar for a toolbar Insert. Rebinding releases the previous listeners.
+Layout keeps focus until the tab boundary, and the publication menu dismisses
+on Tab.
 
 The Workspace inspector owns the requested and effective tool tabs. It selects
 a supported panel when the active document changes, and its keyboard navigation
