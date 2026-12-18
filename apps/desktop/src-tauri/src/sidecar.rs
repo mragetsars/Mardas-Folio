@@ -1,14 +1,14 @@
 use crate::process_tree::{self, ProcessTree};
 use serde_json::{json, Value};
 use std::{
-    collections::{hash_map::Entry, HashMap},
+    collections::{hash_map::Entry, HashMap, VecDeque},
     env,
     io::{self, BufRead, BufReader, Read, Write},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     sync::{
         atomic::{AtomicU64, Ordering},
-        mpsc, Arc, Mutex, Weak,
+        mpsc, Arc, Condvar, Mutex, MutexGuard, Weak,
     },
     thread,
     time::{Duration, Instant},
@@ -249,6 +249,16 @@ impl SidecarProcess {
         params: Value,
         timeout: Duration,
     ) -> Result<Value, String> {
+        let receiver = self.send_request(request_id, method, params)?;
+        self.receive_response(receiver, timeout)
+    }
+
+    fn send_request(
+        &self,
+        request_id: Value,
+        method: &str,
+        params: Value,
+    ) -> Result<mpsc::Receiver<Value>, String> {
         let key = response_key(&request_id)?;
         let (sender, receiver) = mpsc::channel();
         self.register_request(key.clone(), sender)?;
@@ -276,7 +286,14 @@ impl SidecarProcess {
                 }
             });
         }
+        Ok(receiver)
+    }
 
+    fn receive_response(
+        &self,
+        receiver: mpsc::Receiver<Value>,
+        timeout: Duration,
+    ) -> Result<Value, String> {
         let response = match receiver.recv_timeout(timeout) {
             Ok(response) => response,
             Err(error) => {
@@ -677,16 +694,165 @@ fn sidecar_filename() -> &'static str {
     }
 }
 
+#[derive(Default)]
+struct WorkSlot {
+    state: Mutex<WorkState>,
+    changed: Condvar,
+}
+
+#[derive(Default)]
+struct WorkState {
+    waiting: VecDeque<Arc<str>>,
+    active: Option<ActiveWork>,
+}
+
+struct ActiveWork {
+    id: Arc<str>,
+    stage: WorkStage,
+}
+
+#[derive(PartialEq, Eq)]
+enum WorkStage {
+    Preparing,
+    Submitted,
+    Cancelled,
+}
+
+struct WorkLease<'a> {
+    slot: &'a WorkSlot,
+    id: Arc<str>,
+}
+
+fn cancelled_work() -> String {
+    json!({
+        "code": -32011,
+        "message": "The operation was cancelled.",
+        "data": {"application_code": "MARDAS-JOB-CANCELLED"}
+    })
+    .to_string()
+}
+
+impl WorkSlot {
+    fn state(&self) -> Result<MutexGuard<'_, WorkState>, String> {
+        self.state
+            .lock()
+            .map_err(|_| "The rendering engine work slot is unavailable.".to_string())
+    }
+
+    fn claim(&self, request_id: &str) -> Result<WorkLease<'_>, String> {
+        let mut state = self.state()?;
+        if state.waiting.iter().any(|id| id.as_ref() == request_id)
+            || state
+                .active
+                .as_ref()
+                .is_some_and(|job| job.id.as_ref() == request_id)
+        {
+            return Err("A rendering request with the same ID is already active.".into());
+        }
+        if state.waiting.len() >= MAX_PENDING_REQUESTS {
+            return Err(
+                "Too many rendering requests are already active; try again shortly.".into(),
+            );
+        }
+
+        let id: Arc<str> = Arc::from(request_id);
+        state.waiting.push_back(Arc::clone(&id));
+        loop {
+            if state.active.is_none()
+                && state
+                    .waiting
+                    .front()
+                    .is_some_and(|first| Arc::ptr_eq(first, &id))
+            {
+                state.waiting.pop_front();
+                state.active = Some(ActiveWork {
+                    id: Arc::clone(&id),
+                    stage: WorkStage::Preparing,
+                });
+                return Ok(WorkLease { slot: self, id });
+            }
+            if !state
+                .waiting
+                .iter()
+                .any(|waiting| Arc::ptr_eq(waiting, &id))
+            {
+                return Err(cancelled_work());
+            }
+            state = self
+                .changed
+                .wait(state)
+                .map_err(|_| "The rendering engine work slot is unavailable.".to_string())?;
+        }
+    }
+
+    fn cancel(&self, request_id: &str) -> Result<bool, String> {
+        let mut state = self.state()?;
+        if let Some(index) = state
+            .waiting
+            .iter()
+            .position(|id| id.as_ref() == request_id)
+        {
+            state.waiting.remove(index);
+            self.changed.notify_all();
+            return Ok(true);
+        }
+        if let Some(job) = state.active.as_mut() {
+            if job.id.as_ref() == request_id && job.stage == WorkStage::Preparing {
+                job.stage = WorkStage::Cancelled;
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    fn cancel_waiting(&self) {
+        if let Ok(mut state) = self.state.lock() {
+            state.waiting.clear();
+            if let Some(job) = state.active.as_mut() {
+                if job.stage == WorkStage::Preparing {
+                    job.stage = WorkStage::Cancelled;
+                }
+            }
+            self.changed.notify_all();
+        }
+    }
+}
+
+impl WorkLease<'_> {
+    fn submit<T>(&self, send: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+        let mut state = self.slot.state()?;
+        let job = state.active.as_mut().expect("claimed rendering work slot");
+        debug_assert!(Arc::ptr_eq(&job.id, &self.id));
+        if job.stage == WorkStage::Cancelled {
+            return Err(cancelled_work());
+        }
+        // Keep the transition atomic with enqueueing the request. A cancel
+        // forwarded after this point reaches the engine after the request.
+        let response = send()?;
+        job.stage = WorkStage::Submitted;
+        Ok(response)
+    }
+}
+
+impl Drop for WorkLease<'_> {
+    fn drop(&mut self) {
+        if let Ok(mut state) = self.slot.state.lock() {
+            state.active = None;
+            self.slot.changed.notify_all();
+        }
+    }
+}
+
 pub struct ManagedSidecar {
     process: ManagedProcessSlot,
-    work_slot: Mutex<()>,
+    work_slot: WorkSlot,
 }
 
 impl Default for ManagedSidecar {
     fn default() -> Self {
         Self {
             process: Arc::new(Mutex::new(None)),
-            work_slot: Mutex::new(()),
+            work_slot: WorkSlot::default(),
         }
     }
 }
@@ -706,17 +872,19 @@ impl ManagedSidecar {
         // A reloaded WebView has a new JavaScript queue but shares the same engine.
         // Keep the native work slot across reloads while health and cancellation
         // remain available during an active request.
-        let _work = if matches!(method.as_str(), "system.health" | "system.capabilities") {
-            None
-        } else {
-            Some(
-                self.work_slot
-                    .lock()
-                    .map_err(|_| "The rendering engine work slot is unavailable.".to_string())?,
-            )
-        };
-        self.process(app)?
-            .request(Value::String(request_id), &method, params, REQUEST_TIMEOUT)
+        if matches!(method.as_str(), "system.health" | "system.capabilities") {
+            return self.process(app)?.request(
+                Value::String(request_id),
+                &method,
+                params,
+                REQUEST_TIMEOUT,
+            );
+        }
+        let work = self.work_slot.claim(&request_id)?;
+        let process = self.process(app)?;
+        let receiver =
+            work.submit(|| process.send_request(Value::String(request_id), &method, params))?;
+        process.receive_response(receiver, REQUEST_TIMEOUT)
     }
 
     fn process(&self, app: &AppHandle) -> Result<Arc<SidecarProcess>, String> {
@@ -742,6 +910,9 @@ impl ManagedSidecar {
     }
 
     pub fn cancel(&self, request_id: String) -> Result<Value, String> {
+        if self.work_slot.cancel(&request_id)? {
+            return Ok(json!({"request_id": request_id, "cancel_requested": true}));
+        }
         let process = self
             .process
             .lock()
@@ -755,6 +926,7 @@ impl ManagedSidecar {
     }
 
     pub fn shutdown(&self) {
+        self.work_slot.cancel_waiting();
         let process = self
             .process
             .lock()
@@ -769,6 +941,68 @@ impl ManagedSidecar {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn queued_work_cancels_before_the_active_work_finishes() {
+        let slot = WorkSlot::default();
+        thread::scope(|scope| {
+            let active = slot
+                .claim("active")
+                .expect("first work should claim the slot");
+            active.submit(|| Ok(())).expect("active work should submit");
+            let (done, completion) = mpsc::channel();
+            let slot = &slot;
+            scope.spawn(move || {
+                let error = slot
+                    .claim("waiting")
+                    .err()
+                    .expect("waiting work was cancelled");
+                done.send(error).expect("test is listening");
+            });
+            let deadline = Instant::now() + Duration::from_secs(3);
+            while slot.state().expect("lock available").waiting.is_empty() {
+                assert!(
+                    Instant::now() < deadline,
+                    "work did not enter the wait queue"
+                );
+                thread::yield_now();
+            }
+
+            assert!(slot.cancel("waiting").expect("queue accepts cancellation"));
+            assert!(!slot
+                .cancel("active")
+                .expect("submitted cancellation is forwarded"));
+            let error = completion
+                .recv_timeout(Duration::from_secs(3))
+                .expect("waiting work cancels without waiting for active work");
+            assert!(error.contains("MARDAS-JOB-CANCELLED"));
+            drop(active);
+        });
+        slot.claim("next")
+            .expect("next work should claim the released slot");
+    }
+
+    #[test]
+    fn cancellation_during_engine_preparation_prevents_submission() {
+        let slot = WorkSlot::default();
+        let preparing = slot
+            .claim("starting")
+            .expect("first work should claim the slot");
+        assert!(slot.cancel("starting").expect("cancellation available"));
+        let error = preparing
+            .submit::<()>(|| panic!("cancelled job was submitted"))
+            .expect_err("cancelled work must not reach the engine");
+        assert!(error.contains("MARDAS-JOB-CANCELLED"));
+        drop(preparing);
+
+        let next = slot
+            .claim("starting")
+            .expect("the ID can be reused after release");
+        assert_eq!(
+            next.submit(|| Ok(42)).expect("new work can be submitted"),
+            42
+        );
+    }
 
     #[test]
     fn duplicate_request_id_preserves_the_original_waiter() {
