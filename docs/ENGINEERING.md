@@ -164,6 +164,11 @@ handlers and retained state.
 
 Sheet saves editor state when a cell editor unmounts. It restores the selection
 and then restores the saved viewport after CodeMirror measures the layout.
+`features/workspace/editor-status.mjs` owns the current outline, local labels,
+semantic counts, cursor status, and the debounce used after structured edits.
+It reads the active editor surface supplied by the shell and uses the existing
+outline tree for selection, filtering, and navigation.
+
 The structured view session renders the active model, asks the current view
 to commit drafts before handoff, and deactivates it when the view or its document
 changes. A failed draft commit keeps the current view active.
