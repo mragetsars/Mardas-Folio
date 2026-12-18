@@ -244,6 +244,13 @@ provenance of actual project values and per-request choices separate from
 those defaults. Web Studio uses the resolved document language in both
 Markdown composition and the publication preview.
 
+The request lists explicit bibliographies, artwork and protected inputs through
+`PdfOptions.auxiliary_source_files`. A composed document supplies its discovered
+bibliographies and images through `MarkdownRenderResult.referenced_files`. The
+writers check both lists before writing. PDF also checks the debug HTML and
+quality report destinations. This applies when a caller hands the renderer an
+already composed document.
+
 A document publication creates a quality report for that invocation. The
 application returns that report directly so concurrent renders cannot read one
 another's evidence. Python callers of the renderer can still read the last
