@@ -472,8 +472,7 @@ async fn sidecar_request(
 ) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
         app.state::<ManagedSidecar>()
-            .process(&app)?
-            .request_method(request_id, method, params)
+            .request_method(&app, request_id, method, params)
     })
     .await
     .map_err(|error| format!("Rendering task failed to join: {error}"))?

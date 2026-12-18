@@ -302,18 +302,6 @@ impl SidecarProcess {
             .ok_or_else(|| "The rendering engine returned a response without a result.".to_string())
     }
 
-    pub(crate) fn request_method(
-        &self,
-        request_id: String,
-        method: String,
-        params: Value,
-    ) -> Result<Value, String> {
-        if method == "system.shutdown" || method == "job.cancel" {
-            return Err("Control methods must use their dedicated desktop command.".into());
-        }
-        self.request(Value::String(request_id), &method, params, REQUEST_TIMEOUT)
-    }
-
     pub(crate) fn cancel(&self, request_id: String) -> Result<Value, String> {
         let control_id = format!("desktop-cancel-{}", unique_suffix());
         self.request(
@@ -691,18 +679,47 @@ fn sidecar_filename() -> &'static str {
 
 pub struct ManagedSidecar {
     process: ManagedProcessSlot,
+    work_slot: Mutex<()>,
 }
 
 impl Default for ManagedSidecar {
     fn default() -> Self {
         Self {
             process: Arc::new(Mutex::new(None)),
+            work_slot: Mutex::new(()),
         }
     }
 }
 
 impl ManagedSidecar {
-    pub(crate) fn process(&self, app: &AppHandle) -> Result<Arc<SidecarProcess>, String> {
+    pub(crate) fn request_method(
+        &self,
+        app: &AppHandle,
+        request_id: String,
+        method: String,
+        params: Value,
+    ) -> Result<Value, String> {
+        if method == "system.shutdown" || method == "job.cancel" {
+            return Err("Control methods must use their dedicated desktop command.".into());
+        }
+
+        // A reloaded WebView has a new JavaScript queue but shares the same engine.
+        // Keep the native work slot across reloads while health and cancellation
+        // remain available during an active request.
+        let _work = if matches!(method.as_str(), "system.health" | "system.capabilities") {
+            None
+        } else {
+            Some(
+                self.work_slot
+                    .lock()
+                    .map_err(|_| "The rendering engine work slot is unavailable.".to_string())?,
+            )
+        };
+        self.process(app)?
+            .request(Value::String(request_id), &method, params, REQUEST_TIMEOUT)
+    }
+
+    fn process(&self, app: &AppHandle) -> Result<Arc<SidecarProcess>, String> {
         let mut slot = self
             .process
             .lock()
