@@ -456,6 +456,41 @@ def test_slow_session_project_restore_respects_the_current_selection(
         expect(page.locator("#markdown-editor")).to_have_value("# Previous session")
 
 
+def test_outline_and_status_follow_the_active_document_and_language(authoring_page):
+    page = authoring_page
+    status = page.locator("#editor-section-status")
+    expect(status).to_have_text("second")
+    status.click()
+    tree = page.locator("#outline-list")
+    expect(tree.get_by_role("treeitem", name="second")).to_have_attribute(
+        "aria-current", "location"
+    )
+
+    page.get_by_role("tab", name="first", exact=False).click()
+    expect(status).to_have_text("first")
+    expect(tree.get_by_role("treeitem", name="first")).to_have_attribute("aria-current", "location")
+    expect(tree.get_by_role("treeitem", name="second")).to_have_count(0)
+
+    outline_filter = page.locator("#outline-filter")
+    outline_filter.fill("no matching title")
+    expect(tree.get_by_role("status")).to_be_visible()
+    page.locator("#settings-button").click()
+    page.locator('[aria-controls="settings-language"]').click()
+    page.locator("#setting-locale").select_option("fa")
+    page.locator("#settings-form button[type=submit]").click()
+    expect(page.locator("html")).to_have_attribute("dir", "rtl")
+    expect(outline_filter).to_have_value("no matching title")
+    expect(tree).to_have_accessible_name("ساختار سند")
+    expect(tree.get_by_role("status")).not_to_contain_text("No matching headings.")
+
+    outline_filter.fill("")
+    heading = tree.get_by_role("treeitem", name="first")
+    heading.press("Enter")
+    expect(page.locator(".cm-content")).to_be_focused()
+    expect(heading).to_have_attribute("aria-current", "location")
+    expect(status).to_have_text("first")
+
+
 def show_assets(page):
     if not page.locator("#sidebar-tab-assets").is_visible():
         page.locator("#workspace-layout-button").click()

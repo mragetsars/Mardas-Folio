@@ -58,12 +58,7 @@ import {
   recoverUntitledDocuments,
 } from "./features/documents/recovery-session.mjs";
 import { restoreAuthoringSession } from "./features/documents/session.mjs";
-import {
-  bodyStartOffset,
-  extractCitationKeys,
-  extractOutline,
-  textMetrics,
-} from "./core/markdown-analysis.mjs";
+import { bodyStartOffset, extractCitationKeys, extractOutline } from "./core/markdown-analysis.mjs";
 import { replaceSelection } from "./core/editor-commands.mjs";
 import { createDocumentAssetsPanel } from "./features/documents/document-assets-panel.mjs";
 import { createDocumentImageScope } from "./features/documents/document-image-scope.mjs";
@@ -80,8 +75,7 @@ import { createFileDocumentLoader } from "./features/documents/file-document-loa
 import { createProjectDocumentLoader } from "./features/documents/project-document-loader.mjs";
 import { captureDocumentContext, documentContextCurrent } from "./core/request-context.mjs";
 import { createSaveCoordinator } from "./core/save-coordinator.mjs";
-import { createOutlineNavigator } from "./ui/outline-navigator.mjs";
-import { createDocumentMetrics, structuredText } from "./core/document-metrics.mjs";
+import { createEditorStatus } from "./features/workspace/editor-status.mjs";
 import { historyShortcut } from "./core/keyboard-shortcuts.mjs";
 import { positionHeaderPopup } from "./features/workspace/header-popup.mjs";
 import { createConfirmationQueue } from "./core/confirmation-queue.mjs";
@@ -142,9 +136,6 @@ const inspector = createWorkspaceInspector({
 });
 const { capture: currentProjectContext, isCurrent: projectContextIsCurrent } = projectSession;
 let editorAdapter = null;
-let outlineNavigator = null;
-let outlineLocale = null;
-const documentMetrics = createDocumentMetrics();
 let modalManager = null;
 const saveCoordinator = createSaveCoordinator({ isDirty: documentDirty });
 const studioPickers = createStudioPickerRequests(
@@ -163,6 +154,25 @@ const authoringOpenRequests = createAuthoringOpenRequests({
 const askConfirmation = createConfirmationQueue(presentConfirmation);
 const translator = createTranslator(readLocalePreference(undefined, "en"));
 const t = (key) => translator.t(key);
+const editorStatus = createEditorStatus({
+  query: $,
+  t,
+  locale: () => translator.locale,
+  readEditor: () => ({
+    model: activeDocument(),
+    editor: currentEditor(),
+    mode: effectiveViewMode(),
+    sheet: structuredView.current === sheetView,
+  }),
+  cellPosition: () => activeCellWriter()?.editor?.lineAtOffset?.(),
+  onCursor: updateFormattingState,
+  goToLine,
+});
+const {
+  update: updateEditorMetrics,
+  schedule: scheduleStructuredMetrics,
+  updateCellCursor,
+} = editorStatus;
 const windowChrome = createWindowChrome(t);
 
 function renderWindowTitle() {
@@ -2292,61 +2302,6 @@ function updateLineGutter() {
   gutter.scrollTop = editor.scrollTop;
 }
 
-let metricsTimer;
-let currentOutline = [];
-function scheduleStructuredMetrics() {
-  clearTimeout(metricsTimer);
-  metricsTimer = setTimeout(updateEditorMetrics, 140);
-}
-
-function positionText(position, number = new Intl.NumberFormat(translator.locale)) {
-  return (
-    t("lineShort") +
-    " " +
-    number.format(position.line) +
-    ", " +
-    t("columnShort") +
-    " " +
-    number.format(position.column)
-  );
-}
-
-function updateCellCursor() {
-  const position = activeCellWriter()?.editor?.lineAtOffset?.();
-  const cursor = $("#cursor-status");
-  cursor.hidden = !position;
-  if (position) cursor.textContent = positionText(position);
-}
-
-function updateEditorMetrics() {
-  clearTimeout(metricsTimer);
-  const model = activeDocument();
-  // In Document mode the status shows semantic text. Source mode shows the JSON cursor.
-  const structured = effectiveViewMode() === "write" && model?.kind === "json";
-  const position =
-    editorAdapter?.lineAtOffset?.() ||
-    textMetrics(model?.content || "", currentEditor().selectionStart);
-  const metrics = documentMetrics(model, position, structured ? structuredText : null);
-  const cursor = $("#cursor-status");
-  const number = new Intl.NumberFormat(translator.locale);
-  const positionLabel = positionText(metrics, number);
-  const heading =
-    model && !structured && effectiveViewMode() === "write"
-      ? currentOutline.findLast((item) => item.line <= metrics.line)
-      : null;
-  const section = $("#editor-section-status");
-  section.hidden = !heading;
-  section.textContent = heading?.title || "";
-  section.title = positionLabel;
-  cursor.hidden = structured || Boolean(heading);
-  cursor.textContent = positionLabel;
-  if (structuredView.current === sheetView) updateCellCursor();
-  $("#word-status").textContent =
-    `${number.format(metrics.words)} ${t("wordsLabel")} · ${number.format(metrics.characters)} ${t("charactersLabel")}`;
-  outlineNavigator?.setActiveLine(metrics.line, { scroll: true });
-  updateFormattingState();
-}
-
 function updateFormattingState() {
   const context = editorCommandContext();
   const { flags } = context;
@@ -2361,25 +2316,7 @@ function updateFormattingState() {
 }
 
 function renderOutline(model) {
-  const outline = extractOutline(model?.content || "");
-  currentOutline = outline;
-  $("#outline-count").textContent = new Intl.NumberFormat(translator.locale).format(outline.length);
-  if (!outlineNavigator)
-    outlineNavigator = createOutlineNavigator({
-      container: $("#outline-list"),
-      onNavigate: (line) => goToLine(line),
-    });
-  if (outlineLocale !== translator.locale) {
-    outlineLocale = translator.locale;
-    outlineNavigator.setLabels({
-      empty: t("noOutline"),
-      noMatches: t("noOutlineMatches"),
-      label: t("documentOutline"),
-      expand: t("expandOutline"),
-      collapse: t("collapseOutline"),
-    });
-  }
-  outlineNavigator.setItems(outline, { documentId: model?.id || "empty" });
+  editorStatus.setOutline(model);
   applyNavigatorContext();
 }
 
@@ -2779,7 +2716,6 @@ function renderWorkspace() {
   setTruncatableText($("#editor-path"), model.path || t("untitled"));
   setSaveState(model.saveState || (documentDirty(model) ? "dirty" : "saved"));
   updateLineGutter();
-  updateEditorMetrics();
   renderOutline(isMarkdownModel(model) ? model : null);
   if (isMarkdownModel(model)) documentMetadata.render(model);
   renderCitations(isMarkdownModel(model) ? model : null);
@@ -3823,15 +3759,7 @@ function bindEvents() {
     toggleWritingAppearance(false);
     focusToolbarControl("#writing-appearance-button");
   });
-  $("#outline-filter")?.addEventListener("input", (event) => {
-    outlineNavigator?.setFilter(event.target.value);
-    $("#outline-collapse-all").disabled = Boolean(event.target.value);
-  });
-  $("#outline-expand-all")?.addEventListener("click", () => outlineNavigator?.expandAll());
-  $("#outline-collapse-all")?.addEventListener("click", () => outlineNavigator?.collapseAll());
-  $("#outline-follow")?.addEventListener("change", (event) =>
-    outlineNavigator?.setFollow(event.target.checked),
-  );
+  editorStatus.bind();
   let lastTextWheel = 0;
   document.addEventListener(
     "wheel",
