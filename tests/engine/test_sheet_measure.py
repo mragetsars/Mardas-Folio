@@ -1,14 +1,16 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from mardas_folio.application import EngineService
 from mardas_folio.engine_errors import EngineError
-from mardas_folio.publishing.sheet_measure import split_points
-from mardas_folio.sheet import SHEET_TYPE
+from mardas_folio.publishing.sheet_measure import plan_sheet, split_points
+from mardas_folio.render_contracts import PdfOptions
+from mardas_folio.sheet import SHEET_TYPE, parse_sheet
 
 
 def _sheet(markdown: str, *, title: str = "", fit: str = "shrink") -> str:
@@ -49,6 +51,21 @@ def _request(tmp_path: Path, method: str, content: str, **extra: str) -> dict:
         )
     finally:
         service.close()
+
+
+def test_sheet_plan_keeps_resolved_appearance_off_the_input_request(tmp_path: Path) -> None:
+    sheet = parse_sheet(_sheet("A short paragraph."))
+    request = PdfOptions(tmp_path / "source.sheet.json", tmp_path / "output.pdf")
+    original = replace(request)
+
+    first = plan_sheet(sheet, request)
+    dark = plan_sheet(sheet, replace(request, palette="teal", mode="dark"))
+    second = plan_sheet(sheet, request)
+
+    assert request == original
+    assert first.pages[0].theme == second.pages[0].theme
+    assert first.pages[0].theme.page != dark.pages[0].theme.page
+    assert first.pages[0].theme.accent != dark.pages[0].theme.accent
 
 
 def test_split_points_cut_only_between_top_level_blocks_and_list_items():

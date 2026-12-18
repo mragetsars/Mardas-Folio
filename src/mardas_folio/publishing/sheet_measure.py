@@ -19,7 +19,7 @@ from markdown_it import MarkdownIt
 
 from ..render_contracts import PdfOptions, RenderCancelledError
 from ..sheet import MAX_SHEET_CELLS, MAX_SHEET_PAGES, Sheet, SheetSourceError
-from .design_context import apply_resolved_appearance, footer_context
+from .design_context import appearance_options, footer_context, resolved_appearance
 from .sheet_composition import compose_sheet
 
 if TYPE_CHECKING:
@@ -83,7 +83,7 @@ def plan_sheet(sheet: Sheet, options: PdfOptions) -> SheetPlan:
     from ..typeset.sheet import SheetPlan
 
     result = compose_sheet(sheet, options)
-    apply_resolved_appearance(result.metadata, options)
+    options = appearance_options(options, resolved_appearance(result.metadata, options))
     footer = footer_context(result, options, str(options.title or result.title))
     return SheetPlan(result, options, direction=footer.document_direction, lang=footer.lang)
 

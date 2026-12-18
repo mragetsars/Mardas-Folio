@@ -11,7 +11,7 @@ from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 from ..render_contracts import PdfOptions
-from .design_context import apply_resolved_appearance, footer_context
+from .design_context import appearance_options, footer_context, resolved_appearance
 
 if TYPE_CHECKING:
     from .render_session import RenderSession
@@ -33,7 +33,7 @@ def resume_layout_request(
     options = prepare_quality_options(options)
     _check_cancel(options)
     result = render_resume(content, source_path=options.input_path)
-    apply_resolved_appearance(result.metadata, options)
+    options = appearance_options(options, resolved_appearance(result.metadata, options))
     title = options.title or result.title
     footer = footer_context(result, options, str(title))
     measured = measure_resume(
