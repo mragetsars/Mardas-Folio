@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import {
   LOCALE_STORAGE_KEY,
   createTranslator,
@@ -48,7 +48,13 @@ test("every interface string exists in both languages", () => {
   // Persian is the primary interface language, and a key added only to the
   // English table falls back silently — the whole export preview and view
   // switcher shipped in English inside a Persian window that way.
-  const source = readFileSync(new URL("../../frontend/js/core/i18n.mjs", import.meta.url), "utf8");
+  const core = new URL("../../frontend/js/core/", import.meta.url);
+  const messageFiles = readdirSync(new URL("messages/", core))
+    .filter((name) => name.endsWith(".mjs"))
+    .map((name) => "messages/" + name);
+  const source = ["i18n.mjs", ...messageFiles]
+    .map((name) => readFileSync(new URL(name, core), "utf8"))
+    .join("\n");
   const keys = [
     ...new Set(
       [...source.matchAll(/["']?([A-Za-z][A-Za-z0-9_.]*)["']?\s*:\s*["']/g)].map((m) => m[1]),
