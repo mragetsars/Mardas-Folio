@@ -13,6 +13,7 @@ import {
 import { spriteIcon } from "../../ui/icons.mjs";
 import { bindRadioGroup } from "../../ui/radio-group.mjs";
 import { createColorInput } from "../../ui/color-input.mjs";
+import { renderFieldError } from "../../ui/field-error.mjs";
 
 /** Publication colors, checked against appearance.PALETTES by test_desktop_app.py. */
 const PALETTE_ACCENTS = Object.freeze({
@@ -368,13 +369,12 @@ export function createExportOptionsPanel({
       );
     control.value = String(selectedValue(field.key) ?? "");
     const problem = documentRef.createElement("small");
-    problem.className = "option-problem";
+    problem.className = "option-problem field-error";
     problem.id = `${control.id}-problem`;
     const invalid = invalidValues.get(field.key);
     if (invalid) {
       control.value = invalid.raw;
-      control.setAttribute("aria-invalid", "true");
-      problem.textContent = t(invalid.reason);
+      renderFieldError(control, problem, t(invalid.reason));
       wrapper.classList.add("has-problem");
     }
 
@@ -408,8 +408,7 @@ export function createExportOptionsPanel({
         const complaint = control.validity.badInput
           ? "invalidNumber"
           : validateOptionValue(field.key, raw);
-        problem.textContent = complaint ? t(complaint) : "";
-        control.setAttribute("aria-invalid", String(Boolean(complaint)));
+        renderFieldError(control, problem, complaint ? t(complaint) : "");
         wrapper.classList.toggle("has-problem", Boolean(complaint));
         // An invalid value is kept in the control so it can be corrected, but it is
         // never sent to the engine, which would only fail the render later.

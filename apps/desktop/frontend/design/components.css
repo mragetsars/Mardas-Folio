@@ -303,6 +303,13 @@ html[dir="rtl"] .toggle input:checked + i::after {
 .modal-card small {
   color: var(--ui-muted);
 }
+.field-error {
+  color: var(--ui-danger);
+  font-size: var(--ui-text-xs);
+}
+.field-error:empty {
+  display: none;
+}
 .modal-card label {
   color: var(--ui-text-soft);
 }

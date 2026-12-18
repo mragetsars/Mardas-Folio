@@ -187,6 +187,13 @@
   width: 92px;
   justify-self: end;
 }
+.settings-zoom[aria-invalid="true"] {
+  border-color: var(--ui-danger);
+}
+.settings-copy .field-error:not(:empty) {
+  display: block;
+  margin-block-start: var(--ui-space-1);
+}
 .settings-switch-row,
 .settings-value-row {
   grid-template-columns: minmax(0, 1fr) auto;

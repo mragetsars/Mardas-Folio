@@ -1162,4 +1162,30 @@ def test_workspace_and_settings_restore_their_own_preferences(
         expect(page.locator("html")).to_have_attribute("data-theme", "dark")
         expect(page.locator("html")).to_have_attribute("lang", locale)
         expect(page.locator("#document-zoom-reset")).to_have_text("125%")
+        page.locator("#settings-button").click()
+        zoom = page.locator("#setting-document-zoom")
+        problem = page.locator("#settings-zoom-problem")
+        submit = page.locator("#settings-form button[type=submit]")
+        zoom.fill("")
+        submit.click()
+        expect(page.locator("#settings-modal")).to_be_visible()
+        expect(zoom).to_be_focused()
+        expect(zoom).to_have_attribute("aria-invalid", "true")
+        expect(problem).to_have_text("Use a number." if locale == "en" else "یک عدد بنویس.")
+        assert (
+            page.evaluate(
+                "(key) => JSON.parse(localStorage.getItem(key)).documentZoom", settings_key
+            )
+            == 125
+        )
+
+        zoom.fill("210")
+        submit.click()
+        expect(zoom).to_have_attribute("aria-invalid", "true")
+        expect(problem).to_contain_text("outside" if locale == "en" else "محدوده")
+        zoom.fill("135")
+        expect(problem).to_be_empty()
+        submit.click()
+        expect(page.locator("#settings-modal")).to_be_hidden()
+        expect(page.locator("#document-zoom-reset")).to_have_text("135%")
         assert source.read_text(encoding="utf-8") == content

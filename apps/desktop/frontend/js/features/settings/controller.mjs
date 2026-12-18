@@ -1,3 +1,4 @@
+import { renderFieldError } from "../../ui/field-error.mjs";
 import { createSettingsPanel } from "./settings-panel.mjs";
 import { DEFAULT_PREFERENCES, WRITING_WIDTH_MIN, WRITING_WIDTH_MAX } from "./preferences.mjs";
 /** Owns this feature's DOM interactions; cross-feature actions are injected. */
@@ -15,6 +16,8 @@ export function createSettingsController({
   const form = $("#settings-form");
   const theme = form.elements.namedItem("theme");
   const accent = form.elements.namedItem("accent");
+  const zoom = $("#setting-document-zoom");
+  const zoomProblem = $("#settings-zoom-problem");
   const width = $("#setting-writing-width");
   const widthOutput = $("#setting-writing-width-value");
   width.min = WRITING_WIDTH_MIN;
@@ -39,8 +42,8 @@ export function createSettingsController({
   function fillSettingsForm(preferences = getPreferences()) {
     theme.value = preferences.theme;
     accent.value = preferences.accent;
-    const zoomSetting = $("#setting-document-zoom");
-    if (zoomSetting) zoomSetting.value = String(preferences.documentZoom);
+    zoom.value = String(preferences.documentZoom);
+    renderFieldError(zoom, zoomProblem, "");
     $("#setting-motion").value = preferences.reducedMotion;
     $("#setting-typewriter").checked = preferences.typewriter;
     autoWidth = preferences.autoWidth;
@@ -68,7 +71,7 @@ export function createSettingsController({
       onboardingComplete: current.onboardingComplete,
       theme: theme.value,
       accent: accent.value,
-      documentZoom: Number($("#setting-document-zoom").value),
+      documentZoom: zoom.valueAsNumber,
       writingWidth: width.valueAsNumber,
       autoWidth,
       reducedMotion: $("#setting-motion").value,
@@ -77,6 +80,17 @@ export function createSettingsController({
     setLocale($("#setting-locale").value);
     closeSettings();
     toast(t("settingsSaved"), "success");
+  }
+
+  function reportZoomProblem(event) {
+    event.preventDefault();
+    const { rangeUnderflow, rangeOverflow } = zoom.validity;
+    renderFieldError(
+      zoom,
+      zoomProblem,
+      t(rangeUnderflow || rangeOverflow ? "outOfRange" : "invalidNumber"),
+    );
+    zoom.focus();
   }
 
   function resetSettings() {
@@ -92,6 +106,8 @@ export function createSettingsController({
       binding = new AbortController();
       const { signal } = binding;
       form.addEventListener("submit", submitSettings, { signal });
+      zoom.addEventListener("invalid", reportZoomProblem, { signal });
+      zoom.addEventListener("input", () => renderFieldError(zoom, zoomProblem, ""), { signal });
       $("#close-settings").addEventListener("click", closeSettings, { signal });
       $("#cancel-settings").addEventListener("click", closeSettings, { signal });
       $("#reset-settings").addEventListener("click", resetSettings, { signal });

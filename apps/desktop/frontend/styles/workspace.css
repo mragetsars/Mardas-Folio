@@ -1686,14 +1686,8 @@ body {
   font-size: var(--ui-text-xs);
 }
 
-.option-problem:empty {
-  display: none;
-}
-
 .option-problem {
   grid-column: 1 / -1;
-  color: var(--ui-danger);
-  font-size: var(--ui-text-xs);
 }
 
 .option-empty {

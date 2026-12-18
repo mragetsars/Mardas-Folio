@@ -823,8 +823,9 @@
             <div class="settings-copy">
               <label class="settings-label" for="setting-document-zoom" data-i18n="documentTextSizePercent">اندازهٔ متن سند (%)</label>
               <p id="settings-zoom-help" class="settings-description" data-i18n="documentViewHelp">اندازهٔ متن برای نوشتن و خواندن است؛ قالب‌بندی PDF از تنظیمات خروجی پیروی می‌کند.</p>
+              <span id="settings-zoom-problem" class="field-error" aria-live="polite"></span>
             </div>
-            <input class="settings-control settings-zoom" id="setting-document-zoom" type="number" min="60" max="200" step="1" value="100" inputmode="numeric" aria-describedby="settings-zoom-help">
+            <input class="settings-control settings-zoom" id="setting-document-zoom" type="number" min="60" max="200" step="1" value="100" inputmode="numeric" required aria-describedby="settings-zoom-help settings-zoom-problem">
           </div>
         </section>
         <section class="settings-section" id="settings-writing" aria-labelledby="settings-writing-title" hidden>
