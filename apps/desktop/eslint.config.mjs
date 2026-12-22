@@ -58,7 +58,6 @@ export default [
                 "**/preview/**",
                 "**/main.mjs",
                 "**/adapters/**",
-                "!**/adapters/storage.mjs",
               ],
               message:
                 "Core rules must not depend on feature controllers, DOM components, or native commands.",

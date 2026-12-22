@@ -749,15 +749,6 @@ Object.assign(en, {
   resizeSidebar: "Resize sidebar",
   resizePreview: "Resize preview",
 });
-export const LOCALE_STORAGE_KEY = "mardas.desktop.locale";
-function localeStorage(storage) {
-  if (storage !== undefined) return storage;
-  try {
-    return globalThis.localStorage;
-  } catch {
-    return null;
-  }
-}
 const messages = { fa, en };
 export function supportedLocale(value) {
   return String(value || "")
@@ -781,24 +772,6 @@ Object.assign(en, {
     "Edit structured metadata in Source view. This form preserves those values.",
 });
 
-export function readLocalePreference(storage, fallback = "en") {
-  const fallbackLocale = supportedLocale(fallback);
-  try {
-    const value = localeStorage(storage)?.getItem(LOCALE_STORAGE_KEY);
-    return value ? supportedLocale(value) : fallbackLocale;
-  } catch {
-    return fallbackLocale;
-  }
-}
-export function writeLocalePreference(value, storage) {
-  const normalized = supportedLocale(value);
-  try {
-    localeStorage(storage)?.setItem(LOCALE_STORAGE_KEY, normalized);
-  } catch {
-    /* Locale persistence is optional and must never block the desktop shell. */
-  }
-  return normalized;
-}
 export function createTranslator(locale = "fa") {
   let current = supportedLocale(locale);
   return {

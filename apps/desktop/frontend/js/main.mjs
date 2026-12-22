@@ -36,7 +36,7 @@ import {
   publicationSourceError,
   validateExportSelection,
 } from "./features/export/export-request.mjs";
-import { createTranslator, readLocalePreference, writeLocalePreference } from "./core/i18n.mjs";
+import { createTranslator } from "./core/i18n.mjs";
 import { bindExportResizer } from "./features/export/resizer.mjs";
 import { optionAppliesTo } from "./features/export/render-options.mjs";
 import { createExportOptionsPanel } from "./features/export/export-options-panel.mjs";
@@ -93,6 +93,8 @@ import {
   createPreferences,
   editorModeForView,
   nextDocumentZoom,
+  readLocalePreference,
+  writeLocalePreference,
 } from "./features/settings/preferences.mjs";
 import { templateContent, templateList } from "./core/templates.mjs";
 import { createNewTabPage } from "./features/workspace/new-tab.mjs";

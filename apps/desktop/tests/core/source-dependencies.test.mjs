@@ -81,10 +81,10 @@ test("source dependency check follows re-exports and fixed dynamic imports", () 
   );
 });
 
-test("ESLint enforces desktop dependency boundaries and the storage exception", async () => {
+test("ESLint enforces desktop dependency boundaries", async () => {
   const eslint = new ESLint({ cwd: root });
   const fixtures = [
-    ["core/example.mjs", "../adapters/storage.mjs", "../adapters/window-chrome.mjs"],
+    ["core/example.mjs", "./i18n.mjs", "../adapters/storage.mjs"],
     ["core/example.mjs", "./path-names.mjs", "../features/export/selection.mjs"],
     ["ui/example.mjs", "../core/path-names.mjs", "../adapters/tauri.mjs"],
     ["features/books/example.mjs", "../../adapters/book-api.mjs", "../../main.mjs"],

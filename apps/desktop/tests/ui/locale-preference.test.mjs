@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
+import { createTranslator } from "../../frontend/js/core/i18n.mjs";
 import {
   LOCALE_STORAGE_KEY,
-  createTranslator,
   readLocalePreference,
   writeLocalePreference,
-} from "../../frontend/js/core/i18n.mjs";
+} from "../../frontend/js/features/settings/preferences.mjs";
 
 function storage(initial = {}) {
   const values = new Map(Object.entries(initial));
@@ -19,6 +19,8 @@ function storage(initial = {}) {
 test("locale preference uses persisted language and a normalized fallback", () => {
   const store = storage({ [LOCALE_STORAGE_KEY]: "fa-IR" });
   assert.equal(readLocalePreference(store, "en-US"), "fa");
+  assert.equal(writeLocalePreference("en-US", store), "en");
+  assert.equal(store.getItem(LOCALE_STORAGE_KEY), "en");
   assert.equal(readLocalePreference(storage(), "fa-IR"), "fa");
   assert.equal(readLocalePreference(storage(), "de-DE"), "en");
 });

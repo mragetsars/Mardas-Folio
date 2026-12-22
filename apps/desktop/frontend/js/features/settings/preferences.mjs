@@ -1,5 +1,7 @@
 import { optionalLocalStorage } from "../../adapters/storage.mjs";
+import { supportedLocale } from "../../core/i18n.mjs";
 
+export const LOCALE_STORAGE_KEY = "mardas.desktop.locale";
 export const PREFERENCES_STORAGE_KEY = "mardas.desktop.preferences.v1";
 
 export const DEFAULT_PREFERENCES = Object.freeze({
@@ -105,6 +107,25 @@ export function normalizePreferences(value = {}) {
       DEFAULT_PREFERENCES.onboardingComplete,
     ),
   };
+}
+
+export function readLocalePreference(storage, fallback = "en") {
+  const fallbackLocale = supportedLocale(fallback);
+  try {
+    const value = optionalLocalStorage(storage)?.getItem(LOCALE_STORAGE_KEY);
+    return value ? supportedLocale(value) : fallbackLocale;
+  } catch {
+    return fallbackLocale;
+  }
+}
+export function writeLocalePreference(value, storage) {
+  const normalized = supportedLocale(value);
+  try {
+    optionalLocalStorage(storage)?.setItem(LOCALE_STORAGE_KEY, normalized);
+  } catch {
+    /* Locale persistence is optional and must never block the desktop shell. */
+  }
+  return normalized;
 }
 
 export function readPreferences(storage = undefined) {
