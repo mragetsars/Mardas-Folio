@@ -197,6 +197,38 @@ def test_crlf_document_starts_at_its_body_and_undo_restores_the_saved_state(auth
     expect(page.locator("#workspace-save")).to_have_attribute("data-state", "dirty")
 
 
+def test_persian_ime_commit_is_one_undo_across_view_and_tab_changes(authoring_page):
+    page = authoring_page
+    editor = page.locator(".cm-content")
+    source = page.locator("#markdown-editor")
+    page.locator('button[data-view-mode="source"]').click()
+    editor.press("Control+End")
+    cdp = page.context.new_cdp_session(page)
+    try:
+        for draft in [" س", " سل", " سلام"]:
+            cdp.send(
+                "Input.imeSetComposition",
+                {"text": draft, "selectionStart": len(draft), "selectionEnd": len(draft)},
+            )
+        cdp.send("Input.insertText", {"text": " سلام"})
+    finally:
+        cdp.detach()
+    expect(source).to_have_value("# second سلام")
+
+    page.get_by_role("tab", name="first", exact=False).click()
+    expect(source).to_have_value("# first")
+    page.get_by_role("tab", name="second", exact=False).click()
+    page.locator('button[data-view-mode="write"]').click()
+    expect(source).to_have_value("# second سلام")
+
+    page.keyboard.press("Control+z")
+    expect(source).to_have_value("# second")
+    expect(page.locator("#workspace-save")).to_have_attribute("data-state", "saved")
+    page.keyboard.press("Control+y")
+    expect(source).to_have_value("# second سلام")
+    expect(page.locator("#workspace-save")).to_have_attribute("data-state", "dirty")
+
+
 def test_a_late_file_picker_does_not_replace_a_newer_tab_activation(authoring_page):
     page = authoring_page
     editor = page.locator("#markdown-editor")
