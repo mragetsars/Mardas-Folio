@@ -1392,7 +1392,7 @@ xelatex -no-shell-escape document.tex
 
 ## Publishing an Article
 
-In Publishing Studio, select PDF, HTML or XeLaTeX. The Article uses the `modern` template. Set the cover and table of contents independently. Reset a setting to use the value from the document or project again.
+In Publishing Studio, select PDF, HTML or XeLaTeX. The Article uses the `modern` template. Set the cover and table of contents independently. Reset a setting to use the value from the document or project again. If you switch views while the editor is saving the document for Studio, the save finishes and your selected view stays open.
 
 ## Résumé design and page fit
 
