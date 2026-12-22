@@ -9,6 +9,11 @@ import { createWorkspaceLibraryMembership } from "./features/library/workspace-m
 import { describe, draftFor, librarySourceContains } from "./features/library/catalog.mjs";
 import { createDocumentPersistence } from "./features/documents/persistence.mjs";
 import { createOpenDocuments } from "./features/documents/open-documents.mjs";
+import {
+  editorText,
+  showEditorBuffer,
+  sourceAfterEditorChange,
+} from "./features/documents/editor-buffer.mjs";
 import { createDocumentTabs } from "./features/documents/tabs.mjs";
 import { createBookChapters } from "./features/books/chapters.mjs";
 import { createBookOperations } from "./features/books/operations.mjs";
@@ -61,7 +66,7 @@ import {
   recoverUntitledDocuments,
 } from "./features/documents/recovery-session.mjs";
 import { restoreAuthoringSession } from "./features/documents/session.mjs";
-import { bodyStartOffset, extractCitationKeys, extractOutline } from "./core/markdown-analysis.mjs";
+import { extractCitationKeys, extractOutline } from "./core/markdown-analysis.mjs";
 import { replaceSelection } from "./core/editor-commands.mjs";
 import { createDocumentAssetsPanel } from "./features/documents/document-assets-panel.mjs";
 import { createDocumentImageScope } from "./features/documents/document-image-scope.mjs";
@@ -834,7 +839,7 @@ function effectiveViewMode() {
       : preferences.current.viewMode)
   );
 }
-function focusDocument() {
+function focusDocument(options) {
   if (document.body.dataset.view === "library") library.focusNew();
   else if (!activeDocument()) newTabPage.focus();
   else if (structuredView.current?.focus) structuredView.current.focus();
@@ -847,7 +852,7 @@ function focusDocument() {
     )?.focus();
   else if (!$("#json-document").hidden)
     $("#json-document").querySelector("input,button,summary")?.focus();
-  else currentEditor().focus();
+  else currentEditor().focus(options);
 }
 
 function activeProjectPath() {
@@ -1018,7 +1023,7 @@ function setViewMode(mode) {
   if (mode === effectiveViewMode() || !commitAuthoringDrafts()) return;
   model.viewMode = mode;
   applyViewMode();
-  focusDocument();
+  focusDocument({ preventScroll: true });
 }
 
 function applyInterfacePreferences() {
@@ -2543,8 +2548,7 @@ function renderWorkspace() {
   if (!model) {
     newTabPage.render();
     documentSearch.close({ restoreFocus: false });
-    if (editor.setDocument) editor.setDocument(null, "");
-    else editor.value = "";
+    showEditorBuffer(editor, null);
     editor.disabled = true;
     setTruncatableText($("#editor-title"), t("untitled"));
     setTruncatableText($("#editor-path"), "");
@@ -2557,16 +2561,10 @@ function renderWorkspace() {
   }
   editor.disabled = model.readOnly;
   updateAuthoringMode(model);
-  // The adapter owns each document's undo history, selection and scroll.
-  // Initial selection is applied only when the adapter sees this ID first.
-  const editorContent =
-    model.kind === "json" ? model.content.replace(/\r\n?/g, "\n") : model.content;
-  if (editor.setDocument)
-    editor.setDocument(model.id, editorContent, {
-      initialSelection: isNoteModel(model) ? 0 : bodyStartOffset(model.content),
-      kind: isMarkdownModel(model) ? "markdown" : "text",
-    });
-  else if (editor.value !== editorContent) editor.value = editorContent;
+  showEditorBuffer(editor, model, {
+    markdown: isMarkdownModel(model),
+    note: isNoteModel(model),
+  });
   documentSearch.refresh({ clearWhenClosed: true });
   setTruncatableText($("#editor-title"), model.title);
   setTruncatableText($("#editor-path"), model.path || t("untitled"));
@@ -2864,7 +2862,7 @@ function onEditorInput(content = currentEditor().value) {
   const model = activeDocument();
   if (!model) return;
   const wasDirty = documentDirty(model);
-  updateDocumentContent(model, content);
+  updateDocumentContent(model, sourceAfterEditorChange(model, content));
   documentImages.schedule(model);
   documentSearch.refresh();
   bibliographyRequests.invalidate();
@@ -2971,7 +2969,7 @@ function applyStructuredContent(content, isolate) {
   if (!documentEditable()) return false;
   const editor = currentEditor();
   const previous = editor.value;
-  const next = content.replace(/\r\n?/g, "\n");
+  const next = editorText(content);
   if (previous === next) return true;
 
   let from = 0;

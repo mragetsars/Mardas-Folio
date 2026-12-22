@@ -114,6 +114,8 @@ def authoring_page(component_browser, frontend_url):
                       window.failRead = () => reject(new Error('Read failed for selected file'));
                     });
                   }
+                  if (path.endsWith('/windows.md'))
+                    return {...documentResult(path), content: '---\\r\\ntitle: Windows\\r\\n---\\r\\n\\r\\n# Body\\r\\n'};
                   return documentResult(path);
                 }
                 if (args.method === 'validate.document_text') {
@@ -168,6 +170,31 @@ def test_switching_document_tabs_updates_writing_controls(authoring_page):
     expect(workspace).to_have_attribute("data-view-mode", "source")
     expect(font).to_be_disabled()
     expect(density).to_be_disabled()
+
+
+def test_crlf_document_starts_at_its_body_and_undo_restores_the_saved_state(authoring_page):
+    page = authoring_page
+    page.evaluate("() => openFromDesktop({payload:['/fixtures/windows.md']})")
+    editor = page.locator(".cm-content")
+    mirror = page.locator("#markdown-editor")
+    expect(mirror).to_have_value("---\ntitle: Windows\n---\n\n# Body\n")
+    expect(page.locator("#cursor-status")).to_have_text("Ln 5, Col 1")
+    page.locator('button[data-view-mode="source"]').click()
+    expect(page.locator("#cursor-status")).to_have_text("Ln 5, Col 1")
+    expect(editor).to_be_focused()
+    page.keyboard.insert_text("start ")
+    expect(mirror).to_have_value("---\ntitle: Windows\n---\n\nstart # Body\n")
+    expect(page.locator("#workspace-save")).to_have_attribute("data-state", "dirty")
+
+    page.keyboard.press("Control+z")
+    expect(mirror).to_have_value("---\ntitle: Windows\n---\n\n# Body\n")
+    expect(page.locator("#workspace-save")).to_have_attribute("data-state", "saved")
+    page.get_by_role("tab", name="first", exact=False).click()
+    page.get_by_role("tab", name="windows", exact=False).click()
+    expect(page.locator("#workspace-save")).to_have_attribute("data-state", "saved")
+    page.keyboard.press("Control+y")
+    expect(mirror).to_have_value("---\ntitle: Windows\n---\n\nstart # Body\n")
+    expect(page.locator("#workspace-save")).to_have_attribute("data-state", "dirty")
 
 
 def test_a_late_file_picker_does_not_replace_a_newer_tab_activation(authoring_page):
