@@ -282,6 +282,43 @@ its private temporary directory and leaves caller options and report intact.
 The legacy Chromium path, sandbox and timeout settings are accepted for old
 projects and requests. Native PDF publication ignores them.
 
+### Publication option owners
+
+| Decision | Owner |
+| --- | --- |
+| Source type and document defaults | `source_kind.py` and `source_documents.py` |
+| Page dimensions and print margins | `page_geometry.py` and `print_layout.py` |
+| Theme, typography, cover and footer | `publishing/design_context.py` and the format-specific layout |
+| Watermark activation | `WatermarkOptions` with drawing owned by each format |
+| References, citations and source resources | `PdfOptions.markdown_reference_settings`, Markdown composition and `markup/resources.py` |
+| Destination, cancellation and commit | The format writer with shared atomic write operations from `file_io.py` |
+| Quality conditions and execution report | `publishing/quality.py` and `publication_execution` |
+
+Both PDF entry points claim a supplied `RenderSession` at entry. The first
+call binds it to the publishing thread. Later use is checked before source
+reads, per-job report creation or file writes. A worker can reuse its session
+for sequential jobs on that thread.
+
+### Markdown composition order
+
+1. `render_markdown_file` decodes UTF-8 with an optional BOM and passes text to
+   `render_markdown_text`. The latter resolves bibliography sources and
+   diagnostics in the document's resource context before composing the tree.
+2. `render_markdown_tree` reads frontmatter, records source-line information and
+   prepares PDF directives and footnotes. It protects code when replacing
+   footnote references and transforming math. MarkdownIt then renders the input.
+3. Footnotes are appended to the parsed HTML. The configured HTML sanitization
+   and local-link policy apply before heading IDs and the contents are assigned.
+4. `postprocess_soup` normalizes captions, diagram placeholders, links, code and
+   callouts, then annotates cross-references and citations. Tasks are normalized
+   before direction is measured. Tables and accessibility semantics use the
+   resulting tree.
+5. The tree applies the remote-image policy, resolves references and citations
+   in that order, and records the source map. Book may defer both resolutions
+   until chapters are combined.
+6. `render_markdown_text` records the selected local image paths before embedding
+   them. It serializes the finished tree for the format writers.
+
 ### Trial updates
 
 The Trial identifier disables the native updater independently of compile-time
