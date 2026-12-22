@@ -9,6 +9,39 @@ import pytest
 from mardas_folio import file_io
 
 
+def test_same_file_policy_accepts_relative_home_and_normalized_missing_paths(tmp_path, monkeypatch):
+    folder = tmp_path / "workspace"
+    folder.mkdir()
+    source = folder / "گزارش.md"
+    source.write_text("# Report", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    assert file_io.paths_refer_to_same_file(source, Path("workspace") / source.name)
+    proposed = folder / "Draft.html"
+    assert not proposed.exists()
+    assert file_io.paths_refer_to_same_file(
+        proposed, Path("workspace") / ".." / "workspace" / proposed.name
+    )
+    alternate_case = proposed.with_name("draft.html")
+    assert file_io.paths_refer_to_same_file(proposed, alternate_case) is (os.name == "nt")
+
+    home_name = Path("~") / proposed.name
+    assert file_io.paths_refer_to_same_file(home_name, Path.home() / proposed.name)
+    assert not file_io.paths_refer_to_same_file(source, proposed)
+
+
+def test_same_file_policy_recognizes_an_existing_hard_link(tmp_path):
+    source = tmp_path / "document.md"
+    alias = tmp_path / "alias.md"
+    source.write_text("# Report", encoding="utf-8")
+    try:
+        os.link(source, alias)
+    except OSError as exc:
+        pytest.skip(f"Hard links are unavailable on the test filesystem: {exc}")
+    assert file_io.paths_refer_to_same_file(source, alias)
+    assert file_io.paths_refer_to_same_file(alias, source)
+
+
 @pytest.mark.parametrize("failure", [OSError("disk full"), KeyboardInterrupt()])
 def test_aborted_commit_preserves_destination_and_cleans_temporary_file(tmp_path, failure):
     target = tmp_path / "report.md"
