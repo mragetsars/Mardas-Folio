@@ -19,6 +19,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 - Kept keyboard focus inside the active dialog.
 - Shared keyboard navigation between layout menus.
 - Preserved disclosure state when structured views redraw.
+- Synchronized writing controls with the current document view.
 
 ## 1.0.0-beta.14 - 2026-12-15
 

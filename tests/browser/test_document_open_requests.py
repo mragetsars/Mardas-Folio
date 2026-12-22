@@ -146,6 +146,30 @@ def authoring_page(component_browser, frontend_url):
         yield page
 
 
+def test_switching_document_tabs_updates_writing_controls(authoring_page):
+    page = authoring_page
+    workspace = page.locator("#workspace-view")
+    font = page.locator("#writing-font")
+    density = page.locator("#writing-density")
+    expect(workspace).to_have_attribute("data-view-mode", "write")
+
+    page.get_by_role("tab", name="first", exact=False).click()
+    page.locator('button[data-view-mode="source"]').click()
+    expect(workspace).to_have_attribute("data-view-mode", "source")
+    expect(font).to_be_disabled()
+    expect(density).to_be_disabled()
+
+    page.get_by_role("tab", name="second", exact=False).click()
+    expect(workspace).to_have_attribute("data-view-mode", "write")
+    expect(font).to_be_enabled()
+    expect(density).to_be_enabled()
+
+    page.get_by_role("tab", name="first", exact=False).click()
+    expect(workspace).to_have_attribute("data-view-mode", "source")
+    expect(font).to_be_disabled()
+    expect(density).to_be_disabled()
+
+
 def test_a_late_file_picker_does_not_replace_a_newer_tab_activation(authoring_page):
     page = authoring_page
     editor = page.locator("#markdown-editor")

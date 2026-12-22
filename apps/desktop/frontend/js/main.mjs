@@ -26,6 +26,7 @@ import { createOnboarding } from "./features/settings/onboarding.mjs";
 import { createCommandPalette } from "./ui/command-palette.mjs";
 import { createWorkspacePanes } from "./features/workspace/panes.mjs";
 import { createAreaNavigation } from "./features/workspace/area-navigation.mjs";
+import { createWritingAppearance } from "./features/workspace/writing-appearance.mjs";
 import { createWorkspaceInspector } from "./features/workspace/inspector.mjs";
 import { createProjectWorkspace } from "./features/workspace/project.mjs";
 import { createProjectSearch } from "./features/workspace/project-search.mjs";
@@ -88,9 +89,6 @@ import { createConfirmationQueue } from "./core/confirmation-queue.mjs";
 import { createExportPreviewSession } from "./features/export/preview-session.mjs";
 import { createStudioPreviewView } from "./features/export/preview-view.mjs";
 import {
-  DEFAULT_PREFERENCES,
-  DOCUMENT_ZOOM_MIN,
-  DOCUMENT_ZOOM_MAX,
   createPreferences,
   editorModeForView,
   nextDocumentZoom,
@@ -220,6 +218,12 @@ const askConfirmation = createConfirmationQueue((details) =>
 );
 const translator = createTranslator(readLocalePreference(undefined, "en"));
 const t = (key) => translator.t(key);
+const writingAppearance = createWritingAppearance({
+  root: $("#writing-appearance"),
+  update: updateDocumentView,
+  zoom: changeDocumentZoom,
+  t,
+});
 const editorStatus = createEditorStatus({
   query: $,
   t,
@@ -917,7 +921,6 @@ function setLocale(value) {
   updater.updateUi();
   editorAdapter?.setAriaLabel?.(t("markdownEditor"));
   editorAdapter?.setLocale?.(translator.locale, editorStrings());
-  renderDocumentViewControls();
   const localeSetting = $("#setting-locale");
   if (localeSetting) localeSetting.value = translator.locale;
   renderExportFiles();
@@ -1001,6 +1004,7 @@ function applyViewMode() {
     mode === "write" && Boolean(model) && !markdown && !structured,
   );
   $("#workspace-view")?.setAttribute("data-view-mode", mode);
+  writingAppearance.render(preferences.current, mode);
   updateAuthoringMode(model);
   if (markdown) documentMetadata.render(model);
   updateEditorMetrics();
@@ -1014,14 +1018,12 @@ function setViewMode(mode) {
   if (mode === effectiveViewMode() || !commitAuthoringDrafts()) return;
   model.viewMode = mode;
   applyViewMode();
-  renderDocumentViewControls();
   focusDocument();
 }
 
 function applyInterfacePreferences() {
   preferences.apply();
   windowChrome?.setTheme(preferences.current.theme);
-  renderDocumentViewControls();
   // The editor keeps its own light/dark state so CodeMirror's floating panels
   // match the workspace.
   editorAdapter?.setTheme?.(document.documentElement.dataset.theme);
@@ -1036,50 +1038,13 @@ function updatePreference(next) {
   applyInterfacePreferences();
 }
 
-function renderDocumentViewControls() {
-  if ($("#writing-font")) $("#writing-font").value = preferences.current.writingFont;
-  if ($("#writing-density")) $("#writing-density").value = preferences.current.writingDensity;
-  for (const selector of ["#writing-font", "#writing-density"])
-    if ($(selector)) $(selector).disabled = effectiveViewMode() === "source";
-  if ($("#writing-zoom")) $("#writing-zoom").value = String(preferences.current.documentZoom);
-  if ($("#writing-zoom-label"))
-    $("#writing-zoom-label").textContent = `${preferences.current.documentZoom}%`;
-  const zoom = preferences.current.documentZoom;
-  const reset = $("#document-zoom-reset");
-  if (reset) {
-    reset.textContent = `${zoom}%`;
-    reset.setAttribute(
-      "aria-label",
-      `${t("documentTextSize")}: ${zoom}%. ${t("resetDocumentZoom")}`,
-    );
-    reset.title = `${t("resetDocumentZoom")} (Ctrl+0)`;
-  }
-  const smaller = $("#document-zoom-out");
-  const larger = $("#document-zoom-in");
-  if (smaller) smaller.disabled = zoom <= DOCUMENT_ZOOM_MIN;
-  if (larger) larger.disabled = zoom >= DOCUMENT_ZOOM_MAX;
-  const width = $("#writing-width");
-  if (width) {
-    width.value = String(preferences.current.writingWidth);
-    const auto = preferences.current.autoWidth;
-    const label = auto ? t("writingAuto") : preferences.current.writingWidth + "%";
-    width.setAttribute("aria-valuetext", label);
-    $("#document-width-label").textContent = label;
-    $("#writing-readable").setAttribute("aria-pressed", String(auto));
-    $("#writing-full").setAttribute(
-      "aria-pressed",
-      String(!auto && preferences.current.writingWidth === 100),
-    );
-  }
-}
-
 function updateDocumentView(next) {
   // A display adjustment does not reload the article, rerun the engine, or
   // touch Markdown. In particular a reader can resize text while scanning a
   // long document without losing the loaded result.
   preferences.update(next);
   preferences.apply();
-  renderDocumentViewControls();
+  writingAppearance.render(preferences.current, effectiveViewMode());
   editorAdapter?.refreshLayout?.();
 }
 
@@ -3468,24 +3433,7 @@ function bindEvents() {
   $("#open-pdf").addEventListener("click", () => openResult(false));
   $("#reveal-pdf").addEventListener("click", () => openResult(true));
 
-  $("#writing-font")?.addEventListener("change", (event) =>
-    updateDocumentView({ writingFont: event.target.value }),
-  );
-  $("#writing-density")?.addEventListener("change", (event) =>
-    updateDocumentView({ writingDensity: event.target.value }),
-  );
-  $("#writing-zoom")?.addEventListener("input", (event) =>
-    updateDocumentView({ documentZoom: Number(event.target.value) }),
-  );
-  $("#writing-appearance-reset")?.addEventListener("click", () =>
-    updateDocumentView({
-      documentZoom: 100,
-      writingDensity: "comfortable",
-      writingFont: "document",
-      writingWidth: DEFAULT_PREFERENCES.writingWidth,
-      autoWidth: true,
-    }),
-  );
+  writingAppearance.bind();
   editorStatus.bind();
   let lastTextWheel = 0;
   document.addEventListener(
@@ -3504,16 +3452,6 @@ function bindEvents() {
       changeDocumentZoom(event.deltaY < 0 ? 1 : -1);
     },
     { passive: false },
-  );
-  $("#document-zoom-out")?.addEventListener("click", () => changeDocumentZoom(-1));
-  $("#document-zoom-in")?.addEventListener("click", () => changeDocumentZoom(1));
-  $("#document-zoom-reset")?.addEventListener("click", () => changeDocumentZoom(0));
-  $("#writing-readable").addEventListener("click", () => updateDocumentView({ autoWidth: true }));
-  $("#writing-full").addEventListener("click", () =>
-    updateDocumentView({ autoWidth: false, writingWidth: 100 }),
-  );
-  $("#writing-width")?.addEventListener("input", (event) =>
-    updateDocumentView({ autoWidth: false, writingWidth: Number(event.target.value) }),
   );
   const revealOutline = () => {
     activateNavigator("outline");
