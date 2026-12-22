@@ -952,7 +952,11 @@ def test_live_preview_mode_is_presentation_only() -> None:
 
     # Reachable from the toolbar and the command palette, and remembered.
     assert 'data-view-mode="write"' in index
-    assert '"button[data-view-mode]"' in main
+    assert "documentViewModes.bind()" in main
+    selector = (
+        DESKTOP / "frontend" / "js" / "features" / "workspace" / "document-view-modes.mjs"
+    ).read_text(encoding="utf-8")
+    assert '"button[data-view-mode]"' in selector
     # The shared toolbar sits between the tab strip and the writing surface.
     assert (
         index.index('class="author-toolbar editor-header"')
