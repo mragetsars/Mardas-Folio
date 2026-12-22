@@ -2653,30 +2653,6 @@ body[data-view="workspace"] main {
   box-shadow: none;
 }
 
-.confirm-card {
-  width: min(420px, calc(100vw - 32px));
-  display: grid;
-  gap: var(--ui-space-3);
-}
-
-.confirm-card h2 {
-  margin: 0;
-  font-size: var(--ui-text-lg);
-  font-weight: 650;
-  overflow-wrap: anywhere;
-}
-
-.confirm-card p {
-  margin: 0;
-  color: var(--ui-muted);
-  font-size: var(--ui-text-sm);
-  line-height: 1.7;
-}
-
-.confirm-card p:empty {
-  display: none;
-}
-
 html[dir="rtl"] .ui-icon-directional {
   transform: scaleX(-1);
 }

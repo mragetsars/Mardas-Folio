@@ -565,7 +565,6 @@ def test_the_application_asks_its_own_questions(authored_frontend_sources) -> No
     string it is handed. On the screen whose whole claim is that it will not
     overwrite a file without asking, the asking did not look like the product.
     """
-    main = (DESKTOP / "frontend" / "js" / "main.mjs").read_text(encoding="utf-8")
     index = (DESKTOP / "frontend" / "index.html").read_text(encoding="utf-8")
 
     # The comment explaining why may name them; the code may not call them.
@@ -573,11 +572,6 @@ def test_the_application_asks_its_own_questions(authored_frontend_sources) -> No
     code = re.sub(r"//[^\n]*", "", code)
     for banned in ("globalThis.confirm", "window.confirm", "globalThis.alert", "window.alert"):
         assert banned not in code, f"{banned} is still used"
-    assert "const askConfirmation = createConfirmationQueue(presentConfirmation)" in main
-    assert "function presentConfirmation(" in main
-    # Cancel is the safe answer to all three questions, so it is where focus
-    # lands and what every way out of the dialog resolves to.
-    assert 'initialFocus: "#confirm-cancel"' in main
     for element in ("#confirm-title", "#confirm-message", "#confirm-accept", "#confirm-cancel"):
         assert f'id="{element[1:]}"' in index
 

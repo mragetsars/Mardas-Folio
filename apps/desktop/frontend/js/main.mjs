@@ -101,6 +101,7 @@ import { createNewTabPage } from "./features/workspace/new-tab.mjs";
 import { documentNavigationEntries } from "./core/document-navigation.mjs";
 import { createEditorToolbar } from "./features/workspace/editor-toolbar.mjs";
 import { createEditorCommandActions } from "./features/workspace/editor-command-actions.mjs";
+import { presentConfirmation } from "./ui/confirmation-dialog.mjs";
 import { createModalManager, focusableElements } from "./ui/modal-manager.mjs";
 import { bindMenuKeyboard } from "./ui/menu-keyboard.mjs";
 import {
@@ -210,7 +211,12 @@ const authoringOpenRequests = createAuthoringOpenRequests({
   readSource: readLocalDocumentFile,
   captureContext: captureAuthoringContext,
 });
-const askConfirmation = createConfirmationQueue(presentConfirmation);
+const askConfirmation = createConfirmationQueue((details) =>
+  presentConfirmation($("#confirm-modal"), modalManager, {
+    ...details,
+    confirmLabel: details.confirmLabel || t("confirm"),
+  }),
+);
 const translator = createTranslator(readLocalePreference(undefined, "en"));
 const t = (key) => translator.t(key);
 const editorStatus = createEditorStatus({
@@ -2532,65 +2538,6 @@ function bindEditorHistoryShortcuts(adapter) {
     },
     { capture: true },
   );
-}
-
-/**
- * Ask the user to confirm something, in this application's own dialog.
- *
- * The three decisions that most deserve a considered answer — overwrite a file
- * that changed on disk, close a document with unsaved work, drop a chapter
- * from a book — were asked with `window.confirm`. That draws the platform's
- * dialog: another typeface, another button order, another focus model, a title
- * bar naming the webview, and nothing translated past the string it is handed.
- * On the one screen where the product's whole claim is that it will not
- * overwrite your file without asking, the asking was done by something that
- * did not look like the product.
- *
- * Cancel is what focus lands on and what every way out resolves to, because
- * every one of these questions has a destructive answer and a safe one.
- */
-function presentConfirmation({
-  title,
-  message = "",
-  confirmLabel,
-  alternateLabel,
-  danger = false,
-}) {
-  const modal = $("#confirm-modal");
-  const accept = $("#confirm-accept");
-  const cancel = $("#confirm-cancel");
-  const alternate = $("#confirm-alternate");
-  alternate.hidden = !alternateLabel;
-  alternate.textContent = alternateLabel || "";
-  if (!modal || !accept || !cancel) return Promise.resolve(false);
-  $("#confirm-title").textContent = String(title || "");
-  $("#confirm-message").textContent = String(message || "");
-  accept.textContent = String(confirmLabel || t("confirm"));
-  accept.classList.toggle("danger", Boolean(danger));
-  accept.classList.toggle("primary", !danger);
-  return new Promise((resolve) => {
-    let answer = false;
-    const finish = (value) => {
-      answer = value;
-      modalManager.close(modal);
-    };
-    const onAccept = () => finish(true);
-    const onCancel = () => finish(false);
-    const onAlternate = () => finish("alternate");
-    alternate.addEventListener("click", onAlternate);
-    accept.addEventListener("click", onAccept);
-    cancel.addEventListener("click", onCancel);
-    modalManager.open(modal, {
-      initialFocus: "#confirm-cancel",
-      onClose: () => {
-        accept.removeEventListener("click", onAccept);
-        cancel.removeEventListener("click", onCancel);
-        alternate.removeEventListener("click", onAlternate);
-        alternate.hidden = true;
-        resolve(answer);
-      },
-    });
-  });
 }
 
 /**
