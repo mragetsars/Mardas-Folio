@@ -1,26 +1,4 @@
 /* Geist controls and document surfaces. Colors follow the shared theme tokens. */
-.view-modes {
-  min-block-size: 36px;
-  gap: 0;
-  padding: 3px;
-  border-radius: 6px;
-  background: var(--ui-page);
-}
-
-.view-modes .view-mode {
-  min-block-size: 28px;
-  min-inline-size: 0;
-  padding-inline: 12px;
-  border: 0;
-  border-radius: 4px;
-  font: 500 var(--ui-text-md)/1 var(--app-font);
-}
-
-.view-modes .view-mode[aria-checked="true"] {
-  background: var(--geist-gray-100);
-  color: var(--ui-text);
-}
-
 .export-split {
   display: inline-flex;
   flex: none;
@@ -453,12 +431,6 @@
 .geist-copy-button .ui-icon {
   inline-size: 16px;
   block-size: 16px;
-}
-
-@media (max-width: 740px) {
-  .view-modes .view-mode {
-    padding-inline: 8px;
-  }
 }
 
 .codemirror-mount .cm-md-table table.cm-table-sized,

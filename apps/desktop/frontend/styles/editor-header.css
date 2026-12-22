@@ -373,22 +373,30 @@ body[data-view="workspace"]
   color: var(--ui-warning);
 }
 .document-toolbar .view-modes {
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex: none;
   align-items: center;
+  justify-content: center;
   gap: 3px;
+  inline-size: 100%;
   min-block-size: 0;
-  padding: 0;
   padding-inline-end: 7px;
-  border: 0;
   border-inline-end: 1px solid var(--ui-border-strong);
-  border-radius: 0;
-  background: transparent;
 }
 .document-toolbar .view-mode {
+  flex: 1;
   min-block-size: 30px;
-  padding-inline: 12px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0 3px;
+  border: 0;
   border-radius: var(--ui-radius-sm);
+  background: transparent;
   color: var(--ui-muted);
   font: 550 var(--ui-text-sm)/1 var(--app-font);
+  white-space: nowrap;
+  cursor: pointer;
 }
 .document-toolbar .view-mode[aria-checked="false"]:hover:not(:disabled) {
   background: var(--ui-control-hover);
@@ -755,14 +763,9 @@ body[data-view="workspace"] .document-toolbar .document-actions-popover .documen
   inline-size: 164px;
   justify-content: flex-start;
 }
-.document-toolbar .view-modes,
 .note-editor-kind {
   inline-size: 100%;
   justify-content: center;
-}
-.document-toolbar .view-mode {
-  flex: 1;
-  padding-inline: 6px;
 }
 .document-toolbar .document-history {
   border-inline-end: 1px solid var(--ui-border);
@@ -964,10 +967,6 @@ body[data-view="workspace"] #workspace-view .document-toolbar-actions {
 }
 #workspace-view .document-toolbar #format-overflow-button[data-overflow] .format-caret {
   color: var(--ui-text);
-}
-#workspace-view .document-toolbar .view-mode {
-  min-width: 0;
-  padding-inline: 3px;
 }
 #workspace-view .document-toolbar .note-editor-kind {
   gap: 6px;

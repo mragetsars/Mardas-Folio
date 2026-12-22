@@ -541,8 +541,10 @@ in the editor header, outside the document tab panel.
 `design/components.css` owns shared controls. `frontend/styles/` owns shell and feature layout. `index.html` is the explicit
 cascade order; preserve both stylesheet order and computed styles when moving CSS.
 Existing `editing-polish.css` and related layered sheets retain their order. Add
-rules to the responsible sheet rather than appending another override stylesheet. New UI
-colors must use the existing `--ui-*` roles. Publication palette swatches are an
+rules to the responsible sheet rather than appending another override stylesheet.
+`styles/editor-header.css` owns the Document and Source selector's toolbar
+placement and size. The shared component rules supply command focus and disabled
+states. New UI colors must use the existing `--ui-*` roles. Publication palette swatches are an
 intentional exception: their values must match `appearance.PALETTES`.
 Publication layout is separate: edit native CSS in `assets/print-layout.css`;
 `print_layout.py` only composes option-dependent page rules and CSS variables.

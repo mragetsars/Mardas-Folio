@@ -4068,43 +4068,6 @@ body[data-view="workspace"] .tab-new-document {
   border-bottom: 1px solid var(--ui-border);
   background: var(--ui-page);
 }
-.view-modes {
-  display: inline-grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  flex: none;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius);
-  background: var(--ui-panel-muted);
-}
-.view-mode {
-  min-block-size: var(--control-h-sm);
-  min-inline-size: 76px;
-  margin: 0;
-  padding: 0 10px;
-  border: 1px solid transparent;
-  border-radius: var(--ui-radius-sm);
-  background: transparent;
-  color: var(--ui-muted);
-  font: 550 var(--ui-text-xs)/1.2 var(--app-font);
-  white-space: nowrap;
-  cursor: pointer;
-}
-.view-mode:hover:not(:disabled) {
-  color: var(--ui-text);
-  background: var(--ui-panel-soft);
-}
-.view-mode[aria-checked="true"] {
-  color: var(--ui-selected-text);
-  background: var(--ui-selected-bg);
-  border-color: var(--ui-border-strong);
-  font-weight: 650;
-}
-.view-mode:focus-visible {
-  outline: var(--ui-focus-ring);
-  outline-offset: -2px;
-}
 .document-toolbar-actions {
   display: flex;
   flex-wrap: wrap;
