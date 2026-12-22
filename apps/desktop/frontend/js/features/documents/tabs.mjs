@@ -4,6 +4,7 @@ import { spriteIcon } from "../../ui/icons.mjs";
 import { libraryIcon, TYPE_ICONS } from "../library/objects.mjs";
 import { compactTabTitle, tabLocations } from "./tab-label.mjs";
 import { positionHeaderPopup } from "../workspace/header-popup.mjs";
+import { bindMenuKeyboard } from "../../ui/menu-keyboard.mjs";
 
 /** A tab shows its document type with the symbol the Library uses for it. */
 function tabIcon(model) {
@@ -713,6 +714,7 @@ export function createDocumentTabs({
   }
 
   function bind() {
+    if (labelObserver) return;
     const strip = $("#document-tabs");
     const picker = $("#open-tabs-popup");
     const search = $("#open-tabs-search");
@@ -739,36 +741,39 @@ export function createDocumentTabs({
       if (activeDocument()) openActions(activeDocument().id, actionTrigger);
     });
     picker.addEventListener("input", renderPicker);
-    for (const popup of [picker, actions]) {
-      popup.addEventListener("keydown", (event) => {
-        if (event.isComposing) return;
-        if (event.key === "Escape") {
-          event.preventDefault();
-          event.stopPropagation();
-          closePopup(true);
-          return;
-        }
-        const items = [...popup.querySelectorAll("button:enabled")];
-        if (!items.length) return;
-        const index = items.indexOf(document.activeElement);
-        if (document.activeElement === search && event.key === "Enter") {
-          event.preventDefault();
-          items[0].click();
-        } else if (
-          ["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key) &&
-          (document.activeElement !== search || event.key === "ArrowDown")
-        ) {
-          event.preventDefault();
-          const next = {
-            Home: 0,
-            End: items.length - 1,
-            ArrowUp: (index - 1 + items.length) % items.length,
-            ArrowDown: (index + 1) % items.length,
-          }[event.key];
-          items[next].focus();
-        }
-      });
-    }
+    bindMenuKeyboard(actions, {
+      dismiss(reason) {
+        if (!actions.hidden) closePopup(reason === "escape");
+      },
+    });
+    picker.addEventListener("keydown", (event) => {
+      if (event.isComposing) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        closePopup(true);
+        return;
+      }
+      const items = [...picker.querySelectorAll("button:enabled")];
+      if (!items.length) return;
+      const index = items.indexOf(document.activeElement);
+      if (document.activeElement === search && event.key === "Enter") {
+        event.preventDefault();
+        items[0].click();
+      } else if (
+        ["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key) &&
+        (document.activeElement !== search || event.key === "ArrowDown")
+      ) {
+        event.preventDefault();
+        const next = {
+          Home: 0,
+          End: items.length - 1,
+          ArrowUp: (index - 1 + items.length) % items.length,
+          ArrowDown: (index + 1) % items.length,
+        }[event.key];
+        items[next].focus();
+      }
+    });
     document.addEventListener("pointerdown", (event) => {
       if (
         anchor &&
