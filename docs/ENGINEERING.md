@@ -584,6 +584,12 @@ and Apply, including track limits and existing cell fit. The Sheet view presents
 the error and reveals and focuses its field when Apply is refused.
 Watch for synchronous `blur`/`change` reentry when replacing a focused control.
 
+`ui/notifications.mjs` updates live regions when their message changes. Toasts
+group identical active notices and clear an announcement when its current toast
+is dismissed. Library uses the same live-message update for removal and Undo.
+It keeps the visible countdown and action in the shelf so timer ticks leave the
+announcement stable. Library owns the Undo deadline and catalogue mutation.
+
 ## Tests and fixtures
 
 Use the cheapest test that proves the behavior, with integration coverage where a

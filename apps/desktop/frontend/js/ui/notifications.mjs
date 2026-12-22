@@ -7,14 +7,23 @@ const styles = {
   error: { icon: "alert", duration: 9000 },
 };
 
+export function announceMessage(region, message) {
+  if (region && region.textContent !== message) region.textContent = message;
+}
+
 export function createNotifications({ query: $, t }) {
   const notices = new Map();
+  const announcedCards = new WeakMap();
 
   function dismiss(card) {
     const notice = notices.get(card);
     if (!notice) return;
     clearTimeout(notice.timer);
     notices.delete(card);
+    if (announcedCards.get(notice.announcement) === card) {
+      announceMessage(notice.announcement, "");
+      announcedCards.delete(notice.announcement);
+    }
     const restore = card.contains(document.activeElement);
     card.remove();
     if (restore) notice.returnFocus?.focus?.({ preventScroll: true });
@@ -86,7 +95,8 @@ export function createNotifications({ query: $, t }) {
     close.append(spriteIcon("close"));
     card.append(indicator, label, badge, close);
 
-    const notice = { text, kind, badge, close, count: 1, remaining: duration };
+    const announcement = $(kind === "error" ? "#toast-alert" : "#toast-status");
+    const notice = { text, kind, badge, close, count: 1, remaining: duration, announcement };
     localize(notice);
     notices.set(card, notice);
     close.addEventListener("click", () => dismiss(card));
@@ -108,8 +118,10 @@ export function createNotifications({ query: $, t }) {
       }),
     );
     region.append(card);
-    const announcement = $(kind === "error" ? "#toast-alert" : "#toast-status");
-    if (announcement) announcement.textContent = text;
+    if (announcement) {
+      announceMessage(announcement, text);
+      announcedCards.set(announcement, card);
+    }
     schedule(card, notice);
   }
   return { toast, translate };

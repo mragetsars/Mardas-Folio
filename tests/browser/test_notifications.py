@@ -53,3 +53,7 @@ def test_settings_toast_updates_its_controls_when_language_changes(component_bro
         page.keyboard.press("Enter")
         expect(page.locator("#toast-region").get_by_text(original, exact=True)).to_have_count(0)
         expect(opener).to_be_focused()
+        announcement = page.locator("#toast-status")
+        expect(announcement).to_be_empty()
+        save_settings()
+        expect(announcement).to_have_text(original)

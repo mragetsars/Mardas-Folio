@@ -1,3 +1,4 @@
+import { announceMessage } from "../../ui/notifications.mjs";
 import { captureDrafts, orderedShelf, promoteDraft } from "./draft-order.mjs";
 import { basename } from "../../core/path-names.mjs";
 import { pathIdentity } from "../../core/path-identity.mjs";
@@ -42,6 +43,11 @@ export function createShelf({
   const filter = document.getElementById("shelf-filter"),
     sort = document.getElementById("shelf-sort"),
     notice = document.getElementById("shelf-status");
+  const announcement = document.getElementById("shelf-announcement");
+  const feedbackText = element("span");
+  const feedbackButton = element("button", "library-action");
+  feedbackButton.type = "button";
+  feedbackButton.addEventListener("click", () => feedback?.action?.run());
   const scroller = document.getElementById("library-view");
   const menu = createTypeMenu({
     t,
@@ -106,28 +112,34 @@ export function createShelf({
     drawNotice();
   }
   function drawNotice() {
-    notice.replaceChildren();
-    if (feedback) {
-      notice.append(element("span", "", t(feedback.key)));
-      if (feedback.action) {
-        const button = element("button", "library-action", t(feedback.action.label));
-        button.type = "button";
-        button.addEventListener("click", feedback.action.run);
-        notice.append(button);
-      }
-    }
+    const message = feedback ? t(feedback.key) : "";
+    const action = feedback?.action ? t(feedback.action.label) : "";
+    if (message) {
+      feedbackText.textContent = message;
+      if (!feedbackText.isConnected) notice.prepend(feedbackText);
+    } else feedbackText.remove();
+    if (action) {
+      feedbackButton.textContent = action;
+      if (!feedbackButton.isConnected) feedbackText.after(feedbackButton);
+    } else feedbackButton.remove();
+
+    let removed = "";
+    let undoLabel = "";
     if (recentlyRemoved) {
-      undoText.textContent =
+      removed =
         recentlyRemoved.entries.length === 1
           ? t("shelfRemoved")
           : t("shelfRemovedMany").replace(
               "{count}",
               new Intl.NumberFormat(getLocale()).format(recentlyRemoved.entries.length),
             );
-      undoButton.textContent = t("undo");
-      notice.append(undoNotice);
+      undoLabel = t("undo");
+      undoText.textContent = removed;
+      undoButton.textContent = undoLabel;
+      if (!undoNotice.isConnected) notice.append(undoNotice);
       displayUndoTime();
-    }
+    } else undoNotice.remove();
+    announceMessage(announcement, [message, action, removed, undoLabel].filter(Boolean).join(" "));
   }
   function displayUndoTime() {
     if (!recentlyRemoved) return;

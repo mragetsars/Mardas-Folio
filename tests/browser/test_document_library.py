@@ -734,15 +734,28 @@ def test_library_specimens_pointer_reorder_and_live_appearance(
         page.locator(".library-remove-dialog button.primary").click()
         countdown = page.locator(".library-undo-countdown")
         expect(countdown).to_be_visible()
+        assert countdown.evaluate("node => !node.closest('[aria-live], [role=status]')")
+        announce = page.locator("#shelf-announcement")
+        expect(announce).to_have_attribute("role", "status")
+        expect(announce).to_contain_text(
+            "اثر از کتابخانه برداشته شد." if locale == "fa" else "Removed from the library."
+        )
+        expect(announce).to_contain_text("واگرد" if locale == "fa" else "Undo")
+        announcement = announce.text_content()
         first_tick = countdown.text_content()
         page.clock.run_for(2000)
         assert countdown.text_content() != first_tick
+        expect(announce).to_have_text(announcement)
         second = grid.locator('[data-id="3"]')
         second.locator(".library-open").hover()
         second.locator(".library-remove").click()
         page.locator(".library-remove-dialog button.primary").click()
         expect(second).to_have_count(0)
-        page.locator(".library-undo-notice button").click()
+        expect(announce).to_contain_text(
+            "۲ اثر از قفسه برداشته شد." if locale == "fa" else "2 items removed"
+        )
+        page.locator(".library-undo-notice button").press("Enter")
+        expect(announce).to_be_empty()
         expect(second).to_have_count(1)
         expect(paper).to_have_count(1)
         expect(countdown).to_have_count(0)
