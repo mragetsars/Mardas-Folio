@@ -188,7 +188,10 @@ and may still edit the individual draft models through its own operations.
 a Library source is deleted, the shell supplies the same catalogue path match
 used to tell whether a project or chapter is still open. Book paths may include
 a trailing separator in an older catalogue. Their chapter paths match on a
-directory boundary.
+directory boundary. `features/library/workspace-membership.mjs` binds the
+Workspace bookmark, palette action and document menu to the same catalogue
+operations. It owns the labels, membership presentation and return focus for
+these controls.
 
 Document-level watermarks use the activation policy in `WatermarkOptions`.
 The HTML, PDF and LaTeX writers skip disabled artwork before loading it. Each
