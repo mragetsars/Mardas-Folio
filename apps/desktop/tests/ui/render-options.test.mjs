@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createTranslator } from "../../frontend/js/core/i18n.mjs";
+import { publicationOptionMessages } from "../../frontend/js/core/messages/publication-options.mjs";
 
 import {
   OPTION_FIELDS,
@@ -116,13 +118,18 @@ test("speculative preview work yields to a job the user asked for", () => {
   assert.match(main, /if \(studioIsBusy\(\)\) return;/);
 });
 
-test("every option says what it decides, in one sentence", () => {
-  // Fifty-three controls named after engine identifiers is a specification.
-  // The help line is what turns it into something a person can decide.
-  const missing = Object.values(OPTION_FIELDS)
-    .filter((field) => !field.helpKey)
-    .map((field) => field.key);
-  assert.deepEqual(missing, [], "these options have no help text");
+test("every publication option resolves its label and help in both languages", () => {
+  for (const locale of ["en", "fa"]) {
+    const translator = createTranslator(locale);
+    const catalog = publicationOptionMessages[locale];
+    for (const field of Object.values(OPTION_FIELDS)) {
+      for (const key of [field.helpKey, "opt." + field.key]) {
+        assert.ok(key && Object.hasOwn(catalog, key), "missing " + field.key + " in " + locale);
+        assert.ok(catalog[key].trim(), key + " is blank in " + locale);
+        assert.equal(translator.t(key), catalog[key], key + " in " + locale);
+      }
+    }
+  }
 });
 
 test("bad lengths and numbers are caught before the render is started", () => {

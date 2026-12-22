@@ -1042,24 +1042,6 @@ def test_palette_swatches_show_the_colour_the_engine_prints() -> None:
     assert shown == expected, "the palette swatches have drifted from the engine's accents"
 
 
-def test_settings_panel_explains_every_option_it_offers() -> None:
-    """An option nobody can interpret is an option nobody sets.
-
-    Every engine option carries a one-sentence help key, and every one of those
-    keys has to resolve in both interface languages — an option whose
-    explanation renders as ``help.margin_x`` is worse than no explanation.
-    """
-    schema = (DESKTOP / "frontend" / "js" / "features" / "export" / "render-options.mjs").read_text(
-        encoding="utf-8"
-    )
-    help_keys = set(re.findall(r'helpKey:\s*"([^"]+)"', schema))
-    assert len(help_keys) >= 50, "options lost their help text"
-
-    strings = (DESKTOP / "frontend" / "js" / "core" / "i18n.mjs").read_text(encoding="utf-8")
-    for key in sorted(help_keys):
-        assert strings.count(f'"{key}":') >= 2, f"{key} is not translated in both languages"
-
-
 def test_editor_images_load_through_a_bounded_asset_scope() -> None:
     """Rendering local images must not hand the webview the filesystem.
 
