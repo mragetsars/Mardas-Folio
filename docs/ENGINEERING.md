@@ -446,6 +446,10 @@ colors must use the existing `--ui-*` roles. Publication palette swatches are an
 intentional exception: their values must match `appearance.PALETTES`.
 Publication layout is separate: edit native CSS in `assets/print-layout.css`;
 `print_layout.py` only composes option-dependent page rules and CSS variables.
+The native layout builder recognizes code blocks and places their frame and
+heading in page flow. `typeset/code_layout.py` reads highlighted and raw HTML
+code and composes the syntax, continuation indent, row backgrounds and numbered
+gutter as boxes. The flow layer paginates the boxes alongside other content.
 
 The shared translator uses the same keys in both languages. Sheet and Résumé
 labels live in `core/messages/sheet.mjs` and `core/messages/resume.mjs`. Keep both
