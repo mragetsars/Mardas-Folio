@@ -1,3 +1,4 @@
+import { documentDirty, pathKey } from "../../core/documents.mjs";
 import { defaultOutputPath } from "./export-request.mjs";
 
 export function createStudioSelection() {
@@ -33,7 +34,22 @@ export function createStudioSelection() {
     return { changed, sourceChanged };
   }
 
+  function planAreaEntry(model, draftType) {
+    const { sourcePath, format, draftId, workspaceDocumentId } = current;
+    if (model) {
+      const selected = model.id !== workspaceDocumentId;
+      const proposedFormat = sourcePath || draftId === model.id ? format : "pdf";
+      if (!model.path && (selected || !sourcePath))
+        return { format: proposedFormat, draft: { draftId: model.id, draftType } };
+      const matches = model.path && pathKey(model.path) === pathKey(sourcePath);
+      if (model.path && (!sourcePath || selected || (matches && documentDirty(model))))
+        return { format: proposedFormat, useSavedDocument: true };
+    }
+    return sourcePath ? null : { format };
+  }
+
   return {
+    planAreaEntry,
     get current() {
       return current;
     },

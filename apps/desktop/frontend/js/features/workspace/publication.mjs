@@ -14,6 +14,7 @@ export function canPublishWorkspaceDocument(model) {
 
 export function createWorkspacePublication({
   documents,
+  captureArea,
   commitDrafts,
   canCopyMarkdown,
   saveActiveDocument,
@@ -25,24 +26,26 @@ export function createWorkspacePublication({
 }) {
   const running = new Set();
 
-  async function copyMarkdown(model, isCurrent) {
+  async function copyMarkdown(model, contextProblem) {
     if (!canCopyMarkdown(model)) return;
     const content = model.content;
     const base = (model.path || model.title || t("untitled")).replace(/\.(md|markdown)$/i, "");
     const output = await pickMarkdownOutput(base + "-copy.md");
     if (!output) return;
-    if (!isCurrent()) {
-      toast(t("headerExportContextChanged"));
+    const problem = contextProblem();
+    if (problem) {
+      toast(t(problem));
       return;
     }
     const result = await saveDocument({ path: output, content });
     toast(t("exportFileSaved") + " · " + basename(result.path), "success");
   }
 
-  async function prepareSource(model, isCurrent) {
+  async function prepareSource(model, contextProblem) {
     if ((!model.path || documentDirty(model)) && !(await saveActiveDocument())) return null;
-    if (!isCurrent()) {
-      toast(t("headerExportContextChanged"));
+    const problem = contextProblem();
+    if (problem) {
+      toast(t(problem));
       return null;
     }
     if (documentDirty(model)) {
@@ -66,15 +69,20 @@ export function createWorkspacePublication({
     }
 
     const activationIsCurrent = documents.captureActivation();
-    const isCurrent = () => activationIsCurrent() && documents.activeDocument()?.id === model.id;
+    const areaIsCurrent = captureArea();
+    const contextProblem = () => {
+      if (!activationIsCurrent() || documents.activeDocument()?.id !== model.id)
+        return "headerExportContextChanged";
+      return areaIsCurrent() ? null : "headerExportAreaChanged";
+    };
     running.add(model.id);
     try {
       if (format === "markdown") {
-        await copyMarkdown(model, isCurrent);
+        await copyMarkdown(model, contextProblem);
         return;
       }
       if (!outputAvailable(format)) return;
-      const source = await prepareSource(model, isCurrent);
+      const source = await prepareSource(model, contextProblem);
       if (source && originIsCurrent())
         openStudio(source, format, { workspaceDocumentId: model.id });
     } catch (error) {

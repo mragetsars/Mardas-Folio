@@ -378,7 +378,6 @@ def test_frontend_is_modular_and_workflow_focused(authored_frontend_sources) -> 
 
 def test_native_workspace_has_explicit_layout_controls_and_accessible_panes() -> None:
     index = (DESKTOP / "frontend" / "index.html").read_text(encoding="utf-8")
-    main = (DESKTOP / "frontend" / "js" / "main.mjs").read_text(encoding="utf-8")
     workspace_css = (DESKTOP / "frontend" / "styles/workspace.css").read_text(encoding="utf-8")
     soup = BeautifulSoup(index, "html.parser")
 
@@ -438,7 +437,6 @@ def test_native_workspace_has_explicit_layout_controls_and_accessible_panes() ->
     panes = (DESKTOP / "frontend/js/features/workspace/panes.mjs").read_text(encoding="utf-8")
     assert 'sidebarResizer.setAttribute("aria-valuenow"' in panes
     assert '$("#file-resizer")?.setAttribute("aria-valuenow"' in panes
-    assert "document.body.dataset.view = name" in main
     assert soup.select_one("#mardas-ui-icons") is not None
     assert len(sidebar.select(".sidebar-tab-icon .ui-icon")) == 6
     assert 'body[data-view="workspace"] main' in workspace_css

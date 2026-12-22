@@ -606,6 +606,76 @@ def test_publishing_follows_the_selected_document_and_keeps_a_file_chosen_in_the
         engine.close()
 
 
+@pytest.mark.parametrize("locale", ["en", "fa"])
+def test_publication_preparation_from_library_does_not_reopen_studio_after_returning_to_editor(
+    component_browser, frontend_url, engine_service, tmp_path, locale
+):
+    source = tmp_path / "draft.md"
+    source.write_text("# Draft", encoding="utf-8")
+
+    def native(command, args):
+        if command == "take_launch_files":
+            return [str(source)]
+        if command == "sidecar_request":
+            match args["method"]:
+                case "system.health":
+                    return {"status": "ok"}
+                case "system.capabilities":
+                    return engine_service.capabilities()
+                case method:
+                    return engine_service.dispatch(method, args.get("params", {}))
+        return None
+
+    with component_browser.new_context() as context:
+        page = context.new_page()
+        page.expose_function("nativeInvoke", native)
+        page.add_init_script(
+            f"localStorage.setItem('mardas.desktop.locale', '{locale}');"
+            """localStorage.setItem('mardas.desktop.preferences.v1', JSON.stringify({
+              onboardingComplete:true, autoPreview:false, viewMode:'source'}));
+            globalThis.__TAURI__ = {core: {invoke: async (command, args = {}) => {
+              if (command === 'sidecar_request' && args.method === 'document.save') {
+                await new Promise(resolve => { window.releaseWriter = resolve; });
+              }
+              return nativeInvoke(command, args);
+            }}, event: {listen: async () => () => {}}};"""
+        )
+        page.goto(frontend_url)
+        mirror = page.locator("#markdown-editor")
+        expect(mirror).to_have_value("# Draft")
+        editor = page.locator(".cm-content")
+        editor.press("Control+End")
+        page.keyboard.insert_text(" updated")
+        expect(mirror).to_have_value("# Draft updated")
+        rail = page.locator(".area-nav")
+        rail.locator('[data-area="library"]').click()
+        expect(page.locator("body")).to_have_attribute("data-view", "library")
+        rail.locator('[data-area="export"]').click()
+        page.wait_for_function("() => typeof window.releaseWriter === 'function'")
+        rail.locator('[data-area="workspace"]').click()
+        expect(editor).to_be_focused()
+        page.evaluate("() => window.releaseWriter()")
+        expect(page.locator("#workspace-save")).to_have_attribute("data-state", "saved")
+        page.evaluate(
+            "() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))"
+        )
+        expect(page.locator("body")).to_have_attribute("data-view", "workspace")
+        expect(page.locator("#toast-region")).to_contain_text(
+            "Export canceled because you changed views."
+            if locale == "en"
+            else "با تغییر نما، خروجی متوقف شد."
+        )
+        expect(rail.locator('[data-area="workspace"]')).to_have_attribute("aria-current", "page")
+        expect(editor).to_be_focused()
+        assert source.read_text(encoding="utf-8") == "# Draft updated"
+
+        rail.locator('[data-area="export"]').click()
+        expect(page.locator("#export-source-name")).to_have_text(source.name)
+        page.locator("#export-back").click()
+        expect(page.locator("body")).to_have_attribute("data-view", "workspace")
+        expect(editor).to_be_focused()
+
+
 def test_render_and_search_never_change_publication_options(export_panel):
     page = export_panel
     original = page.evaluate("window.panel.overrides()")

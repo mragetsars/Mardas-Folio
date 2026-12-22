@@ -24,6 +24,7 @@ import { createSettingsController } from "./features/settings/controller.mjs";
 import { createOnboarding } from "./features/settings/onboarding.mjs";
 import { createCommandPalette } from "./ui/command-palette.mjs";
 import { createWorkspacePanes } from "./features/workspace/panes.mjs";
+import { createAreaNavigation } from "./features/workspace/area-navigation.mjs";
 import { createWorkspaceInspector } from "./features/workspace/inspector.mjs";
 import { createProjectWorkspace } from "./features/workspace/project.mjs";
 import { createProjectSearch } from "./features/workspace/project-search.mjs";
@@ -139,6 +140,49 @@ const headerPopovers = createHeaderPopovers({
 });
 const preferences = createPreferences({ root: document.documentElement });
 const openDocuments = createOpenDocuments();
+const areaNavigation = createAreaNavigation({
+  root: document,
+  canNavigate: commitAuthoringDrafts,
+  openStudio: requestStudioArea,
+  beforeShow(name) {
+    closeCommandPalette();
+    documentSearch.dismiss();
+    closeTabPopup();
+    headerPopovers.close();
+    if (name !== "workspace") openDocuments.invalidateActivation();
+    $("#document-actions-menu").open = false;
+  },
+  onLeave: {
+    workspace: () => structuredView.unmount(),
+    export() {
+      studioPickers.invalidate();
+      exportPreview.leave();
+    },
+  },
+  afterShow(name) {
+    renderWindowTitle();
+    if (name !== "workspace" && preferences.current.focusMode)
+      updatePreference({ focusMode: false });
+    if (name === "workspace") applyWorkspaceLayout();
+    if (name === "library") library.render();
+    $("#app-main")?.focus({ preventScroll: true });
+    syncExportToastPlacement();
+  },
+  onNavigate: {
+    workspace() {
+      renderWorkspace();
+      focusDocument();
+      if (activeDocument()) void documentAssets.refresh();
+    },
+    export() {
+      if (!studioSelection.current.sourcePath) return;
+      void renderStudioDesign();
+      schedulePdfPreview(0);
+    },
+  },
+  focusLibraryStart: () => library.focusNew(),
+});
+const { show: showView, navigate: navigateArea } = areaNavigation;
 const recentDocuments = createRecentDocuments();
 const { activeDocument, list: getDocuments, findByPath: findOpenDocument } = openDocuments;
 const projectSession = createProjectSession(getDocuments);
@@ -155,8 +199,8 @@ const studioPickers = createStudioPickerRequests(
 );
 function captureAuthoringContext() {
   const activationIsCurrent = openDocuments.captureActivation();
-  const view = document.body.dataset.view;
-  return () => activationIsCurrent() && view === document.body.dataset.view;
+  const areaIsCurrent = areaNavigation.capture();
+  return () => activationIsCurrent() && areaIsCurrent();
 }
 
 const authoringOpenRequests = createAuthoringOpenRequests({
@@ -753,10 +797,6 @@ function commitAuthoringDrafts() {
   return structuredView.commitPendingDrafts() && editorAdapter?.commitPendingDrafts?.() !== false;
 }
 
-function releaseStructuredView() {
-  structuredView.unmount();
-}
-
 function requestId(prefix) {
   return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
@@ -822,12 +862,12 @@ function activeDocumentRequest({ requireView = false, requireContent = true } = 
   const context = requestContext(model);
   const activationIsCurrent = openDocuments.captureActivation();
   const project = projectSession.generation;
-  const view = document.body.dataset.view;
+  const areaIsCurrent = areaNavigation.capture();
   return {
     model,
     current: () =>
       project === projectSession.generation &&
-      (!requireView || (activationIsCurrent() && document.body.dataset.view === view)) &&
+      (!requireView || (activationIsCurrent() && areaIsCurrent())) &&
       contextIsCurrent(context, { requireContent }),
   };
 }
@@ -880,40 +920,6 @@ function setLocale(value) {
   renderSummary();
   retranslateExportPreview();
   closeCommandPalette();
-}
-
-let exportReturnArea = "library";
-function showView(name) {
-  closeCommandPalette();
-  documentSearch.dismiss();
-  closeTabPopup();
-  headerPopovers.close();
-  if (name !== "export" && document.body.dataset.view === "export") {
-    studioPickers.invalidate();
-    // The engine keeps its one printed preview for a while after the Studio closes: it
-    // reuses it when the same source and settings come back, and replaces it otherwise.
-    // An idle timer returns the memory and temporary file if neither happens.
-    exportPreview.leave();
-  }
-  // Leaving the workspace is a newer intent than any pending file activation.
-  if (name !== "workspace") openDocuments.invalidateActivation();
-  const previous = document.body.dataset.view;
-  if (previous === "workspace" && name !== "workspace") releaseStructuredView();
-  if (name === "export" && previous !== "export") exportReturnArea = previous || "library";
-  for (const button of $$(".area-nav [data-area]")) {
-    if (button.dataset.area === name) button.setAttribute("aria-current", "page");
-    else button.removeAttribute("aria-current");
-  }
-  $("#document-actions-menu").open = false;
-  $$(".view").forEach((element) => element.classList.remove("active"));
-  $(`#${name}-view`)?.classList.add("active");
-  document.body.dataset.view = name;
-  renderWindowTitle();
-  if (name !== "workspace" && preferences.current.focusMode) updatePreference({ focusMode: false });
-  if (name === "workspace") applyWorkspaceLayout();
-  if (name === "library") library.render();
-  $("#app-main")?.focus({ preventScroll: true });
-  syncExportToastPlacement();
 }
 
 /** Keep notifications in the setup column above the export controls. */
@@ -1143,7 +1149,7 @@ function commandDefinitions() {
       keywords,
       priority: 62,
       enabled: document.body.dataset.view !== area,
-      run: () => $('.area-nav [data-area="' + area + '"]').click(),
+      run: () => navigateArea(area),
     })),
     {
       id: "layout",
@@ -2028,8 +2034,21 @@ function openFileExport() {
   openExportFormat((format) => openExportSource("", format));
 }
 
+function requestStudioArea() {
+  if (studioIsBusy()) return false;
+  const model = activeDocument();
+  const eligible = canPublishWorkspaceDocument(model) ? model : null;
+  const draftType = eligible && !eligible.path ? documentType(eligible).type : null;
+  const entry = studioSelection.planAreaEntry(eligible, draftType);
+  if (!entry) return false;
+  if (entry.useSavedDocument) void openWorkspaceExport(entry.format);
+  else openExportSource("", entry.format, entry.draft);
+  return true;
+}
+
 const openWorkspaceExport = createWorkspacePublication({
   documents: openDocuments,
+  captureArea: areaNavigation.capture,
   commitDrafts: () => commitAuthoringDrafts() && documentMetadata.commit(activeDocument()),
   canCopyMarkdown: isMarkdownModel,
   saveActiveDocument,
@@ -3459,54 +3478,7 @@ function bindEvents() {
   $("#close-view-guide").addEventListener("click", () =>
     modalManager.close($("#view-guide-modal")),
   );
-  function navigateArea(name) {
-    if (name === document.body.dataset.view) return;
-    if (!commitAuthoringDrafts()) return;
-    if (name === "export" && !studioIsBusy()) {
-      const active = activeDocument();
-      const {
-        sourcePath,
-        format: studioFormat,
-        draftId,
-        workspaceDocumentId,
-      } = studioSelection.current;
-      const selected = active && active.id !== workspaceDocumentId;
-      if (canPublishWorkspaceDocument(active)) {
-        const sameDraft = draftId === active.id;
-        const format = sourcePath || sameDraft ? studioFormat : "pdf";
-        const matches = active.path && pathKey(active.path) === pathKey(sourcePath);
-        if (!active.path && (selected || !sourcePath)) {
-          openExportSource("", format, {
-            draftId: active.id,
-            draftType: documentType(active).type,
-          });
-          return;
-        }
-        if (active.path && (!sourcePath || selected || (matches && documentDirty(active)))) {
-          void openWorkspaceExport(format);
-          return;
-        }
-      }
-      if (!sourcePath) {
-        openExportSource("");
-        return;
-      }
-    }
-    showView(name);
-    if (name === "workspace") {
-      renderWorkspace();
-      focusDocument();
-      if (activeDocument()) {
-        void documentAssets.refresh();
-      }
-    }
-    if (name === "export" && studioSelection.current.sourcePath) {
-      void renderStudioDesign();
-      schedulePdfPreview(0);
-    }
-  }
-  for (const button of $$(".area-nav [data-area]"))
-    button.addEventListener("click", () => navigateArea(button.dataset.area));
+  areaNavigation.bind();
   function chooseNewType() {
     navigateArea("library");
     if (document.body.dataset.view === "library") library.openNew();
@@ -3558,10 +3530,6 @@ function bindEvents() {
     const { draftId, format } = studioSelection.current;
     if (activeDocument()?.id !== draftId) return;
     void openWorkspaceExport(format, studioPickers.begin());
-  });
-  $("#export-back").addEventListener("click", () => {
-    navigateArea(exportReturnArea);
-    if (exportReturnArea === "library") library.focusNew();
   });
   $("#close-export-format").addEventListener("click", () =>
     modalManager.close($("#export-format-modal")),
