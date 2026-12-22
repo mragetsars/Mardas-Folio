@@ -5,6 +5,7 @@ import { createResumeDocumentView } from "./features/documents/resume-native-vie
 import { createResumeReferenceImport } from "./features/documents/resume-import-controller.mjs";
 import { createSheetView } from "./features/documents/sheet-view.mjs";
 import { createShelf } from "./features/library/shelf.mjs";
+import { createWorkspaceLibraryMembership } from "./features/library/workspace-membership.mjs";
 import { describe, draftFor, librarySourceContains } from "./features/library/catalog.mjs";
 import { createDocumentPersistence } from "./features/documents/persistence.mjs";
 import { createOpenDocuments } from "./features/documents/open-documents.mjs";
@@ -1171,10 +1172,10 @@ function commandDefinitions() {
     {
       id: "membership",
       symbol: "bookmark",
-      label: $("#workspace-library").getAttribute("aria-label"),
+      label: workspaceLibraryMembership.label,
       keywords: "bookmark library نشانک کتابخانه",
       enabled: hasDocument && !preferences.current.focusMode,
-      run: () => $("#workspace-library").click(),
+      run: () => workspaceLibraryMembership.open(),
     },
     ...editorCommands.paletteEntries(),
     {
@@ -2558,58 +2559,13 @@ function setTruncatableText(element, value) {
   else element.removeAttribute("title");
 }
 
-/**
- * Show whether the active document is on the Library shelf. Opening a file
- * does not put it there; the header's Library button and the document menu
- * add it, change how it appears there, or take it off again.
- */
-function renderLibraryMembership() {
-  const model = activeDocument();
-  const member = Boolean(model && library.entryFor(model));
-  const trigger = $("#workspace-library");
-  const label = t(member ? "libraryMemberHelp" : "libraryAdd");
-  trigger.dataset.member = String(member);
-  trigger.title = label;
-  trigger.setAttribute("aria-label", label);
-  trigger.disabled = !model;
-  const manage = $("#workspace-library-manage");
-  manage.querySelector("span").textContent = t(member ? "libraryEdit" : "libraryAdd");
-  manage.disabled = !model;
-  $("#workspace-library-remove").hidden = !member;
-}
-
-function manageLibraryEntry(returnFocus) {
-  const model = activeDocument();
-  $("#document-actions-menu").open = false;
-  if (!model) return;
-  library.manage(model, {
-    restore: () => $(returnFocus)?.focus(),
-    done: (outcome) => {
-      renderWorkspace();
-      persistSession();
-      const message = { added: "libraryAdded", removed: "shelfRemoved" }[outcome];
-      toast(t(message || "libraryUpdated"), "success");
-    },
-  });
-}
-
-async function removeFromLibrary() {
-  const model = activeDocument();
-  $("#document-actions-menu").open = false;
-  if (!model || !(await library.remove(model))) return;
-  renderWorkspace();
-  persistSession();
-  toast(t("shelfRemoved"), "success");
-  $("#document-actions-menu > summary")?.focus();
-}
-
 function renderWorkspace() {
   renderWindowTitle();
   $("#document-actions-menu").open = false;
   const model = activeDocument();
   documentAssets.show(model);
   library.render();
-  renderLibraryMembership();
+  workspaceLibraryMembership.render();
   $("#workspace-empty-title").textContent = t("shelfTitle");
   $("#shelf-resume-fields").hidden = !model || documentType(model).type !== "resume";
   $("#shelf-resume-fields").disabled = !documentEditable();
@@ -3601,11 +3557,7 @@ function bindEvents() {
     requestAnimationFrame(() => revealActiveTab(true));
     headerPopovers.reposition();
   });
-  $("#workspace-library").addEventListener("click", () => manageLibraryEntry("#workspace-library"));
-  $("#workspace-library-manage").addEventListener("click", () =>
-    manageLibraryEntry("#document-actions-menu > summary"),
-  );
-  $("#workspace-library-remove").addEventListener("click", () => void removeFromLibrary());
+  workspaceLibraryMembership.bind();
   $("#workspace-save").addEventListener("click", () => saveActiveDocument());
   $("#workspace-save-as").addEventListener("click", () => saveActiveDocument({ saveAs: true }));
   documentDiagnostics.bind();
@@ -3854,6 +3806,21 @@ async function readShelfSource(item, path) {
   return { ...data, path: result.path };
 }
 
+const workspaceLibraryMembership = createWorkspaceLibraryMembership({
+  button: $("#workspace-library"),
+  menu: $("#document-actions-menu"),
+  activeDocument,
+  entryFor: (model) => library.entryFor(model),
+  manage: (model, callbacks) => library.manage(model, callbacks),
+  remove: (model) => library.remove(model),
+  onChange(message) {
+    renderWorkspace();
+    persistSession();
+    toast(t(message), "success");
+  },
+  t,
+});
+
 const library = createShelf({
   readShelfSource,
   getLocale: () => translator.locale,
@@ -3937,7 +3904,7 @@ const library = createShelf({
     const data = errorPayload(error);
     return data.application_code || data.data?.application_code || data.code;
   },
-  onChange: () => renderLibraryMembership(),
+  onChange: workspaceLibraryMembership.render,
 });
 
 const newTabPage = createNewTabPage($("#new-tab-page"), {

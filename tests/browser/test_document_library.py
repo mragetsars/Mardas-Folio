@@ -442,10 +442,13 @@ def test_opened_documents_join_the_library_only_when_added(
         cards.first.locator(".library-open").click()
         expect(page.locator("body")).to_have_attribute("data-view", "workspace")
         expect(membership).to_have_attribute("data-member", "true")
-        membership.click()
+        page.keyboard.press("Control+Shift+P")
+        page.locator("#command-query").fill(membership.get_attribute("aria-label"))
+        page.locator('[data-command-id="membership"]').click()
         expect(dialog.locator(".library-remove-entry")).to_be_visible()
         page.keyboard.press("Escape")
         expect(dialog).to_have_count(0)
+        expect(membership).to_be_focused()
         menu.click()
         expect(manage).to_have_text(
             "Library appearance…" if locale == "en" else "ظاهر در کتابخانه…"
