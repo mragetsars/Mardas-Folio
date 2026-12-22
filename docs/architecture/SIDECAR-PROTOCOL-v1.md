@@ -134,7 +134,18 @@ Engine API 1.9.0 adds two Sheet methods that lay a Sheet out with the typesetter
 
 `resume.measure` takes the same parameters for a résumé and sets it with the typesetter as the PDF export does, without writing a file. It returns `fit` (`none` or `one-page`), `pages`, `scale` (the factor applied to type and spacing; 1 unless one-page fitting shrank it), `base_pt`, `font_pt`, `smallest_text_pt`, `minimum_text_pt` (the readable floor the fitting stops at) and `fits`. With one-page fitting the search is the export's own, so a result that fits is the page the PDF will print.
 
-`preview.publication` takes the same parameters plus `format` (`html` or `latex`) and returns what that export would write, built by the export's own composition and without writing a file. For `html` it returns `title`, `lang`, `direction`, `css` (`fonts`, `pygments`, `style`, `palette`, `layout`), `body_classes`, `watermark_html`, `content_html` (cover and body, as in the exported article) and `math`. MathJax is the one part left out, because the export carries it as an inline script; the desktop typesets the same expressions with its bundled copy. For `latex` it returns `source`, `lines`, `size_bytes`, `compiler` (`xelatex`), `packages`, `fonts` (the families the source looks for, each optional), `assets` (the companion files the export would stage) and `warnings`. Both results include `diagnostics`.
+`preview.publication` takes the same parameters plus `format` (`html` or `latex`)
+and composes the output without writing a file. HTML returns `title`, `lang`,
+`direction`, `css` (`fonts`, `pygments`, `style`, `palette`, `layout` and
+`web`), `body_classes`, `watermark_html`, `content_html` (cover and body) and
+`math`. The latter contains the expression count and whether typesetting is
+enabled. HTML export embeds MathJax for enabled formulas. Desktop preview uses
+its own bundled renderer with the same expressions.
+
+LaTeX returns `source`, `lines`, `size_bytes`, `compiler` (`xelatex`),
+`packages`, `fonts` (the typeface families referenced by the source),
+`assets` (the expected companion files) and `warnings`. Both formats
+include `diagnostics`.
 
 The publication option registry is `RENDER_OPTION_SPECS` in [config.py](../../src/mardas_folio/config.py).
 It defines accepted names, value validators and fields that accept `null`. [PdfOptions](../../src/mardas_folio/render_contracts.py)

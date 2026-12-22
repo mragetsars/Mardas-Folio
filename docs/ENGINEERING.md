@@ -194,7 +194,11 @@ operations. It owns the labels, membership presentation and return focus for
 these controls. The writing appearance panel owns the controls for editor
 width, zoom, font and spacing. Workspace applies the document's view mode,
 and the panel renders the matching enabled state on every document change.
-Settings remains the owner of the saved preference values.
+Settings remains the owner of the saved preference values. The authoring
+buffer presents LF text to both editor adapters, so selection offsets refer to
+the displayed text. Undo back to the saved text restores the original line
+endings in the source model. The file writer preserves the encoding and
+line-ending policy of the destination.
 
 Document-level watermarks use the activation policy in `WatermarkOptions`.
 The HTML, PDF and LaTeX writers skip disabled artwork before loading it. Each
@@ -305,6 +309,19 @@ call binds it to the publishing thread. Later use is checked before source
 reads, per-job report creation or file writes. A worker can reuse its session
 for sequential jobs on that thread.
 
+### Publication formats and previews
+
+| Format | Resolved input and result | Commit and preview |
+| --- | --- | --- |
+| PDF | Render the composed document with native typesetting and one quality report for the job. The writer validates the publication and any diagnostic destinations against explicit and discovered inputs. | The writer commits the PDF atomically after its last cancellation check. Studio requests the rendered PDF through the preview cache and can show a paginated HTML approximation when a raster preview is unavailable. |
+| HTML | The application resolves document settings and composes safe HTML from the source file or the open buffer. The web writer and Studio use the same reader markup, styles and math expression detection. | The file includes its own MathJax runtime when formulas are present and enabled. Studio receives drawable parts without scripts and typesets them with its bundled renderer. The file writer checks source and resource paths before commit. |
+| LaTeX | The same text publication preparation feeds the LaTeX composer. It returns source, companion assets and warnings. | The writer stages assets and commits the source atomically. Studio returns the source and build requirements without writing or compiling them. |
+
+Text publication does not write PDF diagnostic artifacts. The writer protects
+both the explicit inputs and the resources found while composing the document.
+Checks at the point of commit preserve an existing publication after
+cancellation or failure before replacement.
+
 ### Markdown composition order
 
 1. `render_markdown_file` decodes UTF-8 with an optional BOM and passes text to
@@ -324,6 +341,28 @@ for sequential jobs on that thread.
    until chapters are combined.
 6. `render_markdown_text` records the selected local image paths before embedding
    them. It serializes the finished tree for the format writers.
+
+### Native document layout and preview lifetime
+
+`typeset/htmlflow.py` dispatches HTML blocks in document order and carries the
+current layout context. Paragraphs, headings, lists, callouts, footnotes and
+contents use the shared flow and line boxes. `table_layout.py` owns table
+geometry and row drawing. `code_layout.py` owns code normalization and wrapped
+line boxes. The image, SVG and formula modules supply measured objects to
+flow. Sheet placement and fit share `SheetPlan`, and résumé measurement and
+publication use `ResumePlan`.
+
+`PdfPreview` owns the temporary file, raster ID and fingerprint of the
+document, settings and relevant resources. Studio's `preview-session.mjs`
+owns the current revision, cancellation and release of that ID. `page-deck.mjs`
+owns which pages of the current raster deck need images. `publication-view.mjs`
+owns the visible HTML or LaTeX preview. Switching formats or sources
+invalidates the earlier revision before its responses can change the panel.
+
+`file_io.paths_refer_to_same_file` is the shared source and destination
+identity check. It compares existing file identities before comparing
+normalized spellings for paths that may not exist yet. The checks cover
+relative paths, home expansion, hard-link aliases and platform case handling.
 
 ### Trial updates
 
@@ -507,6 +546,7 @@ gutter as boxes. The flow layer paginates the boxes alongside other content.
 
 The shared translator uses the same keys in both languages. Sheet and Résumé
 labels live in `core/messages/sheet.mjs` and `core/messages/resume.mjs`.
+Book creation, chapters, review and publication use `core/messages/book.mjs`.
 Publication option labels and help live in `core/messages/publication-options.mjs`.
 The option contract checks that the runtime translator resolves both for every
 field declared in the schema. Keep both languages beside the feature vocabulary
