@@ -474,6 +474,9 @@ a locale and has no dependency on storage. The existing preference key is
 shared by startup and Settings.
 
 Use one shared interaction implementation for controls with the same semantics.
+`ui/confirmation-dialog.mjs` owns the shared decision prompt, its available
+actions and its listener lifetime. The modal manager handles dismissal and focus
+restoration. The confirmation queue presents one decision at a time.
 `ui/radio-group.mjs` supplies roving focus and directional keys to both tri-state
 toggles and palette swatches. Include an explicit inherit choice rather than making
 a checked radio silently toggle itself off. Preserve focus when rebuilding controls;
