@@ -197,8 +197,9 @@ const saveCoordinator = createSaveCoordinator({ isDirty: documentDirty });
 const studioPickers = createStudioPickerRequests(
   () => document.body.dataset.view === "export" && !studioIsBusy(),
 );
-function captureAuthoringContext() {
+function captureAuthoringContext({ background = false } = {}) {
   const activationIsCurrent = openDocuments.captureActivation();
+  if (background) return activationIsCurrent;
   const areaIsCurrent = areaNavigation.capture();
   return () => activationIsCurrent() && areaIsCurrent();
 }
@@ -2800,7 +2801,8 @@ async function openAuthoringPaths(
   const values = [...new Set((Array.isArray(paths) ? paths : [paths]).filter(Boolean))];
   if (!values.length) return;
   if (!background && !commitAuthoringDrafts()) return null;
-  const isCurrent = activate ? openDocuments.beginActivation() : () => false;
+  if (activate) openDocuments.invalidateActivation();
+  const isCurrent = activate ? captureAuthoringContext({ background }) : () => false;
   let intended = null;
   for (const path of values) {
     try {
@@ -2814,10 +2816,11 @@ async function openAuthoringPaths(
     }
   }
 
+  const shouldSelect = isCurrent();
   let selected = null;
   if (
     intended &&
-    isCurrent() &&
+    shouldSelect &&
     findOpenDocument(intended.path) === intended.model &&
     (activeDocument() === intended.model || commitAuthoringDrafts())
   ) {
@@ -2829,7 +2832,7 @@ async function openAuthoringPaths(
   }
   persistSession();
   renderWorkspace();
-  if (!background && isCurrent()) void documentAssets.refresh();
+  if (!background && shouldSelect) void documentAssets.refresh();
   return selected;
 }
 

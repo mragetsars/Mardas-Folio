@@ -323,6 +323,30 @@ def test_simultaneous_open_requests_share_a_read_and_create_one_tab(authoring_pa
     ]
 
 
+def test_open_from_library_keeps_the_last_area_and_active_tab_during_a_read(authoring_page):
+    page = authoring_page
+    editor = page.locator("#markdown-editor")
+    areas = page.locator(".area-nav")
+    areas.locator('[data-area="library"]').click()
+    page.evaluate(
+        """() => {
+            window.finished = openFromDesktop({payload: ['/fixtures/shared.md']});
+        }"""
+    )
+    page.wait_for_function("() => typeof window.releaseSharedRead === 'function'")
+
+    areas.locator('[data-area="workspace"]').click()
+    expect(editor).to_have_value("# second")
+    page.evaluate("async () => { releaseSharedRead(); await finished; }")
+
+    expect(page.locator("body")).to_have_attribute("data-view", "workspace")
+    expect(editor).to_have_value("# second")
+    expect(page.locator(".cm-content")).to_be_focused()
+    shared = page.get_by_role("tab", name="shared", exact=False)
+    shared.click()
+    expect(editor).to_have_value("# shared")
+
+
 def test_delayed_save_keeps_newer_content_and_the_other_tab_clean(authoring_page):
     page = authoring_page
     editor = page.locator("#markdown-editor")
