@@ -147,6 +147,7 @@ def compose_sheet(sheet: Sheet, options: PdfOptions) -> MarkdownRenderResult:
     pygments: dict[str, None] = {}
     rules: list[str] = [_SHEET_CSS]
     remaining = _MAX_COMPOSITION_CHARS
+    reference_settings = options.markdown_reference_settings(cell=True)
     language = options.document_language or sheet.language
     source = Path(options.input_path).expanduser().resolve(strict=False)
     for page_index, page in enumerate(sheet.pages):
@@ -188,10 +189,7 @@ def compose_sheet(sheet: Sheet, options: PdfOptions) -> MarkdownRenderResult:
                     language=language,
                     allow_remote_images=options.allow_remote_assets,
                     max_embedded_image_chars=remaining,
-                    references_enabled=options.references_enabled,
-                    citations_enabled=options.citations_enabled,
-                    bibliography_sources=options.bibliography_sources or None,
-                    citation_style=options.citation_style,
+                    **reference_settings,
                 )
             except MarkdownInputError as exc:
                 raise SheetSourceError(f"{path}.markdown", str(exc)) from exc

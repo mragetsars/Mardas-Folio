@@ -89,6 +89,16 @@ def compose_source(options: PdfOptions, content: str | None = None) -> MarkdownR
         except (ValueError, RecursionError) as exc:
             raise MarkdownInputError(str(exc)) from exc
 
+    return compose_article(options, content)
+
+
+def compose_article(
+    options: PdfOptions,
+    content: str | None = None,
+    *,
+    document_root: Path | None = None,
+) -> MarkdownRenderResult:
+    """Compose a Markdown file or draft within its configured resource root."""
     settings = {
         "toc": options.toc,
         "toc_depth": options.toc_depth,
@@ -97,17 +107,8 @@ def compose_source(options: PdfOptions, content: str | None = None) -> MarkdownR
         "language": options.document_language,
         "unsafe_html": options.unsafe_html,
         "allow_remote_images": options.allow_remote_assets,
-        "references_enabled": options.references_enabled,
-        "numbering_scope": options.numbering_scope,
-        "list_of_figures": options.list_of_figures,
-        "list_of_tables": options.list_of_tables,
-        "list_of_equations": options.list_of_equations,
-        "list_of_listings": options.list_of_listings,
-        "citations_enabled": options.citations_enabled,
-        "bibliography_sources": options.bibliography_sources or None,
-        "citation_style": options.citation_style,
-        "bibliography_title": options.bibliography_title,
-        "bibliography_include_uncited": options.bibliography_include_uncited,
+        "document_root": document_root,
+        **options.markdown_reference_settings(),
     }
     if content is None:
         return render_markdown_file(options.input_path, **settings)

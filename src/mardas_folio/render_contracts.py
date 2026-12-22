@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from threading import Lock
-from typing import Callable
+from typing import Callable, TypedDict
 
 from .quality import RenderQualityLog
 
@@ -102,6 +102,22 @@ class WatermarkOptions:
         return bool(self.image or self.text) and float(self.opacity) != 0
 
 
+class MarkdownReferenceSettings(TypedDict, total=False):
+    """Unresolved references and citation choices passed to Markdown composition."""
+
+    references_enabled: bool | None
+    numbering_scope: str | None
+    list_of_figures: bool | None
+    list_of_tables: bool | None
+    list_of_equations: bool | None
+    list_of_listings: bool | None
+    citations_enabled: bool | None
+    bibliography_sources: tuple[Path, ...] | None
+    citation_style: str | None
+    bibliography_title: str | None
+    bibliography_include_uncited: bool | None
+
+
 @dataclass(slots=True)
 class PdfOptions:
     input_path: Path
@@ -177,6 +193,28 @@ class PdfOptions:
     protected_inputs: tuple[tuple[str, Path], ...] = field(default_factory=tuple, repr=False)
     output_create_only: bool = False
     output_pdf_only: bool = False
+
+    def markdown_reference_settings(self, *, cell: bool = False) -> MarkdownReferenceSettings:
+        """Pass the citation and reference choices supported by each Markdown surface."""
+        settings: MarkdownReferenceSettings = {
+            "references_enabled": self.references_enabled,
+            "citations_enabled": self.citations_enabled,
+            "bibliography_sources": self.bibliography_sources or None,
+            "citation_style": self.citation_style,
+        }
+        # Sheet cells are independent fragments. They don't take document-wide lists
+        # or bibliography display settings from the publication request.
+        if not cell:
+            settings.update(
+                numbering_scope=self.numbering_scope,
+                list_of_figures=self.list_of_figures,
+                list_of_tables=self.list_of_tables,
+                list_of_equations=self.list_of_equations,
+                list_of_listings=self.list_of_listings,
+                bibliography_title=self.bibliography_title,
+                bibliography_include_uncited=self.bibliography_include_uncited,
+            )
+        return settings
 
     @property
     def artwork_inputs(self) -> tuple[tuple[str, Path], ...]:

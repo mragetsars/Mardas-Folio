@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import stat
@@ -258,6 +259,100 @@ def test_project_preview_honors_the_same_publication_language_as_sidecar(tmp_pat
     assert document.html is not None
     assert (document.html["lang"], document.html["dir"]) == (sidecar["lang"], sidecar["direction"])
     assert sidecar["lang"].casefold() == "fa-ir"
+
+
+@pytest.mark.parametrize("project_citations", ["inherit", "configured", "disabled"])
+def test_project_preview_uses_the_same_reference_and_bibliography_choices_as_sidecar(
+    tmp_path, project_citations
+):
+    config = "schema_version = 1\n[output]\ncover = false\n"
+    if project_citations == "configured":
+        config += (
+            '\n[bibliography]\nenabled = true\nstyle = "author-date"\n'
+            'sources = ["project.bib"]\ninclude_uncited = false\n'
+        )
+    if project_citations == "disabled":
+        config += "\n[bibliography]\nenabled = false\n"
+    (tmp_path / "mardas.toml").write_text(config, encoding="utf-8")
+    (tmp_path / "manuscript.bib").write_text(
+        "@book{study, title={Document Study}, author={Eve Stone}, year={2024}}\n"
+        "@book{unused, title={Additional Source}, author={Ben Woods}, year={2023}}\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "project.bib").write_text(
+        "@book{study, title={Project Study}, author={Ada Patel}, year={2025}}\n",
+        encoding="utf-8",
+    )
+    source = tmp_path / "article.md"
+    source.write_text("# Saved version\n", encoding="utf-8")
+    draft = """---
+lang: en
+bibliography: manuscript.bib
+citations:
+  enabled: true
+  style: numeric
+  bibliography_title: Sources in this article
+  include_uncited: true
+references:
+  enabled: true
+---
+# Current draft
+
+See @lst:sample and the evidence [@study].
+
+```python title="Example" {#lst:sample}
+print(1)
+```
+"""
+    server, thread = _server(load_workspace(tmp_path))
+    try:
+        with contextlib.closing(
+            HTTPConnection("127.0.0.1", server.server_port, timeout=10)
+        ) as connection:
+            connection.request(
+                "POST",
+                "/api/project/render-file-html",
+                body=json.dumps({"path": source.name, "content": draft}),
+                headers=_headers(server, json_content=True),
+            )
+            response = connection.getresponse()
+            workspace_preview = response.read().decode("utf-8")
+            assert response.status == 200, workspace_preview
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=10)
+    with contextlib.closing(EngineService()) as engine:
+        sidecar_preview = engine.dispatch(
+            "preview.publication", {"input_path": str(source), "content": draft, "format": "html"}
+        )
+
+    for html in (workspace_preview, sidecar_preview["content_html"]):
+        document = BeautifulSoup(html, "html.parser")
+        link = document.select_one('a[data-md2pdf-reference="lst:sample"]')
+        assert link is not None and link["href"] == "#xref-lst-sample"
+        citation = document.select_one("a.md2pdf-citation, .md2pdf-citation")
+        if project_citations == "disabled":
+            assert citation is None
+            assert "[@study]" in document.get_text(" ", strip=True)
+            continue
+
+        assert citation is not None
+        bibliography = document.select_one(".md2pdf-bibliography")
+        assert bibliography is not None
+        heading = bibliography.find("h2")
+        assert heading is not None and heading.get_text(strip=True) == "Sources in this article"
+        entries = bibliography.select(".md2pdf-bibliography-entry")
+        keys = {str(row["data-md2pdf-bibliography-key"]) for row in entries}
+        if project_citations == "inherit":
+            assert "[1]" in citation.get_text(strip=True)
+            assert keys == {"study", "unused"}
+            assert "Document Study" in bibliography.get_text(" ", strip=True)
+        else:
+            assert "Patel" in citation.get_text(strip=True)
+            assert keys == {"study"}
+            assert "Project Study" in bibliography.get_text(" ", strip=True)
+    assert source.read_text(encoding="utf-8") == "# Saved version\n"
 
 
 def test_project_renderer_preview_uses_unsaved_markdown_and_project_assets(tmp_path):
