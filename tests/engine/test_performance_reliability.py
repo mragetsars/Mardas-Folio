@@ -3,6 +3,7 @@ from __future__ import annotations
 import subprocess
 import sys
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -178,6 +179,30 @@ def test_render_session_rejects_cross_thread_use() -> None:
     session.close()
     assert errors
     assert "owning thread" in str(errors[0])
+
+
+@pytest.mark.parametrize("precomposed", [False, True], ids=["source", "precomposed"])
+def test_pdf_publication_claims_its_render_session(tmp_path: Path, precomposed: bool) -> None:
+    source = tmp_path / "draft.md"
+    source.write_text("# Thread-affine publication\n", encoding="utf-8")
+    result = renderer.render_markdown_file(source)
+    session = RenderSession()
+
+    def publish(target: Path) -> Path:
+        options = PdfOptions(source, target, cover=False)
+        if precomposed:
+            return renderer.convert_render_result(result, options, session=session)
+        return renderer.convert(options, session=session)
+
+    output = publish(tmp_path / "owner.pdf")
+    assert output.read_bytes().startswith(b"%PDF-")
+    foreign_output = tmp_path / "other-thread.pdf"
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        attempt = worker.submit(publish, foreign_output)
+        with pytest.raises(RuntimeError, match="owning thread"):
+            attempt.result(timeout=5)
+    assert not foreign_output.exists()
+    session.close()
 
 
 def test_convert_skips_full_debug_html_when_debug_output_is_disabled(

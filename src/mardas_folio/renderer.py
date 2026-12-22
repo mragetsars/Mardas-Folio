@@ -352,6 +352,8 @@ def convert_render_result(
     session: RenderSession | None = None,
 ) -> Path:
     """Render an already parsed Markdown result with the standard PDF pipeline."""
+    if session is not None:
+        session.claim_thread()
     with publication_execution(options) as execution:
         return _render_pdf_result(result, execution)
 
@@ -444,6 +446,8 @@ def render_pdf(
     options: PdfOptions, *, session: RenderSession | None = None
 ) -> tuple[Path, RenderQualityLog]:
     """Return the published file and the report owned by this particular invocation."""
+    if session is not None:
+        session.claim_thread()
     with publication_execution(options) as execution:
         output = _render_pdf_source(execution)
         return output, execution.quality_log

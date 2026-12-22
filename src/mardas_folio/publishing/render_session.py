@@ -15,25 +15,28 @@ class RenderSession:
     """
 
     def __init__(self) -> None:
-        self._owner_thread: int | None = None
+        self._owner_thread: threading.Thread | None = None
+        self._claim_lock = threading.Lock()
 
     def __enter__(self) -> "RenderSession":
-        self._claim_thread()
+        self.claim_thread()
         return self
 
     def __exit__(self, exc_type: object, exc: object, traceback: object) -> None:
         self.close()
 
-    def _claim_thread(self) -> None:
-        current = threading.get_ident()
-        if self._owner_thread is None:
-            self._owner_thread = current
-        elif self._owner_thread != current:
-            raise RuntimeError("RenderSession must only be used from its owning thread.")
+    def claim_thread(self) -> None:
+        """Bind the first caller or verify ownership before using the session."""
+        current = threading.current_thread()
+        with self._claim_lock:
+            if self._owner_thread is None:
+                self._owner_thread = current
+            elif self._owner_thread is not current:
+                raise RuntimeError("RenderSession must only be used from its owning thread.")
 
     def close(self) -> None:
-        self._claim_thread()
+        self.claim_thread()
 
     def restart(self) -> None:
         """Start the next export from a clean state."""
-        self._claim_thread()
+        self.claim_thread()
