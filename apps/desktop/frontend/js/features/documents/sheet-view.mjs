@@ -7,19 +7,18 @@ import {
   liftBlockGhost,
   positionBlockGhost,
 } from "../../ui/block-interaction.mjs";
+import { renderFieldError } from "../../ui/field-error.mjs";
 import { spriteIcon } from "../../ui/icons.mjs";
 import {
   MAX_CELL_MARKDOWN,
   MAX_SHEET_CELLS,
   MAX_SHEET_PAGES,
-  MAX_SHEET_TRACKS,
   canPlaceCell,
   cellPlacement,
   duplicateSheetCell,
   duplicateSheetPage,
   editableSheet,
   findCellPosition,
-  gridTracks,
   mergePlacement,
   neighbourCell,
   newSheetCell,
@@ -31,6 +30,7 @@ import {
   shiftedPlacement,
 } from "./sheet-source.mjs";
 import { createSheetEditors } from "./sheet-cell-editors.mjs";
+import { createSheetGridDraft } from "./sheet-grid-draft.mjs";
 import { createSheetTableForm, editableTailTable } from "./sheet-table-form.mjs";
 
 const ARROWS = {
@@ -70,21 +70,6 @@ const ICONS = {
   sheetInsertTable: "table",
   sheetEditTable: "pencil",
 };
-
-function localNumber(text) {
-  return text
-    .replace(/[۰-۹٠-٩]/gu, (digit) => String(digit.charCodeAt(0) - (digit >= "۰" ? 1776 : 1632)))
-    .replaceAll("٫", ".");
-}
-
-function weightValues(text) {
-  return gridTracks(
-    localNumber(text)
-      .trim()
-      .split(/[,،\s]+/)
-      .map(Number),
-  );
-}
 
 function node(tag, name = "", text = "") {
   const element = document.createElement(tag);
@@ -427,31 +412,17 @@ export function createSheetView(
     gridError.setAttribute("aria-live", "polite");
     function axis(countKey, sizeKey, weights) {
       const count = input(countKey, weights.length, "number");
-      Object.assign(count, { min: "1", max: String(MAX_SHEET_TRACKS), readOnly: !writable });
+      count.readOnly = !writable;
       const field = input(sizeKey, weights.join(" "));
       field.dir = "ltr";
       field.readOnly = !writable;
-      const saved = [...weights];
-      count.addEventListener("input", () => {
-        const n = count.valueAsNumber;
-        if (Number.isInteger(n) && n > 0 && n <= MAX_SHEET_TRACKS) {
-          field.value = Array.from({ length: n }, (_, index) => saved[index] ?? 1).join(" ");
-          field.setAttribute("aria-invalid", "false");
-        }
-        updatePlan();
-      });
-      field.addEventListener("input", () => {
-        const values = weightValues(field.value);
-        if (values) {
-          saved.splice(0, values.length, ...values);
-          count.value = String(values.length);
-        }
-        updatePlan();
-      });
-      return { count, field };
+      return { count, field, weights };
     }
     const row = axis("sheetRowCount", "sheetRows", layout.rows);
     const column = axis("sheetColumnCount", "sheetColumns", layout.columns);
+    const readGridDraft = createSheetGridDraft(row, column, page.cells, updatePlan);
+    let submitted = false;
+    let invalidControl = null;
     const sizes = node("div", "sheet-form");
     sizes.append(label("sheetRows", row.field), label("sheetColumns", column.field));
     const advanced = disclosure(
@@ -460,30 +431,34 @@ export function createSheetView(
       node("p", "sheet-context", t("sheetTrackSizesHelp")),
       sizes,
     );
-    function draft() {
-      const rows = weightValues(row.field.value);
-      const columns = weightValues(column.field.value);
-      if (
-        rows?.length !== row.count.valueAsNumber ||
-        columns?.length !== column.count.valueAsNumber
-      )
-        return null;
-      return { rows, columns };
-    }
     function updatePlan() {
-      const next = draft();
+      const draft = readGridDraft();
+      const { layout, problem } = draft;
+      const control = submitted ? (problem?.control ?? null) : null;
+      const showProblem = problem && (submitted || !problem.control);
+      const message = showProblem ? t(problem.message) : "";
+      if (invalidControl && invalidControl !== control)
+        invalidControl.removeAttribute("aria-invalid");
+      invalidControl = control;
+      if (control) {
+        if (gridError.textContent !== message || control.getAttribute("aria-invalid") !== "true")
+          renderFieldError(control, gridError, message);
+      } else if (gridError.textContent !== message) {
+        gridError.textContent = message;
+      }
       plan.replaceChildren();
-      if (!next) return;
-      plan.style.gridTemplateRows = next.rows.map((v) => `minmax(0, ${v}fr)`).join(" ");
-      plan.style.gridTemplateColumns = next.columns.map((v) => `minmax(0, ${v}fr)`).join(" ");
-      for (let r = 0; r < next.rows.length; r++) {
-        for (let c = 0; c < next.columns.length; c++) {
-          plan.append(node("span", atSlot(r, c) ? "sheet-grid-plan-used" : ""));
+      plan.dataset.valid = String(!problem);
+      plan.style.gridTemplateRows = layout?.rows.map((v) => `minmax(0, ${v}fr)`).join(" ") || "";
+      plan.style.gridTemplateColumns =
+        layout?.columns.map((v) => `minmax(0, ${v}fr)`).join(" ") || "";
+      if (layout) {
+        for (let r = 0; r < layout.rows.length; r++) {
+          for (let c = 0; c < layout.columns.length; c++) {
+            plan.append(node("span", atSlot(r, c) ? "sheet-grid-plan-used" : ""));
+          }
         }
       }
-      const fits = page.cells.every((item) => canPlaceCell(item, [], next));
-      plan.dataset.valid = String(fits);
-      gridError.textContent = fits ? "" : t("sheetGridWouldCrop");
+      return draft;
     }
     for (const field of [row.count, column.count, row.field, column.field]) {
       field.setAttribute("aria-describedby", gridError.id);
@@ -497,27 +472,16 @@ export function createSheetView(
     if (writable) {
       gridActions.append(
         button("sheetApplyGrid", () => {
-          const next = draft();
-          if (!next) {
-            const invalid = [row, column].find(
-              ({ count, field }) => weightValues(field.value)?.length !== count.valueAsNumber,
-            );
-            const target = invalid.count.validity.valid ? invalid.field : invalid.count;
-            if (target === invalid.field) advanced.open = true;
-            target.setAttribute("aria-invalid", "true");
-            gridError.textContent = t(
-              target === invalid.field ? "sheetInvalidTracks" : "sheetInvalidCounts",
-            );
-            target.focus();
-            status.textContent = gridError.textContent;
-            return;
-          }
-          if (!page.cells.every((item) => canPlaceCell(item, [], next))) {
-            gridError.textContent = status.textContent = t("sheetGridWouldCrop");
+          submitted = true;
+          const { layout, problem } = updatePlan();
+          if (problem) {
+            if (problem.control === row.field || problem.control === column.field)
+              advanced.open = true;
+            problem.control?.focus();
             return;
           }
           // Only the logical grid changes here; page size and margins stay with the Studio.
-          page.layout = { ...page.layout, ...next };
+          page.layout = { ...page.layout, ...layout };
           announcement = t("sheetGridApplied");
           publish();
           find('[data-sheet-action="sheetPageSetup"]')?.focus();

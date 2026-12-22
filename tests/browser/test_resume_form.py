@@ -360,6 +360,23 @@ def test_resume_document_editing_round_trips_source(
             return design.locator(f'[data-resume-focus="{key}"]')
 
         design.locator("summary").first.click()
+        language = studio("publication-language")
+        language_problem = design.locator("#resume-error-publication-language")
+        saved_language = language.input_value()
+        before_invalid = source.read_bytes()
+        language.fill("invalid_locale!")
+        expect(language).to_have_attribute("aria-invalid", "true")
+        assert "resume-error-publication-language" in language.get_attribute("aria-describedby")
+        expect(language_problem).to_have_text(
+            "برچسب زبانی مانند fa یا en-US وارد کنید."
+            if locale == "fa"
+            else "Use a language tag such as fa or en-US."
+        )
+        assert source.read_bytes() == before_invalid
+        language.fill(saved_language)
+        expect(language).to_have_attribute("aria-invalid", "false")
+        expect(language_problem).to_be_empty()
+        assert source.read_bytes() == before_invalid
         expect(design.locator('input[name="resume-template"]')).to_have_count(0)
         studio("page-fit").select_option("one-page")
         design.get_by_text(

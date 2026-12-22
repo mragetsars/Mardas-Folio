@@ -6,6 +6,7 @@ import {
   resumeLayoutLabels,
   sectionLabels,
 } from "../library/resume.mjs";
+import { renderFieldError } from "../../ui/field-error.mjs";
 import { spriteIcon } from "../../ui/icons.mjs";
 import { createJsonView } from "./json-view.mjs";
 import { resumeReview } from "./resume-review.mjs";
@@ -224,8 +225,7 @@ export function createResumeInspector(
         if (decimal) draft = draft.replace(/[٫,]/gu, ".");
         if (type === "url") draft = draft.trim();
         const problem = validate?.(draft) || "";
-        error.textContent = problem;
-        input.setAttribute("aria-invalid", String(Boolean(problem)));
+        renderFieldError(input, error, problem);
         if (problem || draft === accepted) return;
         const serialized = lines ? draft.split(/\r?\n/).filter((line) => line.trim()) : draft;
         if (change(serialized) !== false) accepted = draft;

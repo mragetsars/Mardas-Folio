@@ -567,9 +567,12 @@ test both RTL and LTR. Associate validation messages with their inputs.
 
 DOM components take native actions and error presentation as callbacks. They expose
 a small lifecycle (`render`, feature actions, `destroy`) and own their draft state.
-Displaying or translating a draft preserves the request. Settings and Studio
-use `ui/field-error.mjs` to update the visible message and invalid state. Each form
-associates the message with the input and defines its own validation rules.
+Displaying or translating a draft preserves the request. Settings, Studio and
+the Sheet and résumé forms use `ui/field-error.mjs` to update visible messages and
+invalid state. Each form associates the message with the input and defines its own
+validation rules. `sheet-grid-draft.mjs` calculates one proposed layout for preview
+and Apply, including track limits and existing cell fit. The Sheet view presents
+the error and reveals and focuses its field when Apply is refused.
 Watch for synchronous `blur`/`change` reentry when replacing a focused control.
 
 ## Tests and fixtures
