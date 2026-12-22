@@ -172,6 +172,10 @@ outline tree for selection, filtering, and navigation.
 The structured view session renders the active model, asks the current view
 to commit drafts before handoff, and deactivates it when the view or its document
 changes. A failed draft commit keeps the current view active.
+The JSON field view keeps an invalid draft with its field path and error key.
+A save reveals the field and focuses it. Redrawing the same source restores the
+draft and localizes its message. A replacement source or deactivation clears the
+drafts. The scalar replacement module owns source ranges and validation.
 
 `features/documents/open-documents.mjs` owns open model membership, tab order,
 the active selection and its activation generation. It writes the tab snapshot
@@ -197,6 +201,11 @@ opened it. Escape returns focus to the editor for an inline Insert and to the
 toolbar for a toolbar Insert. Rebinding releases the previous listeners.
 Layout keeps focus until the tab boundary, and the publication menu dismisses
 on Tab.
+
+`features/workspace/publication.mjs` owns the pending publication action for
+each open document. It checks the originating tab after save or file selection.
+The authoring adapter owns the native Markdown and text destination commands
+used by document persistence and Markdown copies.
 
 The Workspace inspector owns the requested and effective tool tabs. It selects
 a supported panel when the active document changes, and its keyboard navigation
