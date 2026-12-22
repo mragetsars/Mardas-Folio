@@ -452,10 +452,12 @@ code and composes the syntax, continuation indent, row backgrounds and numbered
 gutter as boxes. The flow layer paginates the boxes alongside other content.
 
 The shared translator uses the same keys in both languages. Sheet and Résumé
-labels live in `core/messages/sheet.mjs` and `core/messages/resume.mjs`. Keep both
-languages beside the same feature vocabulary and leave the document's own
-language in its source model. The locale contract test includes every
-`core/messages/` module.
+labels live in `core/messages/sheet.mjs` and `core/messages/resume.mjs`.
+Publication option labels and help live in `core/messages/publication-options.mjs`.
+The option contract checks that the runtime translator resolves both for every
+field declared in the schema. Keep both languages beside the feature vocabulary
+and leave the document's own language in its source model. The locale contract
+test includes every `core/messages/` module.
 
 Use one shared interaction implementation for controls with the same semantics.
 `ui/radio-group.mjs` supplies roving focus and directional keys to both tri-state
