@@ -14,14 +14,15 @@ from lib.audit.desktop import DEFAULT_DIST, INIT_SCRIPT, run_workspace_command, 
 FIXTURE = r"""
 localStorage.setItem('mardas.desktop.locale', 'en');
 localStorage.setItem('mardas.desktop.preferences.v1', JSON.stringify({
-  onboardingComplete:true, viewMode:'split', autoPreview:true
+  onboardingComplete:true, viewMode:'source'
 }));
 const baseInvoke = globalThis.__TAURI__.core.invoke;
 globalThis.__activeJob = false;
 globalThis.__overlaps = [];
 globalThis.__calls = [];
 globalThis.__requests = [];
-globalThis.__holdPreview = true;
+globalThis.__holdPreview = false;
+globalThis.__holdValidation = true;
 globalThis.__scopeCalls = [];
 globalThis.__granted = [];
 globalThis.__copiedHtml = '';
@@ -34,8 +35,14 @@ globalThis.__TAURI__.core.convertFileSrc = path => {
   return 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=';
 };
 globalThis.__TAURI__.core.invoke = async (command, args = {}) => {
-  if (command === 'pick_markdown_output') return '/fixtures/current.md';
-  if (command === 'pick_markdown_files') return ['/fixtures/other.md'];
+  if (command === 'pick_markdown_output') {
+    globalThis.__pickedSavePath = true;
+    return '/fixtures/current.md';
+  }
+  if (command === 'pick_markdown_files') {
+    globalThis.__pickedOpenPaths = true;
+    return ['/fixtures/other.md'];
+  }
   if (command === 'allow_document_images') {
     globalThis.__scopeCalls.push(args);
     if (globalThis.__holdScope) await new Promise(resolve => { globalThis.__releaseScope = resolve; });
@@ -54,6 +61,10 @@ globalThis.__TAURI__.core.invoke = async (command, args = {}) => {
     if (args.method.startsWith('preview.') && globalThis.__holdPreview) {
       await new Promise(resolve => { globalThis.__releasePreview = () => { globalThis.__holdPreview=false; resolve(); }; });
     }
+    if (args.method === 'validate.document_text' && globalThis.__holdValidation) {
+      await new Promise(resolve => { globalThis.__releaseValidation = () => { globalThis.__holdValidation = false; resolve(); }; });
+    }
+    if (args.method.startsWith('validate.')) return {ok: true, valid: true, diagnostics: []};
     if (args.method === 'document.read') return {path:args.params.path, content:'# Other document\n\nOTHER_BUFFER', revision:'r1'};
     if (args.method === 'document.save') return {path:args.params.path, revision:'saved',read_only:false};
     if (args.method === 'publication.inspect_output') return {exists: Boolean(globalThis.__outputExists)};
@@ -88,10 +99,10 @@ def run_audit(dist: Path, output: Path) -> dict[str, object]:
         page.add_init_script(FIXTURE)
         page.goto(url, wait_until="networkidle")
         page.locator('.area-nav [data-area="workspace"]').click()
-        run_workspace_command(page, "export")
+        page.locator('.area-nav [data-area="export"]').click()
         expect(page.locator("#export-view")).to_be_visible()
         expect(page.locator("#source-path")).to_have_value("")
-        expect(page.locator("#choose-source")).to_be_focused()
+        expect(page.locator("#choose-source")).to_be_visible()
         expect(page.locator("#export-button")).to_be_disabled()
         expect(page.locator("#export-source-required")).to_be_visible()
         expect(page.locator("#export-template-name")).not_to_be_empty()
@@ -101,41 +112,42 @@ def run_audit(dist: Path, output: Path) -> dict[str, object]:
         expect(dark).to_have_attribute("aria-checked", "true")
         expect(dark).to_be_focused()
         page.locator("#export-back").click()
-        expect(page.locator("#editor-empty")).to_be_visible()
+        expect(page.locator("#new-tab-page")).to_be_visible()
         checks.append("PDF setup works in the workspace with no document")
 
-        page.locator("#editor-create").click()
-        page.get_by_role("menuitem", name="Document", exact=True).click()
-        page.locator("#open-library").click()
-        page.locator(".library-open").first.click()
+        page.locator('#new-tab-page .new-tab-type[data-type="article"]').click()
         editor = page.locator(".cm-content")
         mirror = page.locator("#markdown-editor")
         editor.click()
         page.keyboard.press("Control+a")
         page.keyboard.insert_text("# Current\n\nLATEST_BEFORE_SAVE")
-        page.wait_for_function("() => typeof globalThis.__releasePreview === 'function'")
+        run_workspace_command(page, "validate")
+        page.wait_for_function("() => typeof globalThis.__releaseValidation === 'function'")
         page.locator("#workspace-save").click()
-        page.locator("#navigator-open").click()
-        page.wait_for_timeout(100)
+        page.keyboard.press("Control+o")
+        page.wait_for_function("() => globalThis.__pickedSavePath && globalThis.__pickedOpenPaths")
         assert (
             page.evaluate("globalThis.__calls.filter(method => method === 'document.save').length")
             == 0
         )
-        page.evaluate("globalThis.__releasePreview()")
+        page.evaluate("globalThis.__releaseValidation()")
         expect(mirror).to_have_value("# Other document\n\nOTHER_BUFFER")
         page.wait_for_function("() => globalThis.__calls.includes('document.save')")
         assert not page.evaluate("globalThis.__overlaps")
-        checks.append("save and open wait safely behind slow preview; latest document activates")
+        checks.append("save and open wait safely behind slow validation; latest document activates")
 
         page.locator("#workspace-export").click()
         expect(page.locator("#export-view")).to_be_visible()
         page.evaluate("globalThis.__outputExists = true")
         page.locator("#export-button").click()
-        expect(page.locator("#export-feedback")).to_contain_text("already exists")
-        expect(page.locator("#choose-output")).to_be_focused()
+        expect(page.locator("#confirm-message")).to_contain_text("already exists")
+        expect(page.locator("#confirm-cancel")).to_be_focused()
+        page.keyboard.press("Escape")
+        expect(page.locator("#confirm-modal")).to_be_hidden()
+        expect(page.locator("#export-button")).to_be_focused()
         assert not page.evaluate("globalThis.__calls.includes('render.document')")
         page.evaluate("globalThis.__outputExists = false")
-        checks.append("existing output is reported before rendering and a new name is requested")
+        checks.append("declining replacement of an existing output leaves the writer idle")
         page.locator("#export-open-settings").click()
         page.locator("#reset-advanced").click()
         page.locator("#option-category").select_option("contents")
@@ -198,7 +210,7 @@ def run_audit(dist: Path, output: Path) -> dict[str, object]:
             if outcome == "cancelled":
                 expect(page.locator("#status-message")).to_have_text("The operation was cancelled.")
             else:
-                expect(page.locator("#export-feedback")).to_contain_text("PDF created successfully")
+                expect(page.locator("#export-feedback")).to_have_attribute("data-state", "success")
                 expect(page.locator("#open-pdf")).to_be_visible()
         page.evaluate("globalThis.__renderOutcome = null; globalThis.__calls = []")
         checks.append(
@@ -223,7 +235,7 @@ def run_audit(dist: Path, output: Path) -> dict[str, object]:
             == 1
         )
         assert not page.evaluate("globalThis.__overlaps")
-        expect(page.locator("#export-feedback")).to_contain_text("PDF created successfully")
+        expect(page.locator("#export-feedback")).to_have_attribute("data-state", "success")
         expect(page.locator("#export-preview-state")).to_be_empty()
         expect(page.locator("#preview-zoom-in")).to_be_enabled()
         checks.append(
@@ -272,15 +284,8 @@ def run_audit(dist: Path, output: Path) -> dict[str, object]:
             "new image references wait for exact native grants and load without retry or document edits"
         )
 
-        # Manual preview can be disabled; Copy as HTML must still use the
-        # current buffer and retain the selection when its menu is dismissed.
+        # Copy as HTML must use the current buffer from Source view.
         page.locator('button[data-view-mode="source"]').click()
-        if page.locator("#workspace-toggle-preview").get_attribute("aria-pressed") != "true":
-            page.locator("#workspace-layout-button").click()
-            page.locator("#workspace-toggle-preview").click()
-            page.keyboard.press("Escape")
-        page.locator("label:has(#auto-preview)").click()
-        expect(page.locator("#auto-preview")).not_to_be_checked()
         editor.click()
         page.keyboard.press("Control+a")
         page.keyboard.insert_text("# FRESH_CLIPBOARD_CONTENT")
@@ -300,7 +305,7 @@ def run_audit(dist: Path, output: Path) -> dict[str, object]:
         checks.extend(
             [
                 "context menu arrow/Home/End/Escape navigation returns focus to editor",
-                "copy HTML renders current unsaved buffer with automatic preview disabled",
+                "copy HTML renders the current unsaved buffer from Source view",
             ]
         )
         assert not errors, errors
