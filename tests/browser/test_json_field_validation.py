@@ -48,10 +48,29 @@ def test_saving_a_json_document_reveals_the_invalid_field(
         expect(number).to_have_value("-")
         assert source.read_text(encoding="utf-8") == original
 
+        write_mode = page.locator('button[data-view-mode="write"]')
+        source_mode = page.locator('button[data-view-mode="source"]')
+        next_mode = "ArrowLeft" if locale == "fa" else "ArrowRight"
+        write_mode.press(next_mode)
+        expect(write_mode).to_have_attribute("aria-checked", "true")
+        expect(source_mode).to_have_attribute("aria-checked", "false")
+        expect(number).to_be_focused()
+        expect(number).to_have_accessible_description(message)
+
         number.press("Escape")
         expect(number).to_have_value("17")
         expect(number).to_have_attribute("aria-invalid", "false")
         expect(number).to_have_accessible_description("")
+        write_mode.press(next_mode)
+        expect(source_mode).to_be_focused()
+        expect(source_mode).to_have_attribute("aria-checked", "true")
+        expect(json).to_be_hidden()
+        source_mode.press("Home")
+        expect(write_mode).to_be_focused()
+        expect(write_mode).to_have_attribute("aria-checked", "true")
+        expect(json).to_be_visible()
+        if not number.is_visible():
+            branch.click()
         number.fill("23")
         page.keyboard.press("Control+s")
         expect(page.locator("#workspace-save")).to_have_attribute("data-state", "saved")

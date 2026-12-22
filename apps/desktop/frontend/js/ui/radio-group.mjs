@@ -1,37 +1,53 @@
-/** Apply one keyboard and focus contract to custom radio buttons. */
-export function bindRadioGroup(group, { buttons, selectedIndex, onSelect }) {
-  const documentRef = group.ownerDocument;
+export function renderRadioSelection(buttons, selectedIndex) {
+  const tabStop =
+    selectedIndex < 0 ? buttons.findIndex((button) => !button.disabled) : selectedIndex;
+  buttons.forEach((button, index) => {
+    button.setAttribute("aria-checked", String(index === selectedIndex));
+    button.tabIndex = index === tabStop && !button.disabled ? 0 : -1;
+  });
+}
+
+/** Apply one keyboard and roving tab stop contract to custom radio buttons. */
+export function bindRadioGroup(
+  group,
+  { buttons, selectedIndex, onSelect, horizontal = false, signal },
+) {
   group.setAttribute("role", "radiogroup");
-  function setSelectedIndex(next) {
-    buttons.forEach((button, index) => {
-      button.setAttribute("aria-checked", String(index === next));
-      button.tabIndex = index === Math.max(0, next) ? 0 : -1;
-    });
-  }
+  const setSelectedIndex = (index) => renderRadioSelection(buttons, index);
   setSelectedIndex(selectedIndex);
   buttons.forEach((button, index) => {
     button.setAttribute("role", "radio");
-    button.addEventListener("click", () => onSelect(index));
-    button.addEventListener("keydown", (event) => {
-      const rtl = documentRef.documentElement.dir === "rtl";
-      const offset =
-        event.key === "ArrowDown"
-          ? 1
-          : event.key === "ArrowUp"
-            ? -1
-            : event.key === "ArrowRight"
-              ? rtl
-                ? -1
-                : 1
-              : event.key === "ArrowLeft"
-                ? rtl
-                  ? 1
-                  : -1
-                : 0;
-      if (!offset || event.altKey || event.ctrlKey || event.metaKey) return;
-      event.preventDefault();
-      onSelect((index + offset + buttons.length) % buttons.length);
-    });
+    button.addEventListener("click", () => onSelect(index, { keyboard: false }), { signal });
+    button.addEventListener(
+      "keydown",
+      (event) => {
+        if (
+          event.defaultPrevented ||
+          event.isComposing ||
+          event.altKey ||
+          event.ctrlKey ||
+          event.metaKey
+        )
+          return;
+        const rtl = group.ownerDocument.documentElement.dir === "rtl";
+        const offsets = { ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1 };
+        if (!horizontal) Object.assign(offsets, { ArrowDown: 1, ArrowUp: -1 });
+        const { key } = event;
+        if (key !== "Home" && key !== "End" && !Object.hasOwn(offsets, key)) return;
+        event.preventDefault();
+        const available = buttons.filter((item) => !item.disabled);
+        if (available.length < 2) return;
+        const current = available.indexOf(button);
+        const next =
+          key === "Home"
+            ? available[0]
+            : key === "End"
+              ? available.at(-1)
+              : available[(current + offsets[key] + available.length) % available.length];
+        onSelect(buttons.indexOf(next), { keyboard: true });
+      },
+      { signal },
+    );
   });
   return { setSelectedIndex };
 }

@@ -560,10 +560,12 @@ Use one shared interaction implementation for controls with the same semantics.
 `ui/confirmation-dialog.mjs` owns the shared decision prompt, its available
 actions and its listener lifetime. The modal manager handles dismissal and focus
 restoration. The confirmation queue presents one decision at a time.
-`ui/radio-group.mjs` supplies roving focus and directional keys to both tri-state
-toggles and palette swatches. Include an explicit inherit choice rather than making
-a checked radio silently toggle itself off. Preserve focus when rebuilding controls;
-test both RTL and LTR. Associate validation messages with their inputs.
+`ui/radio-group.mjs` supplies the roving tab stop and keyboard navigation for
+tri-state toggles, palette swatches and the Document and Source selector. The
+Workspace selector only moves focus to the next radio after the editor accepts the
+view change. A refused change keeps focus on the draft that needs correction.
+Include an explicit inherit choice where applicable. Preserve focus when rebuilding
+controls, test both RTL and LTR, and associate validation messages with their inputs.
 
 DOM components take native actions and error presentation as callbacks. They expose
 a small lifecycle (`render`, feature actions, `destroy`) and own their draft state.

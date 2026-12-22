@@ -32,6 +32,7 @@ import { createCommandPalette } from "./ui/command-palette.mjs";
 import { createWorkspacePanes } from "./features/workspace/panes.mjs";
 import { createAreaNavigation } from "./features/workspace/area-navigation.mjs";
 import { createWritingAppearance } from "./features/workspace/writing-appearance.mjs";
+import { createDocumentViewModes } from "./features/workspace/document-view-modes.mjs";
 import { createWorkspaceInspector } from "./features/workspace/inspector.mjs";
 import { createProjectWorkspace } from "./features/workspace/project.mjs";
 import { createProjectSearch } from "./features/workspace/project-search.mjs";
@@ -229,6 +230,7 @@ const writingAppearance = createWritingAppearance({
   zoom: changeDocumentZoom,
   t,
 });
+const documentViewModes = createDocumentViewModes($(".view-modes"), { onSelect: setViewMode });
 const editorStatus = createEditorStatus({
   query: $,
   t,
@@ -974,14 +976,10 @@ function applyViewMode() {
   editorAdapter?.setMode?.(markdown ? editorModeForView(mode) : "source");
   editorAdapter?.setReadOnly?.(!documentEditable());
 
-  for (const button of $$("button[data-view-mode]")) {
-    const selected = button.dataset.viewMode === mode;
-    button.setAttribute("aria-checked", String(selected));
-    button.tabIndex = selected ? 0 : -1;
-    button.classList.toggle("selected", selected);
-    button.disabled =
-      !model || (!supportsDocumentView(model) && button.dataset.viewMode !== "source");
-  }
+  documentViewModes.render(mode, {
+    enabled: Boolean(model),
+    canWrite: supportsDocumentView(model),
+  });
   $("#workspace-focus").disabled = !model;
   const surface = $(".editor-pane");
   if (surface) surface.dataset.viewMode = mode;
@@ -1016,14 +1014,16 @@ function applyViewMode() {
   documentSearch.refresh();
 }
 
-function setViewMode(mode) {
+function setViewMode(mode, { focus = true } = {}) {
   const model = activeDocument();
-  if (!model || isNoteModel(model) || !["write", "source"].includes(mode)) return;
-  if (mode === "write" && !supportsDocumentView(model)) return;
-  if (mode === effectiveViewMode() || !commitAuthoringDrafts()) return;
+  if (!model || isNoteModel(model) || !["write", "source"].includes(mode)) return false;
+  if (mode === "write" && !supportsDocumentView(model)) return false;
+  if (mode === effectiveViewMode()) return true;
+  if (!commitAuthoringDrafts()) return false;
   model.viewMode = mode;
   applyViewMode();
-  focusDocument({ preventScroll: true });
+  if (focus) focusDocument({ preventScroll: true });
+  return true;
 }
 
 function applyInterfacePreferences() {
@@ -3373,26 +3373,7 @@ function bindEvents() {
     openHelp();
   });
   $("#settings-button").addEventListener("click", () => openSettings());
-  for (const button of $$("button[data-view-mode]")) {
-    button.addEventListener("click", () => setViewMode(button.dataset.viewMode));
-    button.addEventListener("keydown", (event) => {
-      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-      event.preventDefault();
-      const buttons = $$("button[data-view-mode]").filter((item) => !item.disabled);
-      if (buttons.length < 2) return;
-      const index = buttons.indexOf(button);
-      const rtl = document.documentElement.dir === "rtl";
-      const next =
-        event.key === "Home"
-          ? 0
-          : event.key === "End"
-            ? buttons.length - 1
-            : (index + ((event.key === "ArrowRight") !== rtl ? 1 : -1) + buttons.length) %
-              buttons.length;
-      setViewMode(buttons[next].dataset.viewMode);
-      buttons[next].focus();
-    });
-  }
+  documentViewModes.bind();
   for (const button of $$("[data-export-pane]")) {
     button.addEventListener("click", () => setExportPane(button.dataset.exportPane));
   }
