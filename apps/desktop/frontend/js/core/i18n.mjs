@@ -1,3 +1,4 @@
+import { bookMessages } from "./messages/book.mjs";
 import { publicationOptionMessages } from "./messages/publication-options.mjs";
 import { resumeMessages } from "./messages/resume.mjs";
 import { sheetMessages } from "./messages/sheet.mjs";
@@ -6,6 +7,7 @@ import { projectSearchMessages } from "./messages/project-search.mjs";
 import { updateMessages } from "./messages/updater.mjs";
 
 const fa = {
+  ...bookMessages.fa,
   ...publicationOptionMessages.fa,
   ...resumeMessages.fa,
   ...sheetMessages.fa,
@@ -25,8 +27,6 @@ const fa = {
   chooseWorkflow: "از کجا شروع کنیم؟",
   quickExportHelp: "فرمت و فایل مبدأ را انتخاب کن.",
   openMarkdownHelp: "فایل موجود را انتخاب و آماده انتشار کن.",
-  bookProject: "پروژه کتاب",
-  bookProjectHelp: "مدیریت فصل‌ها و منابع در فضای نویسندگی بعدی.",
   comingNext: "مرحله بعد",
   recent: "اخیر",
   recentDocuments: "سندهای اخیر",
@@ -154,43 +154,7 @@ const fa = {
   insertCitation: "درج ارجاع",
   refreshProject: "بازخوانی پروژه",
   openProjectFile: "باز کردن فایل پروژه",
-  newBookProject: "پروژه کتاب جدید",
-  newBookProjectHelp: "کتاب، پایان‌نامه یا گزارش چندفصلی بساز.",
-  newBookProjectDescription: "یک پوشه مستقل با فصل آغازین، فایل تنظیمات و مسیر خروجی ساخته می‌شود.",
-  bookTitle: "عنوان کتاب",
-  projectFolderName: "نام پوشه پروژه",
-  projectLocation: "محل ساخت پروژه",
-  createProject: "ساخت پروژه",
   cancel: "انصراف",
-  noBookProject: "پروژه فعلی کتاب نیست.",
-  bookProjectHint: "یک پروژه کتاب بساز یا پروژه‌ای دارای بخش [book] باز کن.",
-  addChapter: "افزودن فصل",
-  addChapterHelp: "عنوان فصل را وارد کن. فایل Markdown داخل پوشه chapters ساخته می‌شود.",
-  chapterTitle: "عنوان فصل",
-  validateBook: "بررسی کتاب",
-  previewBook: "پیش‌نمایش کامل",
-  exportBook: "خروجی کتاب",
-  duplicateChapter: "تکثیر فصل",
-  removeFromBook: "حذف از کتاب",
-  moveChapterUp: "انتقال فصل به بالا",
-  moveChapterDown: "انتقال فصل به پایین",
-  bookCreated: "پروژه کتاب ساخته شد.",
-  chapterAdded: "فصل جدید اضافه شد.",
-  chapterDuplicated: "فصل تکثیر شد.",
-  chapterRemoved: "فصل از ترتیب کتاب خارج شد؛ فایل آن حذف نشده است.",
-  chapterOrderSaved: "ترتیب فصل‌ها ذخیره شد.",
-  bookValid: "کتاب آماده خروجی است.",
-  bookInvalid: "کتاب مشکل دارد؛ پنل اشکال‌ها را بررسی کن.",
-  bookPreviewReady: "پیش‌نمایش کامل کتاب آماده شد.",
-  bookExported: "خروجی کتاب ساخته شد.",
-  bookOperationRunning: "در حال انجام عملیات کتاب…",
-  confirmRemoveChapter:
-    "این فصل فقط از ترتیب کتاب خارج می‌شود و فایل آن باقی می‌ماند. ادامه می‌دهی؟",
-  chooseProjectLocation: "محل ساخت پروژه را انتخاب کن.",
-  bookProjectExists: "پوشه‌ای با این نام از قبل وجود دارد.",
-  openBookChapter: "باز کردن فصل",
-  fullBookPreview: "پیش‌نمایش کامل کتاب",
-  bookChapters: "فصل‌های کتاب",
   toggleSourceMode: "نمایش سورس Markdown",
   livePreviewMode: "نمایش قالب‌بندی‌شده",
   commandToggleSource: "تغییر بین نمای قالب‌بندی‌شده و سورس",
@@ -200,6 +164,7 @@ const fa = {
   resetAdvanced: "بازنشانی",
 };
 const en = {
+  ...bookMessages.en,
   ...publicationOptionMessages.en,
   ...resumeMessages.en,
   ...sheetMessages.en,
@@ -219,8 +184,6 @@ const en = {
   chooseWorkflow: "How do you want to start?",
   quickExportHelp: "Choose a format and a source file.",
   openMarkdownHelp: "Choose an existing file and prepare it for publishing.",
-  bookProject: "Book Project",
-  bookProjectHelp: "Chapter and bibliography management arrives in the authoring workspace.",
   comingNext: "Next phase",
   recent: "Recent",
   recentDocuments: "Recent documents",
@@ -348,44 +311,7 @@ const en = {
   insertCitation: "Insert citation",
   refreshProject: "Refresh project",
   openProjectFile: "Open project file",
-  newBookProject: "New Book Project",
-  newBookProjectHelp: "Create a multi-chapter book, thesis, or long report.",
-  newBookProjectDescription:
-    "A self-contained project with a starter chapter, configuration, and output directory will be created.",
-  bookTitle: "Book title",
-  projectFolderName: "Project folder name",
-  projectLocation: "Project location",
-  createProject: "Create project",
   cancel: "Cancel",
-  noBookProject: "The current project is not a book.",
-  bookProjectHint: "Create a book project or open a project that contains a [book] section.",
-  addChapter: "Add chapter",
-  addChapterHelp: "Enter a chapter title. A Markdown file will be created inside chapters.",
-  chapterTitle: "Chapter title",
-  validateBook: "Validate book",
-  previewBook: "Full preview",
-  exportBook: "Export book",
-  duplicateChapter: "Duplicate chapter",
-  removeFromBook: "Remove from book",
-  moveChapterUp: "Move chapter up",
-  moveChapterDown: "Move chapter down",
-  bookCreated: "Book project created.",
-  chapterAdded: "Chapter added.",
-  chapterDuplicated: "Chapter duplicated.",
-  chapterRemoved: "Chapter removed from the book order; its file was kept.",
-  chapterOrderSaved: "Chapter order saved.",
-  bookValid: "The book is ready to export.",
-  bookInvalid: "The book has problems. Review the Problems panel.",
-  bookPreviewReady: "Full-book preview is ready.",
-  bookExported: "Book exported.",
-  bookOperationRunning: "Working on the book…",
-  confirmRemoveChapter:
-    "This removes the chapter from the book order but keeps its file. Continue?",
-  chooseProjectLocation: "Choose where the project should be created.",
-  bookProjectExists: "A folder with this name already exists.",
-  openBookChapter: "Open chapter",
-  fullBookPreview: "Full-book preview",
-  bookChapters: "Book chapters",
   toggleSourceMode: "Show Markdown source",
   livePreviewMode: "Show formatted view",
   commandToggleSource: "Toggle formatted and source view",
@@ -458,7 +384,6 @@ Object.assign(fa, {
   onboardingWelcomeHelp:
     "برای شروع لازم نیست چیزی درباره Python یا خط فرمان بدانی. سندت روی همین دستگاه می‌ماند.",
   onboardingDocumentHelp: "برای گزارش، مقاله یا یک سند مستقل.",
-  onboardingBookHelp: "برای کتاب، پایان‌نامه یا سند چندفصلی.",
   onboardingSafeTitle: "فایل‌هایت امن می‌مانند",
   onboardingSafeHelp:
     "ذخیره اتمیک، بازیابی پیش‌نویس و تشخیص تغییر خارجی کمک می‌کنند چیزی بی‌هشدار از دست نرود.",
@@ -500,8 +425,6 @@ Object.assign(fa, {
   helpDocuments: "سندها",
   helpDocumentsText:
     "برای یک گزارش یا مقاله، سند جدید بساز یا Markdown موجود را باز کن. تغییرها تا زمان ذخیره در recovery نگهداری می‌شوند.",
-  helpBooks: "کتاب و پایان‌نامه",
-  helpBooksText: "Book Project فصل‌ها، منابع و خروجی کامل را در یک پروژه نگه می‌دارد.",
   helpExport: "خروجی PDF",
   helpExportText: "قبل از خروجی، بررسی سند را اجرا کن تا مشکلات مهم را پیش از ساخت PDF ببینی.",
   helpPrivacy: "حریم خصوصی",
@@ -514,7 +437,6 @@ Object.assign(fa, {
   commandNewDocument: "سند جدید",
   commandOpenDocument: "باز کردن سند",
   commandOpenProject: "باز کردن پروژه",
-  commandNewBook: "پروژه کتاب جدید",
   commandSave: "ذخیره سند",
   commandSaveAs: "ذخیره با نام",
   commandValidate: "بررسی سند",
@@ -541,7 +463,6 @@ Object.assign(fa, {
 });
 
 Object.assign(fa, {
-  bookValidWithWarnings: "کتاب آمادهٔ خروجی است و هشدارهایی دارد.",
   projectDiagnosticScope: "پروژه",
   documentDiagnosticScope: "سند",
   newTab: "تب جدید",
@@ -567,7 +488,6 @@ Object.assign(fa, {
   noOutlineMatches: "عنوانی پیدا نشد.",
 });
 Object.assign(en, {
-  bookValidWithWarnings: "The book is ready to export with warnings.",
   projectDiagnosticScope: "Project",
   documentDiagnosticScope: "Document",
   newTab: "New tab",
@@ -627,7 +547,6 @@ Object.assign(en, {
   onboardingWelcomeHelp:
     "You do not need Python or a command line to begin. Your documents stay on this device.",
   onboardingDocumentHelp: "For a report, paper, or standalone document.",
-  onboardingBookHelp: "For a book, thesis, or multi-chapter document.",
   onboardingSafeTitle: "Your files stay protected",
   onboardingSafeHelp:
     "Atomic saves, draft recovery, and external-change detection help prevent silent data loss.",
@@ -669,8 +588,6 @@ Object.assign(en, {
   helpDocuments: "Documents",
   helpDocumentsText:
     "Create a document for a report or paper, or open an existing Markdown file. Unsaved changes are protected by recovery snapshots.",
-  helpBooks: "Books and theses",
-  helpBooksText: "Book Projects keep chapters, references, and full-book publishing together.",
   helpExport: "PDF export",
   helpExportText: "Validate before export to catch important issues before the final PDF is built.",
   helpPrivacy: "Privacy",
@@ -684,7 +601,6 @@ Object.assign(en, {
   commandNewDocument: "New document",
   commandOpenDocument: "Open document",
   commandOpenProject: "Open project",
-  commandNewBook: "New Book Project",
   commandSave: "Save document",
   commandSaveAs: "Save As",
   commandValidate: "Validate document",
@@ -717,7 +633,6 @@ Object.assign(fa, {
   plainTextMode: "ویرایش متن ساده؛ ابزارهای Markdown برای این فایل غیرفعال‌اند.",
   saveAsPathAlreadyOpen:
     "این مسیر در برگه دیگری باز است؛ برای جلوگیری از بازنویسی، همان برگه فعال شد.",
-  bookOperationAlreadyRunning: "یک عملیات کتاب در حال اجرا است؛ ابتدا صبر کنید یا آن را لغو کنید.",
 });
 Object.assign(en, {
   readOnlyDocument: "This file is read-only. Use Save As to create an editable copy.",
@@ -726,8 +641,6 @@ Object.assign(en, {
   plainTextMode: "Plain-text editing; Markdown tools are disabled for this file.",
   saveAsPathAlreadyOpen:
     "That path is already open in another tab. The existing tab was focused to prevent an overwrite.",
-  bookOperationAlreadyRunning:
-    "A book operation is already running. Wait for it to finish or cancel it first.",
 });
 Object.assign(fa, {
   authoringToolbar: "نوار ابزار نویسندگی",
@@ -788,33 +701,22 @@ export function createTranslator(locale = "fa") {
 }
 Object.assign(fa, {
   resultFile: "فایل خروجی",
-  chaptersMetric: "فصل‌ها",
-  currentChapterMetric: "فصل فعال",
-  lastBookOutput: "آخرین خروجی",
 });
 Object.assign(en, {
   resultFile: "Output file",
-  chaptersMetric: "Chapters",
-  currentChapterMetric: "Current",
-  lastBookOutput: "Last output",
 });
 Object.assign(fa, {
   afterOnboarding: "بعد از پایان راهنما",
   startDocument: "ساخت سند",
-  startBookProject: "ساخت پروژه کتاب",
   onboardingDocumentFinishHelp: "یک سند خالی باز می‌شود تا فوراً نوشتن را شروع کنی.",
-  onboardingBookFinishHelp: "فرم ساخت پروژه کتاب باز می‌شود تا عنوان و محل پروژه را انتخاب کنی.",
 });
 Object.assign(en, {
   afterOnboarding: "After onboarding",
   startDocument: "Create document",
-  startBookProject: "Create Book Project",
   onboardingDocumentFinishHelp: "A blank document will open so you can start writing immediately.",
-  onboardingBookFinishHelp:
-    "The Book Project form will open so you can choose its title and location.",
 });
-Object.assign(fa, { bookStatus: "وضعیت کتاب", updateProgress: "پیشرفت بروزرسانی" });
-Object.assign(en, { bookStatus: "Book status", updateProgress: "Update progress" });
+Object.assign(fa, { updateProgress: "پیشرفت بروزرسانی" });
+Object.assign(en, { updateProgress: "Update progress" });
 Object.assign(fa, {
   previewControls: "کنترل‌های پیش‌نمایش",
   zoomIn: "بزرگ‌نمایی",
@@ -1352,16 +1254,6 @@ Object.assign(fa, {
   closeDocumentTools: "بستن مشخصات و ابزارها",
   toggleDocumentTools: "نمایش یا پنهان‌کردن مشخصات و ابزارها",
   toggleSidebar: "نمایش یا پنهان‌کردن مشخصات و ابزارها",
-  bookSaveChangesTitle: "ذخیرهٔ تغییرهای پروژه",
-  bookSaveChangesHelp:
-    "مرور، بررسی و خروجی کتاب از فایل‌های ذخیره‌شده استفاده می‌کنند. تغییرهای همهٔ فصل‌ها و منابع پروژه پیش از ادامه ذخیره شوند؟",
-  bookSaveAndContinue: "ذخیره و ادامه",
-  bookReviewScope: "کل کتاب · فصل‌های ذخیره‌شده",
-  bookReviewContentHelp:
-    "مرور محتوا؛ برای بررسی صفحه‌بندی نهایی از پیش‌نمایش خروجی PDF استفاده کن.",
-  bookReviewClose: "بازگشت به ویرایش",
-  bookProjectChanged: "پروژه تغییر کرد؛ این کار را دوباره اجرا کن.",
-  bookPreviewTitle: "مرور کل کتاب",
   projectInspectorTitle: "تنظیمات و جست‌وجوی پروژه",
   projectDefaultsHelp:
     "پیش‌فرض‌های پروژه برای سندهای این مجموعه‌اند؛ مشخصات هر سند می‌توانند آن‌ها را تغییر دهند.",
@@ -1427,15 +1319,6 @@ Object.assign(en, {
   closeDocumentTools: "Close inspector",
   toggleDocumentTools: "Show or hide inspector",
   toggleSidebar: "Show or hide inspector",
-  bookSaveChangesTitle: "Save project changes",
-  bookSaveChangesHelp:
-    "Book review, checks and PDF use saved project files. Save all changed chapters and project resources before continuing?",
-  bookSaveAndContinue: "Save and continue",
-  bookReviewScope: "Entire book · saved chapters",
-  bookReviewContentHelp: "Content review. Use PDF export preview to check final pagination.",
-  bookReviewClose: "Back to editing",
-  bookProjectChanged: "The project changed. Run this action again.",
-  bookPreviewTitle: "Review entire book",
   projectInspectorTitle: "Project settings and search",
   projectDefaultsHelp:
     "Project defaults apply to this collection; each document can override them.",
@@ -1522,9 +1405,6 @@ Object.assign(en, {
   showMore: "Show more",
   pdfTypography: "Typography",
   pdfTypographyHelp: "Font, size, line spacing and alignment",
-  bookTypographySettings: "Book typography in project defaults",
-  bookTypographyHelp:
-    "Set body_font, body_size_pt, body_leading and paragraph_align in [appearance] of mardas.toml.",
   typographyEffective: "Effective value %s",
   typographyOutput: "This PDF",
   typographyProject: "Project defaults",
@@ -1722,9 +1602,6 @@ Object.assign(fa, {
   showMore: "نمایش بیشتر",
   pdfTypography: "حروف‌چینی",
   pdfTypographyHelp: "قلم، اندازه، فاصلهٔ سطرها و تراز",
-  bookTypographySettings: "حروف‌چینی کتاب در پیش‌فرض‌های پروژه",
-  bookTypographyHelp:
-    "چهار گزینهٔ body_font، body_size_pt، body_leading و paragraph_align را در بخش [appearance] فایل mardas.toml تنظیم کنید.",
   typographyEffective: "مقدار مؤثر %s",
   typographyOutput: "همین PDF",
   typographyProject: "پیش‌فرض پروژه",
@@ -2003,7 +1880,6 @@ Object.assign(en, {
   newTabTypenote: "Plain text for quick notes",
   newTabTypesheet: "A dense page of cells",
   newTabTyperesume: "Your career, in sections",
-  newTabTypebook: "Chapters in a project folder",
   libraryAdd: "Add to library…",
   libraryAddTitle: "Add to library",
   libraryAddSubmit: "Add to library",
@@ -2044,8 +1920,6 @@ Object.assign(en, {
   articlePrompt: "Start writing, or type / to insert a block",
   showDocumentOutline: "Open document outline",
   showDocumentMetadata: "Open document metadata",
-  exportChapterPdf: "Export chapter as PDF",
-  bookExportAll: "Export whole book",
   metadataPending: "Unapplied changes",
   metadataAdvanced: "Advanced metadata",
   metadataConflict: "Document metadata changed. Review or cancel your pending changes.",
@@ -2081,7 +1955,6 @@ Object.assign(fa, {
   newTabTypenote: "متن ساده برای یادداشت‌های سریع",
   newTabTypesheet: "صفحه‌ای فشرده از خانه‌ها",
   newTabTyperesume: "سوابق شما، بخش به بخش",
-  newTabTypebook: "فصل‌ها در یک پوشهٔ پروژه",
   libraryAdd: "افزودن به کتابخانه…",
   libraryAddTitle: "افزودن به کتابخانه",
   libraryAddSubmit: "افزودن به کتابخانه",
@@ -2123,8 +1996,6 @@ Object.assign(fa, {
   articlePrompt: "بنویسید یا با / یک بلوک درج کنید",
   showDocumentOutline: "باز کردن ساختار سند",
   showDocumentMetadata: "باز کردن مشخصات سند",
-  exportChapterPdf: "خروجی PDF فصل",
-  bookExportAll: "خروجی کل کتاب",
   metadataPending: "تغییرات اعمال‌نشده",
   metadataAdvanced: "مشخصات پیشرفته",
   metadataConflict: "مشخصات سند تغییر کرده است. تغییرات اعمال‌نشده را بررسی یا لغو کنید.",
