@@ -202,8 +202,14 @@ toolbar for a toolbar Insert. Rebinding releases the previous listeners.
 Layout keeps focus until the tab boundary, and the publication menu dismisses
 on Tab.
 
-`features/workspace/publication.mjs` owns the pending publication action for
-each open document. It checks the originating tab after save or file selection.
+`features/workspace/area-navigation.mjs` owns area visibility, the Studio
+return location, and the lifetime of each area visit. Studio's selection
+model chooses the source and format for a new visit.
+`features/workspace/publication.mjs` owns pending publication actions. It
+checks the originating tab and area visit after saving or file selection.
+Foreground document opens use the same area visit to decide whether a completed
+read can select its tab. In a newer visit the file can join the open tabs
+without taking focus. Session restoration retains its tab-generation guard.
 The authoring adapter owns the native Markdown and text destination commands
 used by document persistence and Markdown copies.
 
@@ -251,7 +257,12 @@ normalizes its own input before the shared merge. Book supplies
 its own defaults for the contents and page breaks. The resolver keeps the
 provenance of actual project values and per-request choices separate from
 those defaults. Web Studio uses the resolved document language in both
-Markdown composition and the publication preview.
+Markdown composition and the publication preview. Project Web Studio and the
+Article publisher share `source_documents.compose_article`. Project Web Studio
+passes the workspace root for document assets. `PdfOptions.markdown_reference_settings`
+passes the resolved reference and citation overrides to Markdown composition,
+where omitted values can inherit frontmatter. Sheet uses the subset supported
+by each cell.
 
 The request lists explicit bibliographies, artwork and protected inputs through
 `PdfOptions.auxiliary_source_files`. A composed document supplies its discovered
@@ -457,7 +468,10 @@ Publication option labels and help live in `core/messages/publication-options.mj
 The option contract checks that the runtime translator resolves both for every
 field declared in the schema. Keep both languages beside the feature vocabulary
 and leave the document's own language in its source model. The locale contract
-test includes every `core/messages/` module.
+test includes every `core/messages/` module. Settings owns persistence of the
+interface language through the optional storage adapter. The translator accepts
+a locale and has no dependency on storage. The existing preference key is
+shared by startup and Settings.
 
 Use one shared interaction implementation for controls with the same semantics.
 `ui/radio-group.mjs` supplies roving focus and directional keys to both tri-state
