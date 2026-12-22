@@ -1,6 +1,7 @@
 import { jsonTree, replaceScalar } from "./json-source.mjs";
 import { historyShortcut } from "../../core/keyboard-shortcuts.mjs";
 import { spriteIcon } from "../../ui/icons.mjs";
+import { renderFieldError } from "../../ui/field-error.mjs";
 
 function node(tag, text) {
   const result = document.createElement(tag);
@@ -18,10 +19,13 @@ export function createJsonView(host, { t, current, editable, apply, undo, source
   let previous = null;
   const batchSize = 40;
   let live;
+  const invalidDrafts = new Map();
+
   function commitPendingDrafts() {
-    const invalid = host.querySelector('[aria-invalid="true"]');
-    invalid?.focus();
-    return !invalid;
+    if (!invalidDrafts.size) return true;
+    const firstInvalid = invalidDrafts.keys().next().value;
+    live?.reveal(firstInvalid)?.querySelector('[aria-invalid="true"]')?.focus();
+    return false;
   }
   function changeHistory(command) {
     if (!live || !commitPendingDrafts()) return;
@@ -50,6 +54,15 @@ export function createJsonView(host, { t, current, editable, apply, undo, source
     )
       return;
     const same = previous?.model === model;
+    const sameSource = same && previous.source === source && writable;
+    if (!sameSource) invalidDrafts.clear();
+    const focused = document.activeElement;
+    const focusPath =
+      sameSource && host.contains(focused) ? focused.closest(".json-field")?.dataset.path : null;
+    const selection =
+      focusPath && typeof focused.selectionStart === "number"
+        ? [focused.selectionStart, focused.selectionEnd, focused.selectionDirection]
+        : null;
     const expanded = new Set(
       same ? [...host.querySelectorAll("details[open]")].map((d) => d.dataset.path) : [],
     );
@@ -117,29 +130,36 @@ export function createJsonView(host, { t, current, editable, apply, undo, source
         }
         let isolate = true;
         const error = node("small");
+        error.id = host.id + "-" + path.replaceAll("/", "-") + "-problem";
         error.setAttribute("role", "alert");
         error.hidden = true;
-        const invalid = (message) => {
-          input.setAttribute("aria-invalid", String(Boolean(message)));
-          error.hidden = !message;
-          error.textContent = message;
-        };
+
+        function showProblem(reason) {
+          renderFieldError(input, error, reason ? t(reason) : "");
+          error.hidden = !reason;
+        }
+
+        function invalid(reason) {
+          if (reason) invalidDrafts.set(path, { value: input.value, reason });
+          else invalidDrafts.delete(path);
+          showProblem(reason);
+        }
         function publish(raw) {
           if (current() !== model || model.content !== source || !editable()) {
-            invalid(t("shelfResumeChanged"));
+            invalid("shelfResumeChanged");
             return false;
           }
           let next;
           try {
             next = replaceScalar(source, value, raw);
           } catch {
-            invalid(t("jsonValueError"));
+            invalid("jsonValueError");
             return false;
           }
           invalid("");
           if (next === source) return true;
           if (!apply(next, isolate)) {
-            invalid(t("shelfResumeChanged"));
+            invalid("shelfResumeChanged");
             return false;
           }
           // No structural edit here. Retain the mounted controls and their
@@ -160,6 +180,8 @@ export function createJsonView(host, { t, current, editable, apply, undo, source
         const boolean = value.type === "boolean";
         const input = node(boolean ? "button" : value.type === "string" ? "textarea" : "input");
         input.setAttribute("aria-label", label);
+        input.setAttribute("aria-describedby", error.id);
+        const draft = invalidDrafts.get(path);
         if (boolean) {
           input.type = "button";
           input.setAttribute("role", "switch");
@@ -175,7 +197,7 @@ export function createJsonView(host, { t, current, editable, apply, undo, source
           };
         } else {
           input.dir = value.type === "number" ? "ltr" : "auto";
-          input.value = initial;
+          input.value = draft?.value ?? initial;
           if (value.type === "string") {
             input.rows = 1;
             input.placeholder = t("jsonEmpty");
@@ -193,6 +215,7 @@ export function createJsonView(host, { t, current, editable, apply, undo, source
             }
           };
         }
+        if (draft) showProblem(draft.reason);
         row.append(input, error);
         return row;
       }
@@ -239,6 +262,11 @@ export function createJsonView(host, { t, current, editable, apply, undo, source
       return tree.querySelector('[data-path="' + path + '"]');
     }
     live = { reveal, fields, valueOf };
+    if (focusPath) {
+      const input = reveal(focusPath)?.querySelector("input,textarea,button");
+      input?.focus({ preventScroll: true });
+      if (selection) input?.setSelectionRange?.(...selection);
+    }
   }
   return {
     render,
@@ -269,6 +297,7 @@ export function createJsonView(host, { t, current, editable, apply, undo, source
       };
     },
     deactivate() {
+      invalidDrafts.clear();
       live = previous = null;
       host.replaceChildren();
     },
