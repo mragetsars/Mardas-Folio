@@ -249,6 +249,51 @@ def test_a_late_file_picker_does_not_replace_a_newer_tab_activation(authoring_pa
     expect(editor).to_have_value("# first")
 
 
+@pytest.mark.parametrize("return_to_workspace", [False, True])
+def test_tab_activation_waiting_for_images_respects_area_navigation(
+    authoring_page, return_to_workspace
+):
+    page = authoring_page
+    page.evaluate(
+        """() => {
+            const invoke = window.__TAURI__.core.invoke;
+            window.__TAURI__.core.invoke = async (command, args={}) => {
+                if (command === 'allow_document_images' && args.path.endsWith('/first.md')) {
+                    await new Promise(resolve => { window.releaseTabImages = resolve; });
+                }
+                return invoke(command, args);
+            };
+        }"""
+    )
+    first = page.get_by_role("tab", name="first", exact=False)
+    first.click()
+    page.wait_for_function("() => typeof window.releaseTabImages === 'function'")
+    areas = page.locator(".area-nav")
+    areas.locator('[data-area="library"]').click()
+    area = "library"
+    if return_to_workspace:
+        areas.locator('[data-area="workspace"]').click()
+        area = "workspace"
+    page.evaluate(
+        """async () => {
+            releaseTabImages();
+            await new Promise(requestAnimationFrame);
+            await new Promise(requestAnimationFrame);
+        }"""
+    )
+    expect(page.locator("body")).to_have_attribute("data-view", area)
+    expect(page.locator("#markdown-editor")).to_have_value("# second")
+
+    if not return_to_workspace:
+        areas.locator('[data-area="workspace"]').click()
+    page.evaluate("() => { delete window.releaseTabImages; }")
+    first.click()
+    page.wait_for_function("() => typeof window.releaseTabImages === 'function'")
+    page.evaluate("() => releaseTabImages()")
+    expect(first).to_have_attribute("aria-selected", "true")
+    expect(page.locator("#markdown-editor")).to_have_value("# first")
+
+
 def test_new_tab_intent_cancels_the_previous_picker_even_when_already_empty(authoring_page):
     page = authoring_page
     page.keyboard.press("Control+t")

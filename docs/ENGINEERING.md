@@ -377,6 +377,13 @@ The document model keeps the file's storage kind. The document-type module
 selects the workspace view and Studio controls from the current source. Library
 labels remain card metadata. A generic .json path can hold a Sheet or a résumé.
 
+`features/documents/document-activation.mjs` owns tab activation. It checks the
+current draft before preparing the requested document and again before committing
+a tab change. The pending request must still be current and its document must
+still be open. Leaving the Workspace invalidates a pending selection through
+`open-documents.mjs`. The app coordinates navigation, recovery and session saves
+after selection. The tab strip owns focus for its tab buttons.
+
 Publication request validation and composition share a lightweight source-kind
 check. Sheets take their printable area from the document's own pages. When
 generic JSON would fail ordinary page geometry validation, request resolution

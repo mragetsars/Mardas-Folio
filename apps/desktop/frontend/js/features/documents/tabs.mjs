@@ -836,6 +836,9 @@ export function createDocumentTabs({
 
   return {
     orderedTabs,
+    focusTab(id) {
+      elements.get(id)?.firstElementChild?.focus({ preventScroll: true });
+    },
     renderDocumentTabs,
     revealActiveTab,
     renderFileNavigator,

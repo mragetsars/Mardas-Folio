@@ -9,6 +9,7 @@ import { createWorkspaceLibraryMembership } from "./features/library/workspace-m
 import { describe, draftFor, librarySourceContains } from "./features/library/catalog.mjs";
 import { createDocumentPersistence } from "./features/documents/persistence.mjs";
 import { createOpenDocuments } from "./features/documents/open-documents.mjs";
+import { createDocumentActivation } from "./features/documents/document-activation.mjs";
 import {
   editorText,
   showEditorBuffer,
@@ -570,6 +571,27 @@ const {
   errorText,
 });
 
+const activateDocument = createDocumentActivation({
+  documents: openDocuments,
+  commitDrafts: commitAuthoringDrafts,
+  prepare: documentImages.allow,
+  beforeActivate() {
+    closeTabPopup();
+    headerPopovers.close("heading", "insert", "overflow");
+  },
+  onActivated(model, focus) {
+    if (focus !== "background") showView("workspace");
+    documentAssets.invalidate();
+    bibliographyRequests.invalidate();
+    persistSession();
+    renderWorkspace();
+    if (focus === "background" || documentRecovery.offer(model)) return;
+    if (focus === "tab") focusDocumentTab(model.id);
+    else focusDocument();
+    if (model.path) documentAssets.refresh();
+  },
+});
+
 const {
   saveActiveDocument,
   persistDocumentModel,
@@ -603,6 +625,7 @@ const {
   renderDocumentTabs,
   revealActiveTab,
   renderFileNavigator,
+  focusTab: focusDocumentTab,
   bind: bindDocumentTabs,
   cycle: cycleDocuments,
   closePopup: closeTabPopup,
@@ -2575,32 +2598,6 @@ function renderWorkspace() {
   renderCitations(isMarkdownModel(model) ? model : null);
   documentDiagnostics.render(model);
   applyViewMode();
-}
-
-async function activateDocument(id, { focus = "editor" } = {}) {
-  const model = openDocuments.findById(id);
-  if (!model) return;
-  if (openDocuments.activeId !== id && !commitAuthoringDrafts()) return;
-  closeTabPopup();
-  headerPopovers.close("heading", "insert", "overflow");
-  const isCurrent = openDocuments.beginActivation();
-  await documentImages.allow(model);
-  if (!isCurrent() || !openDocuments.contains(model)) return;
-  if (openDocuments.activeId !== id && !commitAuthoringDrafts()) return;
-  openDocuments.select(id);
-  if (focus !== "background") showView("workspace");
-  documentAssets.invalidate();
-  bibliographyRequests.invalidate();
-  persistSession();
-  renderWorkspace();
-  if (focus === "background") return model;
-  if (documentRecovery.offer(model)) return;
-  if (focus === "tab") {
-    const tab = $$(".document-tab").find((element) => element.dataset.documentId === id);
-    tab?.querySelector(".tab-activate")?.focus({ preventScroll: true });
-  } else focusDocument();
-  if (model.path) documentAssets.refresh();
-  return model;
 }
 
 function startDocument(type) {
