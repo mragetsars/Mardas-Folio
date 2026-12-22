@@ -239,6 +239,17 @@ def resolve_markdown_link(
     return {"path": str(target), "relative_path": relative_path, "fragment": fragment}
 
 
+def _prepare_text_publication(
+    options: PdfOptions, content: str | None = None
+) -> tuple[PdfOptions, MarkdownRenderResult]:
+    effective, content = prepare_document_source(options, content)
+    effective = replace(effective, unsafe_html=False)
+    result = compose_source(effective, content)
+    if has_errors(result.diagnostics):
+        raise EngineValidationError("Document validation failed.", result.diagnostics)
+    return effective, result
+
+
 def render_document(options: PdfOptions, *, session: RenderSession | None = None) -> dict[str, Any]:
     """Render one document through the common application API used by CLI/sidecar."""
 
@@ -249,11 +260,7 @@ def render_document(options: PdfOptions, *, session: RenderSession | None = None
             output, quality = render_pdf(options, session=session)
         else:
             with publication_execution(options) as execution:
-                effective, content = prepare_document_source(execution)
-                effective = replace(effective, unsafe_html=False)
-                composed = compose_source(effective, content)
-                if has_errors(composed.diagnostics):
-                    raise EngineValidationError("Document validation failed.", composed.diagnostics)
+                effective, composed = _prepare_text_publication(execution)
                 output, warnings = publish_text(composed, effective)
                 diagnostics = composed.diagnostics + warnings
                 quality = execution.quality_log
@@ -410,12 +417,8 @@ def preview_publication_text(
 ) -> dict[str, Any]:
     """Return what an HTML or LaTeX export of this text would write, writing nothing."""
 
-    # The same options and composition ``render_document`` gives a text export.
-    options = replace(document_options(options, content), unsafe_html=False)
-    result = compose_source(options, content)
-    if has_errors(result.diagnostics):
-        raise EngineValidationError("Document validation failed.", result.diagnostics)
-    payload = publication_preview(result, options, output_format)
+    effective, result = _prepare_text_publication(options, content)
+    payload = publication_preview(result, effective, output_format)
     payload["diagnostics"] = [item.to_dict() for item in result.diagnostics]
     return payload
 

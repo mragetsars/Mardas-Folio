@@ -107,7 +107,7 @@ from .design_context import (
 )
 from .quality import _enforce_quality_issue
 
-_MATH_SPAN_RE = re.compile(r'<(?:span|div)[^>]*\bclass="[^"]*\bmath\b', re.IGNORECASE)
+_MATH_SPAN_RE = re.compile(r'<(?i:span|div)\b[^>]*?\s(?i:class)="(?:[^"]*\s)?math(?:\s[^"]*)?"')
 
 
 def _layout_css(
@@ -286,9 +286,9 @@ def preview_page_payload(
     the cover has no margins and no page number — so both compositions are
     returned rather than one flattened article.
 
-    MathJax is deliberately absent: it is a two-megabyte script the exporter
-    runs inside Chromium, and the preview reports how many expressions are
-    waiting for it instead of pretending to typeset them.
+    The payload gives the desktop its paginated HTML approximation, with math
+    markup and an expression count. The exact PDF preview comes from the
+    native typesetter and is rasterized separately.
     """
 
     appearance = _resolved_appearance(result.metadata, options)
@@ -373,28 +373,16 @@ def _reader_controls(lang: str) -> str:
     )
 
 
+def _compose_web_publication(
+    result: MarkdownRenderResult, options: PdfOptions, appearance: Appearance | None = None
+) -> DocumentComposition:
+    return compose_document(result, options, appearance=appearance, include_mathjax=False, web=True)
+
+
 def html_publication_payload(result: MarkdownRenderResult, options: PdfOptions) -> dict[str, Any]:
-    """The HTML export itself, in the pieces a frame can draw without running its scripts.
-
-    It is composed exactly as ``build_html`` composes the exported file: the
-    cover inside the article, the watermark before it, the fonts embedded, no
-    page geometry. Only MathJax is left out. The export carries it as an inline
-    script that the desktop's content policy rightly refuses to run, so the
-    desktop typesets the same expressions with its own copy of the component.
-    """
-
+    """The HTML publication as drawable parts for the desktop's own math renderer."""
     appearance = _resolved_appearance(result.metadata, options)
-    composed = compose_document(
-        result,
-        options,
-        appearance=appearance,
-        include_cover=True,
-        include_content=True,
-        include_watermark=True,
-        include_mathjax=False,
-        embed_fonts=True,
-        web=True,
-    )
+    composed = _compose_web_publication(result, options, appearance)
     return {
         "format": "html",
         **preview_design(options, result.metadata, web=True, appearance=appearance),
@@ -922,6 +910,25 @@ def build_html(
         web=web,
         appearance=appearance,
     )
+    return _serialize_document(
+        composed, portable=portable, web=web, allow_remote_assets=options.allow_remote_assets
+    )
+
+
+def build_html_publication(result: MarkdownRenderResult, options: PdfOptions) -> str:
+    """Serialize the web composition with its standalone reader and math runtime."""
+    options = replace(options, unsafe_html=False)
+    composed = _compose_web_publication(result, options)
+    if not options.no_mathjax and _count_math_expressions(composed.content_html):
+        composed = replace(composed, mathjax_block=_mathjax_block(options))
+    return _serialize_document(
+        composed, portable=True, web=True, allow_remote_assets=options.allow_remote_assets
+    )
+
+
+def _serialize_document(
+    composed: DocumentComposition, *, portable: bool, web: bool, allow_remote_assets: bool
+) -> str:
     policy = ""
     if portable:
         import hashlib
@@ -932,7 +939,7 @@ def build_html(
             for script in scripts
         ]
         script_sources = " ".join(digests) or "'none'"
-        image_sources = "data: https: http:" if options.allow_remote_assets else "data:"
+        image_sources = "data: https: http:" if allow_remote_assets else "data:"
         policy = (
             '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
             f"script-src {script_sources}; style-src 'unsafe-inline'; "

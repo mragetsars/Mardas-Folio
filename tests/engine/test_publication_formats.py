@@ -187,6 +187,48 @@ def test_publication_preview_is_what_the_text_export_writes(tmp_path: Path, name
         assert str(tmp_path) not in json.dumps(payload, ensure_ascii=False)
 
 
+@pytest.mark.parametrize(
+    ("markup", "no_mathjax", "expressions", "scripts"),
+    [
+        (r'<div class="display math">\[x^2\]</div>', False, 1, True),
+        (r'<div class="display math">\[x^2\]</div>', True, 1, False),
+        ('<div class="math-note">This is a note about math.</div>', False, 0, False),
+    ],
+)
+def test_html_preview_and_export_agree_on_math_elements(
+    tmp_path: Path, markup: str, no_mathjax: bool, expressions: int, scripts: bool
+) -> None:
+    source = tmp_path / "معادله.md"
+    content = f"# Math\n\n{markup}\n"
+    source.write_text(content, encoding="utf-8")
+    target = tmp_path / "معادله.html"
+    options = {"cover": False, "no_mathjax": no_mathjax}
+    engine = EngineService()
+    try:
+        preview = engine.dispatch(
+            "preview.publication",
+            {
+                "input_path": str(source),
+                "content": content,
+                "options": options,
+                "format": "html",
+            },
+        )
+        assert not target.exists()
+        engine.dispatch(
+            "render.document",
+            {"input_path": str(source), "output_path": str(target), "options": options},
+        )
+    finally:
+        engine.close()
+    html = target.read_text(encoding="utf-8")
+    exported = BeautifulSoup(html, "html.parser")
+    assert bool(exported.find("script")) is scripts
+    assert preview["math"] == {"typeset_at_export": not no_mathjax, "expressions": expressions}
+    assert preview["content_html"] in html
+    assert "<script" not in preview["content_html"]
+
+
 @pytest.mark.parametrize("suffix", ["html", "tex"])
 def test_safe_text_publication_replaces_only_a_complete_artifact(
     tmp_path: Path, suffix: str

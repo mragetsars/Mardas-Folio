@@ -23,7 +23,7 @@ from ..render_contracts import (
     RenderCancelledError,
     begin_publication_commit,
 )
-from .html_document import build_html, html_publication_payload, preview_design
+from .html_document import build_html_publication, html_publication_payload, preview_design
 from .latex import asset_directory, build_latex
 
 PublicationFormat = Literal["pdf", "html", "latex"]
@@ -246,14 +246,7 @@ def publish_text(
     assets: dict[str, bytes] = {}
     directory = ""
     if output_format == "html":
-        has_math = bool(re.search(r'class="[^"\n]*\bmath (?:inline|display)\b', result.body_html))
-        rendered = build_html(
-            result,
-            replace(options, unsafe_html=False),
-            include_mathjax=has_math and not options.no_mathjax,
-            portable=True,
-            web=True,
-        )
+        rendered = build_html_publication(result, options)
     else:
         directory = asset_directory(target.stem)
         latex = build_latex(result, options, book=book, directory=directory)
