@@ -1968,9 +1968,9 @@ body {
   z-index: 60;
   min-width: 190px;
   max-width: min(300px, calc(100vw - 16px));
-  padding: 4px;
+  padding: 8px;
   border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius-sm);
+  border-radius: var(--ui-radius-lg);
   background: var(--ui-panel);
   box-shadow: var(--ui-shadow-float);
 }
@@ -3382,7 +3382,6 @@ html[dir="rtl"] .launcher-heading {
   font-size: var(--ui-text-sm);
 }
 
-.popover-menu,
 .editor-context-menu {
   border-radius: var(--ui-radius-lg);
   padding: 8px;
