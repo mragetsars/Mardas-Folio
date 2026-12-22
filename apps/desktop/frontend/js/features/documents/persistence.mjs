@@ -1,6 +1,10 @@
-import { invoke } from "../../adapters/tauri.mjs";
 import { saveProjectFile } from "../../adapters/project-api.mjs";
-import { saveDocument, saveTextDocument } from "../../adapters/authoring-api.mjs";
+import {
+  pickMarkdownOutput,
+  pickTextOutput,
+  saveDocument,
+  saveTextDocument,
+} from "../../adapters/authoring-api.mjs";
 import {
   documentDirty,
   findSavePathCollision,
@@ -67,10 +71,9 @@ export function createDocumentPersistence({
     let path = model.path;
     if (!path || saveAs) {
       try {
-        const picker = isMarkdownModel(model) ? "pick_markdown_output" : "pick_text_output";
-        path = await invoke(picker, {
-          suggested_path:
-            model.path ||
+        const pickOutput = isMarkdownModel(model) ? pickMarkdownOutput : pickTextOutput;
+        path = await pickOutput(
+          model.path ||
             model.title.replace(/\s+/g, "-") +
               (sheet
                 ? ".sheet.json"
@@ -79,7 +82,7 @@ export function createDocumentPersistence({
                   : isMarkdownModel(model)
                     ? ".md"
                     : ".txt"),
-        });
+        );
       } catch (error) {
         if (activeDocument()?.id === model.id) toast(errorText(error), "error");
         return false;

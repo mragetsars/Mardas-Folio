@@ -28,10 +28,10 @@ import { createWorkspaceInspector } from "./features/workspace/inspector.mjs";
 import { createProjectWorkspace } from "./features/workspace/project.mjs";
 import { createProjectSearch } from "./features/workspace/project-search.mjs";
 import { displayFilePath } from "./core/path-display.mjs";
+import { isProjectMarkdownOnly } from "./core/publication-formats.mjs";
 import { basename, isMarkdownPath } from "./core/path-names.mjs";
 import {
   defaultOutputPath,
-  isProjectMarkdownOnly,
   publicationSourceError,
   validateExportSelection,
 } from "./features/export/export-request.mjs";
@@ -78,6 +78,10 @@ import { createSaveCoordinator } from "./core/save-coordinator.mjs";
 import { createEditorStatus } from "./features/workspace/editor-status.mjs";
 import { historyShortcut } from "./core/keyboard-shortcuts.mjs";
 import { createHeaderPopovers } from "./features/workspace/header-popovers.mjs";
+import {
+  canPublishWorkspaceDocument,
+  createWorkspacePublication,
+} from "./features/workspace/publication.mjs";
 import { createConfirmationQueue } from "./core/confirmation-queue.mjs";
 import { createExportPreviewSession } from "./features/export/preview-session.mjs";
 import { createStudioPreviewView } from "./features/export/preview-view.mjs";
@@ -118,7 +122,6 @@ import {
   readLocalDocumentFile,
   pickAuthoringFiles,
   pickLibraryFiles,
-  saveDocument,
 } from "./adapters/authoring-api.mjs";
 
 const $ = (selector) => document.querySelector(selector);
@@ -2025,55 +2028,17 @@ function openFileExport() {
   openExportFormat((format) => openExportSource("", format));
 }
 
-const workspaceExports = new Set();
-
-async function openWorkspaceExport(format = "pdf", originIsCurrent = () => true) {
-  if (!commitAuthoringDrafts() || !documentMetadata.commit(activeDocument())) return;
-  const model = activeDocument();
-  const activationIsCurrent = openDocuments.captureActivation();
-  const current = () => activationIsCurrent() && activeDocument()?.id === model?.id;
-  if (model && workspaceExports.has(model.id)) return;
-  if (model) workspaceExports.add(model.id);
-  if (model && format !== "markdown" && isProjectMarkdownOnly(model.path)) {
-    workspaceExports.delete(model.id);
-    toast(t("source_project_markdown"), "error");
-    return;
-  }
-  if (!model || (format !== "markdown" && !canPublishWorkspaceDocument(model))) {
-    if (model) workspaceExports.delete(model.id);
-    if (format === "pdf") openExportSource("", "pdf");
-    return;
-  }
-  try {
-    if (format === "markdown") {
-      if (!isMarkdownModel(model)) return;
-      const content = model.content;
-      const base = (model.path || model.title || t("untitled")).replace(/\.(md|markdown)$/i, "");
-      const output = await invoke("pick_markdown_output", { suggested_path: base + "-copy.md" });
-      if (!output) return;
-      if (!current()) {
-        toast(t("headerExportContextChanged"));
-        return;
-      }
-      const result = await saveDocument({ path: output, content });
-      toast(t("exportFileSaved") + " · " + basename(result.path), "success");
-      return;
-    }
-    if (!outputAvailable(format)) return;
-    const source = await readyDocumentForExport(model, current);
-    if (!source || !originIsCurrent()) return;
-    openExportSource(source, format, { workspaceDocumentId: model.id });
-  } catch (error) {
-    toast(errorText(error), "error");
-  } finally {
-    workspaceExports.delete(model.id);
-  }
-}
-
-function canPublishWorkspaceDocument(model) {
-  if (!model || isProjectMarkdownOnly(model.path)) return false;
-  return ["article", "note", "sheet", "resume"].includes(documentType(model).type);
-}
+const openWorkspaceExport = createWorkspacePublication({
+  documents: openDocuments,
+  commitDrafts: () => commitAuthoringDrafts() && documentMetadata.commit(activeDocument()),
+  canCopyMarkdown: isMarkdownModel,
+  saveActiveDocument,
+  outputAvailable,
+  openStudio: openExportSource,
+  t,
+  toast,
+  errorText,
+});
 
 function prepareWorkspaceExportMenu(menu) {
   const model = activeDocument();
@@ -3441,19 +3406,6 @@ function closeEditorContextMenu() {
   menu.classList.add("hidden");
   menu.setAttribute("aria-hidden", "true");
   menu.replaceChildren();
-}
-
-async function readyDocumentForExport(model, current) {
-  if ((!model.path || documentDirty(model)) && !(await saveActiveDocument())) return null;
-  if (!current()) {
-    toast(t("headerExportContextChanged"));
-    return null;
-  }
-  if (documentDirty(model)) {
-    toast(t("exportNeedsCurrentSave"));
-    return null;
-  }
-  return model.path;
 }
 
 // ---------------------------------------------------------------------------

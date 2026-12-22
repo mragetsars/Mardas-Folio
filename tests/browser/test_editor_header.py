@@ -330,6 +330,8 @@ def test_document_header(component_browser, frontend_url, tmp_path: Path, monkey
             globalThis.__TAURI__={core:{invoke:async(c,a={})=>{
               if ((c === 'sidecar_request' && a.method === 'document.save' && window.holdSave) ||
                   (c === 'pick_markdown_output' && window.holdExport)) {
+                if (c === 'pick_markdown_output')
+                  window.heldExportCount = (window.heldExportCount || 0) + 1;
                 await new Promise(resolve => {window.releaseOperation = resolve;});
                 delete window.releaseOperation;
               }
@@ -490,6 +492,9 @@ def test_document_header(component_browser, frontend_url, tmp_path: Path, monkey
         formats.click()
         page.locator('[data-export-format="markdown"]').click()
         page.wait_for_function("window.releaseOperation !== undefined")
+        formats.click()
+        page.locator('[data-export-format="markdown"]').click()
+        assert page.evaluate("window.heldExportCount") == 1
         tabs.nth(1).click()
         expect(mirror).to_have_value("# Other\n\nsecond document\n")
         page.evaluate("window.holdExport = false; window.releaseOperation()")

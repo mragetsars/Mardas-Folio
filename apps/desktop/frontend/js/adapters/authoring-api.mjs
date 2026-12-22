@@ -22,6 +22,14 @@ export function pickLibraryFiles() {
   return invoke("pick_library_files");
 }
 
+export function pickMarkdownOutput(suggestedPath) {
+  return invoke("pick_markdown_output", { suggested_path: suggestedPath });
+}
+
+export function pickTextOutput(suggestedPath) {
+  return invoke("pick_text_output", { suggested_path: suggestedPath });
+}
+
 export function saveDocument({ path, content, expectedRevision = null, force = false }) {
   return sidecarRequest("document.save", {
     path,

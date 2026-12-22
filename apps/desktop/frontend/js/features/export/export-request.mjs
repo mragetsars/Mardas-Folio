@@ -1,12 +1,11 @@
 import { basename, extension } from "../../core/path-names.mjs";
-import { publicationExtension, matchesPublicationFormat } from "../../core/publication-formats.mjs";
+import {
+  isProjectMarkdownOnly,
+  publicationExtension,
+  matchesPublicationFormat,
+} from "../../core/publication-formats.mjs";
 export { basename, extension };
 const SOURCE_EXTENSIONS = new Set(["md", "markdown", "txt", "json"]);
-
-export function isProjectMarkdownOnly(path) {
-  const suffix = extension(path);
-  return suffix === "mdown" || suffix === "mkd";
-}
 
 export function publicationSourceError(path) {
   const source = typeof path === "string" ? path.trim() : "";
