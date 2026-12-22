@@ -1,6 +1,7 @@
+import re
 from pathlib import Path
 
-from pypdf import PdfWriter
+from pypdf import PdfReader, PdfWriter
 
 from mardas_folio.markdown import render_markdown, render_markdown_file
 from mardas_folio.renderer import (
@@ -11,6 +12,7 @@ from mardas_folio.renderer import (
     _footer_template,
     _layout_css,
     build_html,
+    convert,
 )
 
 
@@ -32,6 +34,34 @@ def test_long_code_blocks_get_print_flow_hints():
     assert "code-block--medium" in result.body_html
     assert "code-block--long" in result.body_html
     assert "code-block--very-long" not in result.body_html
+
+
+def test_numbered_code_prints_one_number_per_source_line_across_pages(tmp_path: Path) -> None:
+    source = tmp_path / "code.md"
+    output = tmp_path / "code.pdf"
+    lines = [
+        "def render():",
+        '    print("' + "a long phrase " * 24 + 'MarkerTail")',
+        "",
+        *[f"    value = {number}" for number in range(90)],
+    ]
+    document = (
+        "---\nlang: fa\ndir: rtl\n---\n\n# نمونه\n\n"
+        + '```python title="snippet.py" linenos linenostart=97 hl_lines="2"\n'
+        + "\n".join(lines)
+        + "\n```\n"
+    )
+    source.write_text(document, encoding="utf-8")
+    convert(PdfOptions(source, output, cover=False))
+
+    pages = PdfReader(output).pages
+    assert len(pages) >= 2
+    text = "\n".join(page.extract_text() for page in pages)
+    printed_numbers = [int(number) for number in re.findall(r"^(\d+)(?: |$)", text, re.MULTILINE)]
+    assert printed_numbers == list(range(97, 97 + len(lines)))
+    assert text.count("SNIPPET.PY") == 1
+    assert "MarkerTail" in text and "value = 89" in text
+    assert source.read_text(encoding="utf-8") == document
 
 
 def test_medium_tables_get_density_hints_before_long_threshold():
