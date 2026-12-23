@@ -556,6 +556,7 @@ gutter as boxes. The flow layer paginates the boxes alongside other content.
 The shared translator uses the same keys in both languages. Sheet and Résumé
 labels live in `core/messages/sheet.mjs` and `core/messages/resume.mjs`.
 Book creation, chapters, review and publication use `core/messages/book.mjs`.
+Open tabs, the New Tab page and view selection use `core/messages/document-tabs.mjs`.
 Publication option labels and help live in `core/messages/publication-options.mjs`.
 The option contract checks that the runtime translator resolves both for every
 field declared in the schema. Keep both languages beside the feature vocabulary

@@ -1,3 +1,4 @@
+import { documentTabMessages } from "./messages/document-tabs.mjs";
 import { bookMessages } from "./messages/book.mjs";
 import { publicationOptionMessages } from "./messages/publication-options.mjs";
 import { resumeMessages } from "./messages/resume.mjs";
@@ -7,6 +8,7 @@ import { projectSearchMessages } from "./messages/project-search.mjs";
 import { updateMessages } from "./messages/updater.mjs";
 
 const fa = {
+  ...documentTabMessages.fa,
   ...bookMessages.fa,
   ...publicationOptionMessages.fa,
   ...resumeMessages.fa,
@@ -164,6 +166,7 @@ const fa = {
   resetAdvanced: "بازنشانی",
 };
 const en = {
+  ...documentTabMessages.en,
   ...bookMessages.en,
   ...publicationOptionMessages.en,
   ...resumeMessages.en,
@@ -326,9 +329,6 @@ const en = {
   previewUpdating: "Updating…",
   previewInvalidOptions: "Correct the invalid settings to update the preview.",
   previewFailedShort: "Preview unavailable",
-  viewMode: "View",
-  viewWrite: "Document",
-  viewSource: "Source",
   viewSplit: "Split",
   viewWriteHelp: "Write with formatting shown",
   viewSourceHelp: "Read and edit raw Markdown",
@@ -465,7 +465,6 @@ Object.assign(fa, {
 Object.assign(fa, {
   projectDiagnosticScope: "پروژه",
   documentDiagnosticScope: "سند",
-  newTab: "تب جدید",
   writingAppearance: "ظاهر متن",
   writingDensity: "فاصلهٔ متن",
   writingFont: "قلم متن",
@@ -490,7 +489,6 @@ Object.assign(fa, {
 Object.assign(en, {
   projectDiagnosticScope: "Project",
   documentDiagnosticScope: "Document",
-  newTab: "New tab",
   writingAppearance: "Text appearance",
   writingDensity: "Text spacing",
   writingFont: "Text font",
@@ -1025,9 +1023,6 @@ Object.assign(fa, {
   documentSettings: "تنظیمات سند",
   documentSettingsHelp:
     "هر گزینه یک‌بار و در یک جا. خالی‌گذاشتن یعنی از mardas.toml یا مقدار پیش‌فرض ارث ببرد.",
-  viewMode: "نما",
-  viewWrite: "سند",
-  viewSource: "سورس",
   viewSplit: "دوستونه",
   viewWriteHelp: "نوشتن با نمایش قالب‌بندی",
   viewSourceHelp: "خواندن و ویرایش Markdown خام",
@@ -1151,8 +1146,6 @@ Object.assign(fa, {
   toggleFormatting: "نمایش یا پنهان‌کردن قالب‌بندی",
   viewRead: "خواندن",
   readingView: "نمای خواندن سند",
-  writeModeHelp: "نوشتن با نمایش قالب‌بندی در همان متن",
-  sourceModeHelp: "ویرایش مستقیم فایل",
   readModeHelp: "مرور سند بدون تغییر متن",
   splitModeHelp: "سورس و نتیجه کنار هم",
   goToHeading: "رفتن به عنوان",
@@ -1198,8 +1191,6 @@ Object.assign(en, {
   toggleFormatting: "Show or hide formatting",
   viewRead: "Read",
   readingView: "Document reading view",
-  writeModeHelp: "Write with formatting in the same text",
-  sourceModeHelp: "Edit the source file",
   readModeHelp: "Read without changing the document",
   splitModeHelp: "Source and result side by side",
   goToHeading: "Go to heading",
@@ -1861,25 +1852,6 @@ Object.assign(fa, {
 });
 
 Object.assign(en, {
-  activeTab: "Active",
-  openTabs: "Open tabs",
-  openTabsSearch: "Find an open document…",
-  tabActions: "Tab actions",
-  tabUntitled: "New article",
-  closeTab: "Close tab",
-  closeOtherTabs: "Close other tabs",
-  closeFollowingTabs: "Close following tabs",
-  closeAllTabs: "Close all tabs",
-  newTabButton: "New tab (Ctrl+T)",
-  newTabOpenFile: "Open document…",
-  newTabNoRecent: "Documents you open will be listed here.",
-  newTabForgetRecent: "Remove %s from recent documents",
-  newTabLibraryCount: "%s items on the shelf",
-  newTabLibraryEmpty: "Documents you start appear on the shelf",
-  newTabTypearticle: "Markdown with math, code and figures",
-  newTabTypenote: "Plain text for quick notes",
-  newTabTypesheet: "A dense page of cells",
-  newTabTyperesume: "Your career, in sections",
   libraryAdd: "Add to library…",
   libraryAddTitle: "Add to library",
   libraryAddSubmit: "Add to library",
@@ -1890,7 +1862,6 @@ Object.assign(en, {
   documentFileGroup: "File",
   documentLibraryGroup: "Library",
   documentGroup: "Document",
-  closeDraftChoice: "Save changes before closing this document?",
   headerSaveFailed: "Save failed",
   insertLinkAction: "Insert link",
   globalSearch: "Search Folio",
@@ -1936,25 +1907,6 @@ Object.assign(en, {
   insertMathDiagrams: "Math and diagrams",
 });
 Object.assign(fa, {
-  activeTab: "فعال",
-  openTabs: "سندهای باز",
-  openTabsSearch: "جست‌وجوی سندهای باز…",
-  tabActions: "عملیات تب‌ها",
-  tabUntitled: "مقالهٔ تازه",
-  closeTab: "بستن تب",
-  closeOtherTabs: "بستن سایر تب‌ها",
-  closeFollowingTabs: "بستن تب‌های بعدی",
-  closeAllTabs: "بستن همهٔ تب‌ها",
-  newTabButton: "تب جدید (Ctrl+T)",
-  newTabOpenFile: "باز کردن سند…",
-  newTabNoRecent: "سندهایی که باز می‌کنید اینجا فهرست می‌شوند.",
-  newTabForgetRecent: "حذف %s از سندهای اخیر",
-  newTabLibraryCount: "%s اثر در قفسه",
-  newTabLibraryEmpty: "سندهایی که می‌سازید در قفسه قرار می‌گیرند",
-  newTabTypearticle: "Markdown با فرمول، کد و تصویر",
-  newTabTypenote: "متن ساده برای یادداشت‌های سریع",
-  newTabTypesheet: "صفحه‌ای فشرده از خانه‌ها",
-  newTabTyperesume: "سوابق شما، بخش به بخش",
   libraryAdd: "افزودن به کتابخانه…",
   libraryAddTitle: "افزودن به کتابخانه",
   libraryAddSubmit: "افزودن به کتابخانه",
@@ -1965,7 +1917,6 @@ Object.assign(fa, {
   documentFileGroup: "فایل",
   documentLibraryGroup: "کتابخانه",
   documentGroup: "سند",
-  closeDraftChoice: "تغییرات این سند پیش از بستن ذخیره شوند؟",
   headerSaveFailed: "ذخیره ناموفق بود",
   insertLinkAction: "درج پیوند",
   globalSearch: "جست‌وجو در فولیو",
