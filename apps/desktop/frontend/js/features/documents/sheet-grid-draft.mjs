@@ -1,9 +1,9 @@
+import { toAsciiDigits } from "../../core/persian.mjs";
 import { canPlaceCell, gridTracks, MAX_SHEET_TRACKS } from "./sheet-source.mjs";
 
 function trackWeights(text) {
   return gridTracks(
-    text
-      .replace(/[۰-۹٠-٩]/gu, (digit) => String(digit.charCodeAt(0) % 16))
+    toAsciiDigits(text)
       .replaceAll("٫", ".")
       .trim()
       .split(/[,،\s]+/)

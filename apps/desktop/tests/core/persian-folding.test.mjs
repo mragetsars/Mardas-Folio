@@ -9,7 +9,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { filterCommands } from "../../frontend/js/core/command-palette.mjs";
-import { foldForFilter, foldPersianLetters } from "../../frontend/js/core/persian.mjs";
+import {
+  foldForFilter,
+  foldPersianLetters,
+  searchKey,
+  toAsciiDigits,
+} from "../../frontend/js/core/persian.mjs";
 import { foldPersianLetters as reExported } from "../../frontend/js/core/find-replace.mjs";
 
 const ZWNJ = "‌";
@@ -32,6 +37,12 @@ test("letters that only look alike are left alone", () => {
   assert.equal(foldPersianLetters("آب"), "آب");
   assert.equal(foldPersianLetters("۱۲۳"), "۱۲۳");
   assert.equal(foldPersianLetters("123"), "123");
+});
+
+test("numeric controls fold both digit scripts without touching punctuation", () => {
+  assert.equal(toAsciiDigits("۰۱۲۳۴۵۶۷۸۹ / ٠١٢٣٤٥٦٧٨٩"), "0123456789 / 0123456789");
+  assert.equal(toAsciiDigits("-۱٫٢، 3"), "-1٫2، 3");
+  assert.equal(searchKey("كارت ۱۲ / ٣٤"), "کارت 12 / 34");
 });
 
 test("document search keeps importing the fold from find-replace", () => {

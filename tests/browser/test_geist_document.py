@@ -422,7 +422,7 @@ def test_geist_document_controls(
         expect(editor.locator('[data-code-line="12"]')).to_have_class(re.compile("cm-code-added"))
         settings_trigger.click()
         code_settings.locator("button").last.click()
-        line_picker.locator("input").fill("10")
+        line_picker.locator("input").fill("۱٠")
         line_picker.locator("button").last.click()
         expect(editor.locator('[data-code-line="10"]')).to_have_class(re.compile("cm-code-removed"))
         expect(source_text).to_have_value(re.compile('added="12" removed="10"'))

@@ -2,6 +2,7 @@
 import { EditorSelection, MapMode, StateEffect, StateField, Transaction } from "@codemirror/state";
 import { isolateHistory } from "@codemirror/commands";
 import { Decoration, EditorView, ViewPlugin, WidgetType } from "@codemirror/view";
+import { toAsciiDigits } from "../frontend/js/core/persian.mjs";
 import { createCopyButton } from "../frontend/js/ui/copy-button.mjs";
 import { createCodeWrapButton } from "../frontend/js/ui/code-wrap.mjs";
 import { spriteIcon } from "../frontend/js/ui/icons.mjs";
@@ -506,9 +507,7 @@ function codeSettings(view, spec, labels, trigger, root) {
     input.addEventListener(
       "input",
       () => {
-        const raw = input.value
-          .replace(/[۰-۹٠-٩]/g, (digit) => digit.charCodeAt(0) % 16)
-          .replaceAll("–", "-");
+        const raw = toAsciiDigits(input.value).replaceAll("–", "-");
         const ranges = lineRanges(raw);
         const invalid =
           raw.split(/[,;\s]+/).some((part) => part && !lineRanges(part).length) ||

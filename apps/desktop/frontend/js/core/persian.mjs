@@ -52,13 +52,19 @@ export function foldForFilter(value) {
   return foldPersianLetters(value).replace(ZERO_WIDTH, "").trim().toLocaleLowerCase();
 }
 
+/** Convert Persian and Arabic-Indic digits in numeric input to ASCII. */
+export function toAsciiDigits(value) {
+  return String(value ?? "")
+    .replace(/[۰-۹]/gu, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .replace(/[٠-٩]/gu, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+}
+
 /** Normalize words and digits for bilingual catalogue and settings searches. */
 export function searchKey(value) {
-  return foldPersianLetters(String(value ?? "").normalize("NFKC"))
+  const cleaned = foldPersianLetters(String(value ?? "").normalize("NFKC"))
     .toLowerCase()
-    .replace(/[\u064b-\u065f\u0670]/gu, "")
-    .replace(/[۰-۹]/gu, (x) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(x)))
-    .replace(/[٠-٩]/gu, (x) => String("٠١٢٣٤٥٦٧٨٩".indexOf(x)))
+    .replace(/[\u064b-\u065f\u0670]/gu, "");
+  return toAsciiDigits(cleaned)
     .replace(/[\s\u200c]+/gu, " ")
     .trim();
 }

@@ -1,3 +1,5 @@
+import { toAsciiDigits } from "../../core/persian.mjs";
+
 export const choices = {
   variant: ["full", "band"],
   texture: ["smooth", "linen", "paper", "leather", "twill"],
@@ -67,8 +69,7 @@ export function noteColor(a) {
   return isColor(color) ? color : paperColors[a.material];
 }
 export function chartValues(value = "") {
-  return value
-    .replace(/[۰-۹٠-٩]/gu, (v) => String(v.charCodeAt(0) - (v >= "۰" ? 1776 : 1632)))
+  return toAsciiDigits(value)
     .split(/[،,;؛\s]+/u)
     .filter(Boolean)
     .map(Number)

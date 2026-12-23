@@ -1,3 +1,4 @@
+import { toAsciiDigits } from "../../core/persian.mjs";
 import { createDisclosureState } from "../../ui/disclosure-state.mjs";
 import {
   labels,
@@ -57,10 +58,6 @@ function layoutSketch(layout) {
   sketch.setAttribute("aria-hidden", "true");
   for (let index = 0; index < 3; index += 1) sketch.append(node("i"));
   return sketch;
-}
-
-function digits(value) {
-  return value.replace(/[٠-٩۰-۹]/gu, (digit) => String(digit.charCodeAt(0) % 16));
 }
 
 /** Temporary structured controls for metadata that benefits from labelled fields. */
@@ -221,7 +218,7 @@ export function createResumeInspector(
       let accepted = input.value;
       input.addEventListener("input", () => {
         let draft = input.value;
-        if (numeric) draft = digits(draft.trim());
+        if (numeric) draft = toAsciiDigits(draft.trim());
         if (decimal) draft = draft.replace(/[٫,]/gu, ".");
         if (type === "url") draft = draft.trim();
         const problem = validate?.(draft) || "";
