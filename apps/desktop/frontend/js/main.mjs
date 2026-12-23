@@ -55,6 +55,7 @@ import { createStudioDesignController } from "./features/export/studio-design-co
 import { documentType } from "./features/documents/document-type.mjs";
 import { createRecentDocuments } from "./features/documents/recents.mjs";
 import { invoke, listen } from "./adapters/tauri.mjs";
+import { pickSupportBundleOutput, writeSupportBundle } from "./adapters/support-api.mjs";
 import { createWindowChrome } from "./adapters/window-chrome.mjs";
 import {
   createDocument,
@@ -1105,17 +1106,12 @@ function closeHelp() {
 
 async function saveSupportBundle() {
   try {
-    const path = await invoke("pick_support_bundle_output");
+    const path = await pickSupportBundleOutput();
     if (!path) {
       toast(t("supportBundleCancelled"));
       return;
     }
-    const id = requestId("support");
-    const result = await invoke("sidecar_request", {
-      request_id: id,
-      method: "system.support_bundle",
-      params: { output_path: path },
-    });
+    const result = await writeSupportBundle(path);
     toast(`${t("supportBundleSaved")} ${result?.output_path || path}`, "success");
   } catch (error) {
     toast(errorText(error), "error");
@@ -3773,8 +3769,10 @@ const library = createShelf({
     return true;
   },
   async locate(item, rows) {
-    const paths =
-      item.type === "book" ? [await invoke("pick_project_directory")] : await pickLibraryFiles();
+    const current = captureAuthoringContext();
+    const paths = await authoringOpenRequests.choose(
+      item.type === "book" ? async () => [await pickProjectDirectory()] : pickLibraryFiles,
+    );
     if (!paths?.length || !paths[0]) return null;
     const path = paths[0];
     if (
@@ -3793,9 +3791,10 @@ const library = createShelf({
         !(item.type === "document" && /\.json$/i.test(item.path) && /\.json$/i.test(path))
       )
         throw new Error();
-      return await readShelfSource(item, path);
+      const source = await readShelfSource(item, path);
+      return current() ? source : null;
     } catch {
-      toast(t("shelfInvalidLink"), "error");
+      if (current()) toast(t("shelfInvalidLink"), "error");
       return null;
     }
   },

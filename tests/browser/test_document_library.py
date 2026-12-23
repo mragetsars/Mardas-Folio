@@ -466,6 +466,113 @@ def test_opened_documents_join_the_library_only_when_added(
 
 
 @pytest.mark.parametrize("locale", ["en", "fa"])
+def test_library_relink_drops_a_file_chosen_during_an_earlier_visit(
+    component_browser, frontend_url, tmp_path, monkeypatch, engine_service, locale
+):
+    monkeypatch.setenv("MARDAS_FOLIO_LIBRARY_DIR", str(tmp_path / "profile"))
+    original = tmp_path / "missing.md"
+    replacement = tmp_path / "جایگزین.md"
+    content = "# Replacement\n"
+    replacement.write_text(content, encoding="utf-8")
+    engine_service.dispatch(
+        "library.write",
+        {
+            "expected_revision": 0,
+            "items": [
+                {
+                    "id": "moved",
+                    "path": str(original),
+                    "type": "article",
+                    "title": "Moved item",
+                    "appearance": {},
+                }
+            ],
+        },
+    )
+
+    def native(command, args):
+        if command == "sidecar_request":
+            return engine_service.dispatch(args["method"], args.get("params", {}))
+        if command == "take_launch_files":
+            return []
+        return None
+
+    with component_browser.new_context() as context:
+        page = context.new_page()
+        page.expose_function("nativeInvoke", native)
+        page.add_init_script(
+            f"""localStorage.setItem('mardas.desktop.locale', '{locale}');
+            localStorage.setItem('mardas.desktop.preferences.v1',
+              JSON.stringify({{onboardingComplete:true, autoPreview:false}}));
+            window.relinkReads = [];
+            globalThis.__TAURI__={{core:{{invoke:async (command, args={{}})=>{{
+                if (command === 'pick_library_files')
+                    return new Promise(resolve => {{ window.finishRelinkPicker = resolve; }});
+                if (args.method === 'document.read') window.relinkReads.push(args.params.path);
+                const result = await nativeInvoke(command, args);
+                if (args.method === 'document.read' && args.params.path === window.holdRelinkRead) {{
+                    await new Promise(resolve => {{ window.finishRelinkRead = resolve; }});
+                }}
+                return result;
+            }}}}, event:{{listen:async()=>()=>{{}}}}}};"""
+        )
+        page.goto(frontend_url)
+        library = page.locator('.area-nav [data-area="library"]')
+        library.click()
+        card = page.locator('.library-item[data-id="moved"]')
+        card.locator(".library-open").click()
+        notice = page.locator("#shelf-status")
+        locate = notice.get_by_role(
+            "button", name="یافتن فایل اصلی" if locale == "fa" else "Locate source"
+        )
+        locate.click()
+        page.wait_for_function("() => typeof window.finishRelinkPicker === 'function'")
+        page.locator('.area-nav [data-area="workspace"]').click()
+        library.click()
+        page.evaluate(
+            """async path => {
+                finishRelinkPicker([path]);
+                delete window.finishRelinkPicker;
+                await new Promise(requestAnimationFrame);
+                await new Promise(requestAnimationFrame);
+            }""",
+            str(replacement),
+        )
+        assert str(replacement) not in page.evaluate("window.relinkReads")
+        assert engine_service.dispatch("library.read", {})["items"][0]["path"] == str(original)
+
+        page.evaluate("path => { window.holdRelinkRead = path; }", str(replacement))
+        locate.click()
+        page.wait_for_function("() => typeof window.finishRelinkPicker === 'function'")
+        page.evaluate(
+            """path => {
+                finishRelinkPicker([path]);
+                delete window.finishRelinkPicker;
+            }""",
+            str(replacement),
+        )
+        page.wait_for_function("() => typeof window.finishRelinkRead === 'function'")
+        page.locator('.area-nav [data-area="workspace"]').click()
+        library.click()
+        page.evaluate(
+            """async () => {
+                finishRelinkRead();
+                delete window.holdRelinkRead;
+                await new Promise(requestAnimationFrame);
+                await new Promise(requestAnimationFrame);
+            }"""
+        )
+        assert engine_service.dispatch("library.read", {})["items"][0]["path"] == str(original)
+
+        locate.click()
+        page.wait_for_function("() => typeof window.finishRelinkPicker === 'function'")
+        page.evaluate("path => finishRelinkPicker([path])", str(replacement))
+        expect(notice).to_be_empty()
+        assert engine_service.dispatch("library.read", {})["items"][0]["path"] == str(replacement)
+        assert replacement.read_text(encoding="utf-8") == content
+
+
+@pytest.mark.parametrize("locale", ["en", "fa"])
 def test_library_specimens_pointer_reorder_and_live_appearance(
     component_browser, frontend_url, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, locale: str
 ) -> None:

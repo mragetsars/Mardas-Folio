@@ -830,7 +830,12 @@ def test_desktop_ux_is_offline_and_exposes_guided_entry_points() -> None:
     assert "createDocumentFromTemplate" in main
     assert "openCommandPalette" in main
     assert "saveSupportBundle" in main
-    assert '"system.support_bundle"' in main
+    assert "writeSupportBundle(path)" in main
+    support_api = (DESKTOP / "frontend" / "js" / "adapters" / "support-api.mjs").read_text(
+        encoding="utf-8"
+    )
+    assert 'sidecarRequest("system.support_bundle"' in support_api
+    assert 'invoke("pick_support_bundle_output")' in support_api
     assert 'data-reduced-motion="reduce"' in styles
     assert 'data-theme="dark"' in tokens
     assert "https://" not in index
