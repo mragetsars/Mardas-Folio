@@ -1,4 +1,4 @@
-import { pathKey } from "./documents.mjs";
+import { pathKey, revisionSha256 } from "./documents.mjs";
 import { captureProjectContext, projectContextCurrent } from "./request-context.mjs";
 
 export function attachProjectMembership(model, project) {
@@ -15,7 +15,7 @@ export function attachProjectMembership(model, project) {
   model.projectRelativePath = file.path;
   // The standalone revision hashes the bytes originally read. Keep that
   // revision even when the user has edited the buffer or the disk has changed.
-  model.projectSha256 = String(model.revision || "").match(/:([a-f0-9]{64})$/i)?.[1] || "";
+  model.projectSha256 = revisionSha256(model.revision);
 }
 
 /** Own the project snapshot and membership without replacing open document buffers. */

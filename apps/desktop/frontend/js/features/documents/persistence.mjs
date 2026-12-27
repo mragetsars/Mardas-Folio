@@ -86,6 +86,13 @@ export function createDocumentPersistence({
     }
     const collision = findSavePathCollision(openDocuments.list(), model, path);
     const destinationKey = pathKey(path);
+    const sameFile = destinationKey === pathKey(model.path);
+    const isProjectSave = !saveAs && Boolean(model.projectPath && model.projectRelativePath);
+    // A missing revision disables the engine's conflict check. Save As can still write a copy.
+    if (sameFile && (!model.revision || (isProjectSave && !model.projectSha256))) {
+      toast(t("unverifiedRevision"), "error");
+      return false;
+    }
     const writing = savingPaths.get(destinationKey);
     if (collision || (writing && writing !== model)) {
       if (collision && activeDocument() === model) void activateDocument(collision.id);
@@ -95,7 +102,6 @@ export function createDocumentPersistence({
     if (!writing) savingPaths.set(destinationKey, model);
     model.saveState = "saving";
     if (activeDocument()?.id === model.id) setSaveState("saving");
-    const isProjectSave = !saveAs && Boolean(model.projectPath && model.projectRelativePath);
     try {
       const previousRecoveryKey = recoveryKey(model);
       let result;
@@ -121,7 +127,7 @@ export function createDocumentPersistence({
         result = await saveStandalone({
           path,
           content: contentSnapshot,
-          expectedRevision: pathKey(path) === pathKey(model.path) ? model.revision : null,
+          expectedRevision: sameFile ? model.revision : null,
           force,
         });
         markDocumentSaved(model, result, contentSnapshot);

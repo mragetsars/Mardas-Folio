@@ -11,6 +11,10 @@ export function pathKey(path) {
   return pathIdentity(cleanPath(path));
 }
 
+export function revisionSha256(revision) {
+  return String(revision || "").match(/:([a-f0-9]{64})$/i)?.[1] || "";
+}
+
 export function createDocument({
   path = null,
   content = "",

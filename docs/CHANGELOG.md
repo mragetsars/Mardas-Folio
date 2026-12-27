@@ -15,6 +15,7 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 
 - Preserved HTML cover proportions and kept branding clear of the cover curves.
 - Rejected a Sheet filename when saving a Résumé and protected library documents when interrupted removal records are malformed.
+- Preserved the original revision of recovered drafts so that saving detects external edits. A draft without a known revision can be saved as a separate copy.
 - Checked native PDF cross-references and bibliography destinations using their actual names.
 
 ### Security

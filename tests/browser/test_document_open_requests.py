@@ -148,6 +148,54 @@ def authoring_page(component_browser, frontend_url):
         yield page
 
 
+@pytest.mark.parametrize("revision", ["old", None], ids=["external-change", "missing-base"])
+def test_recovery_preserves_the_draft_without_overwriting_the_current_file(
+    authoring_page, revision
+):
+    page = authoring_page
+    page.evaluate(
+        """revision => {
+            const path = '/fixtures/recovered.md';
+            localStorage.setItem('mardas.desktop.authoring-recovery.v1', JSON.stringify([{
+              key: 'path:' + path, path, revision, content: '# Draft', updatedAt: 1000
+            }]));
+            const invoke = window.__TAURI__.core.invoke;
+            window.__TAURI__.core.invoke = async (command, args={}) => {
+              if (args.method === 'document.save' && args.params.path === path) {
+                saves.push(args.params);
+                throw new Error(JSON.stringify({application_code: 'MARDAS-DOCUMENT-CONFLICT'}));
+              }
+              return invoke(command, args);
+            };
+            return openFromDesktop({payload: [path]});
+        }""",
+        revision,
+    )
+    expect(page.locator("#recovery-message")).to_contain_text("An unsaved draft")
+    page.locator("#restore-recovery").click()
+    expect(page.locator("#markdown-editor")).to_have_value("# Draft")
+    save = page.locator("#workspace-save")
+    save.click()
+    if revision:
+        expect(page.locator("#confirm-modal")).to_be_visible()
+        page.locator("#confirm-cancel").click()
+        writes = page.evaluate("saves")
+        assert len(writes) == 1 and writes[0]["expected_revision"] == revision
+        assert not writes[0]["force"]
+    else:
+        expect(page.locator("#toast-region")).to_contain_text("Use Save As")
+        assert page.evaluate("saves") == []
+    expect(page.locator("#markdown-editor")).to_have_value("# Draft")
+    page.locator("#document-actions-menu > summary").click()
+    page.locator("#workspace-save-as").click()
+    page.wait_for_function("() => typeof window.releaseDocumentSave === 'function'")
+    copy = page.evaluate("saves.at(-1)")
+    assert copy["path"] == "/fixtures/renamed.md"
+    assert copy["content"] == "# Draft" and copy["expected_revision"] is None
+    page.evaluate("releaseDocumentSave()")
+    expect(save).to_have_attribute("data-state", "saved")
+
+
 def test_switching_document_tabs_updates_writing_controls(authoring_page):
     page = authoring_page
     workspace = page.locator("#workspace-view")

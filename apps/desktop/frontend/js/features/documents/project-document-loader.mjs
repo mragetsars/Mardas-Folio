@@ -65,7 +65,10 @@ export function createProjectDocumentLoader({
     if (!current() || !sameFile() || !beforeApply(model)) return null;
 
     // A newer editor buffer may arrive while the image grant is pending.
-    if (existing && result.content !== model.savedContent) {
+    if (
+      existing &&
+      (result.content !== model.savedContent || result.sha256 !== model.projectSha256)
+    ) {
       if (documentDirty(model)) {
         refreshDocumentFileState(model, { read_only: result.read_only });
         images.install(model, scope);

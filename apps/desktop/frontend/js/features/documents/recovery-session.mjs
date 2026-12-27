@@ -1,4 +1,9 @@
-import { createDocument, documentDirty, updateDocumentContent } from "../../core/documents.mjs";
+import {
+  createDocument,
+  documentDirty,
+  revisionSha256,
+  updateDocumentContent,
+} from "../../core/documents.mjs";
 import { readRecoveries, recoveryForPath, recoveryKey, removeRecovery } from "./recovery.mjs";
 
 export function recoverUntitledDocuments(documents) {
@@ -74,8 +79,14 @@ export function createDocumentRecovery({
     pending = null;
     getModalManager().close($("#recovery-modal"));
     if (canApply(item)) {
-      if (restore) updateDocumentContent(model, recovery.content);
-      else removeRecovery(recovery.key);
+      if (restore) {
+        // Saving must compare against the file the draft was edited from, even after a restart.
+        if (model.revision !== recovery.revision) {
+          model.revision = recovery.revision?.trim() || null;
+          if (model.projectPath) model.projectSha256 = revisionSha256(model.revision);
+        }
+        updateDocumentContent(model, recovery.content);
+      } else removeRecovery(recovery.key);
       void activateDocument(model.id);
     }
     showNext();
