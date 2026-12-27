@@ -64,5 +64,3 @@ HTML layout.
   when their responsibilities are changed, with the same compatibility discipline.
 
 Implementation and testing rules are in [Engineering](../ENGINEERING.md).
-The [engineering review](../reviews/ENGINEERING_REVIEW.fa.md) records validation evidence
-and the remaining boundaries for future work.

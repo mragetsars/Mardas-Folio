@@ -30,7 +30,6 @@ boundary over introducing a new framework or duplicating behavior.
 | `scripts/`, `scripts/lib/` | Stable command entrypoints and reusable `audit/` / `build/` libraries |
 | `tests/engine/`, `tests/desktop/`, `tests/tooling/`, `tests/browser/` | Engine behavior, native/frontend contracts, developer tools and real-browser integration |
 | `apps/desktop/tests/` | Node suites grouped by `core/`, `adapters/`, `features/`, `ui/`, `editor/`; shared native fixtures in `fixtures/` |
-| `docs/reviews/` | Historical evidence; this file is the current engineering standard |
 
 `application` re-exports its existing document and option APIs. Move implementation
 without forcing every CLI/sidecar consumer to migrate. Leaf modules use their dependencies directly. `test_engine_boundaries.py`
@@ -692,6 +691,25 @@ submission. The translator owns the active locale and the onboarding controller
 owns the tour step, selection, and focus. `features/workspace/panes.mjs` owns
 persisted pane widths and selection, plus the compact drawer for the current
 window. The desktop entry point wires changes that affect multiple features.
+
+### Acceptance checks for editor and publishing changes
+
+Use the [authoring scenarios](./UX_AUTHORING_AUDIT.fa.md) and
+[workspace contract](./WORKSPACE_PRODUCT_CONTRACT.fa.md) alongside these checks.
+Keep measured results with the build that produced them.
+
+| Area | What to verify |
+| --- | --- |
+| Tabs and focus | Try duplicate file names, long paths and unsaved drafts with a narrow window. Check the full accessible name, overflow picker, keyboard order in both directions and focus after Escape. Cancel a group close and verify that all tabs remain open. |
+| Editing | Switch between Source and Document with mixed Persian and Latin text. Check composition, selection across styled text, literal search with half spaces, protected syntax and a single undo for Replace All. Check the fallback editor with the main bundle unavailable. |
+| Concurrent work | Delay a save, edit again and switch tabs. The later edit must remain dirty. Reject stale file dialogs, project searches, book results and preview responses after changing context. Test a revision conflict with a separate writer. |
+| Publication | Exercise Article, Book, Sheet and Résumé exports to PDF, HTML and LaTeX. Check the saved snapshot, companion resources, table of contents, citations, font embedding and local image boundaries. Verify continuation and undo for overflowing Sheet cells. |
+| Native shell | Exercise actual file grants, recovery across restart, queue cancellation, sidecar restart and the installed updater channel. Record the platform and distinguish emulated viewports from operating-system scaling. |
+
+In-process locking and revision checks narrow the race with an external writer.
+A separate writer can still modify a file between the last check and replacement.
+Rerun platform signing, accessibility and update checks on the intended package.
+An embedded font or a working outline alone cannot establish PDF/UA or PDF/A compliance.
 
 ## Local verification
 
