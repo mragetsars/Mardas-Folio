@@ -83,10 +83,8 @@ def test_studio_light_mode_uses_layered_surface_colors() -> None:
     assert "--border-strong:#b8b8b8" in light_mode_rule
     assert "--border:#e1e1e1" in light_mode_rule
 
-    light_brand_rule = _css_rule(html, "body.light-mode .brand-mark")
-    assert "background:transparent" in light_brand_rule
-    assert "border:0" in light_brand_rule
-    assert "box-shadow:none" in light_brand_rule
+    # The Studio shares one transparent image across themes.
+    assert "body.light-mode .brand-mark" not in html
 
 
 def test_collapsed_settings_restore_button_has_reserved_space() -> None:
@@ -166,25 +164,12 @@ def test_studio_footer_and_light_switches_have_clear_boundaries() -> None:
 def test_studio_logo_and_toolbar_icons_are_minimal_and_centered() -> None:
     html = _gui_html()
 
-    brand_rules = [
-        _css_rule(html, ".brand-mark"),
-        _css_rule(html, "body.light-mode .brand-mark"),
-    ]
-    for rule in brand_rules:
-        assert "background:transparent" in rule
-        assert "border:0" in rule
-        assert "box-shadow:none" in rule
-        assert "linear-gradient" not in rule
-
-    # The mark is inlined, not pulled in as a CSS mask. As a mask it painted
-    # nothing at all: the `mask` shorthand leaves mask-mode at match-source,
-    # Chromium resolves that to luminance for an SVG referenced as an image,
-    # and the silhouette was black -- so the Studio shipped with an empty
-    # brand corner. Inline, it takes currentColor and cannot fail to load.
-    brand_svg_rule = _css_rule(html, ".brand-mark svg")
-    assert "width:100%" in brand_svg_rule
-    assert "height:100%" in brand_svg_rule
-    assert "fill:currentColor" in _css_rule(html, ".brand-mark svg g")
+    rule = _css_rule(html, ".brand-mark")
+    for prop in ("background:", "border:", "box-shadow:", "linear-gradient"):
+        assert prop not in rule
+    assert "width:32px" in rule and "height:32px" in rule
+    assert "object-fit:contain" in rule
+    assert '<img class="brand-mark" src="/assets/mardas-folio-mark.svg"' in html
     assert "mask:url(" not in html
 
     header_title_rule = _css_rule(html, ".sidebar-head strong,.pane-head strong")

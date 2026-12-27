@@ -829,10 +829,6 @@ def _settle_tree(soup: BeautifulSoup) -> None:
             text.replace_with(NavigableString("\n" if "\n" in text else " "))
 
 
-def _source_map_from_html(html_text: str) -> tuple[dict[str, object], ...]:
-    return _source_map_from_soup(BeautifulSoup(html_text, "html.parser"))
-
-
 def _source_map_from_soup(soup: BeautifulSoup) -> tuple[dict[str, object], ...]:
     items: list[dict[str, object]] = []
     for heading in soup.find_all(re.compile(r"^h[1-6]$")):

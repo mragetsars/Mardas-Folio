@@ -20,8 +20,16 @@ def reconcile_removals(conn: sqlite3.Connection) -> None:
     for token, original, device, inode, committed in conn.execute(
         "SELECT token, original, device, inode, committed FROM removal"
     ).fetchall():
+        # An unreadable decision is not consent to remove or restore the staged file.
+        if (
+            not isinstance(token, str)
+            or not re.fullmatch("[a-f0-9]{32}", token)
+            or not isinstance(original, str)
+            or committed not in (0, 1)
+        ):
+            raise ValueError("Invalid removal journal")
         source = Path(original)
-        if not re.fullmatch("[a-f0-9]{32}", token) or not source.is_absolute() or not source.name:
+        if not source.is_absolute() or not source.name:
             raise ValueError("Invalid removal journal")
         stage = source.with_name(".folio-removing-" + token)
         try:

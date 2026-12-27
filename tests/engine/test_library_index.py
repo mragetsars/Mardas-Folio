@@ -182,3 +182,42 @@ def test_locked_removal_does_not_block_shelf_and_retries_cleanup(
     assert read_index() == {"revision": 2, "items": []}
     assert not list(tmp_path.glob(".folio-removing-*"))
     assert source.read_bytes() == b"replacement"
+
+
+@pytest.mark.parametrize("committed", [0, 1, 2, None, "unknown"])
+def test_interrupted_removal_requires_an_explicit_journal_decision(
+    tmp_path: Path, committed: int | str | None
+) -> None:
+    import sqlite3
+    from contextlib import closing
+
+    source = tmp_path / "draft.txt"
+    source.write_bytes(b"unpublished changes")
+    token = "a" * 32
+    staged = tmp_path / f".folio-removing-{token}"
+    rows = [] if committed == 1 else [row(str(source))]
+    write_index(0, rows)
+    source.rename(staged)
+    status = staged.stat()
+    with closing(sqlite3.connect(index_path())) as conn, conn:
+        conn.execute(
+            "INSERT INTO removal VALUES (?, ?, ?, ?, ?)",
+            (token, str(source), str(status.st_dev), str(status.st_ino), committed),
+        )
+
+    if committed not in (0, 1):
+        with pytest.raises(EngineError) as error:
+            read_index()
+        assert error.value.code == "MARDAS-LIBRARY-READ"
+        assert not source.exists()
+        assert staged.read_bytes() == b"unpublished changes"
+        return
+
+    assert read_index() == {"revision": 1, "items": rows}
+    assert not staged.exists()
+    if committed == 0:
+        assert source.read_bytes() == b"unpublished changes"
+    else:
+        assert not source.exists()
+    with closing(sqlite3.connect(index_path())) as conn:
+        assert conn.execute("SELECT count(*) FROM removal").fetchone() == (0,)

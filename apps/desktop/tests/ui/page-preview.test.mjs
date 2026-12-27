@@ -1,4 +1,7 @@
 import test from "node:test";
+import { createStudioSourceSelection } from "../../frontend/js/features/export/source-selection.mjs";
+import { createStudioSelection } from "../../frontend/js/features/export/selection.mjs";
+import { installTauriFixture } from "../fixtures/tauri.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
@@ -253,13 +256,42 @@ test("the export screen asks for the page, not just the body", () => {
   assert.match(api, /preview\.document_page/);
 });
 
-test("choosing a source file starts the preview", () => {
-  // The document is the preview's only subject. Without this the panel stayed
-  // on "choose a source file" until some unrelated option was touched.
-  const main = readFileSync(new URL("../../frontend/js/main.mjs", import.meta.url), "utf8");
-  const start = main.indexOf("function openExportSource");
-  const end = main.indexOf("async function chooseExportSource", start);
-  assert.match(main.slice(start, end), /schedulePdfPreview\(/);
+test("choosing a source file starts the preview", async (t) => {
+  const path = "/drafts/مقاله.md";
+  const studioSelection = createStudioSelection();
+  const previews = [];
+  const noop = () => {};
+  let busy = false;
+  const { calls } = installTauriFixture(t, { invoke: async () => path });
+  const previous = globalThis.document;
+  globalThis.document = { body: { dataset: { view: "export" } } };
+  t.after(() => {
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  });
+  const { chooseExportSource, openExportSource } = createStudioSourceSelection({
+    studioIsBusy: () => busy,
+    studioSelection,
+    studioPickers: { begin: () => () => true, invalidate: noop },
+    hideExportResult: noop,
+    exportPreview: { invalidate: noop },
+    previewView: { reset: noop, syncSource: noop },
+    exportOptions: { setAppearance: noop, setEffectiveTypography: noop, render: noop },
+    documentDesign: { show: noop },
+    renderSummary: noop,
+    renderExportFiles: noop,
+    setExportStatus: noop,
+    renderStudioDesign: noop,
+    $: () => ({ focus: noop }),
+    schedulePdfPreview: (delay) => previews.push([studioSelection.current.sourcePath, delay]),
+  });
+  await chooseExportSource({ currentTarget: { id: "choose-source" } });
+  assert.equal(calls[0].command, "pick_publication_source");
+  assert.deepEqual(previews, [[path, 0]]);
+  busy = true;
+  openExportSource("/other.md");
+  assert.equal(studioSelection.current.sourcePath, path);
+  assert.equal(previews.length, 1);
 });
 
 test("the deck restores itself if the webview replaces the frame document", () => {

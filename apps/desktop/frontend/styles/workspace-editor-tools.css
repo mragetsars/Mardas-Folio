@@ -89,7 +89,6 @@
   font-size: var(--ui-text-sm);
 }
 
-
 .codemirror-mount .cm-md-image-missing code {
   min-width: 0;
   overflow: hidden;
@@ -380,7 +379,6 @@
   padding: 7px 11px;
   border: 1px solid var(--ui-border);
 }
-
 
 .codemirror-mount .cm-md-frontmatter-value {
   max-width: 22ch;

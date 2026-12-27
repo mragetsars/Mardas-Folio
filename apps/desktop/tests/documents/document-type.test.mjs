@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { validDocumentPath } from "../../frontend/js/core/document-kinds.mjs";
 import { creationCommands } from "../../frontend/js/features/documents/creation-commands.mjs";
 import {
   documentCapabilities,
@@ -148,4 +149,16 @@ test("large UTF-8 sheets have the same editing and classification budget", () =>
     assert.equal(documentType({ kind: "json", content, path: "x.sheet.json" }).type, "sheet");
     assert.equal(editableSheet(content)?.pages.length, 20);
   }
+});
+
+test("Save As keeps structured documents in a file the same editor can reopen", () => {
+  for (const file of ["cv.json", "cv.resume.json", "رزومه.JSON"]) {
+    assert.equal(validDocumentPath("resume", file, true), true);
+  }
+  assert.equal(validDocumentPath("resume", "cv.SHEET.JSON", true), false);
+  assert.equal(validDocumentPath("resume", "cv.txt", true), false);
+  assert.equal(validDocumentPath("sheet", "grid.sheet.json", true), true);
+  assert.equal(validDocumentPath("sheet", "grid.resume.json", true), false);
+  assert.equal(validDocumentPath("sheet", "legacy.json", false), true);
+  assert.equal(validDocumentPath("sheet", "new.json", true), false);
 });

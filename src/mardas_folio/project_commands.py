@@ -60,7 +60,7 @@ PROJECT_COMMANDS = (
 )
 
 
-def _add_config_arguments(parser: argparse.ArgumentParser) -> None:
+def add_config_arguments(parser: argparse.ArgumentParser) -> None:
     group = parser.add_mutually_exclusive_group()
     group.add_argument(
         "--config",
@@ -149,7 +149,7 @@ def _analysis_parser(command: str) -> argparse.ArgumentParser:
         type=Path,
         default=Path.cwd() if command == "doctor" else None,
     )
-    _add_config_arguments(parser)
+    add_config_arguments(parser)
     parser.add_argument("--format", choices=["text", "json"], default="text")
     return parser
 
@@ -490,7 +490,7 @@ def _audit_parser(command: str) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog=f"folio {command}", description=descriptions[command])
     parser.add_argument("input", type=Path)
     if command != "audit-pdf":
-        _add_config_arguments(parser)
+        add_config_arguments(parser)
     else:
         parser.add_argument(
             "--profile",
@@ -728,7 +728,7 @@ def _book_parser(command: str) -> argparse.ArgumentParser:
         default=Path.cwd(),
         help="Project directory, mardas.toml path, or a chapter inside the project",
     )
-    _add_config_arguments(parser)
+    add_config_arguments(parser)
     parser.add_argument("--format", choices=["text", "json"], default="text")
     if command == "build-book":
         parser.add_argument("-o", "--output", type=Path, help="Override book.output for this build")

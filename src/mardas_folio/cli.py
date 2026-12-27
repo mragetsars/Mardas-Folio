@@ -16,14 +16,13 @@ from .appearance import (
 )
 from .application import render_document
 from .config import (
-    CONFIG_FILENAME,
     ConfigValueError,
     LoadedProjectConfig,
     hex_color_value,
     load_project_config,
 )
 from .diagnostics import format_diagnostic, has_errors
-from .project_commands import PROJECT_COMMANDS, run_project_command
+from .project_commands import PROJECT_COMMANDS, add_config_arguments, run_project_command
 from .publishing.publication import requested_format
 from .quality import ERROR_POLICIES, QUALITY_PROFILES
 from .render_requests import (
@@ -67,20 +66,6 @@ def _progress_callback(mode: str):
     return _CliProgressBar()
 
 
-def _add_config_arguments(parser: argparse.ArgumentParser) -> None:
-    group = parser.add_mutually_exclusive_group()
-    group.add_argument(
-        "--config",
-        type=Path,
-        help=f"Use an explicit {CONFIG_FILENAME} project configuration file.",
-    )
-    group.add_argument(
-        "--no-config",
-        action="store_true",
-        help=f"Disable automatic {CONFIG_FILENAME} discovery for this command.",
-    )
-
-
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="folio",
@@ -101,7 +86,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "-o", "--output", type=Path, help="Output path ending in .pdf, .html or .tex"
     )
-    _add_config_arguments(parser)
+    add_config_arguments(parser)
     parser.add_argument("--title", help="Override document title")
     parser.add_argument("--author", help="Override author metadata")
     parser.add_argument("--description", help="Override summary/description metadata")

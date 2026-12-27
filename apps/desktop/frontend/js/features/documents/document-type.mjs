@@ -1,3 +1,4 @@
+import { documentKinds } from "../../core/document-kinds.mjs";
 import { sourceBudget } from "./source-limits.mjs";
 import { extension } from "../../core/path-names.mjs";
 import { jsonTree } from "./json-source.mjs";
@@ -28,7 +29,7 @@ function inspectJson(content, path) {
   const type =
     sheetShape && !name.endsWith(".resume.json")
       ? "sheet"
-      : resume && !name.endsWith(".sheet.json")
+      : resume && !name.endsWith(documentKinds.sheet.suffix)
         ? "resume"
         : "json";
   if (type === "json") return { type };
@@ -57,7 +58,6 @@ export function documentType(model) {
   return result;
 }
 
-import { documentKinds } from "../../core/document-kinds.mjs";
 export { documentKinds };
 
 export function isMarkdownModel(model) {

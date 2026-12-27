@@ -177,12 +177,6 @@ def _caption_tag(obj: Tag) -> Tag | None:
     return None
 
 
-def _append_fragment(parent: Tag, fragment_html: str) -> None:
-    fragment = BeautifulSoup(fragment_html, "html.parser")
-    for child in list(fragment.contents):
-        parent.append(child.extract())
-
-
 def _has_literal_parent(node: NavigableString, *, boundary: Tag | None = None) -> bool:
     for parent in node.parents:
         if boundary is not None and parent is boundary:

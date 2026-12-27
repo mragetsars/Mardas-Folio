@@ -1,5 +1,8 @@
 import { projectCommands } from "../../frontend/js/features/workspace/project-commands.mjs";
 import test from "node:test";
+import { createProjectSession } from "../../frontend/js/core/project-lifecycle.mjs";
+import { createOpenDocuments } from "../../frontend/js/features/documents/open-documents.mjs";
+import { createProjectLifecycle } from "../../frontend/js/features/workspace/project-lifecycle.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
@@ -26,10 +29,7 @@ test("an open project exposes one close action with an explicit keep-open-tabs c
   assert.equal(closed, 1);
   assert.match(main, /bindProjectControls\(closeActiveProject\)/);
   assert.match(projectWorkspace, /on\("#close-project", "click", closeProject\)/);
-  assert.match(
-    main,
-    /function closeActiveProject\(\)[\s\S]*const cleanup = clearProjectState\(\)[\s\S]*return cleanup/,
-  );
+  assert.match(main, /closeActiveProject \} = createProjectLifecycle\(/);
 });
 
 test("book projects expose one project-level close action in the Project inspector", () => {
@@ -48,17 +48,52 @@ test("book projects expose one project-level close action in the Project inspect
   assert.doesNotMatch(main, /book-close-project/);
 });
 
-test("closing the project clears project state without closing open tabs", () => {
-  const start = main.indexOf("function clearProjectState() {");
-  const end = main.indexOf("function closeActiveProject()", start);
-  const clear = main.slice(start, end);
-  assert.notEqual(start, -1);
-  assert.notEqual(end, -1);
-  assert.match(clear, /projectSession\.reset\(\)/);
-  assert.match(clear, /persistSession\(\)/);
-  assert.doesNotMatch(clear, /closeDocument\(/);
-  assert.match(
-    main,
-    /function closeActiveProject\(\)[\s\S]*const cleanup = clearProjectState\(\)[\s\S]*showView\("workspace"\)/,
-  );
+test("closing the project clears project state without closing open tabs", async () => {
+  const openDocuments = createOpenDocuments();
+  const draft = { id: "tab", path: "/book/one.md", content: "ویرایش" };
+  openDocuments.add(draft);
+  openDocuments.select(draft.id);
+  const projectSession = createProjectSession(openDocuments.list);
+  projectSession.apply({ path: "/book", files: [{ path: "one.md" }] });
+  assert.ok(projectSession.contains(draft));
+  const persisted = [];
+  const views = [];
+  const noop = () => {};
+  let finish;
+  const pending = new Promise((resolve) => (finish = resolve));
+  const { closeActiveProject } = createProjectLifecycle({
+    openDocuments,
+    projectSession,
+    activeDocument: openDocuments.activeDocument,
+    invalidateProjectOpening: noop,
+    closeChapterModal: noop,
+    invalidateBookTaskForProjectChange: () => pending,
+    clearBookOutput: noop,
+    projectSearch: { clear: noop },
+    bibliographyRequests: { resetProject: noop },
+    documentAssets: { invalidate: noop, refresh: noop },
+    documentDiagnostics: { render: noop },
+    renderProjectWorkspace: noop,
+    renderBookWorkspace: noop,
+    renderCitations: noop,
+    renderWorkspace: noop,
+    activateSidebar: noop,
+    updateAuthoringMode: noop,
+    workspacePaneOpen: () => false,
+    focusDocument: noop,
+    toast: noop,
+    t: (key) => key,
+    persistSession: () => persisted.push(projectSession.path),
+    showView: (name) => views.push(name),
+  });
+  const cleanup = closeActiveProject();
+  assert.deepEqual(persisted, [null]);
+  assert.deepEqual(views, ["workspace"]);
+  assert.equal(openDocuments.activeDocument(), draft);
+  assert.equal(draft.projectPath, undefined);
+  assert.equal(draft.content, "ویرایش");
+  finish("cancelled");
+  const [book] = await cleanup;
+  assert.deepEqual(book, { status: "fulfilled", value: "cancelled" });
+  assert.deepEqual(openDocuments.list(), [draft]);
 });

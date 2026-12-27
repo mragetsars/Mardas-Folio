@@ -1,4 +1,7 @@
 import test from "node:test";
+import { installTauriFixture } from "../fixtures/tauri.mjs";
+import { createPreviewRenderer } from "../../frontend/js/features/export/preview-renderer.mjs";
+import { cancelSidecarRequest } from "../../frontend/js/adapters/sidecar-api.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createTranslator } from "../../frontend/js/core/i18n.mjs";
@@ -110,12 +113,15 @@ test("the export preview is painted with the engine's own stylesheets", () => {
   assert.match(deck, /createElement\("iframe"\)/);
 });
 
-test("speculative preview work yields to a job the user asked for", () => {
-  // The engine runs one job at a time and answers a second with SERVER_BUSY.
+test("speculative preview work yields to a job the user asked for", async (t) => {
   const main = readFileSync(new URL("../../frontend/js/main.mjs", import.meta.url), "utf8");
   assert.match(main, /return exportPreview\.yieldEngine\(\)/);
-  assert.match(main, /sidecar_cancel/);
-  assert.match(main, /if \(studioIsBusy\(\)\) return;/);
+  assert.match(main, /await cancelSidecarRequest\(id\)/);
+  const { calls } = installTauriFixture(t);
+  await cancelSidecarRequest("preview-id");
+  const renderer = createPreviewRenderer({ studioIsBusy: () => true });
+  await renderer.drawExportPreview();
+  assert.deepEqual(calls, [{ command: "sidecar_cancel", args: { request_id: "preview-id" } }]);
 });
 
 test("every publication option resolves its label and help in both languages", () => {

@@ -1,5 +1,5 @@
 import { bindMenuKeyboard } from "../../ui/menu-keyboard.mjs";
-import { positionHeaderPopup } from "./header-popup.mjs";
+import { positionHeaderPopup } from "../../ui/header-popup.mjs";
 
 export function createHeaderPopovers({
   root,

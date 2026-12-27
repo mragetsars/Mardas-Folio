@@ -32,6 +32,11 @@ def component_browser():
 @pytest.fixture(scope="module")
 def frontend_url(component_browser):
     class QuietHandler(SimpleHTTPRequestHandler):
+        # The desktop imports hundreds of ES modules. Reuse the browser's
+        # connections and send the small module bodies without delayed writes.
+        protocol_version = "HTTP/1.1"
+        disable_nagle_algorithm = True
+
         def log_message(self, *_args):
             pass
 

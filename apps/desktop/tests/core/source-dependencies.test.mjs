@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, relative, resolve, sep } from "node:path";
 import { test } from "node:test";
@@ -18,11 +18,7 @@ function moduleDependencies(source, { dynamicOnly = false } = {}) {
   while (nodes.length) {
     const node = nodes.pop();
     const specifier = node.source?.value;
-    if (
-      typeof specifier === "string" &&
-      specifier.startsWith(".") &&
-      (!dynamicOnly || node.type === "ImportExpression")
-    )
+    if (typeof specifier === "string" && (!dynamicOnly || node.type === "ImportExpression"))
       imports.add(specifier);
     for (const value of Object.values(node)) {
       if (Array.isArray(value)) nodes.push(...value.filter((entry) => entry?.type));
@@ -111,14 +107,30 @@ test("desktop source modules honor dependency boundaries and contain no cycles",
       .filter((path) => path.endsWith(".mjs") && !path.split(sep).includes("vendor"))
       .map((path) => resolve(root, folder, path)),
   );
+  const { dependencies: declared } = JSON.parse(
+    readFileSync(resolve(root, "package.json"), "utf8"),
+  );
   const known = new Set(paths);
   const graph = new Map();
   for (const path of paths) {
     const source = readFileSync(path, "utf8");
-    const dependencies = [...moduleDependencies(source)]
-      .map((specifier) => resolve(dirname(path), specifier))
-      .filter((dependency) => known.has(dependency));
     const modulePath = relative(root, path).split(sep).join("/");
+    const dependencies = [];
+    for (const specifier of moduleDependencies(source)) {
+      if (!specifier.startsWith(".")) {
+        // A transitive dependency can disappear from node_modules when the lockfile changes.
+        const parts = specifier.split("/");
+        const name = parts.slice(0, specifier.startsWith("@") ? 2 : 1).join("/");
+        assert.ok(Object.hasOwn(declared, name), modulePath + " directly imports " + name);
+        continue;
+      }
+      const target = resolve(dirname(path), specifier);
+      if (known.has(target)) dependencies.push(target);
+      else {
+        assert.ok(target.startsWith(resolve(root, "frontend/js/vendor") + sep), modulePath);
+        assert.ok(statSync(target).isFile(), modulePath + " imports " + specifier);
+      }
+    }
     for (const dependency of dependencies) {
       const target = relative(root, dependency).split(sep).join("/");
       const edge = `${modulePath} -> ${target}`;

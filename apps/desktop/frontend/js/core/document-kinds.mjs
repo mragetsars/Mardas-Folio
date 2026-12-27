@@ -67,5 +67,8 @@ export const typeIcons = Object.freeze(
 export function validDocumentPath(type, path, creating) {
   const kind = documentKinds[type];
   if (!kind?.suffix || type === "article" || (!creating && type === "sheet")) return true;
-  return String(path).toLowerCase().endsWith(kind.suffix);
+  const name = String(path).toLowerCase();
+  // The engine reserves this compound suffix for Sheets, regardless of JSON content.
+  if (type === "resume" && name.endsWith(documentKinds.sheet.suffix)) return false;
+  return name.endsWith(kind.suffix);
 }

@@ -1,6 +1,7 @@
+import { MAX_RESUME_BYTES } from "../../core/document-limits.mjs";
 import { jsonTree } from "./json-source.mjs";
+import { fitsSource } from "./source-limits.mjs";
 
-import { MAX_RESUME_BYTES as sourceLimit } from "../../core/document-limits.mjs";
 const sectionLimit = 100;
 const entryLimit = 1000;
 const badText = /[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff]/u;
@@ -70,8 +71,7 @@ function childPath(path, key) {
 
 function parseReference(source) {
   if (typeof source !== "string") throw new ReferenceResumeError("invalidJson");
-  if (source.length > sourceLimit || new TextEncoder().encode(source).length > sourceLimit)
-    throw new ReferenceResumeError("size");
+  if (!fitsSource(source, MAX_RESUME_BYTES)) throw new ReferenceResumeError("size");
   const text = source.replace(/^\uFEFF/, "");
   try {
     return { data: JSON.parse(text), text };
@@ -276,10 +276,9 @@ export function importReferenceResume(source) {
   };
   // Compact fallback keeps a valid large input from expanding just because of indentation.
   let converted = JSON.stringify(native, null, 2) + "\n";
-  if (new TextEncoder().encode(converted).length > sourceLimit) {
+  if (!fitsSource(converted, MAX_RESUME_BYTES)) {
     converted = JSON.stringify(native) + "\n";
-    if (new TextEncoder().encode(converted).length > sourceLimit)
-      throw new ReferenceResumeError("size");
+    if (!fitsSource(converted, MAX_RESUME_BYTES)) throw new ReferenceResumeError("size");
   }
   return { source: converted, issues };
 }

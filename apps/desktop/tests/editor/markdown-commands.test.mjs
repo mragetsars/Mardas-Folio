@@ -1,4 +1,4 @@
-import { workspaceStyles } from "../workspace-styles.mjs";
+import { desktopStyles } from "../workspace-styles.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -205,7 +205,7 @@ test("the editor does not open a second search panel", () => {
 test("focus mode restates the workspace rows it empties", () => {
   // Taking the tab strip out of the flow takes its grid row with it; without
   // restating the rows the authoring grid lands in the 40px tab track.
-  const css = workspaceStyles;
+  const css = desktopStyles;
   assert.match(css, /html\[data-focus-mode="true"\] body\[data-view="workspace"\] \.tab-bar/);
   assert.match(
     css,

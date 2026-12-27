@@ -13,7 +13,7 @@ import {
   shelfTypeLabel,
   upsert,
 } from "../../frontend/js/features/library/catalog.mjs";
-import { updateBasics } from "../../frontend/js/features/library/resume.mjs";
+import { updateBasics } from "../../frontend/js/features/documents/resume-definitions.mjs";
 import { fanOffsets } from "../../frontend/js/features/library/create-menu.mjs";
 import { readRecoveries, saveRecovery } from "../../frontend/js/features/documents/recovery.mjs";
 import { createDocument } from "../../frontend/js/core/documents.mjs";

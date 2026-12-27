@@ -180,18 +180,7 @@ fn pick_text_output(suggested_path: Option<String>) -> Option<String> {
         "Editable text",
         &["txt", "toml", "json", "yaml", "yml", "bib"],
     );
-    if let Some(suggested) = suggested_path.filter(|value| !value.trim().is_empty()) {
-        let path = PathBuf::from(suggested);
-        if let Some(parent) = path.parent().filter(|candidate| candidate.is_dir()) {
-            dialog = dialog.set_directory(parent);
-        }
-        if let Some(name) = path.file_name().and_then(|value| value.to_str()) {
-            dialog = dialog.set_file_name(name);
-        }
-    }
-    dialog
-        .save_file()
-        .map(|path| path.to_string_lossy().into_owned())
+    pick_document_output(dialog, suggested_path)
 }
 
 #[tauri::command]
@@ -226,19 +215,8 @@ fn pick_support_bundle_output() -> Option<String> {
 
 #[tauri::command(rename_all = "snake_case")]
 fn pick_pdf_output(suggested_path: Option<String>) -> Option<String> {
-    let mut dialog = rfd::FileDialog::new().add_filter("PDF document", &["pdf"]);
-    if let Some(suggested) = suggested_path.filter(|value| !value.trim().is_empty()) {
-        let path = PathBuf::from(suggested);
-        if let Some(parent) = path.parent().filter(|candidate| candidate.is_dir()) {
-            dialog = dialog.set_directory(parent);
-        }
-        if let Some(name) = path.file_name().and_then(|value| value.to_str()) {
-            dialog = dialog.set_file_name(name);
-        }
-    }
-    dialog
-        .save_file()
-        .map(|path| path.to_string_lossy().into_owned())
+    let dialog = rfd::FileDialog::new().add_filter("PDF document", &["pdf"]);
+    pick_document_output(dialog, suggested_path)
 }
 
 fn existing_path(value: &str) -> Result<PathBuf, String> {

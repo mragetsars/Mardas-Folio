@@ -675,9 +675,11 @@ def test_template_list_is_one_contract_across_engine_schema_and_form():
     schema = json.loads((ROOT / "schemas/resume/v1/source.schema.json").read_text("utf-8"))
     declared = schema["properties"]["publication"]["properties"]["template"]["enum"]
     assert [name for name in declared if name] == list(TEMPLATES)
-    form = (ROOT / "apps/desktop/frontend/js/features/library/resume.mjs").read_text("utf-8")
+    documents = ROOT / "apps/desktop/frontend/js/features/documents"
     assert TEMPLATES == ("minimal",)
-    assert "RESUME_TEMPLATES" not in form
+    for module in ("resume-definitions", "resume-native-view", "resume-view"):
+        form = (documents / f"{module}.mjs").read_text("utf-8")
+        assert "RESUME_TEMPLATES" not in form
 
 
 @pytest.mark.parametrize("character", ["a", "ش", "🧪"], ids=["ascii", "persian", "supplementary"])

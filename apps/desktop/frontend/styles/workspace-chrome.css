@@ -83,7 +83,6 @@ body[data-view="workspace"] .app-footer {
   display: none;
 }
 
-
 .brand small {
   font-size: var(--ui-text-2xs);
 }
@@ -180,10 +179,6 @@ html[dir="rtl"] .preview-actions .compact-toggle input:checked + i::after {
   color: var(--ui-text);
 }
 
-
-
-
-
 .topbar .engine {
   border: 0;
   background: transparent;
@@ -237,7 +232,6 @@ body[data-view="workspace"] main {
 .editor-pane {
   border: 0;
 }
-
 
 .editor-pane {
   grid-template-rows: var(--wb-tab-height) auto auto minmax(0, 1fr);
@@ -592,9 +586,6 @@ main {
   padding: 34px 40px 40px;
 }
 
-
-
-
 .brand strong {
   font-weight: 700;
 }
@@ -604,7 +595,6 @@ main {
   height: 34px;
   border-radius: var(--ui-radius-sm);
 }
-
 
 .topbar .engine {
   padding-inline: 10px;
