@@ -28,6 +28,8 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
   "pytest>=8.0.0",
+  # Test fixtures create PNGs and inspect the embedded icon artwork.
+  "Pillow>=12.3.0",
   # Drives the desktop frontend in UI tests and audits; the engine never imports it.
   "playwright>=1.45.0",
   "pytest-cov>=5.0.0",
@@ -41,7 +43,7 @@ dev = [
   "packaging>=24.0",
   "setuptools==84.2.1",
   "certifi>=2026.10.19",
-  "filelock>=4.2.1; python_version >= '3.11'",
+  "filelock>=4.3.0; python_version >= '3.11'",
   "wheel==0.48.0"
 ]
 desktop = [
