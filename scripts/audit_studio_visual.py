@@ -22,7 +22,7 @@ SRC = ROOT / "src"
 if SRC.is_dir() and str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from visual_qa import ensure_clean_dir, write_json  # noqa: E402
+from visual_qa import ensure_clean_dir, finish_clean_dir, write_json  # noqa: E402
 
 URL_RE = re.compile(r"https?://[^\s]+")
 
@@ -641,6 +641,8 @@ def main(argv: list[str] | None = None) -> int:
         if not str(checks.get("project_active_path") or "").strip():
             raise SystemExit("Studio project did not open an active file")
     print(f"Studio screenshot written to {screenshot_path}")
+    if args.clean:
+        finish_clean_dir(args.output_dir)
     return 0
 
 

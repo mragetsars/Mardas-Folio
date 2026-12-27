@@ -26,7 +26,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
-from lib.build.paths import prepare_output
+from lib.build.paths import mark_output, prepare_output
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
@@ -68,9 +68,32 @@ def ensure_clean_dir(path: Path) -> None:
     prepare_output(path, workspace=repo_root(), clean=True)
 
 
+def finish_clean_dir(path: Path) -> None:
+    mark_output(path, workspace=repo_root(), completed=True)
+
+
 def write_json(path: Path, payload: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def load_existing_records(manifest_path: Path) -> dict[str, dict[str, object]]:
+    if not manifest_path.is_file():
+        return {}
+    try:
+        payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return {}
+    if not isinstance(payload, dict):
+        return {}
+    records = payload.get("records", [])
+    if not isinstance(records, list):
+        return {}
+    return {
+        str(record.get("name")): record
+        for record in records
+        if isinstance(record, dict) and record.get("name")
+    }
 
 
 def _read_png_chunks(path: Path) -> tuple[dict[str, Any], bytes]:

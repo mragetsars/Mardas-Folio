@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
-import json
 import sys
 from pathlib import Path
 
@@ -16,6 +15,8 @@ if SRC.is_dir() and str(SRC) not in sys.path:
 
 from visual_qa import (  # noqa: E402
     ensure_clean_dir,
+    finish_clean_dir,
+    load_existing_records,
     png_stats,
     relative_to,
     render_pdf_pages,
@@ -154,23 +155,6 @@ def _write_sample(path: Path) -> None:
     path.write_text(FEATURE_SMOKE_MARKDOWN, encoding="utf-8")
 
 
-def _load_existing_records(manifest_path: Path) -> dict[str, dict[str, object]]:
-    if not manifest_path.is_file():
-        return {}
-    try:
-        payload = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
-        return {}
-    records = payload.get("records", [])
-    if not isinstance(records, list):
-        return {}
-    return {
-        str(record.get("name")): record
-        for record in records
-        if isinstance(record, dict) and record.get("name")
-    }
-
-
 def _record_complete(record: dict[str, object], output_dir: Path, *, render_png: bool) -> bool:
     pdf = record.get("pdf")
     if not isinstance(pdf, str) or not (output_dir / pdf).is_file():
@@ -287,7 +271,7 @@ def main(argv: list[str] | None = None) -> int:
     png_dir = args.output_dir / "png"
     pdf_dir.mkdir(parents=True, exist_ok=True)
     manifest_path = args.output_dir / "manifest.json"
-    records = _load_existing_records(manifest_path) if args.resume else {}
+    records = load_existing_records(manifest_path) if args.resume else {}
     failures: list[str] = []
 
     for appearance in appearances:
@@ -366,6 +350,8 @@ def main(argv: list[str] | None = None) -> int:
         for failure in failures:
             print(f"  {failure}", file=sys.stderr)
         return 1
+    if args.clean:
+        finish_clean_dir(args.output_dir)
     return 0
 
 

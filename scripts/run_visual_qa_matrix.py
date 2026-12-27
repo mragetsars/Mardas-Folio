@@ -23,7 +23,7 @@ SRC = ROOT / "src"
 if SRC.is_dir() and str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from visual_qa import ensure_clean_dir, run_command, write_json  # noqa: E402
+from visual_qa import ensure_clean_dir, finish_clean_dir, run_command, write_json  # noqa: E402
 
 from mardas_folio.appearance import MODES, PALETTES_ORDER, STYLES  # noqa: E402
 
@@ -373,6 +373,8 @@ def main(argv: list[str] | None = None) -> int:
     summary["finished_at"] = _utc_timestamp()
     summary["failed_chunks"] = len(failures)
     _write_summary(summary_path, summary)
+    if args.clean and not failures:
+        finish_clean_dir(args.output_dir)
     return 1 if failures else 0
 
 

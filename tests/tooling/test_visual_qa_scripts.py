@@ -217,7 +217,11 @@ def test_chunked_visual_qa_runner_builds_bounded_case_chunks() -> None:
 def test_chunked_visual_qa_runner_uses_safe_command_capture() -> None:
     source = (SCRIPTS / "run_visual_qa_matrix.py").read_text(encoding="utf-8")
 
-    assert "from visual_qa import ensure_clean_dir, run_command, write_json" in source
+    import run_visual_qa_matrix
+    import visual_qa
+
+    for name in ("ensure_clean_dir", "finish_clean_dir", "run_command", "write_json"):
+        assert getattr(run_visual_qa_matrix, name) is getattr(visual_qa, name)
     assert "subprocess.run" not in source
     assert "stdout=subprocess.PIPE" not in source
 
