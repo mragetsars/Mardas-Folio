@@ -4,6 +4,12 @@ All notable changes to Mardas Folio are tracked here.
 
 Pre-1.0 headings identify development milestones. Dates mark their first contributing commits.
 
+## 1.0.0-beta.16 - 2026-12-27
+
+### Changed
+
+- Adopted the turquoise Folio mark across the desktop, Studio and published documents.
+
 ## 1.0.0-beta.15 - 2026-12-15
 
 ### Changed

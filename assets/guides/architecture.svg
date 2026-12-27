@@ -12,15 +12,7 @@
   <rect width="1200" height="600" fill="#F3F3F3"/>
   <rect x="24" y="24" width="1152" height="552" rx="26" fill="#FFFFFF"/>
 
-  <g transform="translate(64 56)">
-    <rect x="2" y="2" width="92" height="92" rx="24" fill="#262626" stroke="#454545" stroke-width="4"/>
-    <g transform="translate(48 48) scale(0.51)" fill="#FFFFFF">
-      <g transform="rotate(0) translate(14 -60)"><path d="M0 0 H40 V14 H14 V20 H30 V34 H14 V50 H0 Z"/></g>
-      <g transform="rotate(90) translate(14 -60)"><path d="M0 0 H40 V14 H14 V20 H30 V34 H14 V50 H0 Z"/></g>
-      <g transform="rotate(180) translate(14 -60)"><path d="M0 0 H40 V14 H14 V20 H30 V34 H14 V50 H0 Z"/></g>
-      <g transform="rotate(270) translate(14 -60)"><path d="M0 0 H40 V14 H14 V20 H30 V34 H14 V50 H0 Z"/></g>
-    </g>
-  </g>
+  <image x="64" y="56" width="96" height="96" href="../../src/mardas_folio/assets/mardas-folio-app-icon.svg"/>
 
   <text x="186" y="86" font-family="Figtree,'DejaVu Sans',sans-serif" font-size="15"
         font-weight="700" letter-spacing="0.1em" fill="#171717">MARKDOWN TO PDF ENGINE</text>

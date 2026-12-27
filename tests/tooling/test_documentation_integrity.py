@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import re
 import struct
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import yaml
 from bs4 import BeautifulSoup
+from PIL import Image
 
 from mardas_folio import __version__
 from mardas_folio.markdown import render_markdown_file
@@ -55,10 +57,6 @@ def _png_dimensions(path: Path) -> tuple[int, int]:
     return struct.unpack(">II", data[16:24])
 
 
-# The transparent mark and the app tile use the shared monochrome identity.
-BRAND_INK = "#171717"
-
-
 def test_project_logo_assets_are_packaged_and_documented():
     logo = ROOT / "src/mardas_folio/assets/mardas-folio-logo.png"
     logo_white = ROOT / "src/mardas_folio/assets/mardas-folio-logo-white.png"
@@ -85,9 +83,9 @@ def test_project_logo_assets_are_packaged_and_documented():
         svg_text = asset.read_text(encoding="utf-8")
         assert svg_text.startswith("<svg")
         if asset == mark:
-            assert BRAND_INK in svg_text
+            assert 'fill="#00A396"' in svg_text
         if asset == app_icon:
-            assert all(colour in svg_text for colour in ("#262626", "#454545", "#EDEDED"))
+            assert all(colour in svg_text for colour in ("#00B8A9", "url(#surface)", "url(#rim)"))
         if asset == gui_mark_mask:
             # A CSS `mask` shorthand leaves mask-mode at match-source, which
             # Chromium resolves to luminance for an SVG referenced as an
@@ -110,20 +108,20 @@ def test_project_logo_assets_are_packaged_and_documented():
     ).read_bytes() == app_icon.read_bytes()
     assert guide_logo_png.read_bytes() == logo.read_bytes()
 
-    # Every variant is the same drawing: one F glyph in four-fold rotational
-    # symmetry. The reversed mark differs from the colour mark only in its
-    # fill, so the two can never drift into being different logos.
-    mark_white_text = mark_white.read_text(encoding="utf-8")
-    mark_text = mark.read_text(encoding="utf-8")
-    assert "#FFFFFF" in mark_white_text
-    glyph = 'd="M0 0 H40 V14 H14 V20 H30 V34 H14 V50 H0 Z"'
-    for svg_text in (
-        mark_text,
-        mark_white_text,
-        app_icon.read_text(encoding="utf-8"),
-        gui_mark_mask.read_text(encoding="utf-8"),
-    ):
-        assert svg_text.count(glyph) == 4, "the mark is no longer the four-fold F"
+    # Only colour and placement may differ between the Folio variants.
+    glyph = ET.parse(mark).find("{*}path[@id='folio-mark']")
+    assert glyph is not None and glyph.get("d")
+    for asset in (mark_white, app_icon, gui_mark_mask):
+        paths = ET.parse(asset).findall(".//{*}path")
+        assert len(paths) == 1 and paths[0].get("d") == glyph.get("d")
+    assert "#FFFFFF" in mark_white.read_text(encoding="utf-8")
+    for artwork in (readme_png.with_suffix(".svg"), ROOT / "assets/guides/architecture.svg"):
+        image = ET.parse(artwork).find("{*}image")
+        assert image is not None and (artwork.parent / image.attrib["href"]).resolve() == app_icon
+    with Image.open(ROOT / "apps/desktop/src-tauri/icons/icon.ico") as icon:
+        assert icon.info["sizes"] == {(n, n) for n in (16, 20, 24, 32, 40, 48, 64, 128, 256)}
+        assert icon.getpixel((0, 0))[3] == 0
+        assert (0, 184, 169, 255) in icon.get_flattened_data()
     assert not (ROOT / "docs/guides/images/logo.svg").exists()
     architecture = ROOT / "docs/guides/images/architecture.png"
     assert architecture.exists()
@@ -181,6 +179,7 @@ def test_changelog_is_descending_and_has_single_intro():
     assert changelog.count("All notable changes to Mardas Folio are tracked here.") == 1
     versions = VERSION_RE.findall(changelog)
     assert versions == [
+        "1.0.0-beta.16",
         "1.0.0-beta.15",
         "1.0.0-beta.14",
         "1.0.0-beta.13",

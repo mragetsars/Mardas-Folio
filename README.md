@@ -4,7 +4,7 @@
 
 > Desktop Markdown authoring and publishing for Persian, English, and mixed RTL/LTR technical documents
 
-![Language](https://img.shields.io/badge/Python-3.10%2B-9b4d00?style=flat-square&labelColor=292929) ![Typesetter](https://img.shields.io/badge/Typesetter-Native%20%2B%20HarfBuzz-9b4d00?style=flat-square&labelColor=292929) ![Desktop](https://img.shields.io/badge/Desktop-Tauri-9b4d00?style=flat-square&labelColor=292929) ![Version](https://img.shields.io/badge/Version-v1.0.0--beta.15-9b4d00?style=flat-square&labelColor=292929) ![License](https://img.shields.io/badge/License-MIT-9b4d00?style=flat-square&labelColor=292929)
+![Language](https://img.shields.io/badge/Python-3.10%2B-9b4d00?style=flat-square&labelColor=292929) ![Typesetter](https://img.shields.io/badge/Typesetter-Native%20%2B%20HarfBuzz-9b4d00?style=flat-square&labelColor=292929) ![Desktop](https://img.shields.io/badge/Desktop-Tauri-9b4d00?style=flat-square&labelColor=292929) ![Version](https://img.shields.io/badge/Version-v1.0.0--beta.16-9b4d00?style=flat-square&labelColor=292929) ![License](https://img.shields.io/badge/License-MIT-9b4d00?style=flat-square&labelColor=292929)
 
 ## Overview
 
@@ -20,7 +20,7 @@ The project ships three process interfaces around one engine — a native deskto
 
 ## Design
 
-The workspace uses Geist typography and neutral surfaces, with semantic color, spacing, and control tokens shared by light and dark themes. A monochrome accent is the default; eight accent colors are available in Appearance. The original Mardas mark remains the product identity. Interface colors and publication palettes have separate roles, so changing the workspace theme does not change the document's PDF appearance.
+The workspace uses Geist typography and neutral surfaces, with semantic color, spacing, and control tokens shared by light and dark themes. A monochrome accent is the default; eight accent colors are available in Appearance. The turquoise Folio mark stays consistent across workspace themes. Interface colors and publication palettes have separate roles, so changing the workspace theme does not change the document's PDF appearance.
 
 Write and Source edit the same Markdown file; Read presents its content without editing. The optional side preview shares Read's rendering and typography. Document width and text zoom change the workspace view, while publishing settings control the PDF. See the [current design system](./docs/DESIGN_SYSTEM_2.1.fa.md) and [engineering guide](./docs/ENGINEERING.md).
 
@@ -188,7 +188,7 @@ Release engineering builds the portable rendering runtime on its target operatin
 python -m pip install -e '.[desktop]'
 python scripts/build_standalone_runtime.py --clean
 python scripts/verify_standalone_runtime.py \
-  build/standalone-runtime/Mardas-Folio-1.0.0-beta.15-runtime-linux-x86_64 \
+  build/standalone-runtime/Mardas-Folio-1.0.0-beta.16-runtime-linux-x86_64 \
   --render
 ```
 

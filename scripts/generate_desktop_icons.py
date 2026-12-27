@@ -30,7 +30,7 @@ def generate(source: Path = DEFAULT_SOURCE, output: Path = DEFAULT_OUTPUT) -> Pa
     images[512].save(output / "icon.png", optimize=True)
     images[256].save(
         output / "icon.ico",
-        sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)],
+        sizes=[(n, n) for n in (16, 20, 24, 32, 40, 48, 64, 128, 256)],
     )
     images[1024].save(
         output / "icon.icns",

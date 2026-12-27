@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Mardas Folio</title>
+  <link rel="icon" href="/assets/mardas-folio-app-icon.svg" type="image/svg+xml">
   <style>
     :root{
       color-scheme:dark;
@@ -102,16 +103,9 @@
       padding:0 20px;border-bottom:1px solid var(--border);background:var(--shell);direction:ltr;min-width:0;
     }
     .brand{display:flex;align-items:center;gap:10px;min-width:190px;white-space:nowrap}
-    .brand-mark{width:36px;height:36px;border-radius:0;display:grid;place-items:center;background:transparent;border:0;box-shadow:none;color:var(--text);font-weight:900;letter-spacing:-.05em;padding:0;flex:0 0 36px}
+    .brand-mark{width:36px;height:36px;display:block;object-fit:contain;flex:0 0 36px}
     .brand-copy strong{display:block;font-size:15px;font-weight:750;letter-spacing:-.02em;color:var(--text)}
     .brand-copy span{display:block;margin-top:2px;color:var(--muted);font-size:11px;font-weight:500;letter-spacing:.02em}
-    /* The mark is inlined rather than pulled in as a CSS mask. As a mask it
-       rendered as nothing: the `mask` shorthand leaves mask-mode at
-       match-source, Chromium resolves that to luminance for an SVG referenced
-       as an image, and the silhouette was black. Inline, it takes
-       currentColor directly, needs no request, and cannot 404. */
-    .brand-mark svg{width:100%;height:100%;display:block;color:inherit}
-    .brand-mark svg g{fill:currentColor}
     .toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
     .btn,.seg button,select,input[type=text],input[type=number]{
       height:36px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--panel);color:var(--text);
@@ -421,8 +415,6 @@
     .btn .icon{width:15px;height:15px}
     .btn-primary .icon{width:16px;height:16px}
     .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);border:0;white-space:nowrap}
-    .brand-mark{overflow:visible;background:transparent;border:0;box-shadow:none;padding:0}
-    body.light-mode .brand-mark{background:transparent;border:0;box-shadow:none}
     .tool-group{gap:7px}.tool-divider{opacity:.72}
     .btn .icon{display:block}
     .btn-icon .icon{width:17px;height:17px;margin:auto}
@@ -488,7 +480,7 @@
   <div class="app">
     <header class="topbar">
       <div class="brand">
-        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 512 512" focusable="false"><g transform="translate(256 256) scale(2.72)" fill="currentColor"><g transform="rotate(0) translate(14 -60)"><path d="M0 0 H40 V14 H14 V20 H30 V34 H14 V50 H0 Z"/></g><g transform="rotate(90) translate(14 -60)"><path d="M0 0 H40 V14 H14 V20 H30 V34 H14 V50 H0 Z"/></g><g transform="rotate(180) translate(14 -60)"><path d="M0 0 H40 V14 H14 V20 H30 V34 H14 V50 H0 Z"/></g><g transform="rotate(270) translate(14 -60)"><path d="M0 0 H40 V14 H14 V20 H30 V34 H14 V50 H0 Z"/></g></g></svg></span>
+        <img class="brand-mark" src="/assets/mardas-folio-app-icon.svg" alt="" width="36" height="36">
         <span class="brand-copy"><strong>Mardas Folio</strong><span>Publishing studio · v__MARDAS_VERSION__</span></span>
       </div>
       <div class="toolbar" role="toolbar" aria-label="Studio toolbar">

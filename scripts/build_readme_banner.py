@@ -30,8 +30,6 @@ def build_banner(source: Path = DEFAULT_SOURCE, output: Path = DEFAULT_OUTPUT) -
     source = source.expanduser().resolve(strict=True)
     output = output.expanduser().resolve(strict=False)
     output.parent.mkdir(parents=True, exist_ok=True)
-    svg = source.read_text(encoding="utf-8")
-    html = f'<html><body style="margin:0;padding:0;background:#f3f3f3">{svg}</body></html>'
 
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
@@ -39,7 +37,8 @@ def build_banner(source: Path = DEFAULT_SOURCE, output: Path = DEFAULT_OUTPUT) -
             page = browser.new_page(
                 viewport={"width": WIDTH, "height": HEIGHT}, device_scale_factor=1
             )
-            page.set_content(html)
+            # Resolve the shared Folio icon relative to the source SVG.
+            page.goto(source.as_uri())
             # Let the webfonts settle before the frame is captured.
             page.wait_for_timeout(400)
             page.screenshot(

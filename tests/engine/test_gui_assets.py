@@ -1030,13 +1030,8 @@ def test_gui_uses_inline_svg_icons_and_project_vector_brand_mark():
     assert 'href="#icon-file-down"' in html
     assert 'href="#icon-bold"' in html
     assert 'href="#icon-table"' in html
-    # The brand mark is the project's own vector, inlined so it inherits the
-    # header's colour and needs no request to render.
-    assert '<span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 512 512"' in html
-    assert html.count('d="M0 0 H40 V14 H14 V20 H30 V34 H14 V50 H0 Z"') >= 4, (
-        "the Studio mark is not the four-fold F"
-    )
-    assert 'fill="currentColor"' in html
+    assert '<img class="brand-mark" src="/assets/mardas-folio-app-icon.svg" alt=""' in html
+    assert '<link rel="icon" href="/assets/mardas-folio-app-icon.svg"' in html
     assert "stroke-width:1.8" in html
 
 
@@ -1173,10 +1168,9 @@ def test_gui_sidebar_scrolls_and_palette_uses_compact_swatches():
 def test_gui_logo_uses_contain_fit_with_breathing_room():
     html = GUI_HTML.read_text(encoding="utf-8")
 
-    assert ".brand-mark{overflow:visible;background:transparent" in html
-    assert ".brand-mark svg{width:100%;height:100%;display:block;color:inherit}" in html
-    assert ".brand-mark svg g{fill:currentColor}" in html
-    assert "body.light-mode .brand-mark{background:transparent;border:0;box-shadow:none}" in html
+    assert (
+        ".brand-mark{width:36px;height:36px;display:block;object-fit:contain;flex:0 0 36px}" in html
+    )
 
 
 def test_studio_project_files_roundtrip_workspace_state():

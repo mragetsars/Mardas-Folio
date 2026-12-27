@@ -1,16 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400" viewBox="0 0 1200 400" role="img" aria-labelledby="banner-title banner-description">
   <title id="banner-title">Mardas Folio — room for your writing</title>
-  <desc id="banner-description">A monochrome Mardas mark, a calm writing surface and a bilingual note. Local Markdown authoring and PDF publishing.</desc>
+  <desc id="banner-description">A turquoise Folio mark, a calm writing surface and a bilingual note. Local Markdown authoring and PDF publishing.</desc>
   <rect width="1200" height="400" fill="#F3F3F3"/>
-  <g transform="translate(48 44)">
-    <rect x="1.4" y="1.4" width="69.2" height="69.2" rx="18" fill="#262626" stroke="#454545" stroke-width="2.8"/>
-    <g transform="translate(36 36) scale(0.383)" fill="#EDEDED">
-      <g transform="rotate(0) translate(14 -60)"><path d="M0 0 H40 V14 H14 V20 H30 V34 H14 V50 H0 Z"/></g>
-      <g transform="rotate(90) translate(14 -60)"><path d="M0 0 H40 V14 H14 V20 H30 V34 H14 V50 H0 Z"/></g>
-      <g transform="rotate(180) translate(14 -60)"><path d="M0 0 H40 V14 H14 V20 H30 V34 H14 V50 H0 Z"/></g>
-      <g transform="rotate(270) translate(14 -60)"><path d="M0 0 H40 V14 H14 V20 H30 V34 H14 V50 H0 Z"/></g>
-    </g>
-  </g>
+  <image x="48" y="44" width="72" height="72" href="../../src/mardas_folio/assets/mardas-folio-app-icon.svg"/>
   <g font-family="'Segoe UI', 'DejaVu Sans', sans-serif">
     <text x="140" y="84" fill="#181818" font-size="36" font-weight="700" letter-spacing="-1">Mardas Folio</text>
     <text x="141" y="110" fill="#626262" font-size="15">Your documents. Your device.</text>
