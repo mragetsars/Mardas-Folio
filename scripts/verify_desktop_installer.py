@@ -9,9 +9,13 @@ import stat
 import sys
 from pathlib import Path
 
+from lib.versions import PRODUCT_VERSION
+
 MIN_INSTALLER_BYTES = 1024 * 1024
 MAX_INSTALLER_BYTES = 2 * 1024 * 1024 * 1024
-_NAME_RE = re.compile(r"^Mardas-Folio-(?P<version>[^-]+)-windows-(?P<arch>[^-]+)-setup\.exe$")
+_NAME_RE = re.compile(
+    rf"^Mardas-Folio-(?P<version>{PRODUCT_VERSION})-windows-(?P<arch>[^-]+)-setup\.exe$"
+)
 
 
 def sha256(path: Path) -> str:

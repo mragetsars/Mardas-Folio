@@ -4,36 +4,22 @@ Use this checklist when preparing a tagged Mardas Folio release.
 
 ## Version bump
 
-The version is declared in seven places. All seven must agree, because the
-desktop package, the Rust crate and the Python distribution are built from
-different files and a mismatch is only caught late, during bundling:
-
-- `pyproject.toml` — Python distribution.
-- `src/mardas_folio/__init__.py` — `__version__`, which the engine reports over the sidecar protocol.
-- `apps/desktop/package.json` and `apps/desktop/package-lock.json` — desktop workspace.
-- `apps/desktop/src-tauri/tauri.conf.json` — bundle version used for installer and update metadata.
-- `apps/desktop/src-tauri/Cargo.toml` — Rust crate.
-- `apps/desktop/src-tauri/Cargo.lock` — the crate's own locked entry. `cargo update -p mardas-folio --offline` rewrites it after the `Cargo.toml` bump; the native desktop jobs run `cargo test --locked` and fail when the two disagree.
-
-Then update the documentation:
-
-- Update the README version badge and any sample paths that carry the version.
-- Update guide front matter and the version-history section in `docs/guides/GUIDE.en.md` and `docs/guides/GUIDE.fa.md`.
-- Update `docs/CHANGELOG.md` with the release date and a concise summary.
-
-`tests/desktop/test_desktop_app.py` and `tests/tooling/test_documentation_integrity.py` hold the
-declared versions against `__version__`, so a partial bump fails the suite.
-
-Then rebuild the desktop frontend:
+Follow [Versioning](VERSIONING.md) to select the next milestone. Preview the
+change, supply reviewed Markdown notes and verify the exact proposed tag.
+Replace the sample target with the chosen version.
 
 ```bash
+python scripts/bump_version.py 1.0.0-rc.1 --dry-run
+python scripts/bump_version.py 1.0.0-rc.1 --notes-file notes.md
+python scripts/check_version_consistency.py --tag v1.0.0-rc.1
 python scripts/build_desktop_frontend.py
+python scripts/verify_desktop_frontend.py apps/desktop/dist
 ```
 
-`apps/desktop/dist/frontend-manifest.json` carries the version too, and it is
-generated rather than declared — so it is not in the list above, and
-`verify_desktop_frontend.py` fails with "Desktop frontend manifest version is
-incorrect" until the bundle is rebuilt.
+Review the metadata, both lockfiles, README, guides and changelog in the diff.
+The generated `apps/desktop/dist/frontend-manifest.json` must report the
+product version. Rebuild the runtime and native packages from this checkout.
+A prerelease tag stages a draft prerelease with GitHub Latest disabled.
 
 ## Quality gates
 
@@ -99,7 +85,7 @@ python scripts/audit_studio_visual.py \
 
 Confirm the Project Explorer, Problems Panel, active project path, renderer-backed preview, Save/Validate controls, and Book Preview/Export controls are present. Also test an external file modification and confirm Studio reports a conflict instead of overwriting it.
 
-Use `./scripts/clean_workspace.sh --patches` after local patch application if temporary patch bundles were unpacked into the repository root.
+Review `./scripts/clean_workspace.sh --dry-run` before removing completed outputs. Keep patch bundles until their changes have been verified independently.
 
 Semantic visual contracts are enforced with `scripts/check_visual_contracts.py`; they reject incomplete manifests, blank/implausibly small rasters, and missing Studio interaction checks while avoiding machine-specific hash baselines. The release gate writes PDF preflight data to `build/release/pdf-preflight.json` and one-case Visual QA smoke artifacts to `build/release/visual-qa-smoke/` unless `MARDAS_RELEASE_VISUAL_QA=1` is set. The full visual matrix is chunked and resumable: rerun `python scripts/run_visual_qa_matrix.py --output-dir build/release/visual-qa --render-png --resume` to skip chunks whose manifests are already complete. The matrix summary records active-chunk heartbeat data so a slow runner can be inspected while it is still running.
 
@@ -168,31 +154,31 @@ GitHub-hosted release jobs use `actions/attest` to create signed SLSA build-prov
 gh attestation verify artifact-name --repo mragetsars/Mardas-Folio
 ```
 
-The workflow uploads the manifest-governed release payload and the generated Sigstore bundles as separate artifacts. The attestation artifact has its own checksum inventory because signatures are produced only after the release payload is finalized. The workflow does not create or publish a GitHub Release automatically; publishing remains an explicit maintainer action.
+The workflow uploads the manifest-governed release payload and the generated Sigstore bundles as separate artifacts. The attestation artifact has its own checksum inventory because signatures are produced only after the release payload is finalized. The workflow can stage a draft. A maintainer approves publication after verifying its provenance.
 
 ## Commit style
 
-Keep commit subjects short and conventional. Existing history uses subjects such as:
+Use one reviewable change per commit and give it a short, scoped subject.
 
 ```text
-feat: add PDF export progress feedback
-fix: harden display math and pagebreak directives
-docs: refresh guide PDF examples
-chore(release): prepare 1.0.0-beta.16
+feat(publishing): report PDF export progress
+fix(typesetting): preserve direction around inline formulas
+docs(guides): demonstrate publication settings in both languages
 ```
-
-Prefer one concern per commit so generated patches stay reviewable.
 
 ## Tagging
 
-After the final commit is in place and CI is green:
+After CI passes and the release is approved, tag the reviewed commit and push
+only that tag. Substitute the complete product version, including any prerelease suffix.
 
 ```bash
 git tag vX.Y.Z
-git push origin master --tags
+git push origin refs/tags/vX.Y.Z
 ```
 
-The `Release Artifacts` workflow runs on `v*` tags and uploads the Python distributions and regenerated guide PDFs. Create the GitHub Release from the tag, copy the matching `docs/CHANGELOG.md` entry into the release notes, and attach the workflow artifacts.
+The `Release Artifacts` workflow runs on `v*` tags. Verify the Python
+distributions, regenerated guide PDFs and the matching changelog section before
+publishing the draft. Keep generated PDF files out of Git.
 
 ### Verify a draft before publishing it
 

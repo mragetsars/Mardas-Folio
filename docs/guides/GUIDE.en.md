@@ -65,7 +65,7 @@ Markdown -> Structured HTML -> Folio typesetter -> PDF
 Folio sets every page itself. It converts Markdown into structured HTML, then shapes each line with HarfBuzz, orders mixed Persian and English text with the Unicode bidirectional algorithm, breaks paragraphs with the Knuth–Plass algorithm, sets formulas from the OpenType MATH table of Libertinus Math, draws Mermaid diagrams and SVG images as vectors, and writes a PDF with embedded, subset fonts. No browser takes part in publishing.
 
 > [!NOTE]
-> This guide is both documentation and a rendering sample. The PDF version of this file is available in the `examples/` directory, so users can inspect the actual output of every major feature.
+> This guide is both documentation and a rendering sample. Run `./scripts/build_examples.sh` from the repository root to generate both PDF guides under `examples/`.
 
 > [!TIP]
 > Mardas Folio now keeps user-facing feature documentation in this guide instead of maintaining parallel feature-reference pages. Release, maintenance, security, and changelog files remain under `docs/` for project operations.
@@ -181,7 +181,7 @@ Release engineering treats Mardas Folio as an installable desktop application ra
 
 From **Help → Save Support Bundle**, users can create a troubleshooting ZIP that records the Mardas/runtime versions and renderer availability. The bundle deliberately excludes document contents, document paths, environment variables, and the home-directory path.
 
-Credentialed release builds in version 1.0.0-beta.16 can expose **Settings → Software Updates** when the maintainer public key is embedded. Update checks are user-initiated, run through the native Rust boundary, use an HTTPS metadata endpoint, and install only Tauri-signed payloads. Development/source builds without that key show updates as unavailable rather than contacting the network. A version tag can stage a GitHub Draft Release only after the required Windows, macOS, Linux, checksum, SBOM, updater-metadata, and attestation jobs succeed; it never publishes automatically. Windows code signing and macOS Developer ID signing/notarization are not guaranteed by repository tests and require evidence from the actual credentialed release run. The updater private key must never be stored in a document, project, support bundle, or repository. Mardas Folio Trial is updated separately from the released version. Software Updates reports that status in Trial.
+Credentialed release builds in version 1.0.0-beta.16 can expose **Settings → Software Updates** when the maintainer public key is embedded. Update checks are user-initiated, run through the native Rust boundary, use an HTTPS metadata endpoint, and install only Tauri-signed payloads. Development/source builds without that key show updates as unavailable rather than contacting the network. A version tag can stage a GitHub Draft Release only after the required Windows, macOS, Linux, checksum, SBOM, updater-metadata, and attestation jobs succeed; it never publishes automatically. Windows code signing and macOS Developer ID signing/notarization are not guaranteed by repository tests and require evidence from the actual credentialed release run. The updater private key must never be stored in a document, project, support bundle, or repository. Mardas Folio Trial is updated separately from the released version. Software Updates reports that status in Trial. Prerelease builds also disable update checks and installation from the stable feed, even when signed.
 
 ## Native Mardas Folio authoring preview
 

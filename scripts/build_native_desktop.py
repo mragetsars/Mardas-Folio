@@ -496,6 +496,44 @@ def _normalized_name(bundle: str, *, platform_name: str, architecture: str) -> s
     return stem + suffixes[bundle]
 
 
+def _normalize_debian_version(path: Path, version: str) -> None:
+    """Make a prerelease sort before its final version under dpkg."""
+    expected = version.replace("-", "~")
+
+    def read_version() -> str:
+        return subprocess.check_output(
+            ["dpkg-deb", "--field", str(path), "Version"], text=True
+        ).strip()
+
+    actual = read_version()
+    if actual == expected:
+        return
+    if actual != version:
+        raise ValueError(f"Unexpected Debian package version: {actual!r}")
+    # Tauri embeds SemVer unchanged. Repack only the local build before
+    # checksums and attestations. AppImage signatures cover a separate file.
+    with tempfile.TemporaryDirectory(dir=path.parent) as temporary:
+        tree = Path(temporary) / "package"
+        subprocess.run(["dpkg-deb", "--raw-extract", str(path), str(tree)], check=True)
+        control = tree / "DEBIAN/control"
+        if control.resolve(strict=True) != control or not control.is_file():
+            raise ValueError("Unsafe Debian control file")
+        text, count = re.subn(
+            rf"^Version: {re.escape(version)}$",
+            f"Version: {expected}",
+            control.read_text(encoding="utf-8"),
+            flags=re.MULTILINE,
+        )
+        if count != 1:
+            raise ValueError("Expected one Debian Version field")
+        control.write_text(text, encoding="utf-8")
+        subprocess.run(
+            ["dpkg-deb", "--build", "--root-owner-group", str(tree), str(path)], check=True
+        )
+    if read_version() != expected:
+        raise ValueError("Rebuilt Debian package has the wrong version")
+
+
 def _copy_verified(
     candidate: Path,
     output: Path,
@@ -507,11 +545,13 @@ def _copy_verified(
     final = output / _normalized_name(
         bundle, platform_name=platform_name, architecture=architecture
     )
-    return publish_verified(
-        candidate,
-        final,
-        lambda staged: verify_native_artifact(staged, expected_version=__version__),
-    )
+
+    def verify(staged: Path) -> None:
+        if bundle == "deb":
+            _normalize_debian_version(staged, __version__)
+        verify_native_artifact(staged, expected_version=__version__)
+
+    return publish_verified(candidate, final, verify)
 
 
 def _sha256_bytes(data: bytes) -> str:

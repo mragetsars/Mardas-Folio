@@ -93,9 +93,9 @@ def _fake_api_key() -> str:
     return "-----BEGIN PRIVATE KEY-----\n" + ("A" * 128) + "\n-----END PRIVATE KEY-----\n"
 
 
-def test_signed_update_assembly_uses_verified_native_payloads(tmp_path: Path) -> None:
+@pytest.mark.parametrize("version", ["1.30.0", "1.0.0-rc.1"])
+def test_signed_update_assembly_uses_verified_native_payloads(tmp_path: Path, version: str) -> None:
     module = _load("assemble_signed_updates.py")
-    version = "1.30.0"
     public_key = _signed_release_files(tmp_path, version)
 
     latest = module.assemble(
@@ -308,6 +308,8 @@ def test_release_workflow_stages_signed_updater_assets_in_draft_only() -> None:
         "gh release create",
         "--draft",
         "--verify-tag",
+        "--prerelease --latest=false",
+        "scripts/check_version_consistency.py",
         "Refusing to overwrite a published GitHub Release",
         "release_mode:",
         "MARDAS_RELEASE_MODE: ${{ inputs.release_mode || 'draft' }}",

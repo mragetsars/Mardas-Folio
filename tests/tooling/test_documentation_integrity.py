@@ -7,6 +7,7 @@ from pathlib import Path
 
 import yaml
 from bs4 import BeautifulSoup
+from packaging.version import Version
 from PIL import Image
 
 from mardas_folio import __version__
@@ -17,7 +18,7 @@ GUIDES = [
     ROOT / "docs/guides/GUIDE.en.md",
     ROOT / "docs/guides/GUIDE.fa.md",
 ]
-VERSION_RE = re.compile(r"^## (\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?) - \d{4}-\d{2}-\d{2}$", re.MULTILINE)
+VERSION_RE = re.compile(r"^## (\S+) - \d{4}-\d{2}-\d{2}$", re.MULTILINE)
 
 
 def _front_matter(path: Path) -> dict[str, object]:
@@ -183,50 +184,15 @@ def test_changelog_is_descending_and_has_single_intro():
 
     assert changelog.startswith("# Changelog\n\nAll notable changes")
     assert changelog.count("All notable changes to Mardas Folio are tracked here.") == 1
-    versions = VERSION_RE.findall(changelog)
-    assert versions == [
-        "1.0.0-beta.16",
-        "1.0.0-beta.15",
-        "1.0.0-beta.14",
-        "1.0.0-beta.13",
-        "1.0.0-beta.12",
-        "1.0.0-beta.11",
-        "1.0.0-beta.10",
-        "1.0.0-beta.9",
-        "1.0.0-beta.8",
-        "1.0.0-beta.7",
-        "1.0.0-beta.6",
-        "1.0.0-beta.5",
-        "1.0.0-beta.4",
-        "1.0.0-beta.3",
-        "1.0.0-beta.2",
-        "1.0.0-beta.1",
-        "1.0.0-alpha.7",
-        "1.0.0-alpha.6",
-        "1.0.0-alpha.5",
-        "1.0.0-alpha.4",
-        "1.0.0-alpha.3",
-        "1.0.0-alpha.2",
-        "1.0.0-alpha.1",
-        "0.18.0",
-        "0.17.0",
-        "0.16.0",
-        "0.15.0",
-        "0.14.0",
-        "0.13.0",
-        "0.12.0",
-        "0.11.0",
-        "0.10.0",
-        "0.9.0",
-        "0.8.0",
-        "0.7.0",
-        "0.6.0",
-        "0.5.0",
-        "0.4.0",
-        "0.3.0",
-        "0.2.0",
-        "0.1.0",
-    ]
+    labels = VERSION_RE.findall(changelog)
+    assert len(labels) == len(re.findall(r"^## ", changelog, re.MULTILINE))
+    versions = [Version(label) for label in labels]
+    assert versions == sorted(versions, reverse=True)
+    assert len(versions) == len(set(versions))
+    assert labels[0] == __version__
+    assert "0.1.0" in labels
+    assert any(label.startswith("1.0.0-alpha.") for label in labels)
+    assert any(label.startswith("1.0.0-beta.") for label in labels)
     assert "docs/ROADMAP.md" not in changelog
 
 

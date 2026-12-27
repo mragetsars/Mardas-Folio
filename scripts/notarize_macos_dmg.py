@@ -9,10 +9,12 @@ import platform
 import re
 import subprocess  # nosec B404 - fixed executables and fixed argument arrays only.
 import sys
-import tempfile
 from dataclasses import dataclass
 from pathlib import Path, PurePath
 from typing import Any, Mapping, Sequence
+
+from lib.build.publish import atomic_write_json
+from lib.versions import PRODUCT_VERSION
 
 NATIVE_MANIFEST_NAME = "desktop-native-manifest.json"
 MAX_JSON_BYTES = 1024 * 1024
@@ -64,20 +66,6 @@ def _read_json(path: Path) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise MacOSNotarizationError("Native manifest root must be an object")
     return payload
-
-
-def _atomic_write_json(path: Path, payload: Mapping[str, Any]) -> None:
-    fd, raw = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
-    temporary = Path(raw)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
-            json.dump(payload, handle, ensure_ascii=False, indent=2, sort_keys=True)
-            handle.write("\n")
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temporary, path)
-    finally:
-        temporary.unlink(missing_ok=True)
 
 
 def _bounded_line(environment: Mapping[str, str], name: str) -> str:
@@ -244,7 +232,7 @@ def _resolve_normalized_dmg(
 ) -> tuple[Path, dict[str, Any]]:
     version = str(manifest.get("version", ""))
     architecture = str(manifest.get("architecture", ""))
-    if not re.fullmatch(r"[A-Za-z0-9.]+", version) or not re.fullmatch(
+    if not re.fullmatch(PRODUCT_VERSION, version) or not re.fullmatch(
         r"[A-Za-z0-9_]+", architecture
     ):
         raise MacOSNotarizationError("Native manifest version or architecture is invalid")
@@ -346,7 +334,7 @@ def notarize_macos_dmg(
         "ticket_stapled": True,
     }
     manifest["os_signing"] = updated_contract
-    _atomic_write_json(manifest_path, manifest)
+    atomic_write_json(manifest_path, manifest)
     return dmg
 
 

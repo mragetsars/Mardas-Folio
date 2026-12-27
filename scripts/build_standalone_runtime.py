@@ -22,7 +22,7 @@ if str(SCRIPT_DIR) not in sys.path:
 
 from verify_standalone_runtime import load_and_verify_manifest  # noqa: E402
 
-from lib.build.paths import prepare_output, validate_output  # noqa: E402
+from lib.build.paths import mark_output, prepare_output, validate_output  # noqa: E402
 from lib.build.publish import publish_directory  # noqa: E402
 from lib.build.runtime_manifest import (  # noqa: E402
     RUNTIME_FILE_TYPE,
@@ -214,6 +214,7 @@ def build(args: argparse.Namespace) -> tuple[Path, Path | None]:
     validate_output(final_dir, workspace=ROOT, generated=(build_root,))
 
     def verify_produced(directory: Path) -> None:
+        mark_output(directory, workspace=ROOT)
         _write_manifest(directory)
         load_and_verify_manifest(directory, expected_version=__version__)
 

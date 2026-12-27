@@ -19,7 +19,7 @@ from typing import Any, Iterable, Mapping, Sequence
 
 from packaging.markers import default_environment
 from packaging.requirements import Requirement
-from packaging.utils import canonicalize_name
+from packaging.utils import canonicalize_name, parse_wheel_filename
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
@@ -35,6 +35,7 @@ from lib.build.runtime_manifest import (  # noqa: E402
     validate_symlink_graph,
     validate_symlink_target,
 )
+from lib.versions import python_version  # noqa: E402
 
 PROJECT_NAME = "mardas-folio"
 REPOSITORY_URL = "https://github.com/mragetsars/Mardas-Folio"
@@ -166,7 +167,7 @@ print(json.dumps(rows, ensure_ascii=False, sort_keys=True))
 """
     # Query only the explicitly selected Python interpreter with a fixed inline script.
     completed = subprocess.run(  # nosec B603
-        [str(python_executable), "-c", script],
+        [str(python_executable), "-I", "-c", script],
         check=False,
         capture_output=True,
         text=True,
@@ -812,11 +813,15 @@ def verify_offline_bundle(path: Path, *, expected_version: str) -> None:
         wheel_names = [
             name for name in names if name.startswith("wheelhouse/") and name.endswith(".whl")
         ]
-        if not any(
-            canonicalize_name(PROJECT_NAME).replace("-", "_") in name.lower()
-            for name in wheel_names
-        ):
-            raise ReleaseProvenanceError("Offline bundle does not include the project wheel")
+        project_versions = []
+        for name in wheel_names:
+            package, version, *_ = parse_wheel_filename(Path(name).name)
+            if package == PROJECT_NAME:
+                project_versions.append(str(version))
+        if project_versions != [python_version(expected_version)]:
+            raise ReleaseProvenanceError(
+                "Offline bundle must include exactly one matching project wheel"
+            )
 
 
 def verify_standalone_runtime(path: Path, *, expected_version: str) -> None:
@@ -824,7 +829,7 @@ def verify_standalone_runtime(path: Path, *, expected_version: str) -> None:
 
     if path.is_symlink() or not path.is_file():
         raise ReleaseProvenanceError(f"Standalone runtime is missing or unsafe: {path}")
-    if expected_version not in path.name:
+    if not path.name.startswith(f"Mardas-Folio-{expected_version}-runtime-"):
         raise ReleaseProvenanceError(
             "Standalone runtime filename does not contain the release version"
         )

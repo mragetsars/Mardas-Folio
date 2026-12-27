@@ -12,6 +12,8 @@ import zipfile
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from lib.versions import PRODUCT_VERSION
+
 MIN_NATIVE_BYTES = 64 * 1024
 MAX_NATIVE_BYTES = 4 * 1024 * 1024 * 1024
 MAX_PORTABLE_FILES = 25_000
@@ -21,48 +23,60 @@ _PATTERNS = (
     (
         "desktop-installer",
         "windows",
-        re.compile(r"^Mardas-Folio-(?P<version>[^-]+)-windows-(?P<arch>[^-]+)-setup\.exe$"),
+        re.compile(
+            rf"^Mardas-Folio-(?P<version>{PRODUCT_VERSION})-windows-(?P<arch>[^-]+)-setup\.exe$"
+        ),
     ),
     (
         "desktop-portable",
         "windows",
-        re.compile(r"^Mardas-Folio-(?P<version>[^-]+)-windows-(?P<arch>[^-]+)-portable\.zip$"),
+        re.compile(
+            rf"^Mardas-Folio-(?P<version>{PRODUCT_VERSION})-windows-(?P<arch>[^-]+)-portable\.zip$"
+        ),
     ),
     (
         "desktop-dmg",
         "macos",
-        re.compile(r"^Mardas-Folio-(?P<version>[^-]+)-macos-(?P<arch>[^-]+)\.dmg$"),
+        re.compile(rf"^Mardas-Folio-(?P<version>{PRODUCT_VERSION})-macos-(?P<arch>[^-]+)\.dmg$"),
     ),
     (
         "desktop-appimage",
         "linux",
-        re.compile(r"^Mardas-Folio-(?P<version>[^-]+)-linux-(?P<arch>[^-]+)\.AppImage$"),
+        re.compile(
+            rf"^Mardas-Folio-(?P<version>{PRODUCT_VERSION})-linux-(?P<arch>[^-]+)\.AppImage$"
+        ),
     ),
     (
         "desktop-deb",
         "linux",
-        re.compile(r"^Mardas-Folio-(?P<version>[^-]+)-linux-(?P<arch>[^-]+)\.deb$"),
+        re.compile(rf"^Mardas-Folio-(?P<version>{PRODUCT_VERSION})-linux-(?P<arch>[^-]+)\.deb$"),
     ),
     (
         "desktop-macos-updater",
         "macos",
-        re.compile(r"^Mardas-Folio-(?P<version>[^-]+)-macos-(?P<arch>[^-]+)-updater\.tar\.gz$"),
+        re.compile(
+            rf"^Mardas-Folio-(?P<version>{PRODUCT_VERSION})-macos-(?P<arch>[^-]+)-updater\.tar\.gz$"
+        ),
     ),
     (
         "desktop-update-signature",
         "windows",
-        re.compile(r"^Mardas-Folio-(?P<version>[^-]+)-windows-(?P<arch>[^-]+)-setup\.exe\.sig$"),
+        re.compile(
+            rf"^Mardas-Folio-(?P<version>{PRODUCT_VERSION})-windows-(?P<arch>[^-]+)-setup\.exe\.sig$"
+        ),
     ),
     (
         "desktop-update-signature",
         "linux",
-        re.compile(r"^Mardas-Folio-(?P<version>[^-]+)-linux-(?P<arch>[^-]+)\.AppImage\.sig$"),
+        re.compile(
+            rf"^Mardas-Folio-(?P<version>{PRODUCT_VERSION})-linux-(?P<arch>[^-]+)\.AppImage\.sig$"
+        ),
     ),
     (
         "desktop-update-signature",
         "macos",
         re.compile(
-            r"^Mardas-Folio-(?P<version>[^-]+)-macos-(?P<arch>[^-]+)-updater\.tar\.gz\.sig$"
+            rf"^Mardas-Folio-(?P<version>{PRODUCT_VERSION})-macos-(?P<arch>[^-]+)-updater\.tar\.gz\.sig$"
         ),
     ),
 )

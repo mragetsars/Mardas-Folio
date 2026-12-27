@@ -25,6 +25,8 @@ from release_provenance import (
     verify_offline_bundle,
 )
 
+from lib.versions import product_version
+
 INSTALL_PY = r"""#!/usr/bin/env python3
 from __future__ import annotations
 
@@ -174,7 +176,7 @@ def _project_version(wheel: Path) -> str:
         metadata = archive.read(metadata_names[0]).decode("utf-8", errors="strict")
     for line in metadata.splitlines():
         if line.startswith("Version: "):
-            return line.removeprefix("Version: ").strip()
+            return product_version(line.removeprefix("Version: ").strip())
     raise ReleaseProvenanceError("Project wheel does not declare a version")
 
 

@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 from generate_update_manifest import verify_update_manifest
+from packaging.utils import parse_sdist_filename, parse_wheel_filename
 from release_provenance import (
     ReleaseProvenanceError,
     build_release_manifest,
@@ -23,6 +24,8 @@ from release_provenance import (
     write_json,
 )
 from verify_native_desktop import verify_native_artifact
+
+from lib.versions import python_version
 
 MANIFEST_NAME = "RELEASE-MANIFEST.json"
 CHECKSUMS_NAME = "CHECKSUMS.sha256"
@@ -95,17 +98,19 @@ def verify_release(
         raise ReleaseProvenanceError(
             "Release must contain exactly one wheel and one source distribution"
         )
-    normalized = version.replace("-", "_")
-    if version not in wheel_names[0] and normalized not in wheel_names[0]:
-        raise ReleaseProvenanceError("Wheel filename does not contain the release version")
-    if version not in sdist_names[0]:
+    distribution = python_version(version)
+    wheel_name, wheel_version, *_ = parse_wheel_filename(wheel_names[0])
+    sdist_name, sdist_version = parse_sdist_filename(sdist_names[0])
+    if wheel_name != "mardas-folio" or str(wheel_version) != distribution:
+        raise ReleaseProvenanceError("Wheel filename does not match the Python release")
+    if sdist_name != "mardas-folio" or str(sdist_version) != distribution:
         raise ReleaseProvenanceError(
-            "Source distribution filename does not contain the release version"
+            "Source distribution filename does not match the Python release"
         )
 
     sbom_names = [item["name"] for item in payload["artifacts"] if item["kind"] == "spdx-sbom"]
     for name in sbom_names:
-        validate_spdx_document(read_json(directory / name), expected_version=version)
+        validate_spdx_document(read_json(directory / name), expected_version=distribution)
     for item in payload["artifacts"]:
         if item["kind"] == "offline-install-bundle":
             verify_offline_bundle(directory / item["name"], expected_version=version)

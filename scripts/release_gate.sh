@@ -28,7 +28,9 @@ if [[ "${MARDAS_SKIP_SECURITY_AUDIT:-0}" != "1" ]]; then
   bash scripts/security_audit.sh
 fi
 
-tmp_pdf="${TMPDIR:-/tmp}/mardas-folio-release-smoke.pdf"
+release_tmp="$(mktemp -d "${TMPDIR:-/tmp}/mardas-folio-release.XXXXXXXX")"
+trap 'rm -rf -- "$release_tmp"' EXIT
+tmp_pdf="$release_tmp/smoke.pdf"
 timeout "${MARDAS_RELEASE_SMOKE_TIMEOUT:-240}" \
   python -m mardas_folio.cli \
     docs/guides/GUIDE.en.md \
@@ -97,12 +99,9 @@ if [[ -z "$wheel_path" ]]; then
   exit 1
 fi
 
-verify_venv="$(mktemp -d "${TMPDIR:-/tmp}/mardas-folio-release-venv.XXXXXX")"
-project_smoke="$(mktemp -d "${TMPDIR:-/tmp}/mardas-folio-project-smoke.XXXXXX")"
-cleanup_release_gate() {
-  rm -rf "$verify_venv" "$project_smoke" "$tmp_pdf"
-}
-trap cleanup_release_gate EXIT
+verify_venv="$release_tmp/venv"
+project_smoke="$release_tmp/project"
+mkdir "$project_smoke"
 
 python -m venv "$verify_venv"
 venv_python="$verify_venv/bin/python"
@@ -112,6 +111,8 @@ if [[ "${OS:-}" == "Windows_NT" ]]; then
   venv_bin="$verify_venv/Scripts"
 fi
 
+# Never let the source checkout shadow the wheel under test.
+unset PYTHONPATH
 "$venv_python" -m pip install --disable-pip-version-check "$wheel_path"
 "$venv_python" -m pip check
 "$venv_bin/folio" --version
@@ -348,13 +349,23 @@ for module in ("render_pool.py", "studio_jobs.py"):
         raise SystemExit(f"Missing packaged performance module: {module}")
 PY
 
-release_version="$($venv_python -c 'from importlib import metadata; print(metadata.version("mardas-folio"))')"
+release_version="$(python scripts/check_version_consistency.py)"
+installed_version="$("$venv_python" -I -c 'from importlib.metadata import version; print(version("mardas-folio"))')"
+expected_version="$(PYTHONPATH=scripts python -c 'from lib.versions import python_version; import sys; print(python_version(sys.argv[1]))' "$release_version")"
+test "$installed_version" = "$expected_version"
+test "$("$venv_python" -I -c 'from mardas_folio import __version__; print(__version__)')" = "$release_version"
 sdist_path="$(find dist -maxdepth 1 -type f -name '*.tar.gz' -print -quit)"
 if [[ -z "$sdist_path" ]]; then
   echo "Release gate failed: source distribution was not produced." >&2
   exit 1
 fi
 source_revision="$(git rev-parse HEAD 2>/dev/null || printf 'unknown')"
+PYTHONPATH="scripts${PYTHONPATH:+:$PYTHONPATH}" python - <<'PY_EXTEND'
+from lib.build.paths import prepare_output
+from lib.paths import ROOT
+
+prepare_output(ROOT / "dist", workspace=ROOT, clean=False)
+PY_EXTEND
 python scripts/generate_sbom.py \
   --python "$venv_python" \
   --distribution mardas-folio \
@@ -369,3 +380,11 @@ python scripts/finalize_release_artifacts.py \
   --source-revision "$source_revision" \
   --source-date-epoch "$SOURCE_DATE_EPOCH" \
   --require-sbom
+
+
+PYTHONPATH="scripts${PYTHONPATH:+:$PYTHONPATH}" python - <<'PY_COMPLETE'
+from lib.build.paths import mark_output
+from lib.paths import ROOT
+
+mark_output(ROOT / "dist", workspace=ROOT, completed=True)
+PY_COMPLETE

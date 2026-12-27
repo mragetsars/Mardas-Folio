@@ -6,18 +6,26 @@ import re
 import sys
 from pathlib import Path
 
+from lib.versions import PENDING_NOTES, validate_version
+
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CHANGELOG = ROOT / "docs" / "CHANGELOG.md"
 
 
 def extract_release_notes(text: str, *, version: str) -> str:
+    escaped = re.escape(validate_version(version))
     pattern = re.compile(
-        rf"(?ms)^##\s+\[?{re.escape(version)}\]?[^\n]*\n(?P<body>.*?)(?=^##\s+|\Z)"
+        rf"(?ms)^##[ \t]+(?:{escaped}|\[{escaped}\])(?:[ \t]+-[ \t]+[^\n]+)?[ \t]*\n"
+        r"(?P<body>.*?)(?=^##[ \t]+|\Z)"
     )
-    match = pattern.search(text)
-    if match is None:
+    matches = list(pattern.finditer(text))
+    if not matches:
         raise ValueError(f"Changelog does not contain a section for version {version}")
-    body = match.group("body").strip()
+    if len(matches) != 1:
+        raise ValueError(f"Duplicate changelog sections for version {version}")
+    body = matches[0].group("body").strip()
+    if PENDING_NOTES in body:
+        raise ValueError(f"Changelog for {version} still contains unreviewed notes")
     if not body:
         raise ValueError(f"Changelog section for version {version} is empty")
     if len(body.encode("utf-8")) > 128 * 1024:

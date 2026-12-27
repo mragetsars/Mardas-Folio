@@ -13,6 +13,7 @@ import pytest
 import yaml
 from packaging.version import Version
 
+from mardas_folio import __version__
 from tests._paths import ROOT
 
 try:
@@ -32,11 +33,13 @@ def _project_version() -> str:
 
 
 def test_project_version_metadata_matches() -> None:
-    assert _project_version() == "1.0.0b16"
-    version = "1.0.0-beta.16"
+    version = __version__
+    assert _project_version() == str(Version(version))
 
     assert f'__version__ = "{version}"' in _read("src/mardas_folio/__init__.py")
-    assert re.search(rf"Version-v{re.escape(version.replace('-', '--'))}-[a-zA-Z0-9]+[?)]", _read("README.md"))
+    assert re.search(
+        rf"Version-v{re.escape(version.replace('-', '--'))}-[a-zA-Z0-9]+[?)]", _read("README.md")
+    )
     assert f'version: "{version}"' in _read("docs/guides/GUIDE.en.md")
     assert f'version: "{version}"' in _read("docs/guides/GUIDE.fa.md")
     assert re.search(
@@ -193,28 +196,45 @@ def test_normalize_sdist_preserves_archive_permissions(tmp_path: Path) -> None:
 def test_pytest_can_import_src_from_checkout() -> None:
     pyproject = _read("pyproject.toml")
 
-    assert 'pythonpath = ["src"]' in pyproject
+    assert tomllib.loads(pyproject)["tool"]["pytest"]["ini_options"]["pythonpath"] == [
+        "src",
+        "scripts",
+    ]
     assert 'testpaths = ["tests"]' in pyproject
 
 
 def test_source_distribution_manifest_includes_release_support_files() -> None:
     manifest = _read("MANIFEST.in")
 
+    assert "recursive-include examples *.pdf" not in manifest
+    _, boundary, allowlist = manifest.partition("global-exclude *.md\n")
+    assert boundary
+    for entry in [
+        "include README.md",
+        "include docs/guides/GUIDE.en.md docs/guides/GUIDE.fa.md",
+        "include examples/ux-review/typography.md",
+        "include tests/fixtures/markdown-corpus.md",
+        "include apps/desktop/src-tauri/resources/sidecar/README.md",
+    ]:
+        assert entry in allowlist.splitlines()
+    assert not re.search(r"(?m)^recursive-include .*\*\.md", allowlist)
     for expected in [
         "include pyrightconfig.json",
         "include apps/desktop/src-tauri/Cargo.lock",
-        "recursive-include docs *.md *.png *.bib *.json",
-        "recursive-include examples *.pdf",
+        "recursive-include docs *.png *.bib *.json",
+        "recursive-include tests/fixtures *.json",
+        "recursive-include apps/desktop/frontend/assets *.woff *.woff2 *.txt LICENSE",
+        "include apps/desktop/src-tauri/Info.plist",
         "recursive-include scripts *.py *.sh",
         "recursive-include packaging *.py *.spec",
         "recursive-include schemas *.json",
         "recursive-include tests *.py",
-        "recursive-include apps *.html *.css *.mjs *.json *.toml *.rs *.png *.ico *.icns *.svg *.md",
+        "recursive-include apps *.html *.css *.mjs *.json *.toml *.rs *.png *.ico *.icns *.svg",
         "prune apps/desktop/node_modules",
         "prune apps/desktop/dist",
         "prune apps/desktop/src-tauri/target",
         "prune apps/desktop/src-tauri/resources/sidecar",
-        "include apps/desktop/src-tauri/resources/sidecar/README.md",
+        "prune **/.*",
         "recursive-include .github *.yml",
         "prune build",
         "prune dist",

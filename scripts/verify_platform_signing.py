@@ -10,11 +10,13 @@ import re
 import shutil
 import subprocess  # nosec B404 - fixed executables and fixed argument arrays only.
 import sys
-import tempfile
 import zipfile
 from pathlib import Path, PurePath
 from typing import Any, Mapping, Sequence
 from urllib.parse import urlparse
+
+from lib.build.publish import atomic_write_json
+from lib.versions import PRODUCT_VERSION
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_ARTIFACT_DIR = ROOT / "build" / "desktop-native"
@@ -27,7 +29,7 @@ APPLE_IDENTITY_RE = re.compile(
     r"^Developer ID Application: [^\x00-\x1f\x7f]{1,350} \((?P<team>[A-Z0-9]{10})\)$"
 )
 EVIDENCE_NAME_RE = re.compile(
-    r"^Mardas-Folio-(?P<version>[^-]+)-(?P<platform>windows|macos|linux)-"
+    rf"^Mardas-Folio-(?P<version>{PRODUCT_VERSION})-(?P<platform>windows|macos|linux)-"
     r"(?P<arch>[A-Za-z0-9_]+)-signing-evidence\.json$"
 )
 SUBMISSION_ID_RE = re.compile(
@@ -70,20 +72,6 @@ def _read_json(path: Path) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise SigningVerificationError(f"Signing JSON root must be an object: {path.name}")
     return payload
-
-
-def _atomic_write_json(path: Path, payload: Mapping[str, Any]) -> None:
-    fd, raw = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
-    temporary = Path(raw)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
-            json.dump(payload, handle, ensure_ascii=False, indent=2, sort_keys=True)
-            handle.write("\n")
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temporary, path)
-    finally:
-        temporary.unlink(missing_ok=True)
 
 
 def _bounded_output(value: str) -> str:
@@ -460,7 +448,7 @@ def verify_runner_signing(
         raise SigningVerificationError("Native manifest release metadata is invalid")
     version = str(manifest.get("version", ""))
     architecture = str(manifest.get("architecture", ""))
-    if not version or not re.fullmatch(r"[A-Za-z0-9.]+", version):
+    if not version or not re.fullmatch(PRODUCT_VERSION, version):
         raise SigningVerificationError("Native manifest version is invalid")
     if not re.fullmatch(r"[A-Za-z0-9_]+", architecture):
         raise SigningVerificationError("Native manifest architecture is invalid")
@@ -502,7 +490,7 @@ def verify_runner_signing(
         "artifacts": records,
         **details,
     }
-    _atomic_write_json(evidence_path, evidence)
+    atomic_write_json(evidence_path, evidence)
     evidence_digest = sha256_file(evidence_path)
     updated_contract = dict(contract)
     updated_contract.update(
@@ -516,7 +504,7 @@ def verify_runner_signing(
         updated_contract["signer"] = details["signer"]
     updated_manifest = dict(manifest)
     updated_manifest["os_signing"] = updated_contract
-    _atomic_write_json(manifest_path, updated_manifest)
+    atomic_write_json(manifest_path, updated_manifest)
     return evidence_path
 
 

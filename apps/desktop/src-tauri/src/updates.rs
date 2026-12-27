@@ -82,11 +82,16 @@ fn validate_endpoint(value: &str) -> Result<Url, String> {
 
 fn update_feed(
     identifier: &str,
+    prerelease: bool,
     pubkey: Option<&'static str>,
     endpoint: &str,
 ) -> Result<(&'static str, Url), String> {
     if identifier == TRIAL_IDENTIFIER {
         return Err("Automatic updates are disabled in Trial.".into());
+    }
+    // The stable feed can still advertise a numerically newer legacy build.
+    if prerelease {
+        return Err("Automatic updates are disabled for prerelease builds.".into());
     }
     let pubkey =
         pubkey.ok_or_else(|| "Automatic updates are not configured for this build.".to_string())?;
@@ -99,6 +104,7 @@ fn update_feed(
 fn update_configuration(app: &AppHandle) -> Result<(&'static str, Url), String> {
     let feed = update_feed(
         &app.config().identifier,
+        !app.package_info().version.pre.is_empty(),
         compile_time_pubkey(),
         compile_time_endpoint(),
     )?;
@@ -111,7 +117,13 @@ fn update_configuration(app: &AppHandle) -> Result<(&'static str, Url), String> 
 pub fn status(app: &AppHandle) -> UpdateStatus {
     let current_version = app.package_info().version.to_string();
     let trial = app.config().identifier == TRIAL_IDENTIFIER;
-    let channel = if trial { "trial" } else { "stable" };
+    let channel = if trial {
+        "trial"
+    } else if !app.package_info().version.pre.is_empty() {
+        "prerelease"
+    } else {
+        "stable"
+    };
     match update_configuration(app) {
         Ok((_, endpoint)) => UpdateStatus {
             configured: true,
@@ -253,15 +265,29 @@ mod tests {
         let endpoint = "https://example.invalid/latest.json";
         let key = Some("test-key");
         assert_eq!(
-            update_feed(TRIAL_IDENTIFIER, key, endpoint).unwrap_err(),
+            update_feed(TRIAL_IDENTIFIER, false, key, endpoint).unwrap_err(),
             "Automatic updates are disabled in Trial."
         );
         assert_eq!(
-            update_feed("io.github.mragetsars.mardas-folio", key, endpoint)
+            update_feed("io.github.mragetsars.mardas-folio", false, key, endpoint)
                 .unwrap()
                 .1
                 .as_str(),
             endpoint
+        );
+    }
+
+    #[test]
+    fn prerelease_rejects_the_stable_feed_with_an_embedded_key() {
+        assert_eq!(
+            update_feed(
+                "io.github.mragetsars.mardas-folio",
+                true,
+                Some("test-key"),
+                DEFAULT_ENDPOINT
+            )
+            .unwrap_err(),
+            "Automatic updates are disabled for prerelease builds."
         );
     }
 

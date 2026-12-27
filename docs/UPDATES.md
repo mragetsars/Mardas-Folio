@@ -147,6 +147,11 @@ python scripts/generate_update_manifest.py \
 
 ## Application behavior
 
+Trial and prerelease builds disable checks and installation, even when the
+signing key is configured. Install those builds manually. The stable feed may
+still advertise a legacy version higher than the new development line.
+[Versioning](VERSIONING.md) describes the channel and packaging rules.
+
 The **Settings → Software Updates** panel is intentionally manual:
 
 1. the application reads its embedded update configuration;

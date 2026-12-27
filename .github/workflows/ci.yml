@@ -451,7 +451,7 @@ jobs:
       - name: Verify native Windows packages
         shell: pwsh
         run: |
-          $version = python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])"
+          $version = python scripts/check_version_consistency.py --installed
           $artifacts = Get-ChildItem build/desktop-native -File | Where-Object { $_.Name -match '^Mardas-Folio-.*\.(exe|zip)$' }
           if (-not $artifacts) { throw 'Native Windows desktop artifacts were not created.' }
           foreach ($artifact in $artifacts) {
@@ -548,7 +548,7 @@ jobs:
       - name: Verify native desktop packages
         shell: bash
         run: |
-          version="$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")"
+          version="$(python scripts/check_version_consistency.py --installed)"
           found=0
           while IFS= read -r -d '' artifact; do
             python scripts/verify_native_desktop.py "$artifact" --version "$version"

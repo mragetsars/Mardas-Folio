@@ -4,6 +4,7 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
 
+python scripts/check_version_consistency.py
 python -m ruff check .
 python -m ruff format --check src scripts tests packaging
 bash scripts/check_types.sh

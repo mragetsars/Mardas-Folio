@@ -100,7 +100,11 @@ jobs:
         id: metadata
         shell: bash
         run: |
-          version="$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          args=(--installed)
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            args+=(--tag "$GITHUB_REF_NAME")
+          fi
+          version="$(python scripts/check_version_consistency.py "${args[@]}")"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Run complete release gate
@@ -815,17 +819,21 @@ jobs:
           version="${{ needs.build-core.outputs.version }}"
           tag="v$version"
           title="Mardas Folio $version"
+          channel=()
+          if [[ "$version" == *-* ]]; then
+            channel=(--prerelease --latest=false)
+          fi
           if gh release view "$tag" --json isDraft >/tmp/mardas-release.json 2>/dev/null; then
             is_draft="$(python -c 'import json; print(str(json.load(open("/tmp/mardas-release.json"))["isDraft"]).lower())')"
             if [ "$is_draft" != "true" ]; then
               echo "Refusing to overwrite a published GitHub Release: $tag" >&2
               exit 1
             fi
-            gh release edit "$tag" --draft --title "$title" --notes-file build/RELEASE-NOTES.md
+            gh release edit "$tag" --draft "${channel[@]}" --title "$title" --notes-file build/RELEASE-NOTES.md
             gh release upload "$tag" build/release/* --clobber
           else
             gh release create "$tag" build/release/* \
-              --draft \
+              --draft "${channel[@]}" \
               --verify-tag \
               --title "$title" \
               --notes-file build/RELEASE-NOTES.md

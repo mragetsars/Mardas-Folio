@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import stat
 import sys
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlparse
+
+from lib.versions import validate_version
 
 SUPPORTED_TARGETS = {
     "windows-x86_64",
@@ -26,20 +27,11 @@ class UpdateManifestError(ValueError):
     pass
 
 
-_SEMVER_RE = re.compile(
-    r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
-    r"(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?"
-    r"(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$"
-)
-
-
 def _validate_version(value: str) -> str:
-    cleaned = value.strip()
-    if cleaned.startswith("v"):
-        cleaned = cleaned[1:]
-    if not _SEMVER_RE.fullmatch(cleaned):
-        raise UpdateManifestError(f"Invalid semantic update version: {value!r}")
-    return cleaned
+    try:
+        return validate_version(value.strip().removeprefix("v"))
+    except ValueError as exc:
+        raise UpdateManifestError(f"Invalid semantic update version: {value!r}") from exc
 
 
 def _validate_https_url(value: str) -> str:
