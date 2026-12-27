@@ -9,7 +9,7 @@ Feature documentation is intentionally **not** split into separate reference pag
 - [English guide](./guides/GUIDE.en.md) — complete English user manual and live rendering sample.
 - [راهنمای فارسی](./guides/GUIDE.fa.md) — complete Persian user manual and RTL/Persian live rendering sample.
 
-Generated PDF versions are stored in:
+Run `./scripts/build_examples.sh` in the repository root to build both PDFs. The release workflow attaches the generated files to its artifacts. A fresh checkout includes the sources.
 
 - `examples/GUIDE.en.pdf`
 - `examples/GUIDE.fa.pdf`
@@ -50,7 +50,9 @@ Their published outputs are not committed. Build them as described in the [maint
 - [Release checklist](./RELEASE.md) — release gate, build, tag, and artifact workflow.
 - [Maintenance workflow](./MAINTENANCE.md) — routine local checks, guide builds, distribution builds, and patch hygiene.
 - [Engineering guide](./ENGINEERING.md) — module ownership, fixtures, behavioral testing, design-system rules and verification commands.
-- [گزارش بازبینی مهندسی](./reviews/ENGINEERING_REVIEW.fa.md) — implemented refactoring, validation evidence and review limits (November 2026).
+- [معیارهای نگارش و انتشار](./UX_AUTHORING_AUDIT.fa.md) — usability criteria and acceptance scenarios for native documents.
+- [قرارداد محیط کار](./WORKSPACE_PRODUCT_CONTRACT.fa.md) — workspace interaction requirements.
+- [Versioning](./VERSIONING.md) — product lifecycle, validation and release metadata.
 - [Security policy](./SECURITY.md) — trust boundaries for Markdown, HTML, assets, Studio, the typesetter, and PDF metadata.
 - [Native distribution](./DISTRIBUTION.md) — Windows/macOS/Linux package contracts and clean-machine release boundary.
 - [Desktop update readiness](./UPDATES.md) — signed updater metadata, key handling, and activation gates.
@@ -59,15 +61,9 @@ Their published outputs are not committed. Build them as described in the [maint
   - [Desktop product boundaries](./architecture/ADR-001-desktop-product-boundaries.md)
   - [Sidecar IPC](./architecture/ADR-002-sidecar-ipc.md)
   - [Frozen runtime](./architecture/ADR-003-frozen-runtime.md)
+  - [Native Tauri shell](./architecture/ADR-004-native-tauri-shell.md)
   - [Service and UI module boundaries](./architecture/ADR-005-service-and-ui-module-boundaries.md)
   - [Sidecar protocol v1](./architecture/SIDECAR-PROTOCOL-v1.md)
-
-## Historical reviews
-
-Dated editor, design, and engineering findings live in [reviews/](./reviews/).
-They describe the state examined at the time; current ownership and development
-rules live in [ENGINEERING.md](./ENGINEERING.md). Historical PASS results do not
-replace fresh regression checks.
 
 ## Rule of thumb
 

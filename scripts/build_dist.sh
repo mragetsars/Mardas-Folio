@@ -12,7 +12,12 @@ export PYTHONHASHSEED="${PYTHONHASHSEED:-0}"
 export TZ="${TZ:-UTC}"
 umask 022
 
-rm -rf dist
+PYTHONPATH="scripts${PYTHONPATH:+:$PYTHONPATH}" python - <<'PY_PREPARE'
+from lib.build.paths import prepare_output
+from lib.paths import ROOT
+
+prepare_output(ROOT / "dist", workspace=ROOT, clean=True)
+PY_PREPARE
 
 build_frontend_available() {
   (
@@ -72,3 +77,11 @@ for archive in dist/*.tar.gz; do
   [[ -e "$archive" ]] || continue
   python scripts/normalize_sdist.py "$archive" --epoch "$SOURCE_DATE_EPOCH"
 done
+
+
+PYTHONPATH="scripts${PYTHONPATH:+:$PYTHONPATH}" python - <<'PY_COMPLETE'
+from lib.build.paths import mark_output
+from lib.paths import ROOT
+
+mark_output(ROOT / "dist", workspace=ROOT, completed=True)
+PY_COMPLETE

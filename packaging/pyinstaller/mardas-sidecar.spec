@@ -17,7 +17,11 @@ asset_suffixes = {".css", ".png", ".svg", ".html", ".js", ".json", ".ttf", ".otf
 datas = [
     (str(path), str(Path("mardas_folio/assets") / path.relative_to(assets).parent))
     for path in sorted(assets.rglob("*"))
-    if path.is_file() and path.suffix in asset_suffixes
+    if not path.is_symlink()
+    and path.is_file()
+    and path.suffix in asset_suffixes
+    and not any(part.startswith(".") for part in path.relative_to(assets).parts)
+    and (path.suffix != ".md" or path.relative_to(assets).as_posix() == "mathjax/NOTICE.md")
 ]
 datas += copy_metadata("mardas-folio")
 binaries = []

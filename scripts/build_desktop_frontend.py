@@ -41,6 +41,11 @@ def source_files(source: Path) -> Iterable[Path]:
             raise ValueError(f"Desktop frontend must not contain symlinks: {path}")
         if not path.is_file():
             continue
+        relative = path.relative_to(source)
+        if any(part.startswith(".") for part in relative.parts):
+            continue
+        if relative.suffix.lower() == ".md" and relative.as_posix() != "THIRD_PARTY_NOTICES.md":
+            continue
         count += 1
         size = path.stat().st_size
         total += size

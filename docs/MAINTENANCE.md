@@ -139,7 +139,7 @@ MARDAS_RENDER_SMOKE=1 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 \
   python -m pytest -q tests/engine/test_performance_reliability.py
 ```
 
-Verify that Studio returns `429 export_queue_full` when the bounded queue is exhausted, queued cancellation prevents work from starting, running cancellation is reported as cooperative, completed PDFs are streamed from disk, and an idle worker closes its reusable browser after the configured timeout.
+Verify that Studio returns `429 export_queue_full` when the bounded queue is exhausted, queued cancellation prevents work from starting, running cancellation is reported as cooperative, completed PDFs are streamed from disk, and an idle worker releases its render session after the configured timeout.
 
 ## Generated examples
 
@@ -183,7 +183,7 @@ folio docs/guides/GUIDE.en.md \
   --quality-report build/quality-smoke.json
 ```
 
-Do not override a strict failure merely to make a release pass. Confirm that each report has no error event, that MathJax detected/rendered counts match, and that named destinations and internal links are preserved. Font binaries remain external dependencies and must not be committed or included in patch bundles.
+Do not override a strict failure merely to make a release pass. Confirm that each report has no error event, that MathJax detected/rendered counts match, and that named destinations and internal links are preserved. Preserve the bundled fonts and their licenses. Keep local font experiments out of patch bundles.
 
 ## Appearance matrix audit
 
@@ -215,7 +215,7 @@ Build wheel and source distribution artifacts with:
 ./scripts/build_dist.sh
 ```
 
-The script removes the previous `dist/` directory before building so stale packages do not get uploaded by mistake. It derives `SOURCE_DATE_EPOCH` from the current commit when possible, fixes locale/timezone-sensitive build inputs, and normalizes the source archive so repeated wheel and sdist builds from the same tree are byte-identical.
+The script verifies the previous `dist/` inventory before replacing it. Move any unrecognized, modified or incomplete output to a safe location before rebuilding. It derives `SOURCE_DATE_EPOCH` from the current commit when possible, fixes locale/timezone-sensitive build inputs, and normalizes the source archive so repeated wheel and sdist builds from the same tree are byte-identical.
 
 ## Release artifacts workflow
 
@@ -255,30 +255,59 @@ The frozen sidecar also excludes Pillow, roughly 18 MB. It is not a dependency o
 
 ## Patch set hygiene
 
-Keep generated patch sets easy to apply:
-
-1. Make one logical change per commit.
-2. Keep commit subjects in the existing conventional style: `feat:`, `fix:`, `docs:`, or `chore:`.
-3. Run `./scripts/check.sh` before formatting patches.
-4. Regenerate `examples/*.pdf` only in a dedicated `docs: refresh guide PDF examples` commit.
-5. Keep binary outputs out of normal code commits unless the commit is explicitly about generated assets.
-
+Keep each patch focused on one change. Use a scoped subject such as
+`fix(editor): restore focus after closing search`. Run `./scripts/check.sh` before
+formatting patches. Keep the guide sources and required media in Git. The
+release workflow regenerates and distributes both PDF guides.
 
 ## Workspace cleanup
 
-Generated artifacts should not live in the repository root. Use the cleanup helper
-when local test runs, editable installs, or patch application leave cache/build files
-behind:
+Run the preview before selecting a category for deletion.
 
 ```bash
-./scripts/clean_workspace.sh
-./scripts/clean_workspace.sh --patches
+./scripts/clean_workspace.sh --dry-run
+./scripts/clean_workspace.sh --category qa --older-than 14 --apply
+./scripts/clean_workspace.sh --category cache --older-than 30 --apply
 ```
 
-The default cleanup removes Python caches, pytest/ruff caches, build outputs,
-editable-install metadata, and the common root-level `output.pdf` scratch file.
-The `--patches` option also removes a temporary root-level `patches/` directory
-after patch sets have been applied.
+The default retention period is 14 days since the newest entry changed.
+`--older-than 0` includes recent outputs. Repeat `--category` to combine groups.
+Stop writers first. A skipped unsafe path produces a nonzero exit status.
+
+| Category | Eligible output |
+| --- | --- |
+| `packages` | A complete, unchanged wheel and source distribution build in `dist/` |
+| `qa` | Completed, unchanged visual matrices under `build/visual-qa/full` or `build/release/visual-qa*` and the release Studio project capture |
+| `cache` | Recognized pytest and Ruff caches at the repository root with their original producer tags and file layouts |
+
+The helper compares a content inventory before removing build outputs.
+It skips incomplete runs, unknown cache entries, links and modified outputs.
+Preserve patches, archives, failure evidence, profiles, documents and recovery
+data separately. The helper never selects the whole build tree or persistent
+application data.
+
+Reuse one virtual environment and the locked desktop dependencies. Keep temporary
+runs under `build/local-containment/`. Direct `TEMP`, `TMP` and `TMPDIR` to a
+dedicated working directory before tests and builds. Remove temporary files
+created by successful runs after recording results. Review failure evidence
+after 14 days and preserve unresolved cases until they can be reproduced.
+Keep backups outside disposable outputs. Reuse Cargo targets only across builds
+with compatible toolchains, platforms and profiles. Keep release targets separate.
+
+## Finding a verification tool
+
+The commands in `scripts/` keep stable entry points. Shared code lives under
+`scripts/lib/audit/` and `scripts/lib/build/`. Use `--help` on individual Python
+commands for fixture and output options.
+
+| Task | Entry points |
+| --- | --- |
+| Editor interactions | `audit_editor_*.py`, `audit_table_*.py`, `audit_write_code_blocks.py` |
+| Document and book workflows | `audit_document_*.py`, `audit_book_workflow.py`, `audit_authoring_workspace.py` |
+| Desktop UI, accessibility and bidirectional text | `audit_desktop_*.py`, `audit_bidi_*.py`, `audit_shell_architecture.py` |
+| Engine and application state | `audit_engine_queue.py`, `audit_frontend_integrity.py`, `audit_update_safety.py` |
+| PDF and Studio appearance | `run_visual_qa_matrix.py`, `audit_studio_visual.py`, `check_visual_contracts.py`, `compare_visual_snapshots.py` |
+| Distribution | `build_dist.sh`, `build_offline_bundle.py`, `build_standalone_runtime.py`, `build_native_desktop.py` |
 
 ## Release gate
 
@@ -312,7 +341,7 @@ npm --prefix apps/desktop ci --no-audit --no-fund
 npm --prefix apps/desktop run check:editor
 python scripts/build_desktop_frontend.py
 python scripts/verify_desktop_frontend.py apps/desktop/dist
-node --test apps/desktop/tests/*.test.mjs
+npm --prefix apps/desktop test
 python -m pytest -q tests/desktop/test_desktop_app.py
 cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --locked
 ```

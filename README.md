@@ -228,7 +228,7 @@ Mardas-Folio/
 │   └── tests/                  # Node test suite for the interface contracts
 ├── docs/                       # Guides, architecture decisions, release and security policy
 │   └── guides/                 # Complete English and Persian user guides
-├── examples/                   # Generated PDF outputs of the guides
+├── examples/                   # Typography fixture and locally generated guide PDFs
 ├── packaging/                  # PyInstaller entrypoint and frozen-runtime specification
 ├── schemas/                    # Versioned sidecar JSON-RPC schemas
 ├── scripts/                    # Checks, distributions, runtime builds, visual QA
@@ -249,7 +249,7 @@ Mardas Folio uses a guide-first documentation model; the guides are both the use
 - Native guides you can open in the app or publish: the Sheet guide ([English](./docs/guides/GUIDE.en.sheet.json), [فارسی](./docs/guides/GUIDE.fa.sheet.json)) and the Résumé guide ([English](./docs/guides/GUIDE.en.resume.json), [فارسی](./docs/guides/GUIDE.fa.resume.json)).
 - [Documentation map](./docs/README.md) — index for release, maintenance, security, and documentation policy.
 
-Generated PDF versions of both guides are in [`examples/`](./examples/). They also serve as release-facing print samples during typography and media audits.
+Build both PDF guides with `./scripts/build_examples.sh` after installing the development dependencies. The script writes print samples under `examples/`. The release workflow regenerates and distributes them alongside the application.
 
 Operations references: [Changelog](./docs/CHANGELOG.md), [Release checklist](./docs/RELEASE.md), [Maintenance workflow](./docs/MAINTENANCE.md), [Distribution](./docs/DISTRIBUTION.md), [Updates](./docs/UPDATES.md), [Security policy](./docs/SECURITY.md), [Release signing](./docs/RELEASE_SIGNING.md), and [Documentation policy](./docs/DOCUMENTATION.md).
 

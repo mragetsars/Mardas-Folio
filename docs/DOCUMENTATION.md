@@ -90,7 +90,7 @@ Run `python scripts/build_readme_banner.py` for the `assets/readme/mardas-folio.
 
 All notable changes...
 
-## x.y.z - YYYY-MM-DD
+## 1.0.0-beta.1 - YYYY-MM-DD
 
 ### Added / Changed / Fixed / Documentation / Tests
 
@@ -101,18 +101,16 @@ Rules:
 
 - entries are sorted newest to oldest;
 - each version appears once;
-- generated guide PDF refreshes belong in the same release patch as the source change;
+- commit the Markdown guides and referenced media. Regenerate the PDFs for release artifacts and keep them out of Git and source distributions.
 - development/audit artifacts should not be committed unless they are intended as permanent tooling;
 - when a release patch changes user-facing behavior, bump version metadata and refresh the guide PDFs through `scripts/build_examples.sh`.
 
 ## Historical changelog reconstruction
 
-The detailed pre-`1.5.0` changelog entries are reconstructed from the public baseline, early project documentation, and the feature set that existed before structured release notes began. They are not intended to imply that every older milestone was tagged as a published GitHub release. Keep the reconstruction conservative:
-
-- describe capabilities that are visible in the baseline code or documentation;
-- avoid inventing external release dates, distribution channels, or user counts;
-- keep uncertain history under `Notes` rather than `Added` or `Fixed`;
-- prefer broad version-shaped milestones such as `1.4.0` GUI baseline or `1.3.0` Markdown feature expansion when exact early patch tags are unavailable.
+The early entries describe development milestones. Record capabilities when
+their implementation or documentation first supports them. Keep later work out
+of earlier snapshots. A milestone date records development activity and does
+not establish a publication date. Verify actual releases and tags separately.
 
 ## Local verification
 

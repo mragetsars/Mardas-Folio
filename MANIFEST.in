@@ -1,24 +1,44 @@
 include LICENSE
-include README.md
+include .editorconfig .prettierrc.json
 include assets/readme/mardas-folio.png
+recursive-include assets *.svg
+include apps/desktop/.prettierignore
+include apps/desktop/src-tauri/Info.plist
 include pyproject.toml
 include pyrightconfig.json
 include apps/desktop/src-tauri/Cargo.lock
-recursive-include docs *.md *.png *.bib *.json
-recursive-include examples *.pdf
+recursive-include docs *.png *.bib *.json
 recursive-include scripts *.py *.sh
 recursive-include packaging *.py *.spec
 recursive-include schemas *.json
 recursive-include tests *.py
-recursive-include .github *.yml
+recursive-include tests/fixtures *.json
 prune build
 prune dist
 prune patches
 recursive-exclude * __pycache__ *.py[cod]
 recursive-exclude * .pytest_cache .ruff_cache
-recursive-include apps *.html *.css *.mjs *.json *.toml *.rs *.png *.ico *.icns *.svg *.md
+recursive-include apps *.html *.css *.mjs *.json *.toml *.rs *.png *.ico *.icns *.svg
+recursive-include apps/desktop/frontend/assets *.woff *.woff2 *.txt LICENSE
+prune apps/desktop/src-tauri/gen/schemas
 prune apps/desktop/node_modules
 prune apps/desktop/dist
 prune apps/desktop/src-tauri/target
 prune apps/desktop/src-tauri/resources/sidecar
+prune **/.*
+recursive-include .github *.yml
+global-exclude *.md
+include README.md
+include apps/desktop/README.md
+include apps/desktop/frontend/THIRD_PARTY_NOTICES.md
 include apps/desktop/src-tauri/resources/sidecar/README.md
+include docs/README.md docs/CHANGELOG.md docs/DISTRIBUTION.md docs/DOCUMENTATION.md
+include docs/ENGINEERING.md docs/MAINTENANCE.md docs/RELEASE.md docs/RELEASE_SIGNING.md
+include docs/SECURITY.md docs/UPDATES.md docs/VERSIONING.md
+include docs/DESIGN_SYSTEM_2.1*.md docs/NOTES_DESIGN_SYSTEM*.md
+include docs/UX_AUTHORING_AUDIT*.md docs/WORKSPACE_PRODUCT_CONTRACT*.md
+include docs/architecture/ADR-*.md docs/architecture/SIDECAR-PROTOCOL-*.md
+include docs/guides/GUIDE.en.md docs/guides/GUIDE.fa.md
+include examples/ux-review/typography.md
+include src/mardas_folio/assets/mathjax/NOTICE.md
+include tests/fixtures/markdown-corpus.md

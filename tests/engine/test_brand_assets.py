@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import os
 import re
+import subprocess
 from pathlib import Path
 
 from mardas_folio import brand_assets
@@ -45,21 +47,13 @@ def test_the_product_is_named_mardas_folio_everywhere_it_is_named() -> None:
     # package, the distribution and its wheel, the commands, and the browser
     # GUI's own former name.
     forbidden = re.compile(r"Mardas[ _-]?MD2PDF|mrs-md2pdf|Mardas Studio", re.IGNORECASE)
-    skip_dirs = {
-        ".git",
-        ".venv",
-        "node_modules",
-        "target",
-        "build",
-        "dist",
-        "patches",
-        "__pycache__",
-        ".pytest_cache",
-        ".ruff_cache",
-        "artifacts",
-        # Staged build output: a copy of the engine, renamed at its source.
-        "resources",
-    }
+    if (root / ".git").exists():
+        names = subprocess.check_output(
+            ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"], cwd=root
+        )
+        sources = (root / os.fsdecode(name) for name in names.split(bytes(1)) if name)
+    else:
+        sources = root.rglob("*")
     skip_files = {
         # A record of what was released under the old name.
         root / "docs" / "CHANGELOG.md",
@@ -67,12 +61,9 @@ def test_the_product_is_named_mardas_folio_everywhere_it_is_named() -> None:
         Path(__file__).resolve(),
     }
 
-    historical_reviews = root / "docs" / "reviews"
     offenders: list[str] = []
-    for path in root.rglob("*"):
-        if not path.is_file() or path in skip_files or historical_reviews in path.parents:
-            continue
-        if any(part in skip_dirs for part in path.parts):
+    for path in sources:
+        if path.is_symlink() or not path.is_file() or path in skip_files:
             continue
         if path.suffix.lower() not in {
             ".py",
