@@ -1261,3 +1261,31 @@ def test_workspace_and_settings_restore_their_own_preferences(
         expect(page.locator("#settings-modal")).to_be_hidden()
         expect(page.locator("#document-zoom-reset")).to_have_text("135%")
         assert source.read_text(encoding="utf-8") == content
+
+
+def test_shell_grid_rows_have_one_unconditional_owner(component_browser, frontend_url):
+    page = component_browser.new_page()
+    try:
+        page.goto(frontend_url + "/index.html")
+        owners = page.evaluate(
+            """() => {
+              const selectors = ['.shell', 'body[data-view="workspace"] .shell',
+                'body[data-view="workspace"] .editor-pane', '.preview-pane'];
+              const owners = Object.fromEntries(selectors.map(key => [key, []]));
+              function visit(sheet) {
+                for (const rule of sheet.cssRules) {
+                  if (rule instanceof CSSImportRule) visit(rule.styleSheet);
+                  if (!(rule instanceof CSSStyleRule) || !rule.style.gridTemplateRows) continue;
+                  for (const selector of rule.selectorText.split(', ')) {
+                    if (Object.hasOwn(owners, selector)) owners[selector].push(sheet.href);
+                  }
+                }
+              }
+              for (const sheet of document.styleSheets) if (sheet.href) visit(sheet);
+              return owners;
+            }"""
+        )
+        for selector, paths in owners.items():
+            assert len(paths) == 1, (selector, paths)
+    finally:
+        page.close()

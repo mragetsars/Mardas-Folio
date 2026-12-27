@@ -10,6 +10,7 @@ import unicodedata
 from pathlib import Path
 
 from tests._paths import ROOT
+from tests.desktop._styles import workspace_styles
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -307,11 +308,25 @@ def test_frontend_is_modular_and_workflow_focused(authored_frontend_sources) -> 
     assert 'type="module" src="./js/main.mjs"' in index
     assert '<link rel="stylesheet" href="./styles/workspace.css">' in index
     assert (DESKTOP / "frontend" / "styles/workspace.css").is_file()
-    assert "sidecar_request" in main
-    assert "sidecar_cancel" in main
+    sidecar = authored_frontend_sources["adapters/sidecar-api.mjs"]
+    for command in ("sidecar_request", "sidecar_cancel"):
+        assert command in sidecar
+        assert command not in main
+    publication = authored_frontend_sources["adapters/publication-api.mjs"]
+    for method in (
+        "publication.inspect_output",
+        "render.document",
+        "validate.document",
+        "preview.pdf_release",
+    ):
+        assert method in publication
     assert "desktop-open-files" in main
     assert "createProjectSearch(" in main
-    assert "projectSearch.clear()" in main
+    assert "createProjectLifecycle(" in main
+    assert (
+        "projectSearch.clear()"
+        in authored_frontend_sources["features/workspace/project-lifecycle.mjs"]
+    )
     assert '"searchResultsLimited"' in project_search
     assert "searchResultsLimited:" in authored_frontend_sources["core/messages/project-search.mjs"]
     for method in (
@@ -378,7 +393,7 @@ def test_frontend_is_modular_and_workflow_focused(authored_frontend_sources) -> 
 
 def test_native_workspace_has_explicit_layout_controls_and_accessible_panes() -> None:
     index = (DESKTOP / "frontend" / "index.html").read_text(encoding="utf-8")
-    workspace_css = (DESKTOP / "frontend" / "styles/workspace.css").read_text(encoding="utf-8")
+    workspace_css = workspace_styles()
     soup = BeautifulSoup(index, "html.parser")
 
     sidebar = soup.select_one("#author-sidebar")
@@ -461,7 +476,7 @@ def test_workbench_takes_its_direction_from_the_interface_language() -> None:
     ``<html dir>`` and reaches the panes by inheritance.
     """
     styles = (DESKTOP / "frontend" / "styles/base.css").read_text(encoding="utf-8")
-    workspace_css = (DESKTOP / "frontend" / "styles/workspace.css").read_text(encoding="utf-8")
+    workspace_css = workspace_styles()
 
     pinned = (
         ".authoring-grid",
@@ -811,7 +826,7 @@ def test_desktop_accessibility_contracts_cover_navigation_and_modals() -> None:
 
 def test_runtime_built_menu_controls_carry_accessible_names() -> None:
     # Export controls are exercised in tests/browser/test_export_options.py.
-    main = (DESKTOP / "frontend" / "js" / "main.mjs").read_text(encoding="utf-8")
+    main = (DESKTOP / "frontend/js/features/workspace/context-menu.mjs").read_text(encoding="utf-8")
     start = main.index("function openEditorContextMenu")
     assert 'setAttribute("role", "menuitem")' in main[start : start + 3000]
 
@@ -1019,7 +1034,7 @@ def test_editor_recognises_every_callout_the_engine_publishes() -> None:
         f"the editor does not recognise these callouts: {sorted(engine_kinds - editor_kinds)}"
     )
 
-    styles = (DESKTOP / "frontend" / "styles/workspace.css").read_text(encoding="utf-8")
+    styles = workspace_styles()
     unstyled = [kind for kind in engine_kinds if f".cm-md-callout-{kind}" not in styles]
     assert unstyled == [], f"these callouts have no colour: {sorted(unstyled)}"
 
@@ -1034,9 +1049,7 @@ def test_palette_swatches_show_the_colour_the_engine_prints() -> None:
     """
     from mardas_folio.appearance import PALETTES
 
-    main = (
-        DESKTOP / "frontend" / "js" / "features" / "export" / "export-options-panel.mjs"
-    ).read_text(encoding="utf-8")
+    main = (DESKTOP / "frontend/js/core/publication-palettes.mjs").read_text(encoding="utf-8")
     block = main.split("const PALETTE_ACCENTS = Object.freeze({", 1)[1].split("});", 1)[0]
     shown = dict(re.findall(r'(\w+):\s*"(#[0-9a-fA-F]{6})"', block))
     expected = {name: palette["accent"] for name, palette in PALETTES.items()}

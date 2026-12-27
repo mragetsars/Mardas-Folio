@@ -6,7 +6,7 @@ cd "$repo_root"
 
 export PYTEST_DISABLE_PLUGIN_AUTOLOAD=1
 critical_modules=(
-  quality pdf_navigation protocol runtime application sidecar workspace
+  quality pdf_navigation protocol runtime application operations library library_removal sidecar workspace
   document_store document_assets render_requests request_validation engine_errors file_io
   render_contracts page_geometry print_layout projects publishing source_documents source_kind sheet resume
   typeset
@@ -30,6 +30,7 @@ coverage run \
   tests/engine/test_document_save_consistency.py \
   tests/engine/test_document_encoding_roundtrip.py \
   tests/engine/test_asset_boundary.py \
+  tests/engine/test_library_index.py \
   tests/engine/test_file_transactions.py \
   tests/engine/test_file_io.py \
   tests/engine/test_engine_boundaries.py \

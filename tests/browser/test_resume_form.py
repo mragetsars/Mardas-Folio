@@ -397,8 +397,15 @@ def test_resume_document_editing_round_trips_source(
         assert page.evaluate("window.assetImports") == 0
         assert not (tmp_path / "assets" / asset.name).exists()
         page.locator('.area-nav [data-area="export"]').click()
+        expect(design).to_be_visible()
         if design.get_attribute("open") is None:
-            design.locator("summary").first.click()
+            design.locator(":scope > summary").click()
+        photo_group = design.locator("details.resume-extra").filter(
+            has=page.locator('[data-resume-focus="photo-path"]')
+        )
+        expect(photo_group).to_be_visible()
+        if photo_group.get_attribute("open") is None:
+            photo_group.locator(":scope > summary").click()
         expect(studio("photo-path")).to_have_value("")
         studio("choose-photo").click()
         expect(studio("photo-path")).to_have_value("assets/fictional-headshot.png")

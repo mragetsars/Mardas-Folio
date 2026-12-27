@@ -25,7 +25,7 @@ boundary over introducing a new framework or duplicating behavior.
 | `frontend/js/features/` | Documents/tabs/persistence, book creation/chapters/operations, export, settings/updater and workspace panes/project navigation/search |
 | `frontend/js/ui/` | Shared DOM components, focus, keyboard interactions and notifications with injected callbacks |
 | `frontend/js/preview/` | Safe document content, sanitization, page layout, online-image controls and math |
-| `frontend/js/main.mjs` | Composition, document activation/editor/preview coordination and shared event binding; independent book/project workflows live in their features |
+| `frontend/js/main.mjs` | Application composition, startup and integration between feature controllers |
 | `editor-src/` | CodeMirror extensions; generated bundle in `frontend/js/vendor/` |
 | `scripts/`, `scripts/lib/` | Stable command entrypoints and reusable `audit/` / `build/` libraries |
 | `tests/engine/`, `tests/desktop/`, `tests/tooling/`, `tests/browser/` | Engine behavior, native/frontend contracts, developer tools and real-browser integration |
@@ -107,12 +107,35 @@ from `render_contracts`, not the renderer facade.
 
 | Change | Owners | Checks |
 | --- | --- | --- |
-| Document type | Recognize the source in `source_kind.py` and `features/documents/document-type.mjs`. Attach the model, editor and publication parser through their existing entry points. | Add a shared case in `tests/fixtures/document_sources.json` and exercise the relevant open and export paths. |
+| Document type | Recognize the source in `source_kind.py` and `features/documents/document-type.mjs`. Declare capabilities in `documentKinds`, register the structured view in `document-surfaces.mjs` and wire its publication parser. Keep Book at the project boundary. | Add a shared case in `tests/fixtures/document_sources.json` and exercise the relevant open and export paths. |
 | Publication option | Define request and project precedence through `render_contracts.py`, `render_requests.py` and the owning publisher. Declare desktop controls in `features/export/render-options.mjs`. | Extend the shared render-option contract and compare CLI, Sidecar and preview through the affected format. |
 | UI control | Put its interaction lifecycle in the feature controller or a shared `ui/` component. Keep native actions behind the relevant adapter. | Exercise keyboard focus and disposal in Chromium in English and Persian. |
 | Editor command | Declare the command in `features/workspace/editor-command-actions.mjs` and implement it for the target surface. Keep pure text transforms in `core/editor-commands.mjs`. Use the same ID in the toolbar, palette and applicable key binding. | Exercise command availability and verify that the action targets the correct document and history. |
 | Output format | Define the writer and preview in `publishing/`, advertise supported formats through the engine and share their desktop labels and extensions through `core/publication-formats.mjs`. | Exercise output creation, cancellation, preview and existing-file protection in the publication matrix. |
 
+### Feature ownership in the desktop shell
+
+- The workspace resolves the visible document through `documentMode` and `createDocumentSurfaces`. The latter owns the panel, toolbar and view instances. The structured session deactivates the old instance before mounting another document, even when both use the same renderer. Storage kind, project membership and visual presentation are independent decisions.
+- `document-presenter.mjs` applies a model to the buffer and document panels. `document-view.mjs` switches modes, `authoring-mode.mjs` controls available tools, and `editor-transactions.mjs` commits edits. Use the existing transaction boundary for one logical undo step.
+- A Sheet render creates its own controls and drag session. `sheet-cell-commands.mjs` owns formatting, image insertion and the table editor for the current cell. Image insertion checks the cell, selection and source again after the picker returns.
+- Résumé controls use the shared element constructors. Live fields, date selection, section selection, block actions and profile editing have separate owners. Delayed calendar callbacks read the current mount through `getMounted` and check its identity before writing.
+- The palette collects commands from feature modules. Give each command a stable ID. A cached result resolves the current command by ID before dispatch. Menus, keyboard shortcuts and toolbar actions share editor actions. Use the shell event scope for shell-owned subscriptions and dispose observers and scheduled frames with the same scope.
+- `preview-renderer.mjs` coordinates a render with the preview session. `setup-summary.mjs` owns the displayed settings and validation. `option-choices.mjs` reads inherited values on demand. Library and Studio provide separate choices, labels and callbacks to `createColorSwatches` and `createColorInput`.
+- After changing the publication palette in `appearance.py`, run `python scripts/sync_desktop_palettes.py`. The offline module uses the default palette first. CI checks the generated module with `--check`. Library material colors remain independent.
+
+### Lifetimes and ownership
+
+- `main.mjs` connects the shell to the workspace. Keep activation and file selection in `file-opening.mjs`, project transitions in `project-lifecycle.mjs` and `project-navigation.mjs`, draft and tab creation in `draft-actions.mjs`, and editor invalidation in `editor-changes.mjs`. The project session in `core/` stores state. Its workspace controller coordinates the UI and cancellation.
+- Studio's `source-handoff.mjs` coordinates saves between the editor and Studio. `source-selection.mjs` coordinates pickers and preview invalidation. Adapters own IPC command names, request IDs, cancellation and path opening. Do not issue Tauri commands directly in feature controllers.
+- Release view resources through the event scope. A subscription that resolves after disposal must be released immediately. A persisted page retains its bindings. The native close request and browser unload both pass through `recovery-on-close.mjs`. One synchronous write protects all dirty editor and Studio drafts. A capacity failure, conflict or refused commit blocks closure.
+- `sheet-cell-actions.mjs` reads the live selection when an action runs. `resume-sections.mjs` reads the current mounted content. Editor modules use the same principle when history replaces the draft in `math-notation-view.mjs` and `diagram-properties.mjs`. Table changes belong to `table-model.mjs` and the editor applies them as a transaction.
+- `areas.css` owns desktop rail and shell rows. `editor-header.css` owns the workspace editor rows. Keep a property's fallback next to its final value and keep breakpoint overrides in their media queries.
+
+### Import rules
+
+The source dependency test checks static imports, fixed dynamic imports and re-exports.
+Document features cannot depend on Library or Workspace. Editor sources cannot import
+desktop feature controllers. Shared document metadata lives in `core/document-kinds.mjs`.
 ESLint rejects imports of `main.mjs` from implementation modules.
 Feature controllers take explicit callbacks for cross-feature actions and receive
 the existing application state where workflows share ownership. They must not import
@@ -204,6 +227,11 @@ Document-level watermarks use the activation policy in `WatermarkOptions`.
 The HTML, PDF and LaTeX writers skip disabled artwork before loading it. Each
 writer retains its own format support and width interpretation. The flat
 `PdfOptions` fields remain the CLI, Python and Sidecar request contract.
+`PageSettings` and `BodyTypography` capture the current options at composition
+time. The preview and native engine share these immutable inputs. Their unit
+conversion and validation rules remain format-specific. `PublicationPaths`
+takes a snapshot of source and output paths for the current publication. It
+provides collision pairs for PDF and protected paths for text formats.
 
 `features/workspace/header-popovers.mjs` owns the open Workspace popover, its
 trigger, and its keyboard and pointer listeners. Insert marks the button that
@@ -292,6 +320,20 @@ its private temporary directory and leaves caller options and report intact.
 The legacy Chromium path, sandbox and timeout settings are accepted for old
 projects and requests. Native PDF publication ignores them.
 
+### Request and rendering boundaries
+
+`EngineService` resolves registered operations for documents, publication, books,
+projects, the library and system requests. The handlers in `operations/` receive
+the services they use. The browser Studio validates form fields in `studio_options.py`
+and builds preview presentation in `studio_preview.py` using shared page geometry.
+
+Keep the public `PdfOptions` input compatible. `ResolvedPrintSettings` snapshots
+page and typography settings, `PublicationPaths` and `PublicationTarget` describe
+paths and replacement policy, and `PublicationExecution` owns callbacks and the
+quality report for one invocation. The public options object exposes the last
+report for compatibility. Layout helpers use the flow's public operations for
+marks, emitted items, destinations, images and inline flushing.
+
 ### Publication option owners
 
 | Decision | Owner |
@@ -345,7 +387,12 @@ cancellation or failure before replacement.
 ### Native document layout and preview lifetime
 
 `typeset/htmlflow.py` dispatches HTML blocks in document order and carries the
-current layout context. Paragraphs, headings, lists, callouts, footnotes and
+current layout context. The list, footnote, table, figure, formula and contents
+composers live in their respective `*_blocks.py` modules. They share the active
+flow through composition. `layout_primitives.py` defines the block context and
+inline objects. Each composer refers to the builder type only during type
+checking. The public builder still exposes the entry points used by LaTeX,
+Sheet and Résumé. Paragraphs, headings, lists, callouts, footnotes and
 contents use the shared flow and line boxes. `table_layout.py` owns table
 geometry and row drawing. `code_layout.py` owns code normalization and wrapped
 line boxes. The image, SVG and formula modules supply measured objects to
@@ -372,6 +419,17 @@ and no endpoint. Released builds retain their configured signed updater.
 The native contract test supplies a synthetic feed to both identifiers.
 
 ### Desktop document type and file access
+
+The generated `core/document-limits.mjs` mirrors `document_limits.py`. Regenerate
+it with `python scripts/sync_desktop_palettes.py` and check it with `--check`.
+Source budgets count UTF-8 bytes. The Sheet cell text limit counts Unicode code
+points. Storage for recovery has separate per-draft, count and total limits.
+
+The library journal in `library_removal.py` stages confirmed source deletion beside
+the source. The shelf update and cleanup decision share one transaction. On the
+next index operation, restore an uncommitted stage or finish committed cleanup.
+Check the staged identity before acting and never overwrite a replacement source.
+A locked file can delay cleanup without preventing access to the committed shelf.
 
 The document model keeps the file's storage kind. The document-type module
 selects the workspace view and Studio controls from the current source. Library
@@ -540,6 +598,10 @@ in the editor header, outside the document tab panel.
 `frontend/design/tokens.css` owns semantic colors, typography, spacing, and sizing.
 `design/components.css` owns shared controls. `frontend/styles/` owns shell and feature layout. `index.html` is the explicit
 cascade order; preserve both stylesheet order and computed styles when moving CSS.
+`styles/workspace.css` is an ordered entry point shared by the shell and
+browser fixtures. Its imports cover layout, collections, start, live Markdown,
+publication controls, editor tools, chrome, interactions, panes, reading and
+review. Keep selectors in their owning sheet and preserve that import order.
 Existing `editing-polish.css` and related layered sheets retain their order. Add
 rules to the responsible sheet rather than appending another override stylesheet.
 `styles/editor-header.css` owns the Document and Source selector's toolbar
@@ -553,7 +615,9 @@ heading in page flow. `typeset/code_layout.py` reads highlighted and raw HTML
 code and composes the syntax, continuation indent, row backgrounds and numbered
 gutter as boxes. The flow layer paginates the boxes alongside other content.
 
-The shared translator uses the same keys in both languages. Sheet and Résumé
+The shared translator uses the same keys in both languages. `core/i18n.mjs`
+assembles the catalogs once. Common, authoring, library, publishing, settings
+and workspace strings live in their respective `core/messages/` modules. Sheet and Résumé
 labels live in `core/messages/sheet.mjs` and `core/messages/resume.mjs`.
 Book creation, chapters, review and publication use `core/messages/book.mjs`.
 Open tabs, the New Tab page and view selection use `core/messages/document-tabs.mjs`.

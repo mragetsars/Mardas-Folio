@@ -424,7 +424,7 @@
     }
   ],
   "publication": {
-    "template": "academic",
+    "template": "ats",
     "fit": "none",
     "pageNumbers": "auto",
     "hiddenSections": [

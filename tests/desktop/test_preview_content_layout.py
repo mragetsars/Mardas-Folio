@@ -7,6 +7,7 @@ from bs4 import BeautifulSoup
 
 from mardas_folio.markdown import render_markdown
 from tests._paths import ROOT
+from tests.desktop._styles import workspace_styles
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("MARDAS_RENDER_SMOKE") != "1",
@@ -26,8 +27,11 @@ def test_content_controls_and_notes_are_readable(theme, width, surface):
     result = render_markdown(source, language="fa")
     frontend = ROOT / "apps/desktop/frontend"
     styles = "\n".join(
-        (frontend / name).read_text(encoding="utf-8")
-        for name in ("styles/base.css", "styles/workspace.css", "styles/shell-system.css")
+        (
+            (frontend / "styles/base.css").read_text(encoding="utf-8"),
+            workspace_styles(),
+            (frontend / "styles/shell-system.css").read_text(encoding="utf-8"),
+        )
     )
     old_css = os.environ.get("MF09_OLD_CSS")
     if old_css:

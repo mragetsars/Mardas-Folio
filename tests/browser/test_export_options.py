@@ -848,7 +848,22 @@ def test_palette_has_one_tab_stop_and_supports_directional_navigation(export_pan
     radios = page.locator('[data-option-key="palette"] [role="radio"]')
     assert radios.count() == 7
     expect(page.locator('[data-option-key="palette"] [tabindex="0"]')).to_have_count(1)
-    selected = page.locator('[data-option-key="palette"] [aria-checked="true"]')
+    from mardas_folio.appearance import PALETTES
+
+    panel = page.locator('[data-option-key="palette"]')
+    painted = {}
+    for index in range(radios.count()):
+        radio = radios.nth(index)
+        sample = radio.evaluate("node => node.style.getPropertyValue('--settings-accent-sample')")
+        radio.click()
+        palette = page.evaluate("window.panel.overrides().palette")
+        painted[palette] = sample
+    assert painted == {
+        name: "var(--ui-accent-monochrome)" if name == "neutral" else palette["accent"]
+        for name, palette in PALETTES.items()
+    }
+    panel.locator(".option-reset").click()
+    selected = panel.locator('[aria-checked="true"]')
     selected.focus()
     right = "ArrowLeft" if page.locator("html").get_attribute("dir") == "rtl" else "ArrowRight"
     selected.press(right)

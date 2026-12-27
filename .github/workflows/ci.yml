@@ -327,6 +327,8 @@ jobs:
 
       # The core-tests matrix skips this suite because it never installs the
       # editor's dependencies; this is the job that actually runs it.
+      - name: Check offline publication palettes and document limits
+        run: python scripts/sync_desktop_palettes.py --check
       - name: Run desktop interface suite
         run: |
           npm --prefix apps/desktop run lint
