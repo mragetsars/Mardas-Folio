@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from pathlib import Path
 
 from lib.paths import ROOT
@@ -24,3 +25,13 @@ def sha256(path: Path) -> str:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def workspace_stylesheets(entry: Path) -> tuple[Path, ...]:
+    """Resolve the ordered local imports shared by packaged and inline views."""
+    source = re.sub(r"/\*.*?\*/", "", entry.read_text(encoding="utf-8"), flags=re.S)
+    local_import = re.compile(r'@import\s+"\./(workspace-[\w-]+\.css)"\s*;')
+    names = local_import.findall(source)
+    if not names or local_import.sub("", source).strip() or len(set(names)) != len(names):
+        raise ValueError(f"Expected unique local stylesheet imports in {entry}")
+    return tuple(entry.with_name(name) for name in names)

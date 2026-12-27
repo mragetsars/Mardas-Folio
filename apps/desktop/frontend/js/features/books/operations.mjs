@@ -1,4 +1,4 @@
-import { invoke } from "../../adapters/tauri.mjs";
+import { openPath } from "../../adapters/path-api.mjs";
 import { cancelSidecarRequest, refreshProject } from "../../adapters/project-api.mjs";
 import {
   startBookExport,
@@ -7,7 +7,10 @@ import {
 } from "../../adapters/book-api.mjs";
 import { documentDirty, pathKey } from "../../core/documents.mjs";
 import { basename } from "../../core/path-names.mjs";
-import { pickPublicationOutput } from "../../adapters/publication-api.mjs";
+import {
+  inspectPublicationOutput,
+  pickPublicationOutput,
+} from "../../adapters/publication-api.mjs";
 import { matchesPublicationFormat, publicationExtension } from "../../core/publication-formats.mjs";
 import { prepareBookFiles } from "../../core/book-preparation.mjs";
 import { bookTaskBlocked, claimBookTask } from "../../core/book-task-state.mjs";
@@ -268,7 +271,7 @@ export function createBookOperations({
   async function openBookOutput(reveal = false) {
     if (!bookOutputPath) return;
     try {
-      await invoke(reveal ? "reveal_path" : "open_path", { path: bookOutputPath });
+      await openPath(bookOutputPath, reveal);
     } catch (error) {
       toast(errorText(error), "error");
     }
@@ -351,11 +354,10 @@ export function createBookOperations({
           outputPath = await pickPublicationOutput(format, suggestedPath);
           if (!outputPath || !isCurrent()) return false;
           if (!matchesPublicationFormat(outputPath, format)) throw new Error(t("output_format"));
-          const inspection = await invoke("sidecar_request", {
-            request_id: requestId("book-output-check"),
-            method: "publication.inspect_output",
-            params: { output_path: outputPath },
-          });
+          const inspection = await inspectPublicationOutput(
+            outputPath,
+            requestId("book-output-check"),
+          );
           if (!isCurrent()) return false;
           if (!inspection?.exists) return true;
           replaceExisting = await askConfirmation({

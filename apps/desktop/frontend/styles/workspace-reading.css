@@ -1,0 +1,486 @@
+/* One Markdown reading surface. Layout decides how much room it has; neither
+   the adjacent editor nor a book dialog changes the document's typography. */
+.document-content {
+  min-width: 0;
+  color: var(--ui-text);
+  background: var(--ui-page);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  font: calc(var(--editor-prose-size) * var(--document-text-scale, 1))/1.85 var(--app-font);
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+.document-content :is(h1, h2, h3, h4, h5, h6) {
+  position: relative;
+  color: var(--ui-text);
+  margin: 1.5em 0 0.6em;
+  padding: 0;
+  border: 0;
+  scroll-margin-top: 26px;
+}
+.document-content > :first-child {
+  margin-block-start: 0;
+}
+.document-content p {
+  margin: 0.7em 0 1em;
+}
+.document-content a {
+  color: var(--ui-info);
+  text-underline-offset: 3px;
+}
+.document-content a[data-mardas-markdown-href] {
+  cursor: pointer;
+}
+.document-content a[data-mardas-markdown-href]:focus-visible {
+  outline: var(--ui-focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--ui-radius-xs);
+}
+.document-content a[aria-disabled="true"] {
+  color: var(--ui-muted);
+  text-decoration: none;
+  cursor: not-allowed;
+}
+.document-content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--ui-radius-sm);
+}
+.document-content :is(ul, ol) {
+  padding-inline-start: 1.7em;
+}
+.document-content :is(ul, ol) :is(ul, ol) {
+  margin-block: 0.25em;
+}
+.document-content .task-list > .task-list-item {
+  list-style: none;
+}
+.document-content .task-list-item > input[type="checkbox"] {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 1em;
+  height: 1em;
+  min-width: 0;
+  min-height: 0;
+  font-size: inherit;
+  margin: 0 0.5em 0 0;
+  margin-inline: 0 0.5em;
+  padding: 0;
+  vertical-align: -0.08em;
+  accent-color: var(--ui-accent);
+}
+.document-content .footnotes {
+  margin-block: 1em;
+  padding-block-start: 0.5em;
+  border-block-start: 1px solid var(--ui-border);
+  font-size: 0.9em;
+}
+.document-content .footnotes > ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.document-content .footnote-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, max-content) auto;
+  justify-content: start;
+  align-items: baseline;
+  gap: 0.45em;
+}
+.document-content .footnote-body {
+  min-width: 0;
+}
+.document-content .footnote-body > :first-child {
+  margin-block-start: 0;
+}
+.document-content .footnote-body > :last-child {
+  margin-block-end: 0;
+}
+.document-content blockquote.callout {
+  padding: 0.75em 14px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-sm);
+  color: var(--ui-text);
+  background: color-mix(in srgb, var(--callout-tint, var(--geist-blue-900)) 8%, var(--ui-panel));
+}
+.document-content .callout-title {
+  display: block;
+  color: var(--callout-tint, var(--geist-blue-900));
+}
+.document-content blockquote {
+  margin-inline: 0;
+  padding-inline: 20px;
+  border-inline-start: 3px solid var(--ui-border-strong);
+  color: var(--ui-text-soft);
+}
+.document-content hr {
+  margin: 2em 0;
+  border: 0;
+  border-top: 1px solid var(--ui-border);
+}
+.document-content code {
+  font-family: var(--app-mono);
+  font-size: 0.88em;
+}
+.document-content :not(pre) > code {
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--ui-panel-muted);
+}
+.document-content pre {
+  padding: 16px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-panel-soft);
+  font-size: 0.85em;
+}
+.document-content pre code {
+  font-size: inherit;
+  background: none;
+  color: inherit;
+}
+.document-content table {
+  margin-block: 1em;
+}
+.document-content .md2pdf-toc ol {
+  list-style: none;
+}
+.document-content .md2pdf-toc .toc-item > a {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6em;
+}
+.document-content .md2pdf-toc .toc-number {
+  flex: 0 0 auto;
+  unicode-bidi: isolate;
+}
+.document-content .md2pdf-toc .toc-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.document-content table:not(.codehilitetable):not(.highlighttable) {
+  font-size: 0.9em;
+}
+.document-content :is(th, td) {
+  padding: 8px 12px;
+  border: 1px solid var(--ui-border);
+}
+.document-content th {
+  background: var(--ui-panel-soft);
+  text-align: start;
+}
+.document-content style {
+  display: none;
+}
+.document-content .math {
+  font-family: "Cambria Math", serif;
+}
+.document-source-jump {
+  position: absolute;
+  inset-inline-end: -28px;
+  inset-block-start: 0.75em;
+  transform: translateY(-50%);
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  margin: 0;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius-xs);
+  background: transparent;
+  color: var(--ui-muted);
+  font: 600 var(--ui-text-sm)/1 var(--app-font);
+  cursor: pointer;
+  opacity: 0;
+}
+.document-content :is(h1, h2, h3, h4, h5, h6):hover .document-source-jump,
+.document-source-jump:focus-visible {
+  opacity: 1;
+}
+.document-source-jump:hover,
+.document-source-jump:focus-visible {
+  color: var(--ui-accent);
+  border-color: var(--ui-border);
+  background: var(--ui-panel-soft);
+}
+.document-source-jump:focus-visible {
+  outline: var(--ui-focus-ring);
+  outline-offset: 2px;
+}
+.document-content .source-active::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -18px;
+  inset-block-start: 0.2em;
+  width: 3px;
+  height: 1.1em;
+  border-radius: 2px;
+  background: var(--ui-primary-bg);
+}
+@media (hover: none) {
+  .document-source-jump {
+    opacity: 1;
+  }
+}
+.document-content :is(pre, .math.display, .code-block, .mermaid-diagram) {
+  min-width: 0;
+  max-width: 100%;
+}
+.document-content pre {
+  margin-inline: 0;
+  overflow: auto;
+  white-space: pre;
+  overflow-wrap: normal;
+  direction: ltr;
+  text-align: left;
+  tab-size: 4;
+}
+.document-content .code-block {
+  margin: 1em 0;
+  overflow: hidden;
+  border: 1px solid var(--ui-border);
+}
+.document-content .code-block figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  margin: 0;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--ui-border);
+  color: var(--ui-text-soft);
+  background: var(--ui-panel);
+  font: 500 var(--ui-text-xs)/1.4 var(--app-font);
+  letter-spacing: normal;
+}
+.document-content .document-code-copy {
+  flex: none;
+  min-height: 28px;
+  padding: 3px 9px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ui-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.document-content .document-code-copy:hover {
+  background: var(--ui-panel-muted);
+  color: var(--ui-text);
+}
+.document-content .document-code-copy:focus-visible {
+  outline: var(--ui-focus-ring);
+  outline-offset: 1px;
+}
+.document-content .code-block :is(.codehilite, .highlight) {
+  background: transparent;
+}
+.document-content .code-block pre {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.document-content .code-block :is(.codehilitetable, .highlighttable) {
+  display: table;
+  width: auto;
+  border: 0;
+  margin: 0;
+}
+.document-content .code-block :is(.codehilitetable, .highlighttable) td {
+  padding: 0;
+  border: 0;
+  vertical-align: top;
+}
+.document-content .code-block td.linenos {
+  color: var(--ui-muted);
+  border-right: 1px solid var(--ui-border);
+  user-select: none;
+}
+.document-content .code-block .codehilite,
+.document-content .code-block .highlight {
+  overflow: auto;
+}
+.document-content .math {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.document-content .math.inline {
+  display: inline;
+}
+.document-content .math.display {
+  display: block;
+  overflow: auto;
+  padding-block: 0.6em;
+  margin-block: 1em;
+  text-align: center;
+  overflow-wrap: normal;
+}
+.document-content mjx-container {
+  display: inline-block;
+  margin: 0;
+  line-height: 0;
+  text-indent: 0;
+}
+.document-content mjx-container > svg {
+  overflow: visible;
+}
+.document-content .math[data-math-error] {
+  color: var(--ui-danger);
+}
+.document-content table {
+  display: block;
+  max-width: 100%;
+  overflow: auto;
+  border-collapse: collapse;
+}
+.document-content .mermaid-diagram {
+  margin: 1em 0;
+  padding: 16px;
+  overflow: auto;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-panel-soft);
+  direction: ltr;
+}
+:is(.document-content, .cm-diagram, .cm-diagram-dialog) .md2pdf-mermaid-svg {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+}
+:is(.document-content, .cm-diagram, .cm-diagram-dialog) .md2pdf-mermaid-bg {
+  fill: var(--ui-panel-soft);
+  stroke: var(--ui-border);
+}
+:is(.document-content, .cm-diagram, .cm-diagram-dialog) .md2pdf-mermaid-node-shape {
+  fill: var(--ui-panel);
+  stroke: var(--ui-accent);
+}
+:is(.document-content, .cm-diagram, .cm-diagram-dialog) .md2pdf-mermaid-node-detail {
+  fill: none;
+  stroke: var(--ui-accent);
+}
+:is(.document-content, .cm-diagram, .cm-diagram-dialog) .md2pdf-mermaid-node-label {
+  fill: var(--ui-text);
+}
+:is(.document-content, .cm-diagram, .cm-diagram-dialog) .md2pdf-mermaid-edge path {
+  fill: none;
+  stroke: var(--ui-accent);
+}
+:is(.document-content, .cm-diagram, .cm-diagram-dialog) .md2pdf-mermaid-edge-dotted path {
+  stroke-dasharray: 4 4;
+}
+:is(.document-content, .cm-diagram, .cm-diagram-dialog) .md2pdf-mermaid-edge-thick path {
+  stroke-width: 3;
+}
+:is(.document-content, .cm-diagram, .cm-diagram-dialog) .md2pdf-mermaid-arrow-head {
+  fill: var(--ui-accent);
+}
+:is(.document-content, .cm-diagram, .cm-diagram-dialog) .md2pdf-mermaid-edge-label-bg {
+  fill: var(--ui-panel-soft);
+  stroke: var(--ui-border);
+}
+:is(.document-content, .cm-diagram, .cm-diagram-dialog) .md2pdf-mermaid-edge-label {
+  fill: var(--ui-text-soft);
+}
+.document-content .math[data-math-rendered] {
+  background: transparent;
+  border-radius: 0;
+}
+.document-content .math.inline[data-math-rendered] {
+  padding: 0;
+}
+.document-content :is(th, td)[align="left"] {
+  text-align: left;
+}
+.document-content :is(th, td)[align="center"] {
+  text-align: center;
+}
+.document-content :is(th, td)[align="right"] {
+  text-align: right;
+}
+:is(.document-content, .cm-diagram, .cm-diagram-dialog) .md2pdf-mermaid-node-shape {
+  stroke-width: 1.5;
+}
+:is(.document-content, .cm-diagram, .cm-diagram-dialog) .md2pdf-mermaid-node-label {
+  font-size: var(--ui-text-xs);
+  font-weight: 700;
+  dominant-baseline: middle;
+  unicode-bidi: plaintext;
+}
+:is(.document-content, .cm-diagram, .cm-diagram-dialog) .md2pdf-mermaid-edge path {
+  stroke-width: 1.8;
+}
+:is(.document-content, .cm-diagram, .cm-diagram-dialog) .md2pdf-mermaid-edge-thick path {
+  stroke-width: 2.8;
+}
+:is(.document-content, .cm-diagram, .cm-diagram-dialog) .md2pdf-mermaid-edge-label {
+  font: 700 var(--ui-text-2xs)/1 var(--app-font);
+  unicode-bidi: plaintext;
+}
+
+/* Authoring uses the editor palette even when the published document chooses
+   dark code blocks. Keep the engine's Pygments colors inside the paper deck. */
+.document-content .codehilite {
+  color: var(--cm-text);
+  background: var(--ui-panel-soft);
+  border-radius: var(--ui-radius-sm);
+}
+.document-content .codehilite :is(pre, code) {
+  color: inherit;
+  background: transparent;
+}
+.document-content .codehilite span {
+  color: inherit;
+  background: transparent;
+}
+.document-content .codehilite :is(.c, .ch, .cm, .cp, .cpf, .c1, .cs) {
+  color: var(--cm-comment);
+}
+.document-content .codehilite :is(.s, .sa, .sb, .sc, .dl, .sd, .s2, .sh, .si, .sx, .s1, .ss) {
+  color: var(--cm-string);
+}
+.document-content .codehilite :is(.se, .sr) {
+  color: var(--cm-code);
+}
+.document-content .codehilite :is(.k, .kc, .kd, .kn, .kp, .kr, .ow, .nt) {
+  color: var(--cm-keyword);
+}
+.document-content .codehilite :is(.m, .mb, .mf, .mh, .mi, .il, .mo) {
+  color: var(--cm-number);
+}
+.document-content .codehilite :is(.nf, .fm, .nd) {
+  color: var(--cm-function);
+}
+.document-content .codehilite :is(.kt, .nc, .nn) {
+  color: var(--cm-type);
+}
+.document-content .codehilite :is(.na, .no) {
+  color: var(--cm-key);
+}
+.document-content .codehilite :is(.o, .p) {
+  color: var(--cm-mark);
+}
+.document-content .codehilite :is(.err, .gr, .gt, .gd) {
+  color: var(--cm-invalid);
+}
+.document-content .codehilite .gi {
+  color: var(--cm-string);
+}
+.document-content .codehilite .hll {
+  background: var(--cm-active-line);
+}
+.document-content .codehilite .linenos,
+.document-content .codehilite .linenos pre {
+  color: var(--cm-gutter-text);
+  background: transparent;
+}
+.document-content .codehilite td.linenos :is(.normal, .special) {
+  color: var(--cm-gutter-text);
+  background: transparent;
+}

@@ -1,3 +1,5 @@
+import { element, libraryIcon } from "../../ui/document-icons.mjs";
+export { element, libraryIcon, TYPE_ICONS } from "../../ui/document-icons.mjs";
 import { createTranslator } from "../../core/i18n.mjs";
 import {
   chartValues,
@@ -15,42 +17,12 @@ import {
   coverPattern,
   duoArt,
   paperClipArt,
-  smallIcons,
   stapleArt,
   wireLoopArt,
 } from "./specimen-art.mjs";
 
-export function element(tag, className = "", text = "") {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text) node.textContent = text;
-  return node;
-}
-
 const part = (name, text) => element("span", "folio-" + name, text);
 const ns = "http://www.w3.org/2000/svg";
-/** The symbol of each document type, wherever the type is shown (Library, tabs). */
-export const TYPE_ICONS = Object.freeze({
-  book: "book",
-  sheet: "table",
-  note: "note",
-  resume: "resume",
-  article: "article",
-});
-export function libraryIcon(name) {
-  const vector = document.createElementNS(ns, "svg");
-  vector.setAttribute("class", "library-icon");
-  vector.setAttribute("viewBox", "0 0 24 24");
-  vector.setAttribute("aria-hidden", "true");
-  if (Object.hasOwn(smallIcons, name)) vector.innerHTML = smallIcons[name];
-  else {
-    const use = document.createElementNS(ns, "use");
-    use.setAttribute("href", "#icon-" + (name === "edit" ? "pencil" : name));
-    vector.append(use);
-  }
-  return vector;
-}
-
 function illustration(name, markup) {
   const node = part(name);
   node.innerHTML = markup;

@@ -1,6 +1,8 @@
 import { optionalLocalStorage } from "../../adapters/storage.mjs";
 
 export function bindExportResizer(layout, handle) {
+  const events = new AbortController();
+  const listen = (type, fn) => handle.addEventListener(type, fn, { signal: events.signal });
   const panel = layout.querySelector(".export-setup-column");
   const storage = optionalLocalStorage();
   const key = "mardas.export.inspectorWidth";
@@ -43,7 +45,7 @@ export function bindExportResizer(layout, handle) {
     layout.style.setProperty("--inspector-width", initialSetting);
     if (handle.hasPointerCapture(previous)) handle.releasePointerCapture(previous);
   }
-  handle.addEventListener("pointerdown", (event) => {
+  listen("pointerdown", (event) => {
     if (pointer !== null || !event.isPrimary || event.button !== 0) return;
     pointer = event.pointerId;
     initialWidth = panel.offsetWidth;
@@ -51,20 +53,20 @@ export function bindExportResizer(layout, handle) {
     initialX = event.clientX;
     handle.setPointerCapture(pointer);
   });
-  handle.addEventListener("pointermove", (event) => {
+  listen("pointermove", (event) => {
     if (pointer === event.pointerId)
       setWidth(initialWidth + (event.clientX - initialX) * (rtl() ? -1 : 1));
   });
-  handle.addEventListener("pointerup", (event) => {
+  listen("pointerup", (event) => {
     if (pointer !== event.pointerId) return;
     pointer = null;
     if (panel.offsetWidth !== initialWidth) save();
   });
   for (const name of ["pointercancel", "lostpointercapture"])
-    handle.addEventListener(name, (event) => {
+    listen(name, (event) => {
       if (event.pointerId === pointer) cancelDrag();
     });
-  handle.addEventListener("keydown", (event) => {
+  listen("keydown", (event) => {
     if (pointer !== null) {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -84,4 +86,9 @@ export function bindExportResizer(layout, handle) {
     setWidth(next);
     save();
   });
+  return () => {
+    events.abort();
+    cancelDrag();
+    observer.disconnect();
+  };
 }

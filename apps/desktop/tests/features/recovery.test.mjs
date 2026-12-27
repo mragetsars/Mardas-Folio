@@ -52,3 +52,40 @@ test("oversized browser recovery is rejected without throwing", () => {
   assert.equal(result.ok, false);
   assert.equal(result.reason, "too_large");
 });
+
+import { prepareForClose } from "../../frontend/js/features/documents/recovery-on-close.mjs";
+
+test("close protects editor and Studio together without evicting a previous recovery", () => {
+  const storage = memoryStorage();
+  const drafts = Array.from({ length: 13 }, (_, i) => ({
+    id: String(i),
+    title: "note",
+    content: String(i),
+    persisted: false,
+  }));
+  const close = (items, studio = [], store = storage) =>
+    prepareForClose({
+      storage: store,
+      commitAuthoringDrafts: () => true,
+      documentMetadata: { commit: () => true },
+      getDocuments: () => items,
+      studioSaves: { pendingDocuments: () => studio },
+    });
+  assert.equal(close(drafts.slice(0, 12)), true);
+  const before = readRecoveries(storage);
+  assert.equal(close(drafts), false);
+  assert.equal(close([], drafts.slice(12)), false);
+  assert.equal(close([{ ...drafts[0], content: "x".repeat(MAX_RECOVERY_CHARS + 1) }]), false);
+  assert.equal(
+    close([drafts[0]], [], {
+      getItem() {
+        return null;
+      },
+      setItem() {
+        throw new Error("quota");
+      },
+    }),
+    false,
+  );
+  assert.deepEqual(readRecoveries(storage), before);
+});

@@ -1,14 +1,9 @@
-import { basename, extension } from "../../core/path-names.mjs";
+import { extension } from "../../core/path-names.mjs";
 import { pathIdentity } from "../../core/path-identity.mjs";
-import { parseFrontMatter, bodyStartOffset } from "../../core/markdown-analysis.mjs";
-import { newResumeSource, resumeData, resumeSkills } from "../documents/resume-source.mjs";
-import { newSheetSource, sheetThumbnail } from "../documents/sheet-source.mjs";
-
-import { documentType } from "../documents/document-type.mjs";
-
-export { resumeData };
-export const TYPES = ["book", "sheet", "note", "resume", "article"];
-export const validType = (value) => TYPES.includes(value) || value === "document";
+export { shelfTypes as TYPES, validType } from "../../core/document-kinds.mjs";
+export { resumeData } from "../documents/resume-source.mjs";
+export { describe, proseExcerpt } from "../documents/document-summary.mjs";
+export { draftFor } from "../documents/drafts.mjs";
 export function primaryType(item) {
   if (item.type === "document") return extension(item.path) === "json" ? null : "article";
   return item.type;
@@ -18,124 +13,6 @@ export function shelfTypeLabel(item) {
   return type ? "shelf" + type : "shelfJsonSource";
 }
 export const newId = () => globalThis.crypto.randomUUID();
-const short = (value, max = 240) =>
-  typeof value === "string" ? Array.from(value.trim()).slice(0, max).join("") : "";
-
-/**
- * The first line of running prose, as plain text.
- *
- * A card shows this under the title. Markdown structure (callout markers, fences,
- * images, tables, rules, raw HTML, definitions) is not prose, and inline markup
- * would show as stray punctuation, so both are removed. Returns "" when the
- * excerpt holds no prose.
- */
-export function proseExcerpt(body, max = 110) {
-  let fence = "";
-  for (const raw of String(body || "").split(/\r?\n/)) {
-    let line = raw.trim();
-    const marker = line.match(/^(`{3,}|~{3,})/);
-    if (marker) {
-      if (!fence) fence = marker[1][0];
-      else if (marker[1][0] === fence) fence = "";
-      continue;
-    }
-    if (fence || !line || line.startsWith("#") || line.startsWith("|")) continue;
-    line = line.replace(/^(?:>\s*)+/, "").trim();
-    line = line.replace(/^(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/, "");
-    if (!line || /^\[!\w+\][+-]?/.test(line) || /^:{3,}/.test(line)) continue;
-    if (/^(?:[-*_=]\s*){3,}$/.test(line) || /^\|?[\s:|-]+\|[\s:|-]*$/.test(line)) continue;
-    if (/^\[\^?[^\]]+\]:/.test(line) || /^<[^>]+>$/.test(line) || /^<\/?\w+[^>]*>$/.test(line))
-      continue;
-    line = line
-      .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
-      .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-      .replace(/<[^>]+>/g, "")
-      .replace(/(\*\*|__|~~|[*_`])/g, "")
-      .replace(/\s+/g, " ")
-      .trim();
-    if (/[\p{L}\p{N}]/u.test(line)) return short(line, max);
-  }
-  return "";
-}
-
-export function draftFor(type, t) {
-  const kind = { article: "markdown", note: "text", resume: "json", sheet: "json" }[type];
-  if (!kind) throw new Error("Invalid document type");
-  const content = type === "resume" ? newResumeSource() : type === "sheet" ? newSheetSource() : "";
-  return {
-    kind,
-    content,
-    title: t("shelfNew" + type[0].toUpperCase() + type.slice(1)),
-    libraryType: type,
-  };
-}
-
-export function describe(model, stored) {
-  const sample = (model.content || "").slice(0, 16000);
-  const fields = model.kind === "markdown" ? parseFrontMatter(sample).fields : {};
-  const { type: semanticType, sheet, resume } = documentType(model);
-  const type =
-    semanticType === "json"
-      ? stored?.type || model.libraryType
-        ? "document"
-        : null
-      : sheet || resume
-        ? semanticType
-        : stored?.type || model.libraryType || (semanticType === "text" ? null : semanticType);
-  if (!validType(type)) return null;
-  let title = "",
-    detail = "",
-    author = "";
-  const extra = {};
-  // A thumbnail reads a bounded excerpt. The editor keeps the complete source.
-  if (type === "resume") {
-    const basics = resume?.basics || {};
-    title = short(basics.displayName) || short(basics.name);
-    detail = short(basics.label, 110);
-    extra.summary = short(basics.summary);
-    extra.skills = short(resumeSkills(resume).join(", "), 180);
-  } else if (type === "sheet") {
-    title = short(sheet?.title);
-    detail = short(Array.isArray(sheet?.pages) ? sheet.pages[0]?.title : "", 110);
-    const picture = sheetThumbnail(sheet);
-    extra.grid = picture ? JSON.stringify(picture) : "";
-  } else if (model.kind === "json") {
-    title =
-      String(model.path || model.title || "JSON")
-        .split(/[\\/]/)
-        .at(-1) || "JSON";
-  } else if (type === "note") {
-    const lines = sample
-      .split(/\r?\n/)
-      .map((v) => v.trim())
-      .filter(Boolean);
-    title = short(lines[0]);
-    detail = short(lines.slice(1, 4).join("\n"), 110);
-  } else {
-    const body = sample.slice(bodyStartOffset(sample));
-    if (type === "document")
-      extra.organization = short(fields.organization || fields.institution, 110);
-    title = short(fields.title) || short(body.match(/^#\s+(.+)$/m)?.[1]);
-    detail = short((type === "article" && fields.journal) || proseExcerpt(body), 110);
-    author = short(
-      [
-        short(fields.author),
-        typeof fields.year === "number" ? String(fields.year) : short(fields.year),
-      ]
-        .filter(Boolean)
-        .join(" · "),
-      110,
-    );
-  }
-  return {
-    type,
-    title: title || short(basename(model.path) || model.title),
-    detail,
-    author,
-    ...extra,
-  };
-}
-
 const previewFields = ["detail", "author", "organization", "summary", "skills", "grid"];
 export function privatePreview() {
   return Object.fromEntries(["title", ...previewFields].map((key) => [key, ""]));

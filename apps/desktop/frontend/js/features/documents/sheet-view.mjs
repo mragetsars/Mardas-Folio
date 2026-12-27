@@ -1,21 +1,19 @@
+import { createSheetCellActions } from "./sheet-cell-actions.mjs";
+import { fitsCell, fitsSource, sourceBudget } from "./source-limits.mjs";
+import { bindCellCommands } from "./sheet-cell-commands.mjs";
+import { createSheetControls } from "./sheet-controls.mjs";
+import { createSheetDrag } from "./sheet-drag.mjs";
 import { createDisclosureState } from "../../ui/disclosure-state.mjs";
 import { authoringShortcutKey, historyShortcut } from "../../core/keyboard-shortcuts.mjs";
 import { anchorPopover } from "../../ui/anchored-popover.mjs";
-import {
-  copyBlockAppearance,
-  createBlockGhost,
-  liftBlockGhost,
-  positionBlockGhost,
-} from "../../ui/block-interaction.mjs";
+
 import { renderFieldError } from "../../ui/field-error.mjs";
 import { spriteIcon } from "../../ui/icons.mjs";
 import {
-  MAX_CELL_MARKDOWN,
   MAX_SHEET_CELLS,
   MAX_SHEET_PAGES,
   canPlaceCell,
   cellPlacement,
-  duplicateSheetCell,
   duplicateSheetPage,
   editableSheet,
   findCellPosition,
@@ -24,14 +22,13 @@ import {
   newSheetCell,
   newSheetPage,
   resizedPlacement,
-  resizeToSlot,
   serializeSheet,
   sheetLayout,
   shiftedPlacement,
 } from "./sheet-source.mjs";
 import { createSheetEditors } from "./sheet-cell-editors.mjs";
 import { createSheetGridDraft } from "./sheet-grid-draft.mjs";
-import { createSheetTableForm, editableTailTable } from "./sheet-table-form.mjs";
+import { editableTailTable } from "./sheet-table-form.mjs";
 
 const ARROWS = {
   ArrowLeft: [0, -1, "left"],
@@ -130,13 +127,12 @@ export function createSheetView(
   },
 ) {
   const selections = new WeakMap();
-  let clipboardCell = null;
+  const clipboard = { cell: null, announcement: "" };
   let cellAdapter = null;
   let live = null; // the tiles of the view on screen, for in-place updates
   let previous;
   let endDrag;
   // Keep feedback in the workspace footer so a drag never changes the grid height.
-  let announcement = "";
 
   function commitPendingDrafts() {
     return cellAdapter?.commitPendingDrafts?.() !== false;
@@ -186,31 +182,20 @@ export function createSheetView(
     host.replaceChildren();
     toolbarHost?.replaceChildren();
     const controls = [];
-    function titleContent(element, key, icon = ICONS[key]) {
-      if (icon) element.append(spriteIcon(icon));
-      element.append(node("span", "", t(key)));
-    }
-    function button(key, run, disabled = false, action = key) {
-      const element = node("button", "button secondary compact");
-      titleContent(element, key);
-      element.type = "button";
-      element.disabled = disabled;
-      element.dataset.sheetAction = action;
-      element.addEventListener("click", run);
-      controls.push(element);
-      return element;
-    }
+
+    const number = new Intl.NumberFormat(locale);
+    const select = selections.get(model) || {};
+    selections.set(model, select);
+    select.disclosures ||= new Map();
+    const disclosures = createDisclosureState(select.disclosures);
+    const { button, label, compactIcon, input, titleField, option, pageLabel, disclosure } =
+      createSheetControls({ ICONS, node, t, controls, writable, publish, number, disclosures });
     const sheet = editableSheet(source);
     if (!sheet) {
       status.textContent = "";
       host.append(node("p", "", t("sheetInvalidSource")), button("viewSource", sourceMode));
       return;
     }
-    const number = new Intl.NumberFormat(locale);
-    const select = selections.get(model) || {};
-    selections.set(model, select);
-    select.disclosures ||= new Map();
-    const disclosures = createDisclosureState(select.disclosures);
     const page = sheet.pages.find(({ id }) => id === select.page) || sheet.pages[0];
     previous.page = page.id;
     select.page = page.id;
@@ -222,14 +207,21 @@ export function createSheetView(
     let cellIndex = page.cells.indexOf(cell);
     const total = sheet.pages.reduce((count, item) => count + item.cells.length, 0);
     const ready = () => current() === model && editable() && model.content === source;
-    status.textContent = announcement || (cell ? placementMessage(cell) : "");
-    announcement = "";
+    status.textContent = clipboard.announcement || (cell ? placementMessage(cell) : "");
+    clipboard.announcement = "";
     function publish(redraw = true, isolate = redraw) {
       return publishSheet(sheet, redraw, isolate);
     }
     function publishSheet(next, redraw = true, isolate = redraw) {
       if (!ready()) return false;
       const serialized = (source.startsWith("\uFEFF") ? "\uFEFF" : "") + serializeSheet(next);
+      if (!fitsSource(serialized, sourceBudget("sheet", model))) {
+        if (redraw) {
+          clipboard.announcement = t("sheetSourceTooLarge");
+          render(model, locale, true);
+        } else status.textContent = t("sheetSourceTooLarge");
+        return false;
+      }
       if (serialized !== source) {
         if (!apply(serialized, isolate)) return false;
         source = previous.source = model.content;
@@ -240,56 +232,7 @@ export function createSheetView(
     function historyStep(command) {
       if (commitPendingDrafts() && undo(command)) render(model, locale);
     }
-    function label(key, control) {
-      const element = node("label", "sheet-control");
-      element.append(node("span", "", t(key)), control);
-      return element;
-    }
-    function compactIcon(element) {
-      const name = element.textContent;
-      element.classList.add("sheet-compact-icon");
-      element.setAttribute("aria-label", name);
-      element.title = name;
-      return element;
-    }
-    function input(key, value, type = "text") {
-      const control = node("input");
-      control.type = type;
-      control.value = value;
-      control.dir = type === "number" ? "ltr" : "auto";
-      control.dataset.sheetAction = key;
-      controls.push(control);
-      return control;
-    }
-    function titleField(key, target, onChange = () => {}) {
-      const title = input(key, target.title || "");
-      title.maxLength = 256;
-      title.readOnly = !writable;
-      title.addEventListener("input", () => {
-        target.title = title.value;
-        if (publish(false)) onChange();
-      });
-      return label(key, title);
-    }
-    function option(value, text) {
-      const element = node("option", "", text);
-      element.value = value;
-      return element;
-    }
-    function pageLabel(page, index) {
-      const label = `${t("sheetPage")} ${number.format(index + 1)}`;
-      return page.title ? `${label} · ${page.title}` : label;
-    }
-    function disclosure(key, name, ...children) {
-      const details = node("details", name);
-      disclosures.attach(key, details);
-      const summary = node("summary");
-      titleContent(summary, key);
-      summary.dataset.sheetAction = key;
-      controls.push(summary);
-      details.append(summary, ...children);
-      return details;
-    }
+
     const navigator = node("select");
     navigator.append(...sheet.pages.map((item, index) => option(item.id, pageLabel(item, index))));
     navigator.value = page.id;
@@ -482,7 +425,7 @@ export function createSheetView(
           }
           // Only the logical grid changes here; page size and margins stay with the Studio.
           page.layout = { ...page.layout, ...layout };
-          announcement = t("sheetGridApplied");
+          clipboard.announcement = t("sheetGridApplied");
           publish();
           find('[data-sheet-action="sheetPageSetup"]')?.focus();
         }),
@@ -527,44 +470,41 @@ export function createSheetView(
     updatePlan();
     const free = total < MAX_SHEET_CELLS && findCellPosition(page.cells, layout);
     const placing = writable && cell && select.placing;
-    function moveTarget(row, column) {
-      const origin = cellPlacement(cell);
-      return (
-        (row !== origin.row || column !== origin.column) &&
-        canPlaceCell({ ...cell, ...origin, row, column }, page.cells, layout)
-      );
-    }
-    function stopChoosingPosition() {
-      select.placing = false;
-      render(model, locale, true);
-      find('[data-sheet-action="sheetChoosePosition"]')?.focus();
-    }
-    function choosePosition() {
-      if (!commitPendingDrafts()) return;
-      if (
-        !layout.rows.some((_, row) => layout.columns.some((_, column) => moveTarget(row, column)))
-      ) {
-        status.textContent = t("sheetNoMoveTargets");
-        return;
-      }
-      select.writing = null;
-      select.placing = true;
-      render(model, locale, true);
-      find(".sheet-slot[data-move-target]")?.focus();
-    }
-    function placeAt(row, column) {
-      if (!placing || !ready() || !moveTarget(row, column)) return;
-      Object.assign(cell, { row, column });
-      select.placing = false;
-      if (publish()) find('.sheet-cell-tile[aria-current="true"]')?.focus();
-    }
-    function addCell(row, column) {
-      if (!ready() || !commitPendingDrafts()) return;
-      const added = newSheetCell(row, column);
-      select.cell = added.id;
-      page.cells.push(added);
-      if (publish()) focusEditor();
-    }
+    const {
+      moveTarget,
+      choosePosition,
+      placeAt,
+      stopChoosingPosition,
+      addCell,
+      copyCell,
+      pasteCell,
+      duplicateCell,
+      removeCell,
+    } = createSheetCellActions({
+      page,
+      layout,
+      commitPendingDrafts,
+      status,
+      t,
+      select,
+      render,
+      model,
+      locale,
+      find,
+      placing,
+      ready,
+      publish,
+      focusEditor,
+      clipboard,
+      copyText,
+      focusSelectedTile,
+      total,
+      placementMessage,
+      confirm,
+      getCell: () => cell,
+      getCellIndex: () => cellIndex,
+    });
+
     function focusEditor() {
       if (live?.model === model) live.openWriter?.();
     }
@@ -572,72 +512,7 @@ export function createSheetView(
       find('.sheet-cell-tile[aria-current="true"]')?.focus();
     }
     /** Copy keeps the whole cell (content, size, appearance) for pasting into another slot. */
-    function copyCell(item, cut = false) {
-      const { id: _id, ...copy } = structuredClone(item);
-      clipboardCell = copy;
-      const paste = find('[data-sheet-action="sheetPasteCell"]');
-      if (paste) paste.disabled = false;
-      // The text also goes to the system clipboard for other apps; the cell copy does not need it.
-      Promise.resolve(copyText?.(item.markdown || "")).catch(() => {});
-      if (!cut) {
-        status.textContent = t("sheetCellCopied");
-        return;
-      }
-      if (!ready()) return;
-      const index = page.cells.indexOf(item);
-      page.cells.splice(index, 1);
-      select.cell = page.cells[Math.min(index, page.cells.length - 1)]?.id;
-      announcement = t("sheetCellCut");
-      if (publish()) focusSelectedTile();
-    }
-    function pasteCell() {
-      if (!clipboardCell) {
-        status.textContent = t("sheetNothingToPaste");
-        return;
-      }
-      if (!ready() || total >= MAX_SHEET_CELLS) {
-        status.textContent = t("sheetNoSpace");
-        return;
-      }
-      const spot =
-        findCellPosition(page.cells, layout, clipboardCell) ||
-        findCellPosition(page.cells, layout, {});
-      if (!spot) {
-        status.textContent = t("sheetNoSpace");
-        return;
-      }
-      const sized = findCellPosition(page.cells, layout, clipboardCell)
-        ? {}
-        : { row_span: 1, column_span: 1 };
-      const pasted = { ...structuredClone(clipboardCell), ...spot, ...sized };
-      pasted.id = globalThis.crypto.randomUUID();
-      page.cells.splice(cellIndex + 1, 0, pasted);
-      select.cell = pasted.id;
-      announcement = `${t("sheetCellPasted")} · ${placementMessage(pasted)}`;
-      if (publish()) focusSelectedTile();
-    }
-    function duplicateCell(item) {
-      const slot = total < MAX_SHEET_CELLS && findCellPosition(page.cells, layout, item);
-      if (!slot || !ready()) {
-        status.textContent = t("sheetNoSpace");
-        return;
-      }
-      const copy = duplicateSheetCell(item, slot);
-      page.cells.splice(page.cells.indexOf(item) + 1, 0, copy);
-      select.cell = copy.id;
-      if (publish()) focusSelectedTile();
-    }
-    async function removeCell(item) {
-      if (item.markdown && !(await confirm("sheetDeleteCell"))) return;
-      if (!ready()) return;
-      const index = page.cells.indexOf(item);
-      page.cells.splice(index, 1);
-      select.cell = page.cells[Math.min(index, page.cells.length - 1)]?.id;
-      if (publish())
-        (
-          find(".sheet-cell-tile[aria-current=true]") || find('[data-sheet-action="sheetAddCell"]')
-        )?.focus();
-    }
+
     const slots = [];
     function focusSlot(row, column) {
       if (placing) {
@@ -723,142 +598,29 @@ export function createSheetView(
         canvas.append(slot);
       }
     }
-    function slotAt(x, y) {
-      const elements = document.elementsFromPoint(x, y);
-      if (!canvas.contains(elements[0])) return null;
-      const hit = elements.find((element) => element.classList.contains("sheet-slot"));
-      return hit ? { row: Number(hit.dataset.row), column: Number(hit.dataset.column) } : null;
-    }
-    function area({ row, column, row_span, column_span }) {
-      const r = Math.min(Math.max(row, 0), layout.rows.length - 1);
-      const c = Math.min(Math.max(column, 0), layout.columns.length - 1);
-      const rs = Math.min(Math.max(row_span, 1), layout.rows.length - r);
-      const cs = Math.min(Math.max(column_span, 1), layout.columns.length - c);
-      return `${r + 1} / ${c + 1} / span ${rs} / span ${cs}`;
-    }
-    // Moving and resizing share placement validation and commit a single edit.
-    let dragged = false;
-    function track(event, item, edge = "") {
-      const mode = edge ? "resize" : "move";
-      dragged = false;
-      if (!writable || placing || event.button !== 0 || !commitPendingDrafts()) return;
-      event.preventDefault();
-      endDrag?.();
-      const tile = tiles.get(item.id);
-      let lifted, offset;
-      const origin = cellPlacement(item);
-      const start = { x: event.clientX, y: event.clientY };
-      const grab = slotAt(start.x, start.y) || origin;
-      const ghost = node("div", "sheet-drop-preview");
-      ghost.setAttribute("aria-hidden", "true");
-      let active = false;
-      let candidate = null;
-      let pointer;
-      let scrollFrame = 0;
-      function updateCandidate() {
-        const slot = slotAt(pointer.clientX, pointer.clientY);
-        if (!slot) {
-          candidate = null;
-          ghost.hidden = true;
-          return;
-        }
-        ghost.hidden = false;
-        const next =
-          mode === "move"
-            ? {
-                ...origin,
-                row: origin.row + slot.row - grab.row,
-                column: origin.column + slot.column - grab.column,
-              }
-            : resizeToSlot(origin, edge, slot);
-        candidate = canPlaceCell({ ...item, ...next }, page.cells, layout) ? next : null;
-        ghost.dataset.valid = String(Boolean(candidate));
-        ghost.style.gridArea = area(next);
-      }
-      function followPointer() {
-        const bounds = viewport.getBoundingClientRect();
-        const x = pointer.clientX;
-        const y = pointer.clientY;
-        if (x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom) return;
-        const edge = 32;
-        const speed = 13;
-        const dx = x < bounds.left + edge ? -speed : x > bounds.right - edge ? speed : 0;
-        const dy = y < bounds.top + edge ? -speed : y > bounds.bottom - edge ? speed : 0;
-        if (!dx && !dy) return;
-        const left = viewport.scrollLeft;
-        const top = viewport.scrollTop;
-        viewport.scrollBy(dx, dy);
-        if (viewport.scrollLeft !== left || viewport.scrollTop !== top) {
-          updateCandidate();
-          scrollFrame = requestAnimationFrame(followPointer);
-        }
-      }
-      const onMove = (move) => {
-        if (move.pointerId !== event.pointerId) return;
-        if (!active) {
-          if (Math.hypot(move.clientX - start.x, move.clientY - start.y) < 7) return;
-          dragged = true;
-          active = true;
-          if (edge) canvas.style.setProperty("--resize-cursor", edge + "-resize");
-          else {
-            const copy = copyBlockAppearance(tile);
-            copy.removeAttribute("data-sheet-action");
-            copy.removeAttribute("aria-current");
-            for (const tool of copy.querySelectorAll(
-              ".sheet-cell-edge, .document-block-grip, .cm-block-drag-ghost, .cm-cursorLayer, .cm-selectionLayer",
-            ))
-              tool.remove();
-            lifted = createBlockGhost();
-            host.append(lifted);
-            offset = liftBlockGhost(lifted, copy, tile.getBoundingClientRect(), start);
-          }
-          canvas.dataset.dragging = mode;
-          canvas.append(ghost);
-        }
-        if (lifted) positionBlockGhost(lifted, move, offset);
-        pointer = move;
-        updateCandidate();
-        cancelAnimationFrame(scrollFrame);
-        scrollFrame = requestAnimationFrame(followPointer);
-      };
-      const cancel = () => {
-        cancelAnimationFrame(scrollFrame);
-        window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerup", finish);
-        window.removeEventListener("pointercancel", finish);
-        window.removeEventListener("blur", cancel);
-        window.removeEventListener("keydown", escape);
-        canvas.removeAttribute("data-dragging");
-        canvas.style.removeProperty("--resize-cursor");
-        lifted?.remove();
-        ghost.remove();
-        endDrag = null;
-      };
-      const escape = (key) => {
-        if (key.key === "Escape") cancel();
-      };
-      const finish = (up) => {
-        if (up.pointerId !== event.pointerId) return;
-        if (active && up.type === "pointerup") onMove(up);
-        cancel();
-        if (active && up.type === "pointerup" && ready()) {
-          if (candidate && JSON.stringify(candidate) !== JSON.stringify(origin)) {
-            Object.assign(item, candidate);
-            select.cell = item.id;
-            select.writing = null;
-            if (publish()) focusSelectedTile();
-          } else if (!candidate) {
-            status.textContent = t("sheetCellDoesNotFit");
-          }
-        }
-      };
-      window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", finish);
-      window.addEventListener("pointercancel", finish);
-      window.addEventListener("blur", cancel);
-      window.addEventListener("keydown", escape);
-      endDrag = cancel;
-    }
+
+    const gesture = createSheetDrag({
+      canvas,
+      layout,
+      tiles,
+      page,
+      viewport,
+      host,
+      node,
+      canStart: () => writable && !placing && commitPendingDrafts(),
+      ready,
+      accept(item, candidate) {
+        Object.assign(item, candidate);
+        select.cell = item.id;
+        select.writing = null;
+        if (publish()) focusSelectedTile();
+      },
+      reject() {
+        status.textContent = t("sheetCellDoesNotFit");
+      },
+    });
+    endDrag = gesture.cancel;
+    const { track } = gesture;
     function placementMessage(item) {
       const place = cellPlacement(item);
       return [
@@ -875,7 +637,7 @@ export function createSheetView(
     // toolbar and placement commands, leaving the text, DOM and scroll intact.
     function updateCell(item, value, isolate = false) {
       const old = item.markdown;
-      if (value.length > MAX_CELL_MARKDOWN) {
+      if (!fitsCell(value)) {
         status.textContent = t("sheetCellTooLong");
         return false;
       }
@@ -920,7 +682,7 @@ export function createSheetView(
         grip.append(spriteIcon("grip"));
         grip.addEventListener("pointerdown", (event) => track(event, item));
         grip.addEventListener("click", (event) => {
-          if ((!event.detail || !dragged) && focusCell(item.id)) choosePosition();
+          if ((!event.detail || !gesture.dragged) && focusCell(item.id)) choosePosition();
         });
         tile.append(grip);
         for (const edge of ["n", "ne", "e", "se", "s", "sw", "w", "nw"]) {
@@ -930,7 +692,7 @@ export function createSheetView(
           hit.style.setProperty("--resize-cursor", edge + "-resize");
           hit.addEventListener("pointerdown", (event) => track(event, item, edge));
           hit.addEventListener("click", () => {
-            if (!dragged) focusCell(item.id);
+            if (!gesture.dragged) focusCell(item.id);
           });
           tile.append(hit);
         }
@@ -1142,8 +904,6 @@ export function createSheetView(
       const cellQuick = node("div", "sheet-actions sheet-cell-quick");
       cellInfo.textContent = placementMessage(cell);
       arrangeBody.replaceChildren(cellInfo);
-      let editTable;
-      let tableOrigin;
       // Escape returns to the cell's tile, unless it has something else to close first:
       // a completion list, or a selection to collapse.
       const handleWriterKey = (event) => {
@@ -1175,12 +935,6 @@ export function createSheetView(
         writer.close();
       };
       field.addEventListener("keydown", handleWriterKey, true);
-      // The text the editor holds, whichever editor is showing it.
-      const text = () => (cellAdapter ? cellAdapter.value : markdown.value);
-      const setText = (value) => {
-        if (cellAdapter) cellAdapter.value = value;
-        else markdown.value = value;
-      };
       const grid = compactIcon(button("sheetFocusGrid", () => writer.close()));
       const expand = compactIcon(
         button("sheetExpandWriter", () => {
@@ -1218,12 +972,7 @@ export function createSheetView(
       // Esc never swaps out the document or asks the publishing engine to draw it.
       function suspendWriter() {
         if (!inspectorHeading.isConnected) return;
-        inspector.querySelector(".sheet-table-builder")?.remove();
-        if (tableOrigin) {
-          tableOrigin.removeAttribute("aria-controls");
-          tableOrigin.removeAttribute("aria-expanded");
-          tableOrigin = null;
-        }
+        dismissTable();
         select.writerPlacement = "";
         select.writing = null;
         repositionWriter();
@@ -1267,155 +1016,22 @@ export function createSheetView(
         layout: repositionWriter,
         focus: focusWriter,
       };
-      function format(command, prefix, suffix = "") {
-        if (cellAdapter?.runCommand) {
-          cellAdapter.focus();
-          record.isolate = true;
-          try {
-            cellAdapter.runCommand(command);
-          } finally {
-            record.isolate = false;
-          }
-          return;
-        }
-        const end = markdown.selectionEnd;
-        const selection = markdown.selectionStart;
-        const start =
-          suffix || !selection ? selection : markdown.value.lastIndexOf("\n", selection - 1) + 1;
-        const content = markdown.value.slice(start, end);
-        const next =
-          markdown.value.slice(0, start) + prefix + content + suffix + markdown.value.slice(end);
-        if (!updateCell(cell, next, true)) return;
-        markdown.value = next;
-        markdown.focus();
-        markdown.setSelectionRange(start + prefix.length, end + prefix.length);
-      }
-      function closeTable(trigger, didInsert = false) {
-        const builder = inspector.querySelector(".sheet-table-builder");
-        builder?.remove();
-        if (builder?.dataset.restoreInline) {
-          select.writerPlacement = "";
-          writer.layout();
-        }
-        tableOrigin = null;
-        trigger.setAttribute("aria-expanded", "false");
-        trigger.removeAttribute("aria-controls");
-        if (didInsert) focusEditor();
-        else
-          (trigger.hasAttribute("data-parked")
-            ? document.getElementById("format-overflow-button")
-            : trigger
-          ).focus();
-      }
-      function openTable(trigger, existing) {
-        if (inspector.querySelector(".sheet-table-builder")) {
-          const active = tableOrigin;
-          closeTable(active);
-          if (active !== trigger) openTable(trigger, existing);
-          return;
-        }
-        const openingContent = text();
-        const builder = createSheetTableForm({
-          t,
-          number,
-          existing,
-          onClose: () => closeTable(trigger),
-          onInsert: (table) => {
-            const content = text();
-            if (existing && content !== openingContent) return "sheetTableDraftChanged";
-            let next;
-            if (existing) {
-              next = content.slice(0, existing.start) + table + content.slice(existing.end);
-            } else {
-              const trailing = content.match(/\n*$/)[0].length;
-              const gap = content ? "\n".repeat(Math.max(0, 2 - trailing)) : "";
-              next = content + gap + table + "\n";
-            }
-            if (!updateCell(cell, next, true)) return false;
-            setText(next);
-            (cellAdapter || markdown).setSelectionRange(next.length, next.length);
-            closeTable(trigger, true);
-            return true;
-          },
-        });
-        builder.id = "sheet-table-builder";
-        field.before(builder);
-        if (inspector.dataset.placement === "inline") {
-          builder.dataset.restoreInline = "true";
-          select.writerPlacement = "expanded";
-          writer.layout();
-        }
-        tableOrigin = trigger;
-        trigger.setAttribute("aria-controls", builder.id);
-        trigger.setAttribute("aria-expanded", "true");
-        builder.querySelector("th input")?.focus();
-      }
-      editTable = button("sheetEditTable", () => {
-        const existing = editableTailTable(text());
-        if (existing) openTable(editTable, existing);
+      const activeCell = cell;
+      const { editTable, dismissTable } = bindCellCommands({
+        writer,
+        record,
+        select,
+        model,
+        number,
+        t,
+        status,
+        button,
+        focusEditor,
+        commitPendingDrafts,
+        importImage,
+        ready: () => inspectorHeading.isConnected && cell === activeCell && ready(),
+        commit: (next) => cell === activeCell && updateCell(activeCell, next, true),
       });
-      editTable.hidden = !editableTailTable(text());
-      editTable.setAttribute("aria-expanded", "false");
-      async function insertImage() {
-        if (!importImage || !model.path) {
-          format("image", "![", "](assets/image.png)");
-          return;
-        }
-        if (!commitPendingDrafts()) return;
-        const adapter = cellAdapter || markdown;
-        const original = text();
-        const from = adapter.selectionStart;
-        const to = adapter.selectionEnd;
-        const revision = model.content;
-        try {
-          const asset = await importImage();
-          if (
-            !asset?.relative_path ||
-            !inspectorHeading.isConnected ||
-            !ready() ||
-            revision !== model.content ||
-            adapter.selectionStart !== from ||
-            adapter.selectionEnd !== to
-          )
-            return;
-          const alt = String(asset.name || "")
-            .replaceAll(/[\\\[\]]/g, "\\$&")
-            .replace(/\s+/gu, " ");
-          const path = asset.relative_path.replace(/[<>\r\n]/g, encodeURIComponent);
-          const image = `![${alt}](<${path}>)`;
-          const next = original.slice(0, from) + image + original.slice(to);
-          if (updateCell(cell, next, true)) {
-            setText(next);
-            adapter.setSelectionRange(from + image.length);
-            writer.focus();
-          }
-        } catch {
-          if (ready()) status.textContent = t("sheetImageFailed");
-        }
-      }
-      // The same toolbar and insert menu drive both Markdown editors.
-      // The grid owns table forms, image imports and the sheet's transaction.
-      writer.formattingState = () => cellAdapter?.getFormattingState?.();
-      writer.run = (command, trigger) => {
-        if (!inspectorHeading.isConnected || !ready()) return;
-        if (command === "table") return openTable(trigger);
-        if (command === "image") return void insertImage();
-        if (cellAdapter) return format(command);
-        const fallback = {
-          bold: ["**", "**"],
-          italic: ["_", "_"],
-          strike: ["~~", "~~"],
-          "bullet-list": ["- "],
-          "ordered-list": ["1. "],
-          "math-inline": ["$", "$"],
-          highlight: ["==", "=="],
-          link: ["[", "](https://)"],
-          "task-list": ["- [ ] "],
-        };
-        const markup = fallback[command];
-        if (markup) format(command, ...markup);
-        else status.textContent = t("sheetFormattingUnavailable");
-      };
       inspectorHeading.insertBefore(compactIcon(editTable), expand);
       for (const control of inspectorHeading.querySelectorAll("button, summary"))
         if (!control.title) control.title = control.textContent.trim();
@@ -1504,7 +1120,7 @@ export function createSheetView(
               .map((item) => item.markdown)
               .filter(Boolean)
               .join("\n\n");
-            if (markdown.length > MAX_CELL_MARKDOWN) {
+            if (!fitsCell(markdown)) {
               status.textContent = t("sheetCellTooLong");
               return;
             }
@@ -1550,7 +1166,7 @@ export function createSheetView(
       const shortcuts = node("p", "sheet-context", t("sheetPlacementHelp"));
       cellQuick.append(
         button("copy", () => copyCell(cell)),
-        button("sheetPasteCell", pasteCell, !clipboardCell),
+        button("sheetPasteCell", pasteCell, !clipboard.cell),
       );
       arrangeBody.append(
         cellQuick,
@@ -1638,7 +1254,7 @@ export function createSheetView(
     },
     deactivate() {
       endDrag?.();
-      status.textContent = announcement = "";
+      status.textContent = clipboard.announcement = "";
       live?.dispose();
       live = null;
       previous = null;

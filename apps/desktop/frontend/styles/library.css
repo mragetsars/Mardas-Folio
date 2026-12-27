@@ -1660,8 +1660,6 @@ body:not([data-view="library"]) :is(.library-type-deck, .library-fab) {
 }
 .library-form textarea {
   font: inherit;
-  min-height: 5em;
-  resize: vertical;
   color: var(--ui-text);
   background: var(--ui-page);
   border: 1px solid var(--ui-border);

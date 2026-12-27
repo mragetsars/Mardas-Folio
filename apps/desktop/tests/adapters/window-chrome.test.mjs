@@ -20,15 +20,23 @@ function setup(platform) {
       setAttribute(key, value) {
         this[key] = value;
       },
-      addEventListener(name, listener) {
+      addEventListener(name, listener, { signal } = {}) {
         this[name] = listener;
+        signal?.addEventListener("abort", () => {
+          delete this[name];
+        });
       },
     });
   }
   const native = {
     maximized: false,
     isMaximized: async () => native.maximized,
-    listen: async (name, listener) => (events[name] = listener),
+    listen: async (name, listener) => {
+      events[name] = listener;
+      return () => {
+        delete events[name];
+      };
+    },
   };
   for (const action of ["close", "minimize", "toggleMaximize", "setTheme", "setTitle"]) {
     native[action] = async (...args) => calls.push([action, ...args]);
@@ -85,4 +93,13 @@ test("the Windows caption follows external resize, language and native hover eve
   button.click();
   element("window-close").click();
   assert.deepEqual(calls, [["minimize"], ["toggleMaximize"], ["close"]]);
+});
+
+test("disposing window controls releases native and DOM listeners even during startup", async () => {
+  const { chrome, element, events } = setup("windows");
+  chrome.dispose();
+  chrome.dispose();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(events["caption-maximize"], undefined);
+  assert.equal(element("window-close").click, undefined);
 });

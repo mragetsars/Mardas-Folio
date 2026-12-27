@@ -360,13 +360,19 @@ export function createEditorToolbar({
   for (const id of ["#toolbar-close", "#toolbar-cancel"])
     $(id).onclick = () => modalManager.close(modal);
   $("#toolbar-customize").onclick = customize;
-  bar.addEventListener("contextmenu", (event) => {
-    if (event.target.closest("input,select,.document-actions-popover")) return;
-    event.preventDefault();
-    customize();
-  });
-  new ResizeObserver(schedule).observe(bar);
-  new ResizeObserver(schedule).observe(format);
+  const listeners = new AbortController();
+  bar.addEventListener(
+    "contextmenu",
+    (event) => {
+      if (event.target.closest("input,select,.document-actions-popover")) return;
+      event.preventDefault();
+      customize();
+    },
+    { signal: listeners.signal },
+  );
+  const size = new ResizeObserver(schedule);
+  size.observe(bar);
+  size.observe(format);
   const observer = new MutationObserver(schedule);
   for (const host of [$("#sheet-tools"), $("#resume-tools")])
     observer.observe(host, {
@@ -376,5 +382,25 @@ export function createEditorToolbar({
       attributeFilter: ["data-writing", "hidden"],
     });
   schedule();
-  return { schedule, buildMenu, customize };
+  return {
+    schedule,
+    buildMenu,
+    customize,
+    dispose() {
+      listeners.abort();
+      size.disconnect();
+      observer.disconnect();
+      cancelAnimationFrame(pending);
+      list.replaceChildren();
+      menu.replaceChildren();
+      for (const id of [
+        "#toolbar-close",
+        "#toolbar-cancel",
+        "#toolbar-customize",
+        "#toolbar-defaults",
+        "#toolbar-save",
+      ])
+        $(id).onclick = null;
+    },
+  };
 }

@@ -29,7 +29,7 @@ export function createSheetEditors({
     field.className = "sheet-control sheet-cell-editor";
     const markdown = document.createElement("textarea");
     markdown.className = "sheet-cell-source";
-    markdown.maxLength = MAX_CELL_MARKDOWN;
+    markdown.maxLength = MAX_CELL_MARKDOWN * 2;
     markdown.dir = "auto";
     markdown.value = item.markdown || "";
     markdown.readOnly = !writable || Boolean(placing);

@@ -1,3 +1,4 @@
+import { projectCommands } from "../../frontend/js/features/workspace/project-commands.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -12,10 +13,17 @@ const main = readFileSync(new URL("../../frontend/js/main.mjs", import.meta.url)
 test("an open project exposes one close action with an explicit keep-open-tabs contract", () => {
   assert.match(index, /id="close-project"[^>]*data-i18n-title="closeProjectHelp"/);
   assert.match(index, /id="close-project"[\s\S]*?<span data-i18n="closeProject">/);
-  assert.match(
-    main,
-    /\{\s*id: "close-project"[\s\S]*enabled: Boolean\(projectSession\.project\?\.path\)/,
-  );
+  const projectSession = { project: null };
+  let closed = 0;
+  const action = () =>
+    projectCommands({ t: (key) => key, projectSession, closeActiveProject: () => closed++ }).find(
+      (item) => item.id === "close-project",
+    );
+  assert.equal(action().enabled, false);
+  projectSession.project = { path: "/book" };
+  assert.equal(action().enabled, true);
+  action().run();
+  assert.equal(closed, 1);
   assert.match(main, /bindProjectControls\(closeActiveProject\)/);
   assert.match(projectWorkspace, /on\("#close-project", "click", closeProject\)/);
   assert.match(

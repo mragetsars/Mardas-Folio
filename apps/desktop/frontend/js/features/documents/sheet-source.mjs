@@ -1,10 +1,14 @@
+import { fitsSource, sourceBudget } from "./source-limits.mjs";
 import { jsonTree } from "./json-source.mjs";
 
 export const SHEET_TYPE = "mardas-folio-sheet";
-export const MAX_SHEET_PAGES = 128;
-export const MAX_SHEET_CELLS = 1024;
-export const MAX_SHEET_TRACKS = 24;
-export const MAX_CELL_MARKDOWN = 256 * 1024;
+import { MAX_SHEET_PAGES, MAX_SHEET_CELLS, MAX_SHEET_TRACKS } from "../../core/document-limits.mjs";
+export {
+  MAX_SHEET_PAGES,
+  MAX_SHEET_CELLS,
+  MAX_SHEET_TRACKS,
+  MAX_CELL_MARKDOWN,
+} from "../../core/document-limits.mjs";
 
 export function newSheetCell(row = 0, column = 0, extra = {}) {
   return {
@@ -47,13 +51,7 @@ export function newSheetSource() {
 }
 
 export function sheetData(source) {
-  const maxBytes = 8 * 1024 * 1024;
-  if (
-    typeof source !== "string" ||
-    source.length > maxBytes ||
-    (source.length > maxBytes / 3 && new TextEncoder().encode(source).length > maxBytes)
-  )
-    return null;
+  if (!fitsSource(source, sourceBudget("sheet"))) return null;
   try {
     const data = JSON.parse(source.replace(/^\uFEFF/, ""));
     return data?.type === SHEET_TYPE ? data : null;
@@ -430,7 +428,7 @@ export function editableSheet(source) {
       !Array.isArray(sheet.pages) ||
       !sheet.pages.length ||
       sheet.pages.length > MAX_SHEET_PAGES ||
-      !safeToReserialize(text, jsonTree(text))
+      !safeToReserialize(text, jsonTree(text, sourceBudget("sheet")))
     )
       return null;
     const pageIds = new Set();

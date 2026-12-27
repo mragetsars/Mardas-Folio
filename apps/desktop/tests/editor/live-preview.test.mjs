@@ -1,3 +1,4 @@
+import { workspaceStyles } from "../workspace-styles.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -128,7 +129,7 @@ test("line decorations never add box spacing that desynchronises the caret", () 
   // which is built from text layout. Margin sits outside the measured box and
   // padding proved to desynchronise the map as well: every line below a spaced
   // heading was offset, so the caret landed a line away from the click.
-  const css = readFileSync(new URL("../../frontend/styles/workspace.css", import.meta.url), "utf8");
+  const css = workspaceStyles;
   const headingRules = [...css.matchAll(/\.cm-md-h(?:eading|\d)\s*\{([^}]*)\}/g)].map((m) => m[1]);
   assert.ok(headingRules.length >= 3, "expected the heading line rules");
   for (const rule of headingRules) {

@@ -190,7 +190,12 @@ export function createCommandPalette({
     if (!command) return;
     closeCommandPalette(true);
     try {
-      await command.run();
+      // The menu may outlive a change of document, view or publication capability.
+      const current =
+        command.kind === "commands"
+          ? commandDefinitions().find((item) => item.id === command.id)
+          : command;
+      if (current && current.enabled !== false) await current.run();
     } catch (error) {
       toast(errorText(error), "error");
     }

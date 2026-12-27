@@ -1,9 +1,9 @@
 import { documentDirty } from "../../core/documents.mjs";
 import { compactDocumentLocation } from "../../core/path-display.mjs";
 import { spriteIcon } from "../../ui/icons.mjs";
-import { libraryIcon, TYPE_ICONS } from "../library/objects.mjs";
+import { libraryIcon, TYPE_ICONS } from "../../ui/document-icons.mjs";
 import { compactTabTitle, tabLocations } from "./tab-label.mjs";
-import { positionHeaderPopup } from "../workspace/header-popup.mjs";
+import { positionHeaderPopup } from "../../ui/header-popup.mjs";
 import { bindMenuKeyboard } from "../../ui/menu-keyboard.mjs";
 
 /** A tab shows its document type with the symbol the Library uses for it. */

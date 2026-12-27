@@ -1,5 +1,4 @@
-import { createColorInput } from "../../ui/color-input.mjs";
-import { bindRadioGroup } from "../../ui/radio-group.mjs";
+import { createColorInput, createColorSwatches } from "../../ui/color-input.mjs";
 import { enableDialogBackdrop } from "../../ui/dialog-backdrop.mjs";
 import { element, libraryIcon, inkOn, mark, shelfObject, useHandwriting } from "./objects.mjs";
 import {
@@ -331,22 +330,17 @@ export function editAppearance(
     const paper = isNote && key !== "pinColor";
     const colors = paper ? notePalette : palette;
     const names = t(paper ? "shelfPaperPalette" : "shelfPalette").split("|");
-    const swatches = colors.map((color, index) => {
-      const button = element("button", "library-swatch");
-      button.type = "button";
-      button.value = color;
-      button.title = names[index] + " · " + color;
-      button.setAttribute("aria-label", fieldLabel + " · " + button.title);
-      button.style.setProperty("--swatch", color);
-      return button;
-    });
-    presets.append(...swatches);
-    const radioGroup = bindRadioGroup(presets, {
-      buttons: swatches,
+    const radioGroup = createColorSwatches(presets, {
+      choices: colors.map((color, index) => {
+        const title = names[index] + " · " + color;
+        return { value: color, color, title, label: fieldLabel + " · " + title };
+      }),
+      className: "library-swatch",
+      property: "--swatch",
       selectedIndex: -1,
-      onSelect(index) {
+      onSelect(index, button) {
         select(colors[index]);
-        swatches[index].focus();
+        button.focus();
       },
     });
     input.addEventListener("input", () => select(input.value));

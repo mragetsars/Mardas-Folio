@@ -1,3 +1,4 @@
+import { fitsSource, sourceBudget } from "./source-limits.mjs";
 import { jsonTree } from "./json-source.mjs";
 
 const marker = "mardas-resume";
@@ -52,13 +53,7 @@ export function newResumeSource() {
 }
 
 export function resumeData(source) {
-  const maxBytes = 4 * 1024 * 1024;
-  if (
-    typeof source !== "string" ||
-    source.length > maxBytes ||
-    (source.length > maxBytes / 3 && new TextEncoder().encode(source).length > maxBytes)
-  )
-    return null;
+  if (!fitsSource(source, sourceBudget("resume"))) return null;
   try {
     const data = JSON.parse(source.replace(/^\uFEFF/, ""));
     if (!isObject(data) || !isObject(data.basics)) return null;

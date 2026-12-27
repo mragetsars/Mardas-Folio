@@ -1,3 +1,4 @@
+import { sourceBudget } from "./source-limits.mjs";
 import { extension } from "../../core/path-names.mjs";
 import { jsonTree } from "./json-source.mjs";
 import { resumeData } from "./resume-source.mjs";
@@ -31,7 +32,7 @@ function inspectJson(content, path) {
         ? "resume"
         : "json";
   if (type === "json") return { type };
-  const maxBytes = type === "sheet" ? 8 * 1024 * 1024 : 4 * 1024 * 1024;
+  const maxBytes = sourceBudget(type);
   try {
     if (hasDuplicateKeys(jsonTree(content.replace(/^\uFEFF/, ""), maxBytes)))
       return { type: "json" };
@@ -54,4 +55,34 @@ export function documentType(model) {
   const result = inspectJson(content, path);
   classifications.set(model, { content, path, result });
   return result;
+}
+
+import { documentKinds } from "../../core/document-kinds.mjs";
+export { documentKinds };
+
+export function isMarkdownModel(model) {
+  return !model || ["markdown", "md"].includes(String(model.kind || "markdown").toLowerCase());
+}
+export function isNoteModel(model) {
+  return Boolean(
+    model && ["text", "txt"].includes(model.kind) && documentType(model).type === "note",
+  );
+}
+
+export function documentCapabilities(model) {
+  if (!model) return null;
+  if (isMarkdownModel(model)) return documentKinds.article;
+  if (!["text", "txt", "json"].includes(model.kind)) return null;
+  return documentKinds[documentType(model).type];
+}
+
+export function supportsDocumentView(model) {
+  return Boolean(documentCapabilities(model));
+}
+
+export function documentMode(model, preferred) {
+  const capabilities = documentCapabilities(model);
+  if (!capabilities) return "source";
+  if (capabilities.writeOnly) return "write";
+  return model.viewMode || capabilities.defaultMode || preferred;
 }

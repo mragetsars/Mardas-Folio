@@ -1,0 +1,73 @@
+import { canPublishWorkspaceDocument } from "./publication.mjs";
+
+export function fileCommands({
+  t,
+  hasDocument,
+  saveActiveDocument,
+  canRender,
+  documentDiagnostics,
+  activeDocument,
+  openWorkspaceExport,
+  openFileExport,
+  openFind,
+}) {
+  return [
+    {
+      id: "save",
+      symbol: "save",
+      label: t("commandSave"),
+      keywords: "save write",
+      shortcut: "Ctrl S",
+      priority: 90,
+      enabled: hasDocument,
+      run: () => saveActiveDocument(),
+    },
+    {
+      id: "save-as",
+      symbol: "save-as",
+      label: t("commandSaveAs"),
+      keywords: "save as copy",
+      shortcut: "Ctrl Shift S",
+      priority: 70,
+      enabled: hasDocument,
+      run: () => saveActiveDocument({ saveAs: true }),
+    },
+    {
+      id: "validate",
+      symbol: "quality",
+      label: t("commandValidate"),
+      keywords: "check problems diagnostics",
+      priority: 65,
+      enabled: canRender,
+      run: () => documentDiagnostics.validate(),
+    },
+    {
+      id: "export",
+      symbol: "export",
+      label: t("commandExport"),
+      keywords: "pdf publish render خروجی",
+      priority: 85,
+      enabled: hasDocument && canPublishWorkspaceDocument(activeDocument()),
+      run: openWorkspaceExport,
+    },
+    {
+      id: "export-file",
+      symbol: "file",
+      label: t("exportFile"),
+      keywords: "export file external markdown",
+      priority: 45,
+      enabled: document.body.dataset.view !== "export",
+      run: openFileExport,
+    },
+    {
+      id: "find",
+      symbol: "search",
+      label: t("commandFind"),
+      keywords: "find search جستجو پیدا کردن",
+      shortcut: "Ctrl F",
+      priority: 60,
+      enabled: hasDocument,
+      run: () => openFind({ replace: false }),
+    },
+  ];
+}

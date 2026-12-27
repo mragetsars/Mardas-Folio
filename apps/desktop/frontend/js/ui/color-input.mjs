@@ -1,3 +1,5 @@
+import { bindRadioGroup } from "./radio-group.mjs";
+
 /** A native color input and its live, left-to-right value. */
 export function createColorInput(
   documentRef,
@@ -27,4 +29,35 @@ export function createColorInput(
       updateReadout();
     },
   };
+}
+
+/** Each palette owns its tab stop. A selection may replace its host synchronously. */
+export function createColorSwatches(
+  group,
+  { choices, selectedIndex, className, property, onSelect, signal },
+) {
+  const buttons = choices.map(({ value, title, label = title, color, sample = false }) => {
+    const button = group.ownerDocument.createElement("button");
+    button.type = "button";
+    button.className = className;
+    button.title = title;
+    if (value !== undefined) button.value = value;
+    button.setAttribute("aria-label", label);
+    button.style.setProperty(property, color);
+    if (sample) {
+      const shape = group.ownerDocument.createElement("span");
+      shape.setAttribute("aria-hidden", "true");
+      button.append(shape);
+    }
+    return button;
+  });
+  group.replaceChildren(...buttons);
+  return bindRadioGroup(group, {
+    buttons,
+    selectedIndex,
+    signal,
+    onSelect(index) {
+      onSelect(index, buttons[index]);
+    },
+  });
 }

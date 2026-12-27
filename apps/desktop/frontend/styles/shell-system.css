@@ -1,12 +1,9 @@
-/* Shell geometry has one owner. Rows: global 48px, aligned pane controls 40px.
-   The palette supplies every surface; document zoom never scales chrome. */
+/* The shell controls use fixed sizes independent of document zoom.
+   Activity rail and application rows are defined in areas.css. */
 html,
 body {
   height: 100%;
   overflow: clip;
-}
-.shell {
-  grid-template-rows: var(--ui-bar-title) minmax(0, 1fr) 28px;
 }
 .topbar {
   min-width: 0;
@@ -72,15 +69,13 @@ body {
 .topbar .author-toolbar {
   display: none;
 }
-body[data-view="workspace"] .shell {
-  grid-template-rows: var(--ui-bar-title) minmax(0, 1fr);
-}
 body[data-view="workspace"] .topbar {
   display: flex;
   padding-inline: 10px;
   gap: 8px;
 }
 body[data-view="workspace"] main {
+  overflow: hidden;
   overflow: clip;
 }
 body[data-view="workspace"] .shell > .footer {
@@ -145,8 +140,6 @@ body[data-view="workspace"] .author-toolbar .tab-bar {
   flex: 1 1 0;
   min-width: 60px;
   width: auto;
-  height: 48px;
-  align-items: center;
   padding: 0;
   border: 0;
   background: transparent;
@@ -164,12 +157,9 @@ body[data-view="workspace"] .workspace-view.active {
 }
 body[data-view="workspace"] .authoring-grid {
   grid-template-rows: minmax(0, 1fr);
-  --files-divider: 1px;
-  --sidebar-divider: 1px;
 }
 body[data-view="workspace"] .editor-pane {
   display: grid;
-  grid-template-rows: var(--ui-bar-pane) auto minmax(0, 1fr);
   min-height: 0;
   min-width: 0;
 }
@@ -178,9 +168,6 @@ body[data-view="workspace"] .editor-pane > .document-toolbar {
 }
 body[data-view="workspace"] .editor-pane > .find-bar {
   grid-row: 2;
-}
-body[data-view="workspace"] .editor-pane > .editor-surface {
-  grid-row: 3;
 }
 body[data-view="workspace"] .document-toolbar {
   display: flex;
@@ -207,10 +194,7 @@ body[data-view="workspace"] .document-toolbar .document-activity-controls {
 }
 body[data-view="workspace"] .document-toolbar #format-bar {
   display: none;
-  flex: 1 1 480px;
   min-width: 72px;
-  width: 0;
-  max-width: 580px;
   height: 30px;
   min-height: 30px;
   flex-wrap: nowrap;

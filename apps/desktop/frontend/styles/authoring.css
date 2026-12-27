@@ -107,9 +107,6 @@ body[data-view="workspace"] .cm-editor .cm-md-highlight {
 .codemirror-mount .cm-editor[data-editor-mode="live"] .cm-quote-line {
   font-style: normal;
 }
-.codemirror-mount .cm-editor[data-editor-mode="live"] .cm-code-line {
-  font-size: calc(var(--ui-text-md) * var(--document-text-scale, 1));
-}
 .cm-md-math-preview {
   display: inline-block;
   max-width: 100%;
@@ -219,20 +216,9 @@ body[data-view="workspace"] .cm-editor .cm-md-highlight {
 .document-content {
   font-family: var(--writing-font-family);
   font-size: calc(var(--editor-prose-size) * var(--document-text-scale, 1));
-  line-height: var(--writing-line-height);
 }
 .document-content :is(h1, h2, h3, h4, h5, h6) {
-  line-height: 1.4;
   margin-block: 1em 0.45em;
-}
-.document-content h1 {
-  font-size: 1.6em;
-}
-.document-content h2 {
-  font-size: 1.3em;
-}
-.document-content h3 {
-  font-size: 1.15em;
 }
 .document-content p {
   margin-block: 0 var(--writing-paragraph-gap);

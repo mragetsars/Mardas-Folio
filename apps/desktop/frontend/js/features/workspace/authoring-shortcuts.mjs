@@ -14,6 +14,7 @@ export function isKeyboardComposition(event) {
 
 export function bindAuthoringShortcuts({
   document,
+  listen = (target, ...args) => target.addEventListener(...args),
   hasModal,
   openHelp,
   openPalette,
@@ -130,7 +131,8 @@ export function bindAuthoringShortcuts({
 
   // CodeMirror reserves these chords to suppress its own search and the WebView
   // defaults. Give Folio's commands the event before that reservation consumes it.
-  document.addEventListener(
+  listen(
+    document,
     "keydown",
     (event) => {
       if (document.body.dataset.view !== "workspace" || !event.target?.closest?.(".cm-editor"))
@@ -141,5 +143,5 @@ export function bindAuthoringShortcuts({
     },
     true,
   );
-  document.addEventListener("keydown", handleKeydown);
+  listen(document, "keydown", handleKeydown);
 }

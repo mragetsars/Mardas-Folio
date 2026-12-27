@@ -1,5 +1,5 @@
-import { restoredAppearance } from "../library/appearance-options.mjs";
-import { validType } from "../library/catalog.mjs";
+import { restoredAppearance } from "../../core/card-appearance.mjs";
+import { validType } from "../../core/document-kinds.mjs";
 import { pathIdentity } from "../../core/path-identity.mjs";
 import { optionalLocalStorage } from "../../adapters/storage.mjs";
 
@@ -74,35 +74,62 @@ export function writeRecoveries(entries, storage = undefined) {
   }
 }
 
-export function saveRecovery(document, storage = undefined, now = Date.now()) {
-  if (document.content.length > MAX_RECOVERY_CHARS) {
-    return { ok: false, reason: "too_large", entries: readRecoveries(storage) };
+function snapshot(document, updatedAt) {
+  return {
+    key: recoveryKey(document),
+    path: document.path,
+    title: document.title,
+    content: document.content,
+    kind: document.kind,
+    libraryType: document.libraryType,
+    libraryAppearance: document.libraryAppearance,
+    libraryHidden: document.libraryMember === false,
+    revision: document.revision,
+    updatedAt,
+  };
+}
+
+// A full store must not evict another unsaved document. Check the whole set
+// before replacing the single storage value, including any older recoveries.
+export function saveRecoveryBatch(documents, storage = undefined, now = Date.now()) {
+  if (!documents.length) return { ok: true };
+  const local = optionalLocalStorage(storage);
+  const pending = new Map();
+  for (const model of documents) {
+    if (model.content.length > MAX_RECOVERY_CHARS) return { ok: false, reason: "too_large" };
+    const entry = snapshot(model, now);
+    const previous = pending.get(entry.key);
+    if (previous && previous.content !== entry.content) return { ok: false, reason: "conflict" };
+    pending.set(entry.key, entry);
   }
-  const key = recoveryKey(document);
-  const next = [
-    {
-      key,
-      path: document.path,
-      title: document.title,
-      content: document.content,
-      kind: document.kind,
-      libraryType: document.libraryType,
-      libraryAppearance: document.libraryAppearance,
-      // A draft taken off the Library shelf stays off it after a restart.
-      libraryHidden: document.libraryMember === false,
-      revision: document.revision,
-      updatedAt: now,
-    },
-    ...readRecoveries(storage).filter((item) => item.key !== key),
-  ];
-  return writeRecoveries(next, storage);
+  return updateRecoveries(local, (entries) => [
+    ...pending.values(),
+    ...entries.filter(({ key }) => !pending.has(key)),
+  ]);
+}
+
+function updateRecoveries(storage, change) {
+  try {
+    const stored = JSON.parse(storage.getItem(RECOVERY_STORAGE_KEY) ?? "[]");
+    const entries = safeEntries(stored);
+    if (!Array.isArray(stored) || entries.length !== stored.length)
+      return { ok: false, reason: "invalid" };
+    const next = change(entries);
+    if (safeEntries(next).length !== next.length) return { ok: false, reason: "capacity", entries };
+    return writeRecoveries(next, storage);
+  } catch (error) {
+    return { ok: false, error };
+  }
+}
+
+export function saveRecovery(document, storage = undefined, now = Date.now()) {
+  return saveRecoveryBatch([document], storage, now);
 }
 
 export function removeRecovery(documentOrKey, storage = undefined) {
   const key = typeof documentOrKey === "string" ? documentOrKey : recoveryKey(documentOrKey);
-  return writeRecoveries(
-    readRecoveries(storage).filter((item) => item.key !== key),
-    storage,
+  return updateRecoveries(optionalLocalStorage(storage), (entries) =>
+    entries.filter((item) => item.key !== key),
   );
 }
 

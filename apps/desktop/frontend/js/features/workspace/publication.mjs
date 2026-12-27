@@ -2,13 +2,13 @@ import { pickMarkdownOutput, saveDocument } from "../../adapters/authoring-api.m
 import { documentDirty } from "../../core/documents.mjs";
 import { basename } from "../../core/path-names.mjs";
 import { isProjectMarkdownOnly } from "../../core/publication-formats.mjs";
-import { documentType } from "../documents/document-type.mjs";
+import { documentCapabilities } from "../documents/document-type.mjs";
 
 export function canPublishWorkspaceDocument(model) {
   return (
     Boolean(model) &&
     !isProjectMarkdownOnly(model.path) &&
-    ["article", "note", "sheet", "resume"].includes(documentType(model).type)
+    Boolean(documentCapabilities(model)?.publish)
   );
 }
 

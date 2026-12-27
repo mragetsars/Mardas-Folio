@@ -1,3 +1,4 @@
+import { fitsSource, sourceBudget } from "./source-limits.mjs";
 import { toAsciiDigits } from "../../core/persian.mjs";
 import { createDisclosureState } from "../../ui/disclosure-state.mjs";
 import {
@@ -6,7 +7,7 @@ import {
   resumeContentLabels,
   resumeLayoutLabels,
   sectionLabels,
-} from "../library/resume.mjs";
+} from "./resume-definitions.mjs";
 import { renderFieldError } from "../../ui/field-error.mjs";
 import { spriteIcon } from "../../ui/icons.mjs";
 import { createJsonView } from "./json-view.mjs";
@@ -137,11 +138,7 @@ export function createResumeInspector(
 
     function commit(next, isolate = false) {
       if (!isCurrent()) return false;
-      if (
-        !next ||
-        (next.length > (4 * 1024 * 1024) / 3 &&
-          new TextEncoder().encode(next).length > 4 * 1024 * 1024)
-      ) {
+      if (!next || !fitsSource(next, sourceBudget("resume"))) {
         announce(t("resumeEditFailed"));
         return false;
       }

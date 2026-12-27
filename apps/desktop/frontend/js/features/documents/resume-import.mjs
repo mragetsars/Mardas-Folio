@@ -1,6 +1,6 @@
 import { jsonTree } from "./json-source.mjs";
 
-const sourceLimit = 4 * 1024 * 1024;
+import { MAX_RESUME_BYTES as sourceLimit } from "../../core/document-limits.mjs";
 const sectionLimit = 100;
 const entryLimit = 1000;
 const badText = /[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff]/u;

@@ -1,0 +1,117 @@
+/* Whole-book content review is a distinct scope from the active chapter. */
+.book-review-modal .book-review-card {
+  width: min(1200px, calc(100vw - 32px));
+  max-width: none;
+  height: min(900px, calc(100dvh - 32px));
+  max-height: calc(100dvh - 32px);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+  padding: 0;
+}
+.book-review-heading {
+  padding: 20px 24px 16px;
+  margin: 0;
+  border-bottom: 1px solid var(--ui-border);
+}
+.book-review-heading h2 {
+  margin: 4px 0;
+}
+.book-review-heading small {
+  color: var(--ui-muted);
+}
+.book-review-document {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: clamp(20px, 4vw, 48px);
+}
+.book-review-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 24px;
+  border-top: 1px solid var(--ui-border);
+}
+.book-review-footer p {
+  margin: 0;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-xs);
+  line-height: 1.6;
+}
+@media (max-width: 600px) {
+  .book-review-heading,
+  .book-review-footer {
+    padding: 14px 16px;
+  }
+  .book-review-footer {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 10px;
+  }
+}
+
+/* Editing activity is separate from the optional comparison layout. */
+.document-activity-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.content-view-header {
+  min-height: 44px;
+  flex-shrink: 0;
+}
+.content-view-header > div:first-child {
+  display: grid;
+}
+.content-view-header [data-content-status] {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.content-view-header [data-stale="true"] {
+  color: var(--ui-text);
+  font-weight: 650;
+}
+@media (max-width: 640px) {
+  .content-view-header {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+}
+@media (max-width: 1100px) {
+  body[data-view="workspace"] .preview-document {
+    padding-inline: 30px;
+  }
+}
+
+body[data-view="workspace"] .authoring-grid[data-side-drawers="true"] {
+  --files-track: 0px;
+  --files-divider: 0px;
+  --sidebar-track: 0px;
+  --sidebar-divider: 0px;
+}
+body[data-view="workspace"] .authoring-grid[data-side-drawers="true"] .file-resizer,
+body[data-view="workspace"] .authoring-grid[data-side-drawers="true"] .sidebar-resizer {
+  display: none;
+}
+body[data-view="workspace"] .authoring-grid[data-side-drawers="true"] .file-navigator,
+body[data-view="workspace"] .authoring-grid[data-side-drawers="true"] .author-sidebar {
+  position: absolute;
+  grid-column: auto;
+  grid-row: auto;
+  inset-block: var(--ui-bar-pane) 0;
+  z-index: 60;
+  box-shadow: var(--ui-shadow-float);
+}
+body[data-view="workspace"] .authoring-grid[data-side-drawers="true"] .file-navigator {
+  inset-inline-start: 0;
+  width: min(var(--files-width, 248px), calc(100% - 32px));
+}
+body[data-view="workspace"] .authoring-grid[data-side-drawers="true"] .author-sidebar {
+  inset-inline-end: 0;
+  width: min(var(--sidebar-width, 296px), calc(100% - 32px));
+}

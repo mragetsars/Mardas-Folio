@@ -1,13 +1,11 @@
+import { workspaceStyles } from "../workspace-styles.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 
 const frontend = new URL("../../frontend/", import.meta.url);
 const styles = readFileSync(new URL("../../frontend/styles/base.css", import.meta.url), "utf8");
-const workspaceStyles = readFileSync(
-  new URL("../../frontend/styles/workspace.css", import.meta.url),
-  "utf8",
-);
+
 const settingsStyles = readFileSync(new URL("styles/settings.css", frontend), "utf8");
 const designTokens = readFileSync(new URL("design/tokens.css", frontend), "utf8");
 const components = readFileSync(new URL("design/components.css", frontend), "utf8");

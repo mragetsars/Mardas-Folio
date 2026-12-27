@@ -3,9 +3,6 @@
   background: var(--cm-selection);
   color: inherit;
 }
-body[data-view="workspace"] .document-toolbar #format-bar {
-  background: transparent;
-}
 
 #find-bar {
   display: grid;
@@ -31,7 +28,6 @@ body[data-view="workspace"] .document-toolbar #format-bar {
 #find-bar .find-input-wrap {
   display: flex;
   align-items: center;
-  flex: 1 1 240px;
   max-width: 420px;
   min-width: 100px;
   gap: 8px;
@@ -111,14 +107,7 @@ body[data-view="workspace"] .document-toolbar #format-bar {
 #find-bar #toggle-replace[aria-expanded="true"] svg {
   transform: rotate(180deg);
 }
-#find-bar #close-find {
-  margin-inline-start: auto;
-}
-#find-bar .find-replace-row {
-  padding-inline-start: 38px;
-}
 #find-bar #replace-query {
-  flex: 1 1 240px;
   max-width: 420px;
   width: 100%;
   min-width: 80px;

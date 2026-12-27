@@ -118,6 +118,20 @@ test("desktop source modules honor dependency boundaries and contain no cycles",
     const dependencies = [...moduleDependencies(source)]
       .map((specifier) => resolve(dirname(path), specifier))
       .filter((dependency) => known.has(dependency));
+    const modulePath = relative(root, path).split(sep).join("/");
+    for (const dependency of dependencies) {
+      const target = relative(root, dependency).split(sep).join("/");
+      const edge = `${modulePath} -> ${target}`;
+      if (modulePath.startsWith("editor-src/")) {
+        assert.ok(!target.startsWith("frontend/js/features/"), edge);
+      }
+      if (modulePath.startsWith("frontend/js/features/documents/")) {
+        assert.doesNotMatch(target, /^frontend\/js\/features\/(workspace|library)\//, edge);
+      }
+      if (modulePath.startsWith("frontend/js/features/")) {
+        assert.notEqual(target, "frontend/js/adapters/tauri.mjs", edge);
+      }
+    }
     graph.set(path, dependencies);
     // ESLint's static import rule can check the same specifiers as a dynamic import.
     for (const specifier of moduleDependencies(source, { dynamicOnly: true })) {

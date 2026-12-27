@@ -53,6 +53,7 @@
   --ui-library-insert: var(--ui-accent);
   --ui-scrollbar-thumb: color-mix(in srgb, var(--ui-muted) 35%, transparent);
   --ui-overlay: rgb(0 0 0 / 0.42);
+  --ui-modal-overlay: rgb(0 0 0 / 0.46);
   --ui-shadow: 0 2px 8px rgb(0 0 0 / 0.025);
   --ui-shadow-float: 0 16px 48px rgb(0 0 0 / 0.15), 0 2px 8px rgb(0 0 0 / 0.06);
 

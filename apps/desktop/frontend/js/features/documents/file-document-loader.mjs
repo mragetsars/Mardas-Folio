@@ -1,6 +1,6 @@
 import { isMarkdownPath } from "../../core/path-names.mjs";
 import { createDocument } from "../../core/documents.mjs";
-import { describe } from "../library/catalog.mjs";
+import { describe } from "./document-summary.mjs";
 
 export function createFileDocumentLoader({
   read,

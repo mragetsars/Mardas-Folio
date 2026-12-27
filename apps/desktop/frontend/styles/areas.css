@@ -203,8 +203,6 @@ body[data-view="workspace"] #workspace-view > .editor-header {
   padding: 3px 10px;
   align-items: center;
   gap: 8px;
-  border-block-end: 1px solid var(--ui-border);
-  background: var(--ui-panel-soft);
 }
 #workspace-view > .document-toolbar {
   grid-column: 1;
@@ -1074,10 +1072,6 @@ button.sheet-slot:is(:hover, :focus-visible) {
 }
 .export-settings-entry + .export-settings-entry {
   margin-block-start: 6px;
-}
-.modal {
-  backdrop-filter: none;
-  background: rgb(0 0 0 / 0.46);
 }
 .modal-card {
   max-block-size: min(88dvh, 820px);

@@ -15,19 +15,21 @@ export function createWindowChrome(t, host = globalThis) {
   document.body.style.setProperty("--caption-height", height + "px");
   bar.style.setProperty("--caption-button-width", buttonWidth + "px");
 
+  const controller = new AbortController();
+  const { signal } = controller;
   if (windows) {
     bar.querySelector(".window-controls").hidden = false;
     const maximize = document.getElementById("window-maximize");
-    native
+    const caption = native
       .listen("caption-maximize", ({ payload }) => {
-        maximize.dataset.pointer = payload;
+        if (!signal.aborted) maximize.dataset.pointer = payload;
       })
       .catch(report);
     let sequence = 0;
     async function syncSize() {
       const current = ++sequence;
       const maximized = await native.isMaximized();
-      if (current !== sequence) return;
+      if (signal.aborted || current !== sequence) return;
       maximize.dataset.maximized = String(maximized);
       maximize.dataset.i18nTitle = maximized ? "windowRestore" : "windowMaximize";
       maximize.title = t(maximize.dataset.i18nTitle);
@@ -35,24 +37,41 @@ export function createWindowChrome(t, host = globalThis) {
     }
     // One check when a resize settles, including changes made by the OS.
     let pending;
-    host.addEventListener("resize", () => {
-      host.clearTimeout(pending);
-      pending = host.setTimeout(() => syncSize().catch(report), 80);
-    });
+    host.addEventListener(
+      "resize",
+      () => {
+        host.clearTimeout(pending);
+        pending = host.setTimeout(() => syncSize().catch(report), 80);
+      },
+      { signal },
+    );
+    signal.addEventListener(
+      "abort",
+      () => {
+        host.clearTimeout(pending);
+        void caption.then((unlisten) => unlisten?.()).catch(report);
+      },
+      { once: true },
+    );
     syncSize().catch(report);
     for (const [id, action] of [
       ["minimize", "minimize"],
       ["maximize", "toggleMaximize"],
       ["close", "close"],
     ]) {
-      document.getElementById("window-" + id).addEventListener("click", () => {
-        native[action]().catch(report);
-      });
+      document.getElementById("window-" + id).addEventListener(
+        "click",
+        () => {
+          native[action]().catch(report);
+        },
+        { signal },
+      );
     }
   }
 
   let theme = "system";
   return {
+    dispose: () => controller.abort(),
     setTheme(preference) {
       if (theme === preference) return;
       theme = preference;
@@ -64,5 +83,27 @@ export function createWindowChrome(t, host = globalThis) {
       document.title = text + " — " + brand;
       native.setTitle(document.title).catch(report);
     },
+  };
+}
+
+// Native window close (including Alt+F4) can skip the WebView unload prompt.
+export function watchWindowClose(guard, onError, host = globalThis) {
+  const native = host.__TAURI__?.window?.getCurrentWindow?.();
+  if (!native?.onCloseRequested) return () => {};
+  let closed = false;
+  const release = native
+    .onCloseRequested((event) => {
+      if (closed) event.preventDefault();
+      else guard(event);
+    })
+    .catch((error) => {
+      console.error("Window close guard", error);
+      onError();
+    });
+  return () => {
+    closed = true;
+    void release
+      .then((unlisten) => unlisten?.())
+      .catch((error) => console.error("Window close cleanup", error));
   };
 }

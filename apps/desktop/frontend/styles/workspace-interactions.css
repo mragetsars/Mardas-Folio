@@ -1,0 +1,213 @@
+/* One scrollbar treatment for the workbench, including CodeMirror, drawers,
+ * dialogs and horizontal tab strips. System contrast modes keep native bars. */
+@supports not (scrollbar-color: gray transparent) {
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 8px;
+    background: var(--ui-scrollbar-thumb);
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--ui-muted);
+  }
+}
+@media (forced-colors: active) {
+  * {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+}
+
+.book-output-result {
+  border-radius: var(--ui-radius);
+  padding: 14px;
+  background: var(--ui-panel-soft);
+}
+
+.export-format-card {
+  width: min(440px, 100%);
+}
+.export-format-card .modal-heading {
+  margin-bottom: 8px;
+}
+.export-format-list {
+  display: grid;
+  gap: 6px;
+  margin-block-start: 14px;
+}
+.export-format-list .export-format-option {
+  display: grid;
+  grid-template-columns: minmax(94px, max-content) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  text-align: start;
+}
+.export-format-option strong {
+  justify-self: start;
+}
+.export-format-option small {
+  font-size: var(--ui-text-xs);
+  line-height: 1.4;
+}
+.export-format-list .export-format-option:disabled {
+  opacity: 1;
+  cursor: default;
+  background: transparent;
+  color: var(--ui-muted);
+}
+
+.help-grid section,
+.support-panel {
+  padding: 18px;
+  border-radius: var(--ui-radius);
+}
+
+.help-grid p {
+  font-size: var(--ui-text-sm);
+}
+
+.editor-context-menu {
+  border-radius: var(--ui-radius-lg);
+  padding: 8px;
+  box-shadow: var(--ui-shadow-float);
+}
+
+.popover-menu button {
+  min-height: 38px;
+  border-radius: var(--ui-radius-sm);
+}
+
+.onboarding-card {
+  width: min(760px, calc(100vw - 40px));
+  padding: 32px;
+}
+
+.onboarding-step h2 {
+  font-size: var(--ui-text-3xl);
+}
+
+.welcome-mark {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-primary-bg);
+}
+
+.choice-card {
+  border-radius: var(--ui-radius);
+  padding: 18px;
+}
+
+.choice-card:hover {
+  background: var(--ui-selected-bg);
+  border-color: var(--ui-accent);
+}
+
+.book-chapter-row {
+  border-radius: var(--ui-radius-sm);
+}
+
+.book-chapter-row.active {
+  background: var(--ui-selected-bg);
+}
+
+@media (max-width: 1320px) {
+  .tab-bar-tools {
+    padding-inline-end: 6px;
+    gap: 4px;
+  }
+}
+
+@media (max-width: 1100px) {
+  .template-card {
+    padding: 14px;
+  }
+}
+
+@media (max-width: 1060px) {
+  .authoring-grid {
+    --sidebar-track: 56px;
+    --sidebar-divider: 0px;
+  }
+
+  .author-sidebar {
+    grid-template-columns: 56px;
+  }
+
+  .sidebar-panel {
+    inset-inline-start: 56px;
+  }
+}
+
+@media (max-width: 900px) {
+  main {
+    padding: 26px 24px 32px;
+  }
+
+  .studio-mark {
+    width: 64px;
+    height: 64px;
+  }
+
+  .studio-mark .ui-icon {
+    width: 30px;
+    height: 30px;
+  }
+
+  .studio-welcome h1 {
+    font-size: var(--ui-text-2xl);
+  }
+
+  .studio-description {
+    font-size: var(--ui-text-sm);
+  }
+
+  .launcher {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .template-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .author-toolbar {
+    padding-inline: 8px;
+    gap: 8px;
+  }
+
+  .author-toolbar .button.compact {
+    padding-inline: 9px;
+  }
+
+  .preview-document {
+    padding: 28px 22px 35vh;
+  }
+}
+
+@media (max-width: 720px) {
+  .topbar {
+    padding-inline: 10px;
+  }
+
+  .studio-welcome {
+    gap: 18px;
+  }
+
+  .studio-mark {
+    display: none;
+  }
+
+  .template-grid {
+    gap: 10px;
+  }
+}

@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { documentType } from "../../frontend/js/features/documents/document-type.mjs";
+import { creationCommands } from "../../frontend/js/features/documents/creation-commands.mjs";
+import {
+  documentCapabilities,
+  documentMode,
+  documentType,
+} from "../../frontend/js/features/documents/document-type.mjs";
+import { canPublishWorkspaceDocument } from "../../frontend/js/features/workspace/publication.mjs";
 import { resumeData, setResumeField } from "../../frontend/js/features/documents/resume-source.mjs";
 import { editableSheet } from "../../frontend/js/features/documents/sheet-source.mjs";
 
@@ -95,3 +101,51 @@ for (const [type, limit] of [
     }
   });
 }
+
+test("document commands start the requested draft, with books managed as projects", () => {
+  const started = [];
+  const commands = creationCommands({
+    t: (key) => key,
+    startDocument: (type) => started.push(type),
+  });
+  for (const kind of ["article", "note", "sheet", "resume"]) {
+    const matches = commands.filter(({ id }) => id === "new-" + kind);
+    assert.equal(matches.length, 1);
+    matches[0].run();
+  }
+  assert.deepEqual(started, ["article", "note", "sheet", "resume"]);
+  assert.ok(!commands.some(({ id }) => id === "new-book"));
+});
+
+test("view and publication follow the current source, including edits and project-only files", () => {
+  const model = { path: "cv.json", kind: "json", content: '{"basics":{"name":"Ari"}}' };
+  assert.equal(documentCapabilities(model).surface, "resume");
+  assert.equal(documentMode(model, "source"), "write");
+  assert.equal(canPublishWorkspaceDocument(model), true);
+  model.content = "{";
+  assert.equal(documentCapabilities(model).surface, "json");
+  assert.equal(documentMode(model, "source"), "source");
+  assert.equal(canPublishWorkspaceDocument(model), false);
+  assert.equal(documentMode({ kind: "txt", path: "daily.txt" }, "source"), "write");
+  assert.equal(canPublishWorkspaceDocument({ kind: "markdown", path: "chapter.mkd" }), false);
+  assert.equal(canPublishWorkspaceDocument({ kind: "markdown", path: "article.md" }), true);
+});
+
+test("large UTF-8 sheets have the same editing and classification budget", () => {
+  for (const [c, count] of [
+    ["a", 220000],
+    ["ش", 110000],
+  ]) {
+    const content = JSON.stringify({
+      type: "mardas-folio-sheet",
+      version: 1,
+      id: "sample",
+      pages: Array.from({ length: 20 }, (_, i) => ({
+        id: "p" + i,
+        cells: [{ id: "c" + i, markdown: c.repeat(count) }],
+      })),
+    });
+    assert.equal(documentType({ kind: "json", content, path: "x.sheet.json" }).type, "sheet");
+    assert.equal(editableSheet(content)?.pages.length, 20);
+  }
+});

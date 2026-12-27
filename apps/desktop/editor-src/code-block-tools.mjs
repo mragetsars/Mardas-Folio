@@ -6,7 +6,7 @@ import { toAsciiDigits } from "../frontend/js/core/persian.mjs";
 import { createCopyButton } from "../frontend/js/ui/copy-button.mjs";
 import { createCodeWrapButton } from "../frontend/js/ui/code-wrap.mjs";
 import { spriteIcon } from "../frontend/js/ui/icons.mjs";
-import { positionHeaderPopup } from "../frontend/js/features/workspace/header-popup.mjs";
+import { positionHeaderPopup } from "../frontend/js/ui/header-popup.mjs";
 
 export const setCodeWrap = StateEffect.define();
 export const codeWrapState = StateField.define({

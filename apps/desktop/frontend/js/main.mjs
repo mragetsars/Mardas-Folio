@@ -1,20 +1,58 @@
+import { createStudioSourceHandoff } from "./features/export/source-handoff.mjs";
+import { createStudioSourceSelection } from "./features/export/source-selection.mjs";
+import { createFormatDialog } from "./features/export/format-dialog.mjs";
+import { createDraftActions } from "./features/workspace/draft-actions.mjs";
+import { createAuthoringFileActions } from "./features/workspace/file-opening.mjs";
+import { createProjectNavigation } from "./features/workspace/project-navigation.mjs";
+import { createProjectLifecycle } from "./features/workspace/project-lifecycle.mjs";
+import { createEditorChangeHandler } from "./features/workspace/editor-changes.mjs";
+import { createPreviewRenderer } from "./features/export/preview-renderer.mjs";
+import { createStudioPane } from "./features/export/studio-pane.mjs";
+import { createSetupSummary } from "./features/export/setup-summary.mjs";
+import { createCitationPanel } from "./features/documents/citation-panel.mjs";
+import { createEditorTransactions } from "./features/documents/editor-transactions.mjs";
+import { createWorkspaceClipboard } from "./features/workspace/clipboard.mjs";
+import { createEditorContextMenu } from "./features/workspace/context-menu.mjs";
+import { createDocumentStatus } from "./features/workspace/document-status.mjs";
+import { createAuthoringMode } from "./features/workspace/authoring-mode.mjs";
+import { createDocumentView } from "./features/workspace/document-view.mjs";
+import { createDocumentPresenter } from "./features/documents/document-presenter.mjs";
+import { createEditorFocus } from "./features/workspace/editor-focus.mjs";
+
+import { setTruncatableText } from "./ui/truncatable-text.mjs";
+import { readShelfSource, createLibraryLocator } from "./features/library/source.mjs";
+import { navigationCommands } from "./features/workspace/navigation-commands.mjs";
+import { authoringCommands } from "./features/workspace/authoring-commands.mjs";
+import { creationCommands } from "./features/documents/creation-commands.mjs";
+import { projectCommands } from "./features/workspace/project-commands.mjs";
+import { fileCommands } from "./features/workspace/file-commands.mjs";
+import { settingsCommands } from "./features/settings/settings-commands.mjs";
+import { viewCommands } from "./features/workspace/view-commands.mjs";
+import { bindUtilities } from "./features/workspace/utility-menu.mjs";
+import { bindWorkspaceChrome } from "./features/workspace/workspace-chrome.mjs";
+import { bindShelfControls } from "./features/library/shelf-controls.mjs";
+import { bindStudioControls } from "./features/export/studio-controls.mjs";
+import { bindEscapeFocus } from "./features/workspace/escape-focus.mjs";
+import { bindNavigatorControls } from "./features/workspace/navigator-controls.mjs";
+import { bindEditingControls } from "./features/workspace/editing-controls.mjs";
+import { bindInspectorToggle } from "./features/workspace/inspector-toggle.mjs";
+import { bindRecoveryOnClose } from "./features/documents/recovery-on-close.mjs";
+import { bindFormatNavigation } from "./features/workspace/format-navigation.mjs";
+import { bindToastPlacement } from "./features/export/toast-placement.mjs";
+import { createEventScope } from "./ui/event-scope.mjs";
+import { createDocumentSurfaces } from "./features/documents/document-surfaces.mjs";
 import { createEngineRuntime } from "./features/settings/engine-runtime.mjs";
 import { createStructuredViewSession } from "./features/documents/structured-view-session.mjs";
-import { createJsonView } from "./features/documents/json-view.mjs";
-import { createResumeDocumentView } from "./features/documents/resume-native-view.mjs";
 import { createResumeReferenceImport } from "./features/documents/resume-import-controller.mjs";
-import { createSheetView } from "./features/documents/sheet-view.mjs";
 import { createShelf } from "./features/library/shelf.mjs";
 import { createWorkspaceLibraryMembership } from "./features/library/workspace-membership.mjs";
-import { describe, draftFor, librarySourceContains } from "./features/library/catalog.mjs";
+
+import { describe } from "./features/documents/document-summary.mjs";
+import { librarySourceContains } from "./features/library/catalog.mjs";
 import { createDocumentPersistence } from "./features/documents/persistence.mjs";
 import { createOpenDocuments } from "./features/documents/open-documents.mjs";
 import { createDocumentActivation } from "./features/documents/document-activation.mjs";
-import {
-  editorText,
-  showEditorBuffer,
-  sourceAfterEditorChange,
-} from "./features/documents/editor-buffer.mjs";
+
 import { createDocumentTabs } from "./features/documents/tabs.mjs";
 import { createBookChapters } from "./features/books/chapters.mjs";
 import { createBookOperations } from "./features/books/operations.mjs";
@@ -25,7 +63,7 @@ import { createStudioSelection } from "./features/export/selection.mjs";
 import { createPreviewSanitizer } from "./preview/sanitize.mjs";
 import { prepareEditorDiagram } from "./features/workspace/editor-diagram.mjs";
 import { createNotifications } from "./ui/notifications.mjs";
-import { spriteIcon } from "./ui/icons.mjs";
+
 import { createUpdater } from "./features/settings/updater.mjs";
 import { createSettingsController } from "./features/settings/controller.mjs";
 import { createOnboarding } from "./features/settings/onboarding.mjs";
@@ -37,14 +75,10 @@ import { createDocumentViewModes } from "./features/workspace/document-view-mode
 import { createWorkspaceInspector } from "./features/workspace/inspector.mjs";
 import { createProjectWorkspace } from "./features/workspace/project.mjs";
 import { createProjectSearch } from "./features/workspace/project-search.mjs";
-import { displayFilePath } from "./core/path-display.mjs";
+
 import { isProjectMarkdownOnly } from "./core/publication-formats.mjs";
-import { basename, isMarkdownPath } from "./core/path-names.mjs";
-import {
-  defaultOutputPath,
-  publicationSourceError,
-  validateExportSelection,
-} from "./features/export/export-request.mjs";
+import { basename } from "./core/path-names.mjs";
+
 import { createTranslator } from "./core/i18n.mjs";
 import { bindExportResizer } from "./features/export/resizer.mjs";
 import { optionAppliesTo } from "./features/export/render-options.mjs";
@@ -52,11 +86,13 @@ import { createExportOptionsPanel } from "./features/export/export-options-panel
 import { createDocumentDesign } from "./features/export/document-design.mjs";
 import { createStudioSaves } from "./features/export/studio-saves.mjs";
 import { createStudioDesignController } from "./features/export/studio-design-controller.mjs";
-import { documentType } from "./features/documents/document-type.mjs";
+import { documentType, isNoteModel, isMarkdownModel } from "./features/documents/document-type.mjs";
 import { createRecentDocuments } from "./features/documents/recents.mjs";
-import { invoke, listen } from "./adapters/tauri.mjs";
+import { takeLaunchFiles } from "./adapters/authoring-api.mjs";
+import { cancelSidecarRequest } from "./adapters/sidecar-api.mjs";
+import { listen } from "./adapters/tauri.mjs";
 import { pickSupportBundleOutput, writeSupportBundle } from "./adapters/support-api.mjs";
-import { createWindowChrome } from "./adapters/window-chrome.mjs";
+import { createWindowChrome, watchWindowClose } from "./adapters/window-chrome.mjs";
 import {
   createDocument,
   documentDirty,
@@ -69,8 +105,8 @@ import {
   recoverUntitledDocuments,
 } from "./features/documents/recovery-session.mjs";
 import { restoreAuthoringSession } from "./features/documents/session.mjs";
-import { extractCitationKeys, extractOutline } from "./core/markdown-analysis.mjs";
-import { replaceSelection } from "./core/editor-commands.mjs";
+import { extractOutline } from "./core/markdown-analysis.mjs";
+
 import { createDocumentAssetsPanel } from "./features/documents/document-assets-panel.mjs";
 import { createDocumentImageScope } from "./features/documents/document-image-scope.mjs";
 import { createMetadataForm } from "./features/documents/metadata-form.mjs";
@@ -87,7 +123,7 @@ import { createProjectDocumentLoader } from "./features/documents/project-docume
 import { captureDocumentContext, documentContextCurrent } from "./core/request-context.mjs";
 import { createSaveCoordinator } from "./core/save-coordinator.mjs";
 import { createEditorStatus } from "./features/workspace/editor-status.mjs";
-import { historyShortcut } from "./core/keyboard-shortcuts.mjs";
+
 import { createHeaderPopovers } from "./features/workspace/header-popovers.mjs";
 import {
   canPublishWorkspaceDocument,
@@ -109,29 +145,20 @@ import { documentNavigationEntries } from "./core/document-navigation.mjs";
 import { createEditorToolbar } from "./features/workspace/editor-toolbar.mjs";
 import { createEditorCommandActions } from "./features/workspace/editor-command-actions.mjs";
 import { presentConfirmation } from "./ui/confirmation-dialog.mjs";
-import { createModalManager, focusableElements } from "./ui/modal-manager.mjs";
-import { bindMenuKeyboard } from "./ui/menu-keyboard.mjs";
-import {
-  bindAuthoringShortcuts,
-  isKeyboardComposition,
-} from "./features/workspace/authoring-shortcuts.mjs";
+import { createModalManager } from "./ui/modal-manager.mjs";
+
+import { bindAuthoringShortcuts } from "./features/workspace/authoring-shortcuts.mjs";
 import { typesetPreviewMath } from "./preview/math.mjs";
-import { openProject, pickProjectDirectory } from "./adapters/project-api.mjs";
-import { pickPublicationOutput, pickPublicationSource } from "./adapters/publication-api.mjs";
+
+import { releasePdfPreview } from "./adapters/publication-api.mjs";
 import { createBibliographyRequests } from "./features/documents/bibliography-requests.mjs";
 import { createProjectSession } from "./core/project-lifecycle.mjs";
 import {
-  importDocumentAsset,
-  pickDocumentAsset,
-  previewDocumentPage,
-  previewPdf,
   previewPdfPage,
-  previewPublication,
   previewDocumentText,
   measureSheet,
   continueSheetCell,
   readLocalDocumentFile,
-  pickAuthoringFiles,
   pickLibraryFiles,
 } from "./adapters/authoring-api.mjs";
 
@@ -146,7 +173,7 @@ const headerPopovers = createHeaderPopovers({
   },
   buildOverflow: () => editorToolbar?.buildMenu(),
   prepareExport: prepareWorkspaceExportMenu,
-  focusDocument,
+  focusDocument: (...args) => focusDocument(...args),
 });
 const preferences = createPreferences({ root: document.documentElement });
 const openDocuments = createOpenDocuments();
@@ -232,7 +259,9 @@ const writingAppearance = createWritingAppearance({
   zoom: changeDocumentZoom,
   t,
 });
-const documentViewModes = createDocumentViewModes($(".view-modes"), { onSelect: setViewMode });
+const documentViewModes = createDocumentViewModes($(".view-modes"), {
+  onSelect: (...args) => setViewMode(...args),
+});
 const editorStatus = createEditorStatus({
   query: $,
   t,
@@ -241,7 +270,7 @@ const editorStatus = createEditorStatus({
     model: activeDocument(),
     editor: currentEditor(),
     mode: effectiveViewMode(),
-    sheet: structuredView.current === sheetView,
+    sheet: Boolean(structuredView.current?.activeWriter),
   }),
   cellPosition: () => activeCellWriter()?.editor?.lineAtOffset?.(),
   onCursor: updateFormattingState,
@@ -270,52 +299,33 @@ const structuredOptions = {
   t,
   current: activeDocument,
   editable: documentEditable,
-  apply: applyStructuredContent,
+  apply: (...args) => applyStructuredContent(...args),
   undo: (command) => currentEditor().runCommand?.(command),
   sourceMode: () => setViewMode("source"),
 };
 const importReferenceResumeDraft = createResumeReferenceImport({
   captureContext: captureAuthoringContext,
-  activateDraft: activateNewDraft,
+  activateDraft: (...args) => activateNewDraft(...args),
   getLocale: () => translator.locale,
   t,
   toast: (message, kind) => toast(message, kind),
-});
-const jsonView = createJsonView($("#json-document"), structuredOptions);
-const resumeView = createResumeDocumentView($("#resume-document"), {
-  ...structuredOptions,
-  importReference: importReferenceResumeDraft,
-  pickAsset: () => documentAssets.importResume(),
-  confirm: (title, message) =>
-    askConfirmation({
-      title,
-      message,
-      confirmLabel: title,
-      danger: true,
-    }),
-  toolbar: $("#resume-tools"),
-});
-const sheetView = createSheetView($("#sheet-document"), {
-  ...structuredOptions,
-  confirm: (key) =>
-    askConfirmation({
-      title: t(key),
-      message: t("sheetDeleteConfirm"),
-      confirmLabel: t(key),
-      danger: true,
-    }),
-  cellEditor: sheetCellEditor,
-  onWriterChange: syncEditingTools,
-  importImage: () => documentAssets.importSheet(),
-  copyText: (text) => copyToClipboard(text),
-  toolbar: $("#sheet-tools"),
-  status: $("#sheet-feedback"),
 });
 // Set once the editor bundle has loaded: the factory and the options every editor shares.
 let markdownEditorFactory = null;
 let sharedEditorOptions = null;
 let editorToolbar;
 const structuredView = createStructuredViewSession({ onLeave: () => documentSearch.clearHit() });
+const surfaces = createDocumentSurfaces({
+  query: $,
+  session: structuredView,
+  structuredOptions,
+  importReferenceResumeDraft,
+  askConfirmation,
+  assets: () => documentAssets,
+  sheetCellEditor,
+  syncEditingTools,
+  copyText: (text) => copyToClipboard(text),
+});
 const editorCommands = createEditorCommandActions({
   t,
   readContext: editorCommandContext,
@@ -350,7 +360,7 @@ const { toast, translate: translateNotifications } = createNotifications({ query
 const engine = createEngineRuntime({
   query: $,
   t,
-  onCapabilities: renderExportFiles,
+  onCapabilities: (...args) => renderExportFiles(...args),
   onError: (error) => toast(errorText(error), "error"),
 });
 const documentMetadata = createMetadataForm({
@@ -375,14 +385,14 @@ const documentImages = createDocumentImageScope({
   isNote: isNoteModel,
   onChange() {
     editorAdapter?.refreshAssets?.();
-    sheetView.refreshAssets?.();
+    surfaces.refreshAssets();
   },
 });
 const fileDocuments = createFileDocumentLoader({
   read: authoringOpenRequests.read,
   findDocument: findOpenDocument,
   addDocument: openDocuments.add,
-  prepareSource: prepareStudioSourceForEditor,
+  prepareSource: (...args) => prepareStudioSourceForEditor(...args),
   attachProject: projectSession.attach,
   allowImages: documentImages.allow,
   library: {
@@ -395,7 +405,7 @@ const projectDocuments = createProjectDocumentLoader({
   findDocument: findOpenDocument,
   addDocument: openDocuments.add,
   isLibraryMember: (path) => library.contains(path),
-  prepareSource: prepareStudioSourceForEditor,
+  prepareSource: (...args) => prepareStudioSourceForEditor(...args),
   images: documentImages,
 });
 const documentAssets = createDocumentAssetsPanel({
@@ -408,9 +418,9 @@ const documentAssets = createDocumentAssetsPanel({
   canEdit: documentEditable,
   isMarkdown: isMarkdownModel,
   allowImages: documentImages.allow,
-  insertText: insertAtCursor,
-  applyContent: applyEditorContent,
-  focusDocument,
+  insertText: (...args) => insertAtCursor(...args),
+  applyContent: (...args) => applyEditorContent(...args),
+  focusDocument: (...args) => focusDocument(...args),
   t,
   toast,
   errorText,
@@ -527,7 +537,7 @@ const {
   queryAll: $$,
   activeDocument,
   isMarkdownModel,
-  focusDocument,
+  focusDocument: (...args) => focusDocument(...args),
 });
 
 const projectSearch = createProjectSearch({
@@ -535,7 +545,7 @@ const projectSearch = createProjectSearch({
   getProjectPath: activeProjectPath,
   captureProjectContext: currentProjectContext,
   projectContextIsCurrent,
-  openProjectRelativeFile,
+  openProjectRelativeFile: (...args) => openProjectRelativeFile(...args),
   setTruncatableText,
   t,
   toast,
@@ -558,9 +568,9 @@ const {
   query: $,
   activeDocument,
   beginDocumentActivation: openDocuments.beginActivation,
-  openProjectRelativeFile,
+  openProjectRelativeFile: (...args) => openProjectRelativeFile(...args),
   invalidateBookTaskForProjectChange: () => invalidateBookTaskForProjectChange(),
-  applyProjectPayload,
+  applyProjectPayload: (...args) => applyProjectPayload(...args),
   onBookOpened: (payload) => library.rememberBook(payload.project || payload),
   renderFileNavigator: () => renderFileNavigator(),
   showView,
@@ -608,14 +618,14 @@ const {
   isMarkdownModel,
   saveCoordinator,
   activateDocument,
-  focusDocument,
+  focusDocument: (...args) => focusDocument(...args),
   saveRecent: recentDocuments.remember,
   onSaved: (model) => library.remember({ ...model, content: model.savedContent }),
   persistSession,
   renderWorkspace,
   renderDocumentTabs: () => renderDocumentTabs(),
   refreshActiveProject,
-  setSaveState,
+  setSaveState: (...args) => setSaveState(...args),
   askConfirmation,
   t,
   toast,
@@ -675,7 +685,7 @@ const documentDiagnostics = createDocumentDiagnostics({
   projectDiagnostics: () => projectSession.diagnostics,
   setInline: (items) => editorAdapter?.setDiagnostics?.(items),
   goToLine,
-  openProjectFile: openProjectRelativeFile,
+  openProjectFile: (...args) => openProjectRelativeFile(...args),
   showProblems: () => activateSidebar("problems"),
   toast,
   errorText,
@@ -696,10 +706,10 @@ const documentSearch = createDocumentSearch({
       structured: structuredView.current,
     };
   },
-  focusDocument,
+  focusDocument: (...args) => focusDocument(...args),
   showSource: () => setViewMode("source"),
-  applyResult: applyEditorResult,
-  onInput: onEditorInput,
+  applyResult: (...args) => applyEditorResult(...args),
+  onInput: (...args) => onEditorInput(...args),
   updateMetrics: updateEditorMetrics,
   toast,
 });
@@ -715,7 +725,7 @@ const bibliographyRequests = createBibliographyRequests({
     };
   },
   contextIsCurrent,
-  onStandalone: renderCitations,
+  onStandalone: (...args) => renderCitations(...args),
   onProject(model, result, used) {
     renderBibliographyEntries(used);
     model.bibliographyDiagnostics = Array.isArray(result.diagnostics) ? result.diagnostics : [];
@@ -736,8 +746,8 @@ const {
   activeDocument,
   currentProjectContext,
   projectContextIsCurrent,
-  applyProjectPayload,
-  openProjectRelativeFile,
+  applyProjectPayload: (...args) => applyProjectPayload(...args),
+  openProjectRelativeFile: (...args) => openProjectRelativeFile(...args),
   askConfirmation,
   setTruncatableText,
   t,
@@ -762,7 +772,7 @@ const {
   bookProject,
   currentProjectContext,
   projectContextIsCurrent,
-  applyProjectPayload,
+  applyProjectPayload: (...args) => applyProjectPayload(...args),
   askConfirmation,
   saveDocument: (model) =>
     saveCoordinator.save(model, () => persistDocumentModel(model, { refreshProjectOnSave: false })),
@@ -786,11 +796,11 @@ const { bind: bindBookCreation, openNewBookModal } = createBookCreation({
   query: $,
   getModalManager: () => modalManager,
   invalidateBookTaskForProjectChange,
-  applyProjectPayload,
+  applyProjectPayload: (...args) => applyProjectPayload(...args),
   onBookOpened: (payload) => library.rememberBook(payload.project || payload),
   showView,
   activateSidebar,
-  openProjectRelativeFile,
+  openProjectRelativeFile: (...args) => openProjectRelativeFile(...args),
   t,
   toast,
   errorText,
@@ -820,14 +830,14 @@ const {
   errorPayload,
   requestId,
   askConfirmation,
-  exportSelectionValid,
+  exportSelectionValid: (...args) => exportSelectionValid(...args),
   onJobStart: studioPickers.invalidate,
   hasInvalidOptions: () => exportOptions.hasInvalidOptions(),
   exportOverrides,
   saveRecent: recentDocuments.remember,
   releaseEngineForJob,
-  prepareSource: prepareStudioSource,
-  sourceIsCurrent: studioSourceIsCurrent,
+  prepareSource: (...args) => prepareStudioSource(...args),
+  sourceIsCurrent: (...args) => studioSourceIsCurrent(...args),
   refreshPreviewIfDirty: () => {
     if (exportPreview.dirty) schedulePdfPreview(0);
   },
@@ -849,36 +859,6 @@ function requestId(prefix) {
 function documentEditable() {
   const model = activeDocument();
   return Boolean(model && !model.readOnly && !updater.isInstalling() && !bookIsPreparing());
-}
-
-function supportsDocumentView(model) {
-  return Boolean(model && (isMarkdownModel(model) || ["text", "txt", "json"].includes(model.kind)));
-}
-function effectiveViewMode() {
-  const model = activeDocument();
-  if (isNoteModel(model)) return "write";
-  if (!supportsDocumentView(model)) return "source";
-  return (
-    model.viewMode ||
-    (["sheet", "resume"].includes(documentType(model).type)
-      ? "write"
-      : preferences.current.viewMode)
-  );
-}
-function focusDocument(options) {
-  if (document.body.dataset.view === "library") library.focusNew();
-  else if (!activeDocument()) newTabPage.focus();
-  else if (structuredView.current?.focus) structuredView.current.focus();
-  else if (!$("#sheet-document").hidden) $("#sheet-tools").querySelector("select,button")?.focus();
-  else if (!$("#resume-document").hidden)
-    (
-      $("#resume-document").querySelector("[data-resume-focus=name]") ||
-      $("#resume-document").querySelector("[aria-current=true],button") ||
-      $("#resume-tools").querySelector("button")
-    )?.focus();
-  else if (!$("#json-document").hidden)
-    $("#json-document").querySelector("input,button,summary")?.focus();
-  else currentEditor().focus(options);
 }
 
 function activeProjectPath() {
@@ -915,18 +895,6 @@ function activeDocumentRequest({ requireView = false, requireContent = true } = 
       (!requireView || (activationIsCurrent() && areaIsCurrent())) &&
       contextIsCurrent(context, { requireContent }),
   };
-}
-
-function isMarkdownModel(model) {
-  return !model || ["markdown", "md"].includes(String(model.kind || "markdown").toLowerCase());
-}
-
-function isNoteModel(model) {
-  return Boolean(
-    model &&
-    ["text", "txt"].includes(model.kind) &&
-    (model.libraryType === "note" || /\.txt$/i.test(model.path || "")),
-  );
 }
 
 function setLocale(value) {
@@ -966,97 +934,13 @@ function setLocale(value) {
   closeCommandPalette();
 }
 
-/** Keep notifications in the setup column above the export controls. */
-function syncExportToastPlacement() {
-  if (document.body.dataset.view !== "export") return;
-  const region = $("#toast-region");
-  const dock = $("#export-view .export-dock");
-  if (!region || !dock) return;
-  const { left, right, top, width } = dock.getBoundingClientRect();
-  const inlineStart = document.documentElement.dir === "rtl" ? window.innerWidth - right : left;
-  region.style.setProperty("--export-toast-start", `${inlineStart}px`);
-  region.style.setProperty("--export-toast-width", `${width}px`);
-  if (getComputedStyle(dock).visibility === "hidden") {
-    region.style.removeProperty("--export-toast-bottom");
-    return;
-  }
-  region.style.setProperty(
-    "--export-toast-bottom",
-    `${Math.ceil(Math.max(12, window.innerHeight - top + 12))}px`,
-  );
-}
-
-/**
- * Apply the current view mode.
- *
- * The Document view is the reading and writing surface. Source exposes the
- * same buffer's markup.
- */
-function applyViewMode() {
-  headerPopovers.close("heading", "insert", "overflow", "appearance");
-  const mode = effectiveViewMode();
-  const model = activeDocument();
-  const markdown = Boolean(model && isMarkdownModel(model));
-  editorAdapter?.setMode?.(markdown ? editorModeForView(mode) : "source");
-  editorAdapter?.setReadOnly?.(!documentEditable());
-
-  documentViewModes.render(mode, {
-    enabled: Boolean(model),
-    canWrite: supportsDocumentView(model),
-  });
-  $("#workspace-focus").disabled = !model;
-  const surface = $(".editor-pane");
-  if (surface) surface.dataset.viewMode = mode;
-  const structured = mode === "write" && model?.kind === "json";
-  const { type } = documentType(model);
-  const sheet = structured && type === "sheet";
-  const resume = structured && type === "resume";
-  $("#sheet-document").hidden = !sheet;
-  $("#resume-document").hidden = !resume;
-  // Their tools take the place of Markdown formatting in the shared toolbar row.
-  $("#sheet-tools").hidden = !sheet;
-  $("#resume-tools").hidden = !resume;
-  $("#json-document").hidden = !structured || sheet || resume;
-  let documentView = null;
-  if (document.body.dataset.view === "workspace") {
-    if (sheet) documentView = sheetView;
-    else if (resume) documentView = resumeView;
-    else if (structured) documentView = jsonView;
-  }
-  structuredView.mount(documentView, model, translator.locale);
-  $(".editor-surface").inert = !model;
-  $(".editor-surface").classList.toggle("structured-buffer", structured);
-  $(".editor-surface").classList.toggle(
-    "text-document",
-    mode === "write" && Boolean(model) && !markdown && !structured,
-  );
-  $("#workspace-view")?.setAttribute("data-view-mode", mode);
-  writingAppearance.render(preferences.current, mode);
-  updateAuthoringMode(model);
-  if (markdown) documentMetadata.render(model);
-  updateEditorMetrics();
-  documentSearch.refresh();
-}
-
-function setViewMode(mode, { focus = true } = {}) {
-  const model = activeDocument();
-  if (!model || isNoteModel(model) || !["write", "source"].includes(mode)) return false;
-  if (mode === "write" && !supportsDocumentView(model)) return false;
-  if (mode === effectiveViewMode()) return true;
-  if (!commitAuthoringDrafts()) return false;
-  model.viewMode = mode;
-  applyViewMode();
-  if (focus) focusDocument({ preventScroll: true });
-  return true;
-}
-
 function applyInterfacePreferences() {
   preferences.apply();
   windowChrome?.setTheme(preferences.current.theme);
   // The editor keeps its own light/dark state so CodeMirror's floating panels
   // match the workspace.
   editorAdapter?.setTheme?.(document.documentElement.dataset.theme);
-  sheetView.setTheme(document.documentElement.dataset.theme);
+  surfaces.setTheme(document.documentElement.dataset.theme);
   editorAdapter?.setTypewriter?.(preferences.current.typewriter);
   $("#workspace-focus")?.setAttribute("aria-pressed", String(preferences.current.focusMode));
   applyViewMode();
@@ -1137,365 +1021,68 @@ function commandDefinitions() {
   const hasDocument = document.body.dataset.view === "workspace" && Boolean(activeDocument());
   const canRender = hasDocument && isMarkdownModel(activeDocument());
   return [
-    ...[
-      ["library", "shelfTitle", "library", "library shelf books کتابخانه قفسه"],
-      ["workspace", "editorArea", "pencil", "editor workspace ویرایشگر"],
-      ["export", "publishArea", "export", "publish studio pdf html latex انتشار خروجی"],
-    ].map(([area, label, symbol, keywords]) => ({
-      id: "area-" + area,
-      label: t(label),
-      symbol,
-      keywords,
-      priority: 62,
-      enabled: document.body.dataset.view !== area,
-      run: () => navigateArea(area),
-    })),
-    {
-      id: "layout",
-      symbol: "layout",
-      label: t("workspaceLayout"),
-      keywords: "layout workspace panels چیدمان پنل",
-      enabled: hasDocument && !preferences.current.focusMode,
-      run: () => headerPopovers.toggle("layout", true),
-    },
-    {
-      id: "membership",
-      symbol: "bookmark",
-      label: workspaceLibraryMembership.label,
-      keywords: "bookmark library نشانک کتابخانه",
-      enabled: hasDocument && !preferences.current.focusMode,
-      run: () => workspaceLibraryMembership.open(),
-    },
-    ...editorCommands.paletteEntries(),
-    {
-      id: "quick-open",
-      symbol: "folder",
-      label: t("quickOpen"),
-      keywords: "switch file document فایل سند",
-      shortcut: "Ctrl P",
-      priority: 94,
-      run: () => openCommandPalette("files"),
-    },
-    {
-      id: "go-heading",
-      symbol: "outline",
-      label: t("goToHeading"),
-      keywords: "heading outline section عنوان بخش",
-      shortcut: "Ctrl Shift O",
-      priority: 59,
-      enabled: canRender,
-      run: () => openCommandPalette("headings"),
-    },
-    {
-      id: "show-outline",
-      symbol: "outline",
-      label: t("showDocumentOutline"),
-      keywords: "document outline contents ساختار سند فهرست عناوین",
-      priority: 68,
-      enabled: canRender || structuredView.current === resumeView,
-      run: () => {
-        if (structuredView.current === resumeView) $("#workspace-show-outline").click();
-        else {
-          activateNavigator("outline");
-          $("#navigator-tab-outline").focus({ preventScroll: true });
-        }
-      },
-    },
-    {
-      id: "show-metadata",
-      symbol: "file",
-      label: t("showDocumentMetadata"),
-      keywords: "metadata properties مشخصات فراداده عنوان نویسنده",
-      priority: 60,
-      enabled: canRender,
-      run: () => {
-        activateSidebar("frontmatter");
-        $("#frontmatter-form input[name=title]").focus();
-      },
-    },
-    {
-      id: "replace",
-      symbol: "search",
-      label: t("replaceInDocument"),
-      keywords: "find replace search substitution جایگزینی جایگزین جستجو",
-      shortcut: "Ctrl H",
-      priority: 62,
-      enabled: hasDocument,
-      run: () => openFind({ replace: true }),
-    },
-    {
-      id: "files-pane",
-      enabled: hasDocument,
-      symbol: "panel-left",
-      label: t("toggleFiles"),
-      keywords: "files explorer navigator فایل",
-      priority: 38,
-      run: () => $("#workspace-toggle-files").click(),
-    },
-    {
-      id: "inspector-pane",
-      enabled: hasDocument,
-      symbol: "outline",
-      label: t("toggleSidebar"),
-      keywords: "inspector properties tools ابزارها",
-      priority: 38,
-      run: () => $("#workspace-toggle-sidebar").click(),
-    },
-    {
-      id: "customize-toolbar",
-      symbol: "settings",
-      label: t("customizeToolbar"),
-      keywords: "toolbar commands personalize customize ابزار شخصی سازی",
-      enabled: hasDocument,
-      run: () => editorToolbar.customize(),
-    },
-    {
-      id: "formatting-pane",
-      symbol: "pencil",
-      label: t("toggleFormatting"),
-      keywords: "format toolbar tools قالب بندی",
-      priority: 38,
-      enabled: hasDocument && canFormatText(),
-      run: () => toggleWorkspacePane("formatting"),
-    },
-    ...[
-      ["article", "shelfNewArticle", "markdown article مقاله مارک‌داون"],
-      ["note", "shelfNewNote", "note text یادداشت متن"],
-      ["sheet", "shelfNewSheet", "sheet grid برگه شیت شبکه"],
-      ["resume", "shelfNewResume", "resume cv رزومه"],
-    ].map(([type, label, aliases]) => ({
-      id: "new-" + type,
-      label: t(label),
-      symbol: "plus",
-      keywords: "new create ساخت جدید " + aliases,
-      priority: 52,
-      run: () => startDocument(type),
-    })),
-    {
-      id: "import-resume",
-      symbol: "file",
-      label: t("resumeImportReference"),
-      keywords: "import json resume cv وارد کردن رزومه",
-      run: importReferenceResumeDraft,
-    },
-    {
-      id: "new",
-      symbol: "plus",
-      label: t("commandNewDocument"),
-      keywords: "new document markdown",
-      shortcut: "Ctrl N",
-      priority: 100,
-      run: () => createUntitledDocument(),
-    },
-    {
-      id: "new-tab",
-      symbol: "home",
-      label: t("newTab"),
-      keywords: "new tab start recent documents",
-      shortcut: "Ctrl T",
-      priority: 97,
-      run: () => openNewTab(),
-    },
-    {
-      id: "open",
-      symbol: "file",
-      label: t("commandOpenDocument"),
-      keywords: "open file markdown text note sheet resume json",
-      shortcut: "Ctrl O",
-      priority: 95,
-      run: () => chooseAuthoringFiles(),
-    },
-    {
-      id: "project",
-      symbol: "folder",
-      label: t("commandOpenProject"),
-      keywords: "open folder workspace project",
-      priority: 80,
-      run: () => chooseProjectDirectory(),
-    },
-    {
-      id: "close-project",
-      symbol: "close",
-      label: t("closeProject"),
-      keywords: "close project workspace folder",
-      priority: 55,
-      enabled: Boolean(projectSession.project?.path),
-      run: closeActiveProject,
-    },
-    {
-      id: "book",
-      symbol: "book",
-      label: t("commandNewBook"),
-      keywords: "book thesis chapters project",
-      priority: 75,
-      run: () => openNewBookModal(),
-    },
-    {
-      id: "save",
-      symbol: "save",
-      label: t("commandSave"),
-      keywords: "save write",
-      shortcut: "Ctrl S",
-      priority: 90,
-      enabled: hasDocument,
-      run: () => saveActiveDocument(),
-    },
-    {
-      id: "save-as",
-      symbol: "save-as",
-      label: t("commandSaveAs"),
-      keywords: "save as copy",
-      shortcut: "Ctrl Shift S",
-      priority: 70,
-      enabled: hasDocument,
-      run: () => saveActiveDocument({ saveAs: true }),
-    },
-    {
-      id: "validate",
-      symbol: "quality",
-      label: t("commandValidate"),
-      keywords: "check problems diagnostics",
-      priority: 65,
-      enabled: canRender,
-      run: () => documentDiagnostics.validate(),
-    },
-    {
-      id: "export",
-      symbol: "export",
-      label: t("commandExport"),
-      keywords: "pdf publish render خروجی",
-      priority: 85,
-      enabled: hasDocument && canPublishWorkspaceDocument(activeDocument()),
-      run: openWorkspaceExport,
-    },
-    {
-      id: "export-file",
-      symbol: "file",
-      label: t("exportFile"),
-      keywords: "export file external markdown",
-      priority: 45,
-      enabled: document.body.dataset.view !== "export",
-      run: openFileExport,
-    },
-    {
-      id: "find",
-      symbol: "search",
-      label: t("commandFind"),
-      keywords: "find search جستجو پیدا کردن",
-      shortcut: "Ctrl F",
-      priority: 60,
-      enabled: hasDocument,
-      run: () => openFind({ replace: false }),
-    },
-    {
-      id: "settings",
-      symbol: "settings",
-      label: t("commandSettings"),
-      keywords: "preferences appearance accessibility",
-      priority: 40,
-      run: () => openSettings(),
-    },
-    {
-      id: "support-bundle",
-      symbol: "archive",
-      label: t("commandSupportBundle"),
-      keywords: "support diagnostics troubleshooting zip privacy",
-      priority: 38,
-      run: () => saveSupportBundle(),
-    },
-    {
-      id: "updates",
-      symbol: "update",
-      label: t("commandCheckUpdates"),
-      keywords: "update upgrade release version",
-      priority: 37,
-      run: () => {
-        openSettings("settings-updates");
-        setTimeout(updater.checkUpdates, 0);
-      },
-    },
-    {
-      id: "view-write",
-      symbol: "pencil",
-      label: t("viewWrite"),
-      keywords: "write live formatted wysiwyg نوشتن",
-      priority: 42,
-      enabled: hasDocument && supportsDocumentView(activeDocument()),
-      run: () => setViewMode("write"),
-    },
-    {
-      id: "view-source",
-      symbol: "source",
-      label: t("viewSource"),
-      keywords: "source raw markdown سورس",
-      priority: 41,
-      enabled: hasDocument,
-      run: () => setViewMode("source"),
-    },
-    {
-      id: "view-guide",
-      symbol: "help",
-      label: t("viewGuide"),
-      keywords: "view mode source read preview راهنمای نما",
-      priority: 40,
-      run: () => modalManager.open($("#view-guide-modal")),
-    },
-    {
-      id: "typewriter",
-      symbol: "typewriter",
-      label: t("typewriterMode"),
-      keywords: "typewriter scroll centre writing ماشین تحریر",
-      priority: 39,
-      run: () => updatePreference({ typewriter: !preferences.current.typewriter }),
-    },
-    {
-      id: "focus-mode",
-      symbol: "focus",
-      label: t("focusMode"),
-      keywords: "focus distraction free zen تمرکز",
-      priority: 39,
-      enabled: hasDocument,
-      run: () => updatePreference({ focusMode: !preferences.current.focusMode }),
-    },
-    {
-      id: "document-zoom-in",
-      enabled: hasDocument,
-      symbol: "zoom-in",
-      label: t("increaseDocumentText"),
-      keywords: "zoom text font larger اندازه متن بزرگ",
-      shortcut: "Ctrl +",
-      priority: 38,
-      run: () => changeDocumentZoom(1),
-    },
-    {
-      id: "document-zoom-out",
-      enabled: hasDocument,
-      symbol: "zoom-out",
-      label: t("decreaseDocumentText"),
-      keywords: "zoom text font smaller اندازه متن کوچک",
-      shortcut: "Ctrl -",
-      priority: 38,
-      run: () => changeDocumentZoom(-1),
-    },
-    {
-      id: "document-zoom-reset",
-      enabled: hasDocument,
-      symbol: "zoom-in",
-      label: t("resetDocumentZoom"),
-      keywords: "zoom text font reset اندازه متن",
-      shortcut: "Ctrl 0",
-      priority: 37,
-      run: () => changeDocumentZoom(0),
-    },
-    {
-      id: "help",
-      symbol: "help",
-      label: t("commandHelp"),
-      keywords: "help shortcuts guide onboarding",
-      shortcut: "F1",
-      priority: 35,
-      run: () => openHelp(),
-    },
+    ...navigationCommands({
+      t,
+      navigateArea,
+      hasDocument,
+      preferences,
+      headerPopovers,
+      workspaceLibraryMembership,
+      editorCommands,
+    }),
+    ...authoringCommands({
+      t,
+      openCommandPalette,
+      canRender,
+      structuredView,
+      $,
+      activateNavigator,
+      activateSidebar,
+      hasDocument,
+      openFind,
+      editorToolbar,
+      canFormatText,
+      toggleWorkspacePane,
+    }),
+    ...creationCommands({
+      t,
+      startDocument,
+      importReferenceResumeDraft,
+      createUntitledDocument,
+      openNewTab,
+      chooseAuthoringFiles,
+    }),
+    ...projectCommands({
+      t,
+      chooseProjectDirectory,
+      projectSession,
+      closeActiveProject,
+      openNewBookModal,
+    }),
+    ...fileCommands({
+      t,
+      hasDocument,
+      saveActiveDocument,
+      canRender,
+      documentDiagnostics,
+      activeDocument,
+      openWorkspaceExport,
+      openFileExport,
+      openFind,
+    }),
+    ...settingsCommands({ t, openSettings, saveSupportBundle, updater }),
+    ...viewCommands({
+      t,
+      hasDocument,
+      activeDocument,
+      setViewMode,
+      modalManager,
+      $,
+      updatePreference,
+      preferences,
+      changeDocumentZoom,
+      openHelp,
+    }),
   ];
 }
 
@@ -1551,7 +1138,7 @@ const exportOptions = createExportOptionsPanel({
     syncExportControls();
     schedulePdfPreview();
   },
-  pickPath: pickStudioOptionPath,
+  pickPath: (...args) => pickStudioOptionPath(...args),
   onError: (error) => toast(errorText(error), "error"),
 });
 
@@ -1565,7 +1152,7 @@ const documentDesign = createDocumentDesign($("#export-document-design"), {
   t,
   confirm: (title, message) =>
     askConfirmation({ title, message, confirmLabel: title, danger: true }),
-  pickAsset: importStudioResumeAsset,
+  pickAsset: (...args) => importStudioResumeAsset(...args),
   sheet: {
     measure: (content) =>
       measureSheet({
@@ -1619,78 +1206,9 @@ const { render: renderStudioDesign } = createStudioDesignController({
   },
   readSource: readLocalDocumentFile,
   pendingDocument: studioSaves.pendingModel,
-  queueSave: queueStudioDesignSave,
+  queueSave: (...args) => queueStudioDesignSave(...args),
   onType: setStudioSourceType,
 });
-
-function queueStudioDesignSave(model) {
-  invalidateExportStatus();
-  previewView.setState("previewUpdating");
-  exportPreview.invalidate();
-  saveRecovery(model);
-  studioSaves.queue(model);
-}
-
-async function prepareStudioSourceForEditor(path) {
-  if (!studioSaves.pendingModel(path) || (await studioSaves.flush(path))) return true;
-  const pending = studioSaves.pendingModel(path);
-  if (!pending || !saveRecovery(pending).ok) return false;
-  studioSaves.releaseForEditor(path);
-  return true;
-}
-
-function studioSourceIsCurrent(path) {
-  if (path !== studioSelection.current.sourcePath || document.body.dataset.view !== "export")
-    return false;
-  const model = findOpenDocument(path) || studioSaves.pendingModel(path);
-  return !model || !documentDirty(model);
-}
-
-async function prepareStudioSource(path) {
-  if (!commitAuthoringDrafts() || !(await studioSaves.flush(path, { retry: true }))) return false;
-  const model = findOpenDocument(path);
-  if (
-    model &&
-    (!documentMetadata.commit(model) ||
-      (documentDirty(model) &&
-        !(await saveCoordinator.save(model, () =>
-          persistDocumentModel(model, { confirmConflict: false }),
-        ))))
-  )
-    return false;
-  return studioSourceIsCurrent(path);
-}
-
-async function importStudioResumeAsset(model) {
-  const path = model?.path;
-  if (!path) return null;
-  const current = studioPickers.begin(
-    () =>
-      documentDesign.model === model &&
-      model.path === path &&
-      pathKey(path) === pathKey(studioSelection.current.sourcePath),
-  );
-  if (!current()) return null;
-
-  try {
-    const source = await pickDocumentAsset();
-    if (!source || !current()) return null;
-    if (!/\.(?:png|jpe?g)$/i.test(source)) throw new Error("Unsupported résumé image type.");
-    const asset = await importDocumentAsset(path, source);
-    return current() ? asset.relative_path : null;
-  } catch (error) {
-    if (current()) throw error;
-    return null;
-  }
-}
-
-function setExportPane(pane) {
-  $("#export-view").dataset.pane = pane;
-  for (const button of $$("[data-export-pane]")) {
-    button.setAttribute("aria-pressed", String(button.dataset.exportPane === pane));
-  }
-  syncExportToastPlacement();
-}
 
 /**
  * Preview of the document as the chosen options will publish it.
@@ -1701,12 +1219,12 @@ function setExportPane(pane) {
  * text option would otherwise start a render.
  */
 const exportPreview = createExportPreviewSession({
-  draw: drawExportPreview,
+  draw: (...args) => drawExportPreview(...args),
   isOpen: () => document.body.dataset.view === "export",
   isPublishing: studioIsBusy,
   cancel: async (id) => {
     try {
-      await invoke("sidecar_cancel", { request_id: id });
+      await cancelSidecarRequest(id);
     } catch {
       // The superseded preview may already have completed.
     }
@@ -1714,11 +1232,7 @@ const exportPreview = createExportPreviewSession({
   release: async (id) => {
     if (!engine.supports("preview.pdf_release")) return;
     try {
-      await invoke("sidecar_request", {
-        request_id: requestId("preview-release"),
-        method: "preview.pdf_release",
-        params: { pdf_id: id },
-      });
+      await releasePdfPreview(id, requestId("preview-release"));
     } catch {
       // The next render replaces the cached preview in a live engine.
     }
@@ -1763,158 +1277,10 @@ function schedulePdfPreview(delay = 100) {
   });
 }
 
-/**
- * Build a page payload from the body-only preview an older engine can give.
- *
- * `preview.document_page` was added with this screen. A desktop build carries a
- * compiled engine, so a rebuilt interface on an unrebuilt runtime is a normal
- * state — and answering it with the raw string "Unknown method:
- * preview.document_page" in the preview panel is not. The appearance the older
- * method does return is real; only the sheet geometry is assumed, and the note
- * says so.
- */
-function pagePayloadFromBodyPreview(result) {
-  const appearance = result?.appearance || {};
-  return {
-    degraded: true,
-    title: result?.title || "",
-    lang: "",
-    direction: "",
-    page: {},
-    css: {
-      fonts: "",
-      pygments: result?.pygments_css || "",
-      style: appearance.style_css || "",
-      palette: appearance.palette_css || "",
-      layout: "",
-    },
-    body_classes: appearance.body_classes || "",
-    content_html: [
-      result?.toc_html || "",
-      result?.reference_lists_html || "",
-      result?.body_html || "",
-      result?.bibliography_html || "",
-    ].join(""),
-    watermark_html: "",
-    cover: null,
-    footer: { enabled: false, html: "" },
-    math: { typeset_at_export: true, expressions: 0 },
-  };
-}
-
-/**
- * Draw the preview, one at a time.
- *
- * Composing the page is Markdown work the engine cannot interrupt, and on a
- * long document it takes seconds. Sending the next preview while that one is
- * still running earns SERVER_BUSY and puts "Preview unavailable" on screen over
- * a document with nothing wrong with it — and the longer the document, the more
- * reliably it happened. Only the newest options matter, so a request that
- * arrives mid-render is remembered rather than sent, and runs once the engine
- * is free.
- */
-async function drawExportPreview() {
-  if (studioIsBusy() || document.body.dataset.view !== "export") return;
-  const sequence = exportPreview.revision;
-  await exportPreview.whenPagesSettle();
-  if (!exportPreviewIsCurrent(sequence) || studioIsBusy()) return;
-  const kind = exportPreviewKind();
-  previewView.showKind(kind);
-  if (!studioSelection.current.sourcePath) {
-    await exportPreview.releaseCache();
-    previewView.showMessage(kind, "previewChooseSource", sequence);
-    return;
-  }
-  if (studioSelection.current.format === "latex" && kind === "pages") {
-    await exportPreview.releaseCache();
-    previewView.showMessage(kind, "latexPreviewUnavailable", sequence);
-    return;
-  }
-  const id = `export-preview-${sequence}-${Date.now()}`;
-  const path = studioSelection.current.sourcePath;
-  if (!(await studioSaves.flush(path))) {
-    if (exportPreviewIsCurrent(sequence)) previewView.setState("exportNeedsCurrentSave");
-    return;
-  }
-  if (!exportPreviewIsCurrent(sequence) || studioIsBusy()) return;
-  if (/\.json$/i.test(path) && studioSelection.sourceType() === "json") {
-    if (studioSelection.current.detectedType !== null) {
-      previewView.showMessage(kind, "structuredPublicationRequired", sequence);
-    }
-    return;
-  }
-  const options = exportOverrides();
-  exportPreview.beginRequest(id);
-  try {
-    let result;
-    if (kind !== "pages") {
-      await exportPreview.releaseCache();
-      if (!exportPreviewIsCurrent(sequence) || studioIsBusy()) return;
-      const content = await readExportSource(path);
-      if (!exportPreviewIsCurrent(sequence)) return;
-      result = await previewPublication({
-        path,
-        content,
-        options,
-        format: studioSelection.current.format,
-        requestId: id,
-      });
-      if (!exportPreviewIsCurrent(sequence)) return;
-      exportOptions.setAppearance(result?.appearance, result?.settings);
-      exportOptions.setEffectiveTypography(result?.typography);
-      renderSummary();
-      void previewView.paint(kind, result, sequence);
-      return;
-    }
-    if (studioSelection.current.format === "pdf" && engine.pdfPreview) {
-      result = await previewPdf({ path, options, requestId: id });
-      exportPreview.rememberPrint(result.pdf_id, sequence);
-    } else {
-      await exportPreview.releaseCache();
-      if (!exportPreviewIsCurrent(sequence) || studioIsBusy()) return;
-      const content = await readExportSource(path);
-      if (!exportPreviewIsCurrent(sequence)) return;
-      const request = { path, content, options, requestId: id };
-      result = engine.supports("preview.document_page")
-        ? await previewDocumentPage(request)
-        : pagePayloadFromBodyPreview(await previewDocumentText(request));
-    }
-    if (!exportPreviewIsCurrent(sequence)) return;
-    exportOptions.setAppearance(result?.appearance, result?.settings);
-    exportOptions.setEffectiveTypography(result?.typography);
-    renderSummary();
-    // Layout and MathJax run in the webview. They must not keep the engine
-    // flight occupied when the user changes files or starts a PDF job.
-    void previewView.paint(kind, result, sequence);
-  } catch (error) {
-    previewView.fail(kind, error, sequence);
-  } finally {
-    exportPreview.finishRequest(id);
-  }
-}
-
-function exportPreviewIsCurrent(sequence) {
-  return exportPreview.isCurrent(sequence);
-}
-
 /** The saved text of the source being exported, as the engine will read it. */
 async function readExportSource(path) {
   const file = await readLocalDocumentFile(path);
   return typeof file === "string" ? file : String(file?.content ?? "");
-}
-
-/**
- * Which preview the chosen output gets.
- *
- * PDF is pages. HTML is a web page, drawn at a screen width; LaTeX is source.
- * An engine without `preview.publication` keeps the earlier behaviour: HTML
- * laid out as pages with a note saying so, and no LaTeX preview.
- */
-function exportPreviewKind() {
-  const format = studioSelection.current.format;
-  if ((format === "html" || format === "latex") && engine.supports("preview.publication"))
-    return format;
-  return "pages";
 }
 
 /**
@@ -1929,108 +1295,8 @@ function exportOverrides() {
   return exportOptions.overrides();
 }
 
-function renderSummary() {
-  const container = $("#export-summary");
-  const options = exportOptions.effectiveValues();
-  const changed = exportOptions.modifiedCount();
-  const invalid = exportOptions.hasInvalidOptions();
-  $("#export-invalid").hidden = !invalid;
-  $("#export-invalid-message").textContent = invalid ? t("exportSettingsNeedAttention") : "";
-  const count = $("#export-change-count");
-  count.hidden = changed === 0;
-  count.textContent = changed ? `${changed} ${t("changedCount")}` : "";
-  const rows = [
-    [
-      "appearance",
-      "palette",
-      t("opt.palette"),
-      options.accent_color || t(options.palette || "inherit"),
-    ],
-    ["appearance", "mode", t("opt.mode"), t(options.mode || "inherit")],
-    ["typography", "body_font", t("opt.body_font"), t(options.body_font || "inherit")],
-    ["page", "page_size", t("pageSize"), options.page_size ? t(options.page_size) : t("inherit")],
-    [
-      "typography",
-      "body_size_pt",
-      t("opt.body_size_pt"),
-      options.body_size_pt !== undefined
-        ? new Intl.NumberFormat(translator.locale).format(options.body_size_pt) + " pt"
-        : t("inherit"),
-    ],
-    [
-      "typography",
-      "paragraph_align",
-      t("opt.paragraph_align"),
-      options.paragraph_align ? t(options.paragraph_align) : t("inherit"),
-    ],
-    [
-      "contents",
-      "toc",
-      t("toc"),
-      options.toc === undefined ? t("inherit") : t(options.toc ? "enabled" : "disabled"),
-    ],
-    [
-      "quality",
-      "quality_profile",
-      t("quality"),
-      options.quality_profile === undefined
-        ? t("inherit")
-        : t(options.quality_profile === "strict-publication" ? "strict" : "standard"),
-    ],
-  ];
-  container.replaceChildren(
-    ...rows
-      .filter(([group, key]) => exportOptionApplies(key, group))
-      .map(([, , label, value]) => {
-        const row = document.createElement("div");
-        row.className = "summary-row";
-        const caption = document.createElement("dt");
-        caption.textContent = label;
-        const detail = document.createElement("dd");
-        setTruncatableText(detail, value);
-        row.append(caption, detail);
-        return row;
-      }),
-  );
-}
-
 function outputAvailable(format) {
   return format === "pdf" || engine.offers(format);
-}
-
-function openExportFormat(selectFormat, { book = false, returnFocus } = {}) {
-  const dialog = $("#export-format-modal");
-  if (modalManager.isOpen(dialog)) return;
-  const title = $("#export-format-title");
-  const titleKey = book ? "exportBook" : "commandExport";
-  title.dataset.i18n = titleKey;
-  title.textContent = t(titleKey);
-  const pdfButton = $("#export-format-pdf");
-  const buttons = [...dialog.querySelectorAll("[data-publication-format]")];
-  for (const button of buttons) {
-    const format = button.dataset.publicationFormat;
-    button.disabled = !outputAvailable(format);
-    button.onclick = async () => {
-      modalManager.close(dialog);
-      try {
-        await selectFormat(format);
-      } catch (error) {
-        toast(errorText(error), "error");
-      }
-    };
-  }
-  modalManager.open(dialog, {
-    initialFocus: pdfButton,
-    returnFocus,
-    onClose: () => {
-      for (const button of buttons) button.onclick = null;
-    },
-  });
-}
-
-function openFileExport() {
-  if (!commitAuthoringDrafts()) return;
-  openExportFormat((format) => openExportSource("", format));
 }
 
 function requestStudioArea() {
@@ -2052,7 +1318,7 @@ const openWorkspaceExport = createWorkspacePublication({
   canCopyMarkdown: isMarkdownModel,
   saveActiveDocument,
   outputAvailable,
-  openStudio: openExportSource,
+  openStudio: (...args) => openExportSource(...args),
   t,
   toast,
   errorText,
@@ -2074,216 +1340,11 @@ function prepareWorkspaceExportMenu(menu) {
   }
 }
 
-function renderExportFiles() {
-  const { sourcePath, outputPath, format } = studioSelection.current;
-  if (document.body.dataset.view === "export") renderWindowTitle();
-  $("#export-view").dataset.format = format;
-  for (const option of $$("#output-format input")) {
-    option.checked = option.value === format;
-    option.disabled = !outputAvailable(option.value);
-  }
-  const label = $("#export-button [data-i18n]");
-  label.dataset.i18n = { pdf: "exportPdf", html: "exportAsHtml", latex: "exportAsLatex" }[format];
-  label.textContent = t(label.dataset.i18n);
-  const previewLabel = $("#export-preview-title span");
-  previewLabel.dataset.i18n = {
-    pdf: engine.pdfPreview ? "exportPrintPreview" : "exportLayoutPreview",
-    html: "exportWebPreview",
-    latex: "preview",
-  }[format];
-  previewLabel.textContent = t(previewLabel.dataset.i18n);
-  const sourceType = studioSelection.sourceType();
-  $("#export-template-name").textContent = t(
-    { resume: "templateResume", sheet: "templateSheet", note: "templateNote" }[sourceType] ||
-      "modern",
-  );
-  $("#export-reader-help").hidden = format !== "html";
-  for (const [kind, path] of [
-    ["source", sourcePath],
-    ["output", outputPath],
-  ]) {
-    const input = $(`#${kind}-path`);
-    input.value = displayFilePath(path);
-    input.title = input.value;
-    input.closest(".export-file").dataset.selected = String(Boolean(path));
-    setTruncatableText($(`#export-${kind}-name`), basename(path));
-  }
-  const choose = $("#choose-source");
-  choose.classList.toggle("primary", !sourcePath);
-  choose.classList.toggle("secondary", Boolean(sourcePath));
-  choose.dataset.i18n = sourcePath ? "exportChange" : "exportChooseFile";
-  choose.textContent = t(choose.dataset.i18n);
-  if (sourcePath) choose.setAttribute("aria-label", t("exportChangeSource"));
-  else choose.removeAttribute("aria-label");
-  syncExportControls();
-}
-
-function openExportSource(path, format, origin) {
-  if (studioIsBusy()) return;
-  const entering = document.body.dataset.view !== "export";
-  const sourceError = path ? publicationSourceError(path) : null;
-  if (sourceError) {
-    if (entering) toast(t(sourceError), "error");
-    else setExportStatus("error", "errorTitle", { messageKey: sourceError });
-    return false;
-  }
-  finishStudioSelection(studioSelection.selectSource(path, format, origin), entering);
-  return true;
-}
-
-function changeStudioFormat(format) {
-  if (!studioIsBusy()) finishStudioSelection(studioSelection.selectFormat(format));
-}
-
-function finishStudioSelection({ changed, sourceChanged }, entering = false) {
-  const { sourcePath: path } = studioSelection.current;
-  hideExportResult();
-  if (changed) {
-    studioPickers.invalidate();
-    exportPreview.invalidate();
-    previewView.reset();
-    exportOptions.setAppearance();
-    exportOptions.setEffectiveTypography(null);
-  }
-  if (sourceChanged) documentDesign.show(null);
-  exportOptions.render();
-  renderSummary();
-  renderExportFiles();
-  previewView.syncSource();
-  setExportStatus("idle");
-  if (entering) {
-    setExportPane("setup");
-    exportOptions.setOpen(false, { focus: false });
-    $("#export-setup").scrollTop = 0;
-    showView("export");
-    $(path ? "#export-title" : "#choose-source").focus({ preventScroll: true });
-  }
-  void renderStudioDesign();
-  schedulePdfPreview(0);
-}
-
-async function pickStudioOptionPath({ widget }) {
-  const isCurrent = studioPickers.begin(() => !$("#export-settings").hidden);
-  if (!isCurrent()) return null;
-  try {
-    const path = await (widget === "directory" ? pickProjectDirectory() : pickDocumentAsset());
-    return isCurrent() ? path : null;
-  } catch (error) {
-    if (isCurrent()) throw error;
-    return null;
-  }
-}
-
-async function chooseExportSource(event) {
-  const isCurrent = studioPickers.begin();
-  try {
-    const fromPreview = event.currentTarget.id === "preview-choose-source";
-    const path = await pickPublicationSource();
-    if (!path || !isCurrent() || !openExportSource(path)) return;
-    $(fromPreview ? "#export-preview-title" : "#choose-source").focus({ preventScroll: true });
-  } catch (error) {
-    if (isCurrent()) toast(errorText(error), "error");
-  }
-}
-
-async function chooseExportOutput() {
-  if (!studioSelection.current.sourcePath) {
-    toast(t("selectSourceFirst"), "error");
-    return;
-  }
-  const isCurrent = studioPickers.begin();
-  try {
-    const { sourcePath, format, outputPath } = studioSelection.current;
-    const path = await pickPublicationOutput(
-      format,
-      outputPath || defaultOutputPath(sourcePath, format),
-    );
-    if (path && isCurrent()) {
-      studioSelection.setOutputPath(path);
-      renderExportFiles();
-      invalidateExportStatus();
-    }
-  } catch (error) {
-    if (isCurrent()) toast(errorText(error), "error");
-  }
-}
-
-function exportSelectionValid() {
-  if (exportOptions.hasInvalidOptions()) return false;
-  const { sourcePath, outputPath, format } = studioSelection.current;
-  if (/\.json$/i.test(sourcePath) && studioSelection.sourceType() === "json") {
-    setExportStatus("error", "errorTitle", { messageKey: "structuredPublicationRequired" });
-    return false;
-  }
-  const errors = validateExportSelection({ sourcePath, outputPath, format });
-  if (!errors.length) return true;
-  setExportStatus("error", "errorTitle", { message: errors.map((code) => t(code)).join(" ") });
-  if (errors.some((code) => code === "source_required" || code === "source_markdown")) {
-    setExportPane("setup");
-    exportOptions.setOpen(false, { focus: false });
-    $("#choose-source").focus();
-  } else if (
-    errors.some((code) =>
-      ["output_required", "output_pdf", "output_format", "paths_differ"].includes(code),
-    )
-  ) {
-    $("#choose-output").focus();
-  }
-  return false;
-}
-
 // ---------------------------------------------------------------------------
 // Authoring workspace
 // ---------------------------------------------------------------------------
 function persistSession() {
   openDocuments.persist(projectSession.path);
-}
-
-function setSaveState(kind) {
-  const element = $("#save-state");
-  if (!element) return;
-  element.dataset.state = kind;
-  const key = { dirty: "unsaved", saving: "saving", error: "headerSaveFailed", saved: "saved" }[
-    kind
-  ];
-  element.textContent = t(key);
-  const model = activeDocument();
-  const readOnly = model?.readOnly && kind === "saved";
-  const indicator = $("#document-file-status");
-  indicator.hidden = !model || isNoteModel(model) || (kind === "saved" && !readOnly);
-  indicator.textContent = readOnly ? t("documentReadOnly") : t(key);
-  indicator.dataset.state = readOnly ? "read-only" : kind;
-  if (isNoteModel(model)) {
-    const status = $("#note-save-status");
-    const label = readOnly
-      ? t("documentReadOnly")
-      : kind === "dirty" && !model.path
-        ? t("noteNotSaved")
-        : element.textContent;
-    status.dataset.state = readOnly ? "read-only" : kind;
-    $("#note-edit-copy").disabled = kind === "saving";
-    if (status.textContent !== label) status.textContent = label;
-  }
-  const button = $("#workspace-save");
-  if (button) {
-    button.dataset.state = kind;
-    button.title = t("save") + " (Ctrl+S) · " + element.textContent;
-    button.setAttribute("aria-busy", String(kind === "saving"));
-    button.disabled = kind === "saving" || !activeDocument() || activeDocument().readOnly;
-  }
-}
-
-function updateLineGutter() {
-  const editor = currentEditor();
-  const gutter = $("#line-gutter");
-  if (editorAdapter?.usesNativeLineNumbers) {
-    gutter.hidden = true;
-    return;
-  }
-  gutter.hidden = false;
-  const lines = Math.max(1, editor.value.split("\n").length);
-  gutter.textContent = Array.from({ length: lines }, (_, index) => index + 1).join("\n");
-  gutter.scrollTop = editor.scrollTop;
 }
 
 function updateFormattingState() {
@@ -2324,66 +1385,8 @@ function openAdvancedMetadata(model) {
   });
 }
 
-function renderCitations(model) {
-  const used = extractCitationKeys(model?.content || "");
-  if (projectSession.contains(model)) {
-    renderBibliographyEntries(used);
-    return;
-  }
-  const entries =
-    model?.citationContentVersion === model?.contentVersion ? model?.citationEntries || [] : [];
-  const entryKeys = entries
-    .map((entry) => entry.key || entry.id || entry.citation_key)
-    .filter(Boolean);
-  const keys = [...new Set([...used, ...entryKeys])].sort((a, b) =>
-    String(a).localeCompare(String(b)),
-  );
-  $("#citation-count").textContent = String(keys.length);
-  const list = $("#citation-list");
-  list.replaceChildren();
-  if (!keys.length) {
-    list.innerHTML = `<div class="tool-empty">${t("noCitations")}</div>`;
-    return;
-  }
-  for (const key of keys) {
-    const button = document.createElement("button");
-    button.className = "tool-item";
-    button.type = "button";
-    button.innerHTML = `<span class="citation-key"></span><small></small>`;
-    button.querySelector(".citation-key").textContent = `@${key}`;
-    button.querySelector("small").textContent = t(
-      used.includes(key) ? "cited" : "bibliographyLibrary",
-    );
-    button.addEventListener("click", () => insertAtCursor(`[@${key}]`));
-    list.append(button);
-  }
-}
-
-function updateWorkspaceExportLabel(model) {
-  const chapter = projectSession.isBookChapter(model);
-  const key = chapter ? "exportChapterPdf" : "exportAsPdf";
-  $("#workspace-export span").dataset.chapterLabel = t("exportChapterPdf");
-  const button = $("#workspace-export");
-  const projectOnly = isProjectMarkdownOnly(model?.path);
-  button.disabled = projectOnly;
-  button.dataset.i18nTitle = projectOnly ? "source_project_markdown" : key;
-  button.dataset.i18nAriaLabel = key;
-  button.title = t(button.dataset.i18nTitle);
-  button.setAttribute("aria-label", t(key));
-  if (projectOnly) button.setAttribute("aria-description", button.title);
-  else button.removeAttribute("aria-description");
-  for (const selector of [
-    "#workspace-export span",
-    "#workspace-export-menu [data-export-format=pdf] span",
-  ]) {
-    const label = $(selector);
-    label.dataset.i18n = key;
-    label.textContent = t(key);
-  }
-}
-
 function activeCellWriter() {
-  return structuredView.current === sheetView ? sheetView.activeWriter() : null;
+  return structuredView.current?.activeWriter?.() ?? null;
 }
 
 // Source transactions always use currentEditor(). Text commands belong to
@@ -2415,62 +1418,13 @@ function editorCommandContext() {
 function syncEditingTools() {
   const writer = activeCellWriter();
   const canFormat = canFormatText();
-  if (structuredView.current === sheetView) updateCellCursor();
+  if (Boolean(structuredView.current?.activeWriter)) updateCellCursor();
   $("#workspace-view").toggleAttribute("data-cell-editing", Boolean(writer));
   $("#heading-menu-button").disabled = !editorCommands.describe("heading-1").enabled;
   $("#insert-menu-button").disabled = !canFormat;
   $("#workspace-toggle-formatting").hidden = !canFormat;
   updateFormattingState();
   editorToolbar?.schedule();
-}
-
-function updateAuthoringMode(model) {
-  const hasDocument = Boolean(model);
-  $("#workspace-view").dataset.empty = String(!hasDocument);
-  document.documentElement.dataset.focusMode = String(hasDocument && preferences.current.focusMode);
-  $(".document-toolbar").inert = !hasDocument;
-  const markdown = isMarkdownModel(model);
-  const note = isNoteModel(model);
-  editorAdapter?.setAriaLabel?.(
-    t(note ? "noteEditor" : markdown ? "markdownEditor" : "textResourceEditor"),
-  );
-  updateNotePresentation(note ? model : null);
-  const editable = documentEditable();
-  $("#workspace-save").disabled = !hasDocument || model.readOnly || model.saveState === "saving";
-  $("#workspace-save-as").disabled = !hasDocument;
-  updateWorkspaceExportLabel(model);
-  for (const element of $$("#import-asset, #refresh-assets"))
-    element.disabled = !editable || !markdown;
-  renderInspector(model);
-  if (markdown) documentMetadata.render(activeDocument());
-  $("#workspace-view")?.classList.toggle("plain-text-mode", hasDocument && !markdown);
-  $("#workspace-show-outline").hidden = !(markdown || structuredView.current === resumeView);
-  $("#toolbar-customize").hidden = !hasDocument;
-  syncEditingTools();
-  editorAdapter?.setReadOnly?.(!editable);
-}
-
-function updateNotePresentation(note) {
-  const workspace = $("#workspace-view");
-  workspace.classList.toggle("note-mode", Boolean(note));
-  $("#save-state").hidden = Boolean(note);
-  $("#note-editor-controls").hidden = !note;
-  $("#note-save-status").hidden = !note;
-  $("#note-edit-copy").hidden = !note?.readOnly;
-  const wrap = note ? note.noteWrap !== false : null;
-  if (wrap == null) delete workspace.dataset.noteWrap;
-  else workspace.dataset.noteWrap = String(wrap);
-  $("#note-wrap").setAttribute("aria-pressed", String(wrap !== false));
-  editorAdapter?.setTextPresentation?.({
-    wrap,
-    blocks: $(".editor-surface").classList.contains("text-document"),
-    prompt:
-      note && !note.readOnly
-        ? t("notePrompt")
-        : isMarkdownModel(activeDocument()) && documentEditable()
-          ? t("articlePrompt")
-          : "",
-  });
 }
 
 /**
@@ -2513,41 +1467,6 @@ function editorStrings() {
   );
 }
 
-function bindEditorHistoryShortcuts(adapter) {
-  if (adapter?.kind !== "codemirror" || !adapter.element) return;
-  adapter.element.addEventListener(
-    "keydown",
-    (event) => {
-      if (editorAdapter !== adapter || structuredView.current) return;
-      const command = historyShortcut(event);
-      const succeeded = command && editorCommands.run(command, { preserveFocus: true });
-      if (succeeded) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
-    },
-    { capture: true },
-  );
-}
-
-/**
- * Write a label that may be wider than the box it is written into.
- *
- * Eighteen places in the workbench truncate with `text-overflow: ellipsis`,
- * and most of them hold a value the user needs whole: the path of the open
- * document, a chapter's file, a citation's title, a search hit's line. An
- * ellipsis with nothing behind it is a value that cannot be got at. The whole
- * string goes on the element's own `title`, which is where a pointer looks
- * and what a screen reader reads after the visible text.
- */
-function setTruncatableText(element, value) {
-  if (!element) return;
-  const text = String(value ?? "");
-  element.textContent = text;
-  if (text) element.title = text;
-  else element.removeAttribute("title");
-}
-
 function renderWorkspace() {
   renderWindowTitle();
   $("#document-actions-menu").open = false;
@@ -2556,7 +1475,7 @@ function renderWorkspace() {
   library.render();
   workspaceLibraryMembership.render();
   $("#workspace-empty-title").textContent = t("shelfTitle");
-  $("#shelf-resume-fields").hidden = !model || documentType(model).type !== "resume";
+  $("#shelf-resume-fields").hidden = !surfaces.hasFields(model);
   $("#shelf-resume-fields").disabled = !documentEditable();
   renderDocumentTabs();
   requestAnimationFrame(revealActiveTab);
@@ -2564,316 +1483,13 @@ function renderWorkspace() {
   editor.retainDocuments?.(getDocuments().map((document) => document.id));
   renderProjectWorkspace();
   renderBookWorkspace();
-  if (!model) {
-    newTabPage.render();
-    documentSearch.close({ restoreFocus: false });
-    showEditorBuffer(editor, null);
-    editor.disabled = true;
-    setTruncatableText($("#editor-title"), t("untitled"));
-    setTruncatableText($("#editor-path"), "");
-    renderOutline(null);
-    renderCitations(null);
-    documentDiagnostics.render(null);
-    updateAuthoringMode(null);
-    applyViewMode();
-    return;
-  }
-  editor.disabled = model.readOnly;
-  updateAuthoringMode(model);
-  showEditorBuffer(editor, model, {
-    markdown: isMarkdownModel(model),
-    note: isNoteModel(model),
-  });
-  documentSearch.refresh({ clearWhenClosed: true });
-  setTruncatableText($("#editor-title"), model.title);
-  setTruncatableText($("#editor-path"), model.path || t("untitled"));
-  setSaveState(model.saveState || (documentDirty(model) ? "dirty" : "saved"));
-  updateLineGutter();
-  renderOutline(isMarkdownModel(model) ? model : null);
-  if (isMarkdownModel(model)) documentMetadata.render(model);
-  renderCitations(isMarkdownModel(model) ? model : null);
-  documentDiagnostics.render(model);
-  applyViewMode();
-}
-
-function startDocument(type) {
-  if (type === "book") return openNewBookModal();
-  if (commitAuthoringDrafts()) return activateNewDraft(createTypedDraft(type));
-}
-
-function createUntitledDocument() {
-  return activateNewDraft(createDocument({ content: "" }));
-}
-
-/**
- * A draft of one of the Library's types, kept for recovery from the start so it
- * stays on the Library shelf as a draft until it is saved. The Library's New
- * document and the new tab both start documents here.
- */
-function createTypedDraft(type) {
-  const seed = draftFor(type, t);
-  const model = createDocument({ kind: seed.kind, content: seed.content });
-  model.title = seed.title;
-  model.libraryType = type;
-  if (type === "sheet" || type === "resume") model.viewMode = "write";
-  const recovery = saveRecovery(model);
-  if (!recovery.ok) toast(t("shelfWriteError"), "error");
-  return model;
-}
-
-/**
- * Show the new tab page in place of the selected document. The page is the
- * workspace with nothing selected; opening or starting a document from it
- * fills its place, and closing it returns to the document it was opened from.
- */
-function openNewTab() {
-  if (activeDocument() && !commitAuthoringDrafts()) return;
-  openDocuments.openNewTab();
-  showView("workspace");
-  renderWorkspace();
-  newTabPage.focus();
-}
-
-async function closeNewTab() {
-  const back = openDocuments.returnFromNewTab;
-  if (back) await activateDocument(back.id, { focus: "tab" });
-  else {
-    showView("library");
-    library.focusNew();
-  }
-}
-
-function activateNewDraft(model) {
-  if (!commitAuthoringDrafts()) return null;
-  openDocuments.invalidateActivation();
-  openDocuments.add(model);
-  openDocuments.select(model.id);
-  showView("workspace");
-  renderWorkspace();
-  scheduleRecovery();
-  focusDocument();
-  return model;
-}
-
-async function openAuthoringPaths(
-  paths,
-  { catalogue = true, background = false, activate = true } = {},
-) {
-  const values = [...new Set((Array.isArray(paths) ? paths : [paths]).filter(Boolean))];
-  if (!values.length) return;
-  if (!background && !commitAuthoringDrafts()) return null;
-  if (activate) openDocuments.invalidateActivation();
-  const isCurrent = activate ? captureAuthoringContext({ background }) : () => false;
-  let intended = null;
-  for (const path of values) {
-    try {
-      const loaded = await fileDocuments.load(path, { catalogue });
-      if (!loaded) continue;
-      intended = loaded;
-      if (loaded.readFromDisk) recentDocuments.remember(loaded.path);
-      if (!background && isCurrent()) documentRecovery.offer(loaded.model);
-    } catch (error) {
-      if (isCurrent()) toast(errorText(error), "error");
-    }
-  }
-
-  const shouldSelect = isCurrent();
-  let selected = null;
-  if (
-    intended &&
-    shouldSelect &&
-    findOpenDocument(intended.path) === intended.model &&
-    (activeDocument() === intended.model || commitAuthoringDrafts())
-  ) {
-    selected = intended.model;
-    openDocuments.select(selected.id);
-    if (!background) showView("workspace");
-    documentAssets.invalidate();
-    bibliographyRequests.invalidate();
-  }
-  persistSession();
-  renderWorkspace();
-  if (!background && shouldSelect) void documentAssets.refresh();
-  return selected;
-}
-
-async function chooseAuthoringFiles(pick = pickAuthoringFiles) {
-  try {
-    const paths = await authoringOpenRequests.choose(pick);
-    if (paths?.length) await openAuthoringPaths(paths);
-  } catch (error) {
-    toast(errorText(error), "error");
-  }
-}
-
-async function openProjectRelativeFile(relativePath, { line = null, column = 1 } = {}) {
-  const project = projectSession.project;
-  if (!project?.path || !commitAuthoringDrafts()) return;
-  const context = currentProjectContext();
-  const activationIsCurrent = openDocuments.beginActivation();
-  const current = () => activationIsCurrent() && projectContextIsCurrent(context);
-  try {
-    const loaded = await projectDocuments.load({
-      project,
-      generation: context.projectGeneration,
-      relativePath,
-      current,
-      beforeApply: (model) =>
-        !saveCoordinator.isSaving(model.id) &&
-        (activeDocument() === model || commitAuthoringDrafts()),
-    });
-    if (!loaded || !current()) return;
-    const { model, conflict } = loaded;
-    openDocuments.select(model.id);
-    if (!conflict) showView("workspace");
-    renderWorkspace();
-    if (inspector.selected === "assets") void documentAssets.refresh();
-    if (conflict) {
-      toast(t("projectFileConflict"), "error");
-      return;
-    }
-    persistSession();
-    if (documentRecovery.offer(model)) return;
-    if (line) {
-      queueMicrotask(() => {
-        if (current() && activeDocument() === model) goToLine(line, column);
-      });
-    }
-    return model;
-  } catch (error) {
-    if (current()) toast(errorText(error), "error");
-  }
-}
-
-function applyProjectPayload(payload) {
-  const project = payload?.project || payload;
-  if (!project?.path) return null;
-  const changedProject = pathKey(project.path) !== pathKey(projectSession.project?.path);
-  if (changedProject) {
-    closeChapterModal();
-    invalidateBookTaskForProjectChange();
-    clearBookOutput();
-    void projectSearch.clear();
-  }
-  bibliographyRequests.resetProject();
-  documentAssets.invalidate();
-  projectSession.apply(project);
-  const model = activeDocument();
-  renderInspector(model);
-  renderCitations(model);
-  if (inspector.selected === "citations" && projectSession.contains(model))
-    void bibliographyRequests.refresh();
-  persistSession();
-  renderProjectWorkspace();
-  renderBookWorkspace();
-  documentDiagnostics.render(activeDocument());
-  return project;
-}
-
-function clearProjectState() {
-  closeChapterModal();
-  const bookHandoff = invalidateBookTaskForProjectChange();
-  invalidateProjectOpening();
-  const searchHandoff = projectSearch.clear();
-  bibliographyRequests.resetProject();
-  documentAssets.invalidate();
-  openDocuments.invalidateActivation();
-  projectSession.reset();
-  clearBookOutput();
-  updateAuthoringMode(activeDocument());
-  persistSession();
-  renderProjectWorkspace();
-  renderBookWorkspace();
-  renderCitations(activeDocument());
-  documentDiagnostics.render(activeDocument());
-  renderWorkspace();
-  void documentAssets.refresh();
-  return Promise.allSettled([bookHandoff, searchHandoff]);
-}
-
-function closeActiveProject() {
-  if (!projectSession.project?.path) return;
-  const projectName = projectSession.project.name || t("projectWorkspace");
-  // Detach the UI and preserve open documents immediately. Search/book
-  // cancellation can take a round trip through the engine, but a project
-  // close should never feel like a hung command while that handoff completes.
-  const cleanup = clearProjectState();
-  showView("workspace");
-  activateSidebar("project", { reveal: false });
-  if (workspacePaneOpen("sidebar")) $("#sidebar-open-project")?.focus({ preventScroll: true });
-  else focusDocument();
-  toast(`${t("projectClosed")}: ${projectName}`, "success");
-  return cleanup;
+  presentDocument(model, editor);
 }
 
 function renderBookWorkspace() {
   renderBookChapters();
   renderBookOutputResult();
   syncBookOperationControls();
-}
-
-function bibliographyEntryAuthors(entry) {
-  const authors = Array.isArray(entry?.authors) ? entry.authors : [];
-  return authors
-    .map((author) => author.display || [author.family, author.given].filter(Boolean).join(", "))
-    .filter(Boolean)
-    .join("; ");
-}
-
-function renderBibliographyEntries(usedKeys = []) {
-  const { entries } = bibliographyRequests;
-  const list = $("#citation-list");
-  list.replaceChildren();
-  $("#citation-count").textContent = String(entries.length);
-  if (!entries.length) {
-    list.innerHTML = `<div class="tool-empty">${t("noBibliography")}</div>`;
-    return;
-  }
-  for (const entry of entries) {
-    const key = entry.key || entry.id;
-    if (!key) continue;
-    const cited = usedKeys.includes(key);
-    const row = document.createElement("div");
-    row.className = "tool-item citation-entry";
-    row.dataset.cited = String(cited);
-    row.innerHTML = `<span class="citation-key"></span><span class="citation-body"><strong></strong><small></small></span><span class="citation-state"></span><button class="citation-insert" type="button"></button>`;
-    row.querySelector(".citation-key").textContent = `@${key}`;
-    setTruncatableText(row.querySelector("strong"), entry.title || key);
-    row.querySelector("small").textContent = [bibliographyEntryAuthors(entry), entry.year]
-      .filter(Boolean)
-      .join(" · ");
-    row.querySelector(".citation-state").textContent = t(cited ? "cited" : "uncited");
-    const insert = row.querySelector(".citation-insert");
-    insert.textContent = t("insert");
-    insert.title = t("insertCitation");
-    insert.addEventListener("click", () => insertAtCursor(`[@${key}]`));
-    list.append(row);
-  }
-}
-
-function onEditorInput(content = currentEditor().value) {
-  const model = activeDocument();
-  if (!model) return;
-  const wasDirty = documentDirty(model);
-  updateDocumentContent(model, sourceAfterEditorChange(model, content));
-  documentImages.schedule(model);
-  documentSearch.refresh();
-  bibliographyRequests.invalidate();
-  documentDiagnostics.documentChanged(model);
-  if (model.saveState !== "saving") model.saveState = null;
-  const dirty = documentDirty(model);
-  setSaveState(model.saveState || (dirty ? "dirty" : "saved"));
-  if (structuredView.current) {
-    if (wasDirty !== dirty) renderDocumentTabs();
-    scheduleStructuredMetrics();
-  } else {
-    renderDocumentTabs();
-    renderOutline(isNoteModel(model) ? null : model);
-    renderCitations(isNoteModel(model) ? null : model);
-    updateLineGutter();
-    updateEditorMetrics();
-  }
-  scheduleRecovery();
 }
 
 function previewOptions() {
@@ -2939,63 +1555,6 @@ function openFind({ replace = false } = {}) {
   documentSearch.open({ replace });
 }
 
-function applyEditorResult(result) {
-  if (!documentEditable()) return;
-  const editor = currentEditor();
-  editor.value = result.text;
-  editor.focus();
-  editor.setSelectionRange(result.start, result.end);
-  onEditorInput();
-}
-
-function applyEditorContent(content) {
-  if (!documentEditable()) return;
-  const editor = currentEditor();
-  const cursor = Math.min(editor.selectionStart, content.length);
-  editor.value = content;
-  editor.setSelectionRange(cursor, cursor);
-  onEditorInput(content);
-}
-
-/** Apply a single range transaction to preserve source caret and history. */
-function applyStructuredContent(content, isolate) {
-  if (!documentEditable()) return false;
-  const editor = currentEditor();
-  const previous = editor.value;
-  const next = editorText(content);
-  if (previous === next) return true;
-
-  let from = 0;
-  let previousEnd = previous.length;
-  let nextEnd = next.length;
-  while (from < previousEnd && from < nextEnd && previous[from] === next[from]) from += 1;
-  while (previousEnd > from && nextEnd > from && previous[previousEnd - 1] === next[nextEnd - 1]) {
-    previousEnd -= 1;
-    nextEnd -= 1;
-  }
-
-  const mapOffset = (offset) => {
-    if (offset <= from) return offset;
-    if (offset >= previousEnd) return offset + nextEnd - previousEnd;
-    return Math.min(offset, nextEnd);
-  };
-  return editor.replaceRange(
-    from,
-    previousEnd,
-    next.slice(from, nextEnd),
-    mapOffset(editor.selectionStart),
-    mapOffset(editor.selectionEnd),
-    { focus: false, isolate },
-  );
-}
-
-function insertAtCursor(value) {
-  const editor = currentEditor();
-  applyEditorResult(
-    replaceSelection(editor.value, editor.selectionStart, editor.selectionEnd, value),
-  );
-}
-
 /** Route formatting and history to the active editor surface. */
 function runEditorCommand(command, { trigger, preserveFocus = false } = {}) {
   if (command === "undo" || command === "redo") {
@@ -3021,280 +1580,13 @@ function runEditorCommand(command, { trigger, preserveFocus = false } = {}) {
 // Editor menus
 // ---------------------------------------------------------------------------
 
-function syncToolbarTabStop(bar, focused) {
-  const controls = [...bar.querySelectorAll("button:enabled")].filter(
-    (button) => button.getClientRects().length,
-  );
-  const current = controls.includes(focused)
-    ? focused
-    : (controls.find((button) => button.tabIndex === 0) ?? controls[0]);
-  for (const button of bar.querySelectorAll("button"))
-    button.tabIndex = button === current ? 0 : -1;
-}
-
-/**
- * Move focus to the control before or after the editor.
- *
- * Tab indents inside the document, so Escape arms the next Tab to leave
- * instead. Where it lands is the workbench's business rather than the
- * editor's: deciding it here means the workbench's own focus order, in both
- * directions, on every webview — the browsers' contenteditable release only
- * goes forwards and only when nothing else claimed the Escape first.
- */
-function moveFocusOutOfEditor(backwards = false, surface = $(".editor-surface")) {
-  if (!surface) return;
-  const candidates = focusableElements(document.body).filter(
-    (element) => !surface.contains(element) && element.offsetParent !== null,
-  );
-  if (!candidates.length) return;
-  const before = [];
-  const after = [];
-  for (const element of candidates) {
-    const where = surface.compareDocumentPosition(element);
-    if (where & Node.DOCUMENT_POSITION_PRECEDING) before.push(element);
-    else if (where & Node.DOCUMENT_POSITION_FOLLOWING) after.push(element);
-  }
-  // Wrapping matches what the browser does at either end of the document.
-  const target = backwards ? before.at(-1) || after.at(-1) : after[0] || before[0];
-  target?.focus();
-}
-
-/** Plain text of the current selection, or the whole document. */
-function selectionOrDocument(editor) {
-  const selected = editor.value.slice(editor.selectionStart, editor.selectionEnd);
-  return selected || editor.value;
-}
-
-async function copyToClipboard(text, { html = null } = {}) {
-  try {
-    if (html && navigator.clipboard?.write && typeof ClipboardItem === "function") {
-      await navigator.clipboard.write([
-        new ClipboardItem({
-          "text/html": new Blob([html], { type: "text/html" }),
-          "text/plain": new Blob([text], { type: "text/plain" }),
-        }),
-      ]);
-      return true;
-    }
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    toast(t("clipboardUnavailable"), "error");
-    return false;
-  }
-}
-
-/** Copy the rendered document as HTML, for pasting into a word processor. */
-async function copyAsHtml() {
-  const model = activeDocument();
-  const cell = activeCellWriter();
-  const content = cell ? cell.editor.value : model?.content;
-  if (!model || (!isMarkdownModel(model) && !cell) || !content?.trim()) {
-    toast(t("previewEmpty"));
-    return;
-  }
-  const context = requestContext(model);
-  try {
-    const result = await previewDocumentText({
-      path: cell ? undefined : model.path,
-      content,
-      options: previewOptions(),
-    });
-    if (!contextIsCurrent(context) || cell !== activeCellWriter()) {
-      toast(t("copyDocumentChanged"));
-      return;
-    }
-    const article = document.createElement("div");
-    article.append(
-      safePreviewHtml(
-        `${result.body_html || ""}${result.reference_lists_html || ""}${result.bibliography_html || ""}`,
-        "clipboard-",
-      ),
-    );
-    await typesetPreviewMath(article, {
-      isCurrent: () => contextIsCurrent(context),
-      errorLabel: t("previewMathFailed"),
-    });
-    if (!contextIsCurrent(context) || cell !== activeCellWriter()) return;
-    if (await copyToClipboard(article.textContent || "", { html: article.innerHTML }))
-      toast(t("copied"), "success");
-  } catch (error) {
-    toast(errorText(error), "error");
-  }
-}
-
-async function pasteAsPlainText() {
-  const model = activeDocument();
-  if (!documentEditable()) return;
-  const context = requestContext(model);
-  const activationIsCurrent = openDocuments.captureActivation();
-  const editor = textCommandTarget();
-  if (!editor) return;
-  const start = editor.selectionStart;
-  const end = editor.selectionEnd;
-  try {
-    const text = await navigator.clipboard.readText();
-    if (
-      !contextIsCurrent(context) ||
-      !activationIsCurrent() ||
-      !documentEditable() ||
-      editor !== textCommandTarget() ||
-      editor.selectionStart !== start ||
-      editor.selectionEnd !== end
-    )
-      return;
-    if (text) editor.replaceRange(start, end, text, undefined, undefined, { isolate: true });
-  } catch {
-    toast(t("clipboardUnavailable"), "error");
-  }
-}
-
-/**
- * The editor's own context menu.
- *
- * Right-clicking a document is expected to offer document actions — copy as
- * HTML, insert an image, export — rather than the webview's menu, which offers
- * "Reload" and "View source". Secondary and file-level actions live here so the
- * toolbar can stay short.
- */
-function editorContextActions(href) {
-  const model = activeDocument();
-  const note = isNoteModel(model);
-  const editor = textCommandTarget();
-  if (!editor) return [];
-  const markdown = isMarkdownModel(model) || Boolean(activeCellWriter());
-  const hasSelection = editor.selectionStart !== editor.selectionEnd;
-
-  return [
-    {
-      key: "followLink",
-      label: t("followDocumentLink"),
-      enabled: true,
-      hidden: !canFollowLink(href),
-      run: () => documentLinks.follow(href),
-    },
-    {
-      key: "copy",
-      label: t("copy"),
-      enabled: hasSelection,
-      run: () => copyToClipboard(selectionOrDocument(editor)),
-    },
-    {
-      key: "copyHtml",
-      label: t("copyAsHtml"),
-      enabled: markdown && Boolean(editor.value.trim()),
-      run: copyAsHtml,
-      hidden: !markdown,
-    },
-    {
-      key: "copyPlain",
-      label: t(note ? "noteCopyAll" : "copyAsPlainText"),
-      enabled: true,
-      run: () => copyToClipboard(note ? editor.value : selectionOrDocument(editor)),
-    },
-    {
-      key: "paste",
-      label: t("pasteAsPlainText"),
-      enabled: documentEditable(),
-      run: pasteAsPlainText,
-    },
-    { separator: true },
-    ...["image", "citation", "table"].map((command) => ({
-      ...editorCommands.describe(command),
-      hidden: !markdown,
-    })),
-    { separator: true, hidden: !markdown },
-    {
-      key: "validate",
-      label: t("checkDocument"),
-      enabled: isMarkdownModel(model),
-      run: documentDiagnostics.validate,
-      hidden: !isMarkdownModel(model),
-    },
-    { key: "export", label: t("commandExport"), enabled: Boolean(model), run: openWorkspaceExport },
-    {
-      key: "reveal",
-      label: t("showInFolder"),
-      enabled: Boolean(model?.path),
-      run: () => invoke("reveal_path", { path: model.path }).catch(() => {}),
-    },
-  ];
-}
-
-function openEditorContextMenu(event, href) {
-  closeEditorContextMenu();
-  const items = editorContextActions(href);
-  if (!items.length) return;
-  const icons = {
-    followLink: "link",
-    copy: "duplicate",
-    copyHtml: "source",
-    copyPlain: "file",
-    paste: "insert",
-    validate: "quality",
-    export: "export",
-    reveal: "folder",
-  };
-  const menu = $("#editor-context-menu");
-  if (!menu) return;
-  menu.replaceChildren();
-
-  for (const item of items) {
-    if (item.hidden) continue;
-    if (item.separator) {
-      const rule = document.createElement("span");
-      rule.className = "context-menu-separator";
-      rule.setAttribute("role", "separator");
-      menu.append(rule);
-      continue;
-    }
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "context-menu-item";
-    button.dataset.contextAction = item.key;
-    button.setAttribute("role", "menuitem");
-    const label = document.createElement("span");
-    label.textContent = item.label;
-    button.tabIndex = -1;
-    button.append(spriteIcon(item.symbol || icons[item.key]), label);
-    button.disabled = !item.enabled;
-    button.addEventListener("click", () => {
-      closeEditorContextMenu();
-      item.run();
-    });
-    menu.append(button);
-  }
-  menu.classList.remove("hidden");
-  menu.setAttribute("aria-hidden", "false");
-
-  // A menu that runs off the window is a menu with items nobody can reach.
-  const box = menu.getBoundingClientRect();
-  const rtl = document.documentElement.dir === "rtl";
-  const start = rtl ? event.clientX - box.width : event.clientX;
-  const alternate = rtl ? event.clientX : event.clientX - box.width;
-  const left = start < 8 || start + box.width > window.innerWidth - 8 ? alternate : start;
-  const top =
-    event.clientY + box.height > window.innerHeight - 8
-      ? event.clientY - box.height
-      : event.clientY;
-  menu.style.left = `${Math.max(8, Math.min(left, window.innerWidth - box.width - 8))}px`;
-  const topMargin = $("#window-titlebar").offsetHeight + 8;
-  menu.style.top = `${Math.max(topMargin, top)}px`;
-  menu.querySelector("button:not([disabled])")?.focus();
-}
-
-function closeEditorContextMenu() {
-  const menu = $("#editor-context-menu");
-  if (!menu || menu.classList.contains("hidden")) return;
-  menu.classList.add("hidden");
-  menu.setAttribute("aria-hidden", "true");
-  menu.replaceChildren();
-}
-
 // ---------------------------------------------------------------------------
 // Runtime lifecycle and event wiring
 // ---------------------------------------------------------------------------
+const shellEvents = createEventScope();
 function bindEvents() {
+  const { listen, onDispose } = shellEvents.renew();
+
   editorToolbar = createEditorToolbar({
     t,
     insertLabelKey: editorCommands.insertLabelKey,
@@ -3306,190 +1598,130 @@ function bindEvents() {
       $("#document-actions-menu").open = false;
     },
   });
-  const utilities = $("#app-utilities");
-  const more = utilities.querySelector("summary");
-  const closeUtilities = ({ focus = false } = {}) => {
-    utilities.open = false;
-    if (focus) more.focus();
-  };
-  document.addEventListener("pointerdown", (event) => {
-    if (utilities.open && !utilities.contains(event.target)) closeUtilities();
+  onDispose(editorToolbar.dispose);
+  bindUtilities({
+    listen,
+    $,
+    openCommandPalette,
+    openHelp,
+    openSettings,
+    closeHelp,
+    saveSupportBundle,
   });
-  utilities.addEventListener("focusout", (event) => {
-    if (event.relatedTarget && !utilities.contains(event.relatedTarget)) closeUtilities();
-  });
-  utilities.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && utilities.open) {
-      event.preventDefault();
-      closeUtilities({ focus: true });
-    }
-  });
+
   // Fixed popovers belong to the viewport. Keeping them inside a size-query
   // container would change their containing block and clip them over a pane.
   for (const menu of $$(".popover-menu, #editor-context-menu")) document.body.append(menu);
-  const layoutTrigger = $("#workspace-layout-button");
+  bindNavigatorControls({
+    listen,
+    $,
+    activateNavigator,
+    headerPopovers,
+    structuredView,
+    isNavigatorShown,
+    toggleWorkspacePane,
+    openCommandPalette,
+    createUntitledDocument,
+    openWorkspaceExport,
+  });
   headerPopovers.bind();
-  $("#workspace-reset-layout").addEventListener("click", () => {
-    updatePreference({ focusMode: false });
-    resetWorkspaceLayout();
-    headerPopovers.close("layout");
-    $("#workspace-layout-button").focus();
+  bindWorkspaceChrome({
+    listen,
+    $,
+    updatePreference,
+    resetWorkspaceLayout,
+    headerPopovers,
+    modalManager,
+    openNewTab,
+    chooseAuthoringFiles,
+    preferences,
+    focusDocument,
+    documentSearch,
+    resizeWorkspace,
+    documentAssets,
+    revealActiveTab,
   });
   bindWorkspacePanes();
-  $("#document-mode-help").addEventListener("click", () =>
-    modalManager.open($("#view-guide-modal")),
-  );
-  $("#close-view-guide").addEventListener("click", () =>
-    modalManager.close($("#view-guide-modal")),
-  );
+
   areaNavigation.bind();
   function chooseNewType() {
     navigateArea("library");
     if (document.body.dataset.view === "library") library.openNew();
   }
-  const libraryImport = $("#shelf-import");
-  libraryImport.addEventListener("click", () => chooseAuthoringFiles(pickLibraryFiles));
-  libraryImport.disabled = false;
-  $("#shelf-resume-fields").addEventListener("click", () => {
-    const model = activeDocument();
-    $("#document-actions-menu").open = false;
-    if (!model) return;
-    if (effectiveViewMode() === "write") focusDocument();
-    else setViewMode("write");
+  bindShelfControls({
+    listen,
+    $,
+    chooseAuthoringFiles,
+    activeDocument,
+    effectiveViewMode,
+    focusDocument,
+    setViewMode,
   });
-  $("#command-button").addEventListener("click", () => {
-    closeUtilities({ focus: true });
-    openCommandPalette("commands");
-  });
-  $("#help-button").addEventListener("click", () => {
-    closeUtilities({ focus: true });
-    openHelp();
-  });
-  $("#settings-button").addEventListener("click", () => openSettings());
+
   documentViewModes.bind();
-  for (const button of $$("[data-export-pane]")) {
-    button.addEventListener("click", () => setExportPane(button.dataset.exportPane));
-  }
-  previewView.bind();
-  $("#preview-use-draft").addEventListener("click", () => {
-    const { draftId, format } = studioSelection.current;
-    if (activeDocument()?.id !== draftId) return;
-    void openWorkspaceExport(format, studioPickers.begin());
+  bindStudioControls({
+    listen,
+    $$,
+    setExportPane,
+    previewView,
+    $,
+    studioSelection,
+    activeDocument,
+    openWorkspaceExport,
+    studioPickers,
+    modalManager,
+    chooseExportSource,
+    outputAvailable,
+    changeStudioFormat,
+    chooseExportOutput,
+    validateExportDocument,
+    exportDocument,
+    cancelExport,
+    openResult,
   });
-  $("#close-export-format").addEventListener("click", () =>
-    modalManager.close($("#export-format-modal")),
-  );
-  $("#choose-source").addEventListener("click", chooseExportSource);
-  $("#preview-choose-source").addEventListener("click", chooseExportSource);
-  $("#output-format").addEventListener("change", (event) => {
-    if (event.target.checked && outputAvailable(event.target.value))
-      changeStudioFormat(event.target.value);
-  });
-  $("#choose-output").addEventListener("click", chooseExportOutput);
-  $("#validate-button").addEventListener("click", validateExportDocument);
-  $("#export-form").addEventListener("submit", exportDocument);
-  // Enter in a design field commits that field; it does not start an export.
-  $("#export-document-design").addEventListener("keydown", (event) => {
-    if (event.key === "Enter" && event.target.matches("input:not([type=checkbox], [type=radio])"))
-      event.preventDefault();
-  });
-  $("#cancel-button").addEventListener("click", cancelExport);
-  $("#export-show-details").addEventListener("click", () =>
-    modalManager.open($("#export-details-modal"), {
-      initialFocus: "#export-close-details",
-    }),
-  );
-  $("#export-close-details").addEventListener("click", () =>
-    modalManager.close($("#export-details-modal")),
-  );
-  $("#open-pdf").addEventListener("click", () => openResult(false));
-  $("#reveal-pdf").addEventListener("click", () => openResult(true));
 
   writingAppearance.bind();
   editorStatus.bind();
-  let lastTextWheel = 0;
-  document.addEventListener(
-    "wheel",
-    (event) => {
-      if (
-        !(event.ctrlKey || event.metaKey) ||
-        !event.deltaY ||
-        !event.target.closest(".editor-surface,#book-review-document")
-      )
-        return;
-      event.preventDefault();
-      const now = Date.now();
-      if (now - lastTextWheel < 80) return;
-      lastTextWheel = now;
-      changeDocumentZoom(event.deltaY < 0 ? 1 : -1);
-    },
-    { passive: false },
-  );
-  const revealOutline = () => {
-    activateNavigator("outline");
-    $("#navigator-tab-outline").focus({ preventScroll: true });
-  };
-  $("#workspace-show-outline").addEventListener("click", () => {
-    headerPopovers.close("layout");
-    if (structuredView.current === resumeView) resumeView.openOutline(layoutTrigger);
-    else if (isNavigatorShown("outline")) toggleWorkspacePane("files");
-    else revealOutline();
-  });
-  $("#editor-section-status").addEventListener("click", revealOutline);
-  $("#workspace-quick-open")?.addEventListener("click", () => openCommandPalette("files"));
-  $("#navigator-new")?.addEventListener("click", createUntitledDocument);
-  bindDocumentTabs();
-  $("#tab-new-document")?.addEventListener("click", openNewTab);
-  $("#navigator-open")?.addEventListener("click", () => chooseAuthoringFiles());
-  $("#workspace-focus")?.addEventListener("click", () => {
-    headerPopovers.close("layout");
-    updatePreference({ focusMode: !preferences.current.focusMode });
-    focusDocument();
-  });
-  $("#exit-focus-mode")?.addEventListener("click", () => {
-    updatePreference({ focusMode: false });
-    focusDocument();
-  });
-  $("#document-actions-menu").addEventListener("toggle", (event) => {
-    if (event.currentTarget.open) documentSearch.dismiss();
-  });
-  $("#document-actions-menu")?.addEventListener("click", (event) => {
-    if (event.target.closest("button")) event.currentTarget.open = false;
-  });
-  document.addEventListener("pointerdown", (event) => {
-    if (!event.target.closest("#document-actions-menu"))
-      $("#document-actions-menu")?.removeAttribute("open");
-  });
-  window.addEventListener("resize", () => {
-    const sidebarWasOpen = $("#workspace-view").dataset.sidebarOpen === "true";
-    resizeWorkspace();
-    if (!sidebarWasOpen) void documentAssets.refresh();
-    requestAnimationFrame(() => revealActiveTab(true));
-    headerPopovers.reposition();
-  });
-  workspaceLibraryMembership.bind();
-  $("#workspace-save").addEventListener("click", () => saveActiveDocument());
-  $("#workspace-save-as").addEventListener("click", () => saveActiveDocument({ saveAs: true }));
-  documentDiagnostics.bind();
-  $("#workspace-export").addEventListener("click", () => void openWorkspaceExport());
-  const exportTrigger = $("#workspace-export-formats");
-  const exportMenu = $("#workspace-export-menu");
-  exportMenu.addEventListener("click", (event) => {
-    const item = event.target.closest("[data-export-format]");
-    if (!item || item.disabled) return;
-    headerPopovers.close("export");
-    exportTrigger.focus({ preventScroll: true });
-    void openWorkspaceExport(item.dataset.exportFormat);
+  bindEscapeFocus({
+    listen,
+    changeDocumentZoom,
+    modalManager,
+    documentSearch,
+    hasCompactDrawer,
+    preferences,
+    $,
+    updatePreference,
+    closeCompactDrawer,
+    focusDocument,
   });
 
-  $("#workspace-toggle-sidebar").addEventListener("click", () => {
-    headerPopovers.close("layout");
-    toggleWorkspacePane("sidebar");
-    if (workspacePaneOpen("sidebar")) {
-      inspector.focusSelected();
-      if (inspector.selected === "assets") void documentAssets.refresh();
-      if (inspector.selected === "citations") void bibliographyRequests.refresh();
-    }
+  bindDocumentTabs();
+
+  workspaceLibraryMembership.bind();
+  bindEditingControls({
+    listen,
+    $,
+    saveActiveDocument,
+    closeEditorContextMenu,
+    focusDocument,
+    documentSearch,
+    openFind,
+    activeDocument,
+    updateNotePresentation,
+    structuredView,
+  });
+
+  documentDiagnostics.bind();
+
+  bindInspectorToggle({
+    listen,
+    $,
+    headerPopovers,
+    toggleWorkspacePane,
+    workspacePaneOpen,
+    inspector,
+    documentAssets,
+    bibliographyRequests,
   });
   documentAssets.bind();
   bindProjectControls(closeActiveProject);
@@ -3499,50 +1731,21 @@ function bindEvents() {
     chooseFormat: (selectFormat) => openExportFormat(selectFormat, { book: true }),
     openProjectSettings,
   });
-  $("#citation-search").addEventListener("input", bibliographyRequests.schedule);
-  $("#refresh-citations").addEventListener("click", bibliographyRequests.refresh);
+
   documentLinks.bindReview($("#book-review-document"));
   documentMetadata.bind();
   documentSearch.bind();
   editorCommands.bindControls(document, headerPopovers.actionSelected);
-  bindMenuKeyboard($("#editor-context-menu"), {
-    dismissOnTab: true,
-    dismiss: (reason) => {
-      closeEditorContextMenu();
-      if (reason !== "focusout") focusDocument();
-    },
-  });
-  const toggleFind = () => {
-    if (!documentSearch.isOpen()) openFind({ replace: false });
-    else documentSearch.close();
-  };
-  $("#format-find").addEventListener("click", toggleFind);
-  $("#note-edit-copy").addEventListener("click", () => saveActiveDocument({ saveAs: true }));
-  $("#note-wrap").addEventListener("click", () => {
-    const note = activeDocument();
-    if (!isNoteModel(note)) return;
-    note.noteWrap = note.noteWrap === false;
-    updateNotePresentation(note);
-  });
-  document.addEventListener("pointerdown", (event) => {
-    const target = event.target instanceof Element ? event.target : null;
-    if (
-      !target?.closest("#find-bar, #format-find") &&
-      (structuredView.current || target?.closest(".editor-header, .document-toolbar"))
-    )
-      documentSearch.dismiss();
-    if (!target?.closest("#editor-context-menu")) closeEditorContextMenu();
-  });
+
   inspector.bind();
   documentRecovery.bind();
   bindSettings();
-  $("#close-help").addEventListener("click", closeHelp);
-  $("#help-done").addEventListener("click", closeHelp);
-  $("#save-support-bundle").addEventListener("click", saveSupportBundle);
+
   updater.bind();
   onboarding.bind();
   bindAuthoringShortcuts({
     document,
+    listen,
     hasModal: () => modalManager.hasOpenModal(),
     openHelp,
     openPalette: openCommandPalette,
@@ -3561,7 +1764,7 @@ function bindEvents() {
         return model ? requestCloseDocument(model.id) : closeNewTab();
       },
       openOutline: () => {
-        if (structuredView.current === resumeView) $("#workspace-show-outline").click();
+        if (Boolean(structuredView.current?.openOutline)) $("#workspace-show-outline").click();
         else if (isMarkdownModel(activeDocument())) openCommandPalette("headings");
       },
       open: chooseAuthoringFiles,
@@ -3598,122 +1801,27 @@ function bindEvents() {
     },
   });
 
-  document.addEventListener(
-    "keydown",
-    (event) => {
-      if (
-        event.key !== "Escape" ||
-        event.defaultPrevented ||
-        isKeyboardComposition(event) ||
-        modalManager.hasOpenModal()
-      )
-        return;
-      if (
-        event.target.closest?.(
-          ".cm-editor-dialog, dialog[open], .sheet-cell-writer, .sheet-writing-tools, #writing-appearance, #document-actions-menu",
-        ) ||
-        documentSearch.isOpen()
-      )
-        return;
-      const closesDrawer = event.target.closest?.(".editor-surface") && hasCompactDrawer();
-      if (!preferences.current.focusMode && !closesDrawer) return;
-      const completion = $(".cm-tooltip-autocomplete");
-      const editorPopupFocused = event.target.closest?.(".cm-selection-toolbar");
-      if (completion?.getClientRects().length || editorPopupFocused) return;
-      if (
-        [
-          "#editor-context-menu",
-          "#insert-menu",
-          "#heading-menu",
-          "#format-overflow-menu",
-          "#workspace-layout-menu",
-        ].some((selector) => !$(selector)?.classList.contains("hidden"))
-      )
-        return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (preferences.current.focusMode) updatePreference({ focusMode: false });
-      else closeCompactDrawer();
-      focusDocument();
-    },
-    true,
-  );
-
-  window.addEventListener("beforeunload", (event) => {
-    // Flush contextual edits before serializing recovery, even without blur.
-    if (!commitAuthoringDrafts() || !getDocuments().every(documentMetadata.commit)) {
-      event.preventDefault();
-      event.returnValue = "";
-    }
-    for (const model of getDocuments()) if (documentDirty(model)) saveRecovery(model);
-    for (const model of studioSaves.pendingDocuments()) {
-      if (documentDirty(model) && !saveRecovery(model).ok) {
-        event.preventDefault();
-        event.returnValue = "";
-      }
-    }
+  bindRecoveryOnClose({
+    listen,
+    onDispose,
+    watchClose: watchWindowClose,
+    onBlocked: () => toast(t("recoveryBlocked"), "error"),
+    commitAuthoringDrafts,
+    getDocuments,
+    documentMetadata,
+    studioSaves,
   });
 
-  const formatBar = document.querySelector(".format-bar");
-  formatBar?.addEventListener("focusin", ({ target }) => syncToolbarTabStop(formatBar, target));
-  formatBar?.addEventListener("keydown", (event) => {
-    if (
-      !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key) ||
-      event.altKey ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.isComposing
-    )
-      return;
-    const buttons = [...formatBar.querySelectorAll("button:enabled")].filter(
-      (button) => button.getClientRects().length,
-    );
-    if (!buttons.length) return;
-    const index = buttons.indexOf(document.activeElement);
-    const step =
-      (event.key === "ArrowRight" ? 1 : -1) * (document.documentElement.dir === "rtl" ? -1 : 1);
-    const next =
-      event.key === "Home"
-        ? 0
-        : event.key === "End"
-          ? buttons.length - 1
-          : (index + step + buttons.length) % buttons.length;
-    event.preventDefault();
-    buttons[next].focus({ preventScroll: true });
-  });
-  bindExportResizer($("#export-content"), $("#export-resizer"));
-  let toastPlacementFrame = 0;
-  const scheduleToastPlacement = () => {
-    cancelAnimationFrame(toastPlacementFrame);
-    toastPlacementFrame = requestAnimationFrame(syncExportToastPlacement);
-  };
-  if (typeof ResizeObserver === "function") {
-    const observer = new ResizeObserver(scheduleToastPlacement);
-    for (const selector of ["#export-view", "#export-view .export-dock"]) {
-      const region = $(selector);
-      if (region) observer.observe(region);
-    }
-  }
-  window.addEventListener("resize", scheduleToastPlacement);
-  window.visualViewport?.addEventListener("resize", scheduleToastPlacement);
-}
+  bindFormatNavigation({ listen, syncToolbarTabStop });
 
-async function readShelfSource(item, path) {
-  if (item.type === "book") {
-    const project = await openProject(path);
-    if (!project.book) throw new Error();
-    return {
-      path: project.path,
-      title: String(project.book.title || project.name).slice(0, 240),
-      detail: "",
-      author: "",
-    };
-  }
-  const result = await readLocalDocumentFile(path);
-  if (["sheet", "resume"].includes(item.type) && documentType(result).type !== item.type)
-    throw new Error();
-  const data = describe({ ...result, libraryType: item.type });
-  return { ...data, path: result.path };
+  onDispose(bindExportResizer($("#export-content"), $("#export-resizer")));
+  bindToastPlacement({ listen, onDispose, syncExportToastPlacement, $ });
+  listen(window, "pagehide", (event) => {
+    if (event.persisted) return;
+    shellEvents.dispose();
+    windowChrome?.dispose();
+  });
+  return onDispose;
 }
 
 const workspaceLibraryMembership = createWorkspaceLibraryMembership({
@@ -3768,36 +1876,7 @@ const library = createShelf({
     await library.remember(model);
     return true;
   },
-  async locate(item, rows) {
-    const current = captureAuthoringContext();
-    const paths = await authoringOpenRequests.choose(
-      item.type === "book" ? async () => [await pickProjectDirectory()] : pickLibraryFiles,
-    );
-    if (!paths?.length || !paths[0]) return null;
-    const path = paths[0];
-    if (
-      paths.length !== 1 ||
-      rows.some((r) => r.id !== item.id && pathKey(r.path) === pathKey(path))
-    ) {
-      toast(t("shelfInvalidLink"), "error");
-      return null;
-    }
-    try {
-      if (item.type === "note" && !/\.txt$/i.test(path)) throw new Error();
-      if (["resume", "sheet"].includes(item.type) && !/\.json$/i.test(path)) throw new Error();
-      if (
-        ["article", "document"].includes(item.type) &&
-        !isMarkdownPath(path) &&
-        !(item.type === "document" && /\.json$/i.test(item.path) && /\.json$/i.test(path))
-      )
-        throw new Error();
-      const source = await readShelfSource(item, path);
-      return current() ? source : null;
-    } catch {
-      if (current()) toast(t("shelfInvalidLink"), "error");
-      return null;
-    }
-  },
+  locate: createLibraryLocator({ captureAuthoringContext, authoringOpenRequests, toast, t }),
   editDraft: (model) => {
     if (!saveRecovery(model).ok) throw new Error("recovery");
   },
@@ -3832,13 +1911,321 @@ const newTabPage = createNewTabPage($("#new-tab-page"), {
     recentDocuments.forget(path);
     newTabPage.render();
   },
-  create: startDocument,
+  create: (...args) => startDocument(...args),
   showLibrary: () => {
     showView("library");
     library.focusNew();
   },
 });
 
+const { drawExportPreview } = createPreviewRenderer({
+  studioIsBusy,
+  exportPreview,
+  previewView,
+  studioSelection,
+  studioSaves,
+  exportOverrides,
+  readExportSource,
+  exportOptions,
+  renderSummary: (...args) => renderSummary(...args),
+  engine,
+});
+
+const { setExportPane, syncExportToastPlacement } = createStudioPane({ $, $$ });
+
+const { renderSummary, renderExportFiles, exportSelectionValid } = createSetupSummary({
+  $,
+  exportOptions,
+  t,
+  translator,
+  exportOptionApplies,
+  studioSelection,
+  renderWindowTitle,
+  $$,
+  outputAvailable,
+  engine,
+  syncExportControls,
+  setExportStatus,
+  setExportPane,
+});
+
+const { renderCitations, renderBibliographyEntries } = createCitationPanel({
+  projectSession,
+  $,
+  t,
+  insertAtCursor: (...args) => insertAtCursor(...args),
+  bibliographyRequests,
+});
+
+const { applyEditorResult, applyEditorContent, applyStructuredContent, insertAtCursor } =
+  createEditorTransactions({
+    documentEditable,
+    currentEditor,
+    onEditorInput: (...args) => onEditorInput(...args),
+  });
+
+const { selectionOrDocument, copyToClipboard, copyAsHtml, pasteAsPlainText } =
+  createWorkspaceClipboard({
+    toast,
+    t,
+    activeDocument,
+    activeCellWriter,
+    requestContext,
+    previewOptions,
+    contextIsCurrent,
+    safePreviewHtml,
+    errorText,
+    documentEditable,
+    openDocuments,
+    textCommandTarget,
+  });
+
+const { openEditorContextMenu, closeEditorContextMenu } = createEditorContextMenu({
+  activeDocument,
+  textCommandTarget,
+  activeCellWriter,
+  t,
+  canFollowLink,
+  documentLinks,
+  copyToClipboard,
+  selectionOrDocument,
+  copyAsHtml,
+  documentEditable,
+  pasteAsPlainText,
+  editorCommands,
+  documentDiagnostics,
+  openWorkspaceExport,
+  $,
+});
+
+const { setSaveState, updateLineGutter } = createDocumentStatus({
+  $,
+  t,
+  activeDocument,
+  currentEditor,
+  getAdapter: () => editorAdapter,
+});
+
+const { updateAuthoringMode, updateNotePresentation } = createAuthoringMode({
+  $,
+  preferences,
+  getAdapter: () => editorAdapter,
+  t,
+  documentEditable,
+  $$,
+  renderInspector,
+  documentMetadata,
+  activeDocument,
+  structuredView,
+  syncEditingTools,
+  projectSession,
+});
+
+const { applyViewMode, effectiveViewMode, setViewMode, focusDocument } = createDocumentView({
+  headerPopovers,
+  activeDocument,
+  getAdapter: () => editorAdapter,
+  documentEditable,
+  documentViewModes,
+  $,
+  surfaces,
+  translator,
+  writingAppearance,
+  preferences,
+  updateAuthoringMode,
+  documentMetadata,
+  updateEditorMetrics,
+  documentSearch,
+  commitAuthoringDrafts,
+  library,
+  newTabPage,
+  structuredView,
+  currentEditor,
+});
+
+const { presentDocument } = createDocumentPresenter({
+  newTabPage,
+  documentSearch,
+  $,
+  t,
+  renderOutline,
+  renderCitations,
+  documentDiagnostics,
+  updateAuthoringMode,
+  applyViewMode,
+  setSaveState,
+  updateLineGutter,
+  documentMetadata,
+});
+
+const { bindEditorHistoryShortcuts, syncToolbarTabStop, moveFocusOutOfEditor } = createEditorFocus({
+  getAdapter: () => editorAdapter,
+  structuredView,
+  editorCommands,
+  $,
+});
+
+const { onEditorInput } = createEditorChangeHandler({
+  currentEditor,
+  activeDocument,
+  documentImages,
+  documentSearch,
+  bibliographyRequests,
+  documentDiagnostics,
+  setSaveState,
+  structuredView,
+  renderDocumentTabs,
+  scheduleStructuredMetrics,
+  renderOutline,
+  renderCitations,
+  updateLineGutter,
+  updateEditorMetrics,
+  scheduleRecovery,
+});
+const { applyProjectPayload, clearProjectState, closeActiveProject } = createProjectLifecycle({
+  projectSession,
+  closeChapterModal,
+  invalidateBookTaskForProjectChange,
+  clearBookOutput,
+  projectSearch,
+  bibliographyRequests,
+  documentAssets,
+  activeDocument,
+  renderInspector,
+  renderCitations,
+  inspector,
+  persistSession,
+  renderProjectWorkspace,
+  renderBookWorkspace,
+  documentDiagnostics,
+  invalidateProjectOpening,
+  openDocuments,
+  updateAuthoringMode,
+  renderWorkspace,
+  t,
+  showView,
+  activateSidebar,
+  workspacePaneOpen,
+  $,
+  focusDocument,
+  toast,
+});
+const { openProjectRelativeFile } = createProjectNavigation({
+  projectSession,
+  commitAuthoringDrafts,
+  currentProjectContext,
+  openDocuments,
+  projectContextIsCurrent,
+  projectDocuments,
+  saveCoordinator,
+  activeDocument,
+  showView,
+  renderWorkspace,
+  inspector,
+  documentAssets,
+  toast,
+  t,
+  persistSession,
+  documentRecovery,
+  goToLine,
+  errorText,
+});
+const { openAuthoringPaths, chooseAuthoringFiles } = createAuthoringFileActions({
+  commitAuthoringDrafts,
+  openDocuments,
+  captureAuthoringContext,
+  fileDocuments,
+  recentDocuments,
+  documentRecovery,
+  toast,
+  errorText,
+  findOpenDocument,
+  activeDocument,
+  showView,
+  documentAssets,
+  bibliographyRequests,
+  persistSession,
+  renderWorkspace,
+  authoringOpenRequests,
+});
+const {
+  startDocument,
+  createUntitledDocument,
+  createTypedDraft,
+  openNewTab,
+  closeNewTab,
+  activateNewDraft,
+} = createDraftActions({
+  openNewBookModal,
+  commitAuthoringDrafts,
+  t,
+  toast,
+  activeDocument,
+  openDocuments,
+  showView,
+  renderWorkspace,
+  newTabPage,
+  activateDocument,
+  library,
+  scheduleRecovery,
+  focusDocument,
+});
+const {
+  openExportSource,
+  changeStudioFormat,
+  pickStudioOptionPath,
+  chooseExportSource,
+  chooseExportOutput,
+  importStudioResumeAsset,
+} = createStudioSourceSelection({
+  studioIsBusy,
+  toast,
+  t,
+  setExportStatus,
+  studioSelection,
+  hideExportResult,
+  studioPickers,
+  exportPreview,
+  previewView,
+  exportOptions,
+  documentDesign,
+  renderSummary,
+  renderExportFiles,
+  setExportPane,
+  $,
+  showView,
+  renderStudioDesign,
+  schedulePdfPreview,
+  errorText,
+  invalidateExportStatus,
+});
+const { openExportFormat, openFileExport } = createFormatDialog({
+  $,
+  modalManager: () => modalManager,
+  t,
+  outputAvailable,
+  toast,
+  errorText,
+  commitAuthoringDrafts,
+  openExportSource,
+});
+const {
+  prepareStudioSourceForEditor,
+  studioSourceIsCurrent,
+  prepareStudioSource,
+  queueStudioDesignSave,
+} = createStudioSourceHandoff({
+  studioSaves,
+  studioSelection,
+  findOpenDocument,
+  commitAuthoringDrafts,
+  documentMetadata,
+  saveCoordinator,
+  persistDocumentModel,
+  invalidateExportStatus,
+  previewView,
+  exportPreview,
+});
 async function boot() {
   modalManager = createModalManager(document);
   applyInterfacePreferences();
@@ -3930,22 +2317,28 @@ async function boot() {
   setLocale(translator.locale);
   exportOptions.render();
   renderSummary();
-  bindEvents();
+  const onDispose = bindEvents();
+  async function subscribe(name, callback) {
+    const unlisten = await listen(name, callback);
+    if (typeof unlisten === "function") onDispose(unlisten);
+  }
   void library.initialize();
   documentAssets.show(null);
   documentDiagnostics.render(null);
   renderCitations(null);
   renderBookWorkspace();
   try {
-    await listen("sidecar-progress", (event) => {
+    await subscribe("sidecar-progress", (event) => {
       const params = event.payload?.params || {};
       const percent = Math.round(Math.max(0, Math.min(1, Number(params.fraction) || 0)) * 100);
       if (reportBookProgress(params, percent)) return;
       reportStudioProgress(params, percent);
     });
-    await listen("desktop-update-progress", (event) => updater.reportProgress(event.payload || {}));
-    await listen("desktop-open-files", (event) => openAuthoringPaths(event.payload || []));
-    const launchFiles = await invoke("take_launch_files");
+    await subscribe("desktop-update-progress", (event) =>
+      updater.reportProgress(event.payload || {}),
+    );
+    await subscribe("desktop-open-files", (event) => openAuthoringPaths(event.payload || []));
+    const launchFiles = await takeLaunchFiles();
     if (launchFiles?.length) {
       await openAuthoringPaths(launchFiles);
       if (activeDocument() && !modalManager.hasOpenModal()) focusDocument();

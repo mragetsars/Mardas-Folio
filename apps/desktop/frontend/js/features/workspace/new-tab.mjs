@@ -1,10 +1,11 @@
 import { basename } from "../../core/path-names.mjs";
 import { compactDocumentLocation } from "../../core/path-display.mjs";
 import { spriteIcon } from "../../ui/icons.mjs";
-import { element, libraryIcon, TYPE_ICONS } from "../library/objects.mjs";
+import { element, libraryIcon, TYPE_ICONS } from "../../ui/document-icons.mjs";
 
 /** The order a new document's types are offered in: the everyday ones first. */
-export const NEW_TAB_TYPES = Object.freeze(["article", "note", "sheet", "resume", "book"]);
+import { draftTypes } from "../../core/document-kinds.mjs";
+export const NEW_TAB_TYPES = Object.freeze([...draftTypes, "book"]);
 
 /** A recent file's type, from the Library when it knows the file and its name otherwise. */
 export function recentType(path, known) {

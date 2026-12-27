@@ -95,19 +95,3 @@ const punchedWire = (offset) => `<g transform="translate(0 ${offset})">
 export const wireLoopArt = `<svg viewBox="0 0 21 15" aria-hidden="true">${punchedWire(0)}${punchedWire(5.2)}</svg>`;
 export const binderArt = `<svg viewBox="0 0 36 35" aria-hidden="true"><path d="M9 22 7 8C6 1 15 1 15 7l-1 12m8 0-1-12c0-6 9-6 8 1l-2 14" fill="none" stroke="#676b6d" stroke-width="2.7"/><path d="M9 22 7 8C6 1 15 1 15 7m7 12-1-12c0-6 9-6 8 1l-2 14" fill="none" stroke="#e5e7e5" stroke-width="1"/><path d="M2 19h32l-3 13H5z" fill="#292d2e" stroke="#16191a"/><path d="M3 21h30M6 30h24" stroke="#575c5b"/><path d="M1 18.7h34" stroke="#a1a5a3" stroke-width="2" stroke-linecap="round"/></svg>`;
 export const duoArt = `<svg viewBox="0 0 36 57" aria-hidden="true"><circle cx="18" cy="18" r="18" fill="#43ddbe"/><circle cx="18" cy="39" r="18" fill="#ed4f56"/><path d="M3.38 28.5a18 18 0 0 0 29.24 0 18 18 0 0 0-29.24 0Z" fill="#096bff"/></svg>`;
-export const smallIcons = {
-  unshelve:
-    '<path d="M13 4H5v16l5-3 5 3v-6m0-6h7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
-  triangle: '<path d="m12 3 10 18H2z" fill="currentColor" stroke="none"></path>',
-  spark:
-    '<path d="m12 1.5 2.4 7.7 7.1 2.8-7.1 2.8-2.4 7.7-2.4-7.7-7.1-2.8 7.1-2.8z" fill="currentColor" stroke="none"></path>',
-  leaf: '<path d="M4.5 17.5C2 9 9 3 20 3c0 11-6 18-14 15m-2 3L15 10" stroke-width="2.2"></path>',
-  orbit:
-    '<circle cx="12" cy="12" r="7"></circle><ellipse cx="12" cy="12" rx="11" ry="3.4" transform="rotate(-35 12 12)"></ellipse>',
-  trash: '<path d="M4 6h16M9 6V3.5h6V6m-9 0 1 14h10l1-14M10 9v7m4-7v7"></path>',
-  note: '<path d="M4 4h16v11l-5 5H4zM15 20v-5h5M7.5 9h8m-8 3h5"></path>',
-  resume:
-    '<rect x="4" y="3" width="16" height="18" rx="1.5"></rect><circle cx="12" cy="8.5" r="2"></circle><path d="M8.2 14a4.3 4.3 0 0 1 7.6 0M8 17.5h8"></path>',
-  article:
-    '<rect x="6" y="3" width="14" height="18" rx="1.6"></rect><path d="M3 6h5M3 10h5M3 14h5M3 18h5m3-11h5m-5 4h5m-5 4h3"></path>',
-};

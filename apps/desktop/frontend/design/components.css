@@ -277,8 +277,7 @@ html[dir="rtl"] .toggle input:checked + i::after {
   display: grid;
   place-items: center;
   padding: 24px;
-  background: var(--ui-overlay);
-  backdrop-filter: blur(4px);
+  background: var(--ui-modal-overlay);
 }
 .modal[inert] {
   visibility: hidden;

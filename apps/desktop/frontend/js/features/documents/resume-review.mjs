@@ -6,7 +6,7 @@
  * with nothing in it print nothing, and a section with no printing entries prints no heading.
  */
 
-import { labels, sectionLabels } from "../library/resume.mjs";
+import { labels, sectionLabels } from "./resume-definitions.mjs";
 import { isResumeDate, isResumeLink } from "./resume-source.mjs";
 
 const isObject = (value) => value && typeof value === "object" && !Array.isArray(value);

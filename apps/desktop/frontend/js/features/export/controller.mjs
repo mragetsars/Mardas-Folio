@@ -1,4 +1,10 @@
-import { invoke } from "../../adapters/tauri.mjs";
+import { cancelSidecarRequest } from "../../adapters/sidecar-api.mjs";
+import {
+  validatePublication,
+  renderPublication,
+  inspectPublicationOutput,
+} from "../../adapters/publication-api.mjs";
+import { openPath } from "../../adapters/path-api.mjs";
 import { buildDocumentParams } from "./export-request.mjs";
 import { spriteIcon } from "../../ui/icons.mjs";
 
@@ -181,11 +187,7 @@ export function createExportController({
         return;
       }
       job.submitted = true;
-      const result = await invoke("sidecar_request", {
-        request_id: id,
-        method: "validate.document",
-        params,
-      });
+      const result = await validatePublication(params, id);
       const diagnostics = Array.isArray(result?.diagnostics) ? result.diagnostics : [];
       if (!result?.ok)
         setExportStatus("error", "invalidTitle", { messageKey: "invalidMessage", diagnostics });
@@ -228,11 +230,10 @@ export function createExportController({
         setExportStatus("error", "errorTitle", { messageKey: "exportNeedsCurrentSave" });
         return;
       }
-      const inspection = await invoke("sidecar_request", {
-        request_id: requestId("output-check"),
-        method: "publication.inspect_output",
-        params: { output_path: params.output_path },
-      });
+      const inspection = await inspectPublicationOutput(
+        params.output_path,
+        requestId("output-check"),
+      );
       if (job.cancelling) {
         markExportCancelled();
         return;
@@ -255,14 +256,13 @@ export function createExportController({
         return;
       }
       job.submitted = true;
-      const result = await invoke("sidecar_request", {
-        request_id: id,
-        method: "render.document",
-        params: {
+      const result = await renderPublication(
+        {
           ...params,
           ...(replaceExisting ? { replace_existing: true } : { create_only: true }),
         },
-      });
+        id,
+      );
       const resultPath = result.output_path || params.output_path;
       const fitWarnings = (result.quality?.events || [])
         .filter(
@@ -305,7 +305,7 @@ export function createExportController({
     $("#cancel-button").disabled = true;
     setExportStatus("working", null, { messageKey: "cancellingOperation" });
     try {
-      const result = await invoke("sidecar_cancel", { request_id: job.id });
+      const result = await cancelSidecarRequest(job.id);
       if (activeJob === job && job.submitted && result?.cancel_requested === false)
         setExportStatus("working", null, { messageKey: "publicationFinalizing" });
     } catch (error) {
@@ -322,7 +322,7 @@ export function createExportController({
   async function openResult(reveal) {
     if (!outputResultPath) return;
     try {
-      await invoke(reveal ? "reveal_path" : "open_path", { path: outputResultPath });
+      await openPath(outputResultPath, reveal);
     } catch (error) {
       toast(errorText(error), "error");
     }

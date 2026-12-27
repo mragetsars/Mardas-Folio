@@ -1,3 +1,4 @@
+import { documentKinds, validDocumentPath } from "../../core/document-kinds.mjs";
 import { saveProjectFile } from "../../adapters/project-api.mjs";
 import {
   pickMarkdownOutput,
@@ -67,33 +68,19 @@ export function createDocumentPersistence({
     }
     const contentSnapshot = model.content;
     const { type } = documentType(model);
-    const sheet = type === "sheet";
+    const suffix = documentKinds[type]?.suffix ?? (model.kind === "json" ? ".json" : ".txt");
     let path = model.path;
     if (!path || saveAs) {
       try {
         const pickOutput = isMarkdownModel(model) ? pickMarkdownOutput : pickTextOutput;
-        path = await pickOutput(
-          model.path ||
-            model.title.replace(/\s+/g, "-") +
-              (sheet
-                ? ".sheet.json"
-                : model.kind === "json"
-                  ? ".json"
-                  : isMarkdownModel(model)
-                    ? ".md"
-                    : ".txt"),
-        );
+        path = await pickOutput(model.path || model.title.replace(/\s+/g, "-") + suffix);
       } catch (error) {
         if (activeDocument()?.id === model.id) toast(errorText(error), "error");
         return false;
       }
       if (!path) return false;
     }
-    if (
-      (sheet && (!model.path || saveAs) && !/\.sheet\.json$/i.test(path)) ||
-      (type === "resume" && !/\.json$/i.test(path)) ||
-      (type === "note" && !/\.txt$/i.test(path))
-    ) {
+    if (!validDocumentPath(type, path, !model.path || saveAs)) {
       toast(t("shelfExtension"), "error");
       return false;
     }
@@ -295,7 +282,7 @@ export function createDocumentPersistence({
           ? t("recoverySaved")
           : result.reason === "too_large"
             ? t("recoveryTooLarge")
-            : "";
+            : t("recoveryFailed");
         setTimeout(() => {
           if ($("#recovery-status") && activeDocument()?.id === model.id) {
             $("#recovery-status").textContent = "";

@@ -1,3 +1,4 @@
+import { PALETTE_NAMES } from "../../core/publication-palettes.mjs";
 import { searchKey } from "../../core/persian.mjs";
 
 /**
@@ -141,7 +142,7 @@ export const OPTION_GROUPS = Object.freeze([
         widget: "swatches",
         helpKey: "help.palette",
         preview: true,
-        choices: ["neutral", "blue", "emerald", "violet", "amber", "rose", "slate"],
+        choices: PALETTE_NAMES,
       },
       {
         key: "accent_color",

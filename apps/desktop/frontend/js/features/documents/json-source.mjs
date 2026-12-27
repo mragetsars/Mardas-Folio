@@ -1,6 +1,7 @@
+import { MAX_DOCUMENT_BYTES } from "../../core/document-limits.mjs";
 // Preserve all bytes outside a selected JSON value, including duplicate keys,
 // insignificant whitespace and numeric literals beyond Number.MAX_SAFE_INTEGER.
-export function jsonTree(source, maxLength = 4 * 1024 * 1024) {
+export function jsonTree(source, maxLength = MAX_DOCUMENT_BYTES) {
   if (source.length > maxLength) throw new RangeError("size");
   JSON.parse(source);
   const tokens =

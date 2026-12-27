@@ -7,7 +7,14 @@ import stat
 import sys
 from pathlib import Path, PurePosixPath
 
-from lib.build.frontend import MAX_FILE_BYTES, MAX_FILES, MAX_TOTAL_BYTES, project_version, sha256
+from lib.build.frontend import (
+    MAX_FILE_BYTES,
+    MAX_FILES,
+    MAX_TOTAL_BYTES,
+    project_version,
+    sha256,
+    workspace_stylesheets,
+)
 
 
 def verify_frontend(root: Path, *, expected_version: str | None = None) -> dict[str, object]:
@@ -76,6 +83,9 @@ def verify_frontend(root: Path, *, expected_version: str | None = None) -> dict[
     }
     if not required.issubset(names):
         raise ValueError(f"Desktop frontend is missing required files: {sorted(required - names)}")
+    for sheet in workspace_stylesheets(root / "styles/workspace.css"):
+        if sheet.relative_to(root).as_posix() not in names:
+            raise ValueError(f"Missing workspace stylesheet: {sheet.name}")
     index = (root / "index.html").read_text(encoding="utf-8")
     if "__MARDAS_VERSION__" in index or expected_version not in index:
         raise ValueError("Desktop frontend version token was not resolved")

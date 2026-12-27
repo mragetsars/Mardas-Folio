@@ -212,3 +212,7 @@ export function resolveMarkdownLink(documentPath, href, projectPath = undefined)
     ...(projectPath ? { project_path: projectPath } : {}),
   });
 }
+
+export function takeLaunchFiles() {
+  return invoke("take_launch_files");
+}
