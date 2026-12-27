@@ -145,10 +145,27 @@ def resolve_cover_branding(
 
     if not options.cover_logo_enabled:
         logo = None
-    if product_brand and mode == "full" and logo is None:
+    elif product_brand and mode == "full" and logo is None:
         logo = default_logo_path(variant="cover-label")
 
     return CoverBranding(mode=mode, name=name, footer=footer, logo=logo, product=product_brand)
+
+
+def cover_curves(width: float, height: float, rtl: bool) -> list[tuple[float, ...]]:
+    """Cubic page edges, reflected around the vertical axis for RTL covers."""
+    curves = []
+    for index in range(32):
+        t = index / 31
+        points = (
+            (0.47 + 0.45 * t, 0.0),
+            (0.56 + 0.32 * t, 0.22 - 0.19 * t),
+            (0.82 - 0.09 * t, 0.02 + 0.19 * t),
+            (1.0, 0.12 + 0.14 * t),
+        )
+        curves.append(
+            tuple(v for x, y in points for v in ((1 - x if rtl else x) * width, y * height))
+        )
+    return curves
 
 
 def first_metadata_value(metadata: dict[str, Any], *keys: str) -> Any:

@@ -1,20 +1,5 @@
 #!/usr/bin/env python3
-"""Render the guide's architecture diagram from its SVG source.
-
-The diagram used to be a committed PNG with no source. It drifted: it still
-carried the product's former name long after the rename, drew a logo the
-project had retired, and was built in an emerald palette nothing else uses.
-None of that was catchable, because the guard that keeps the old name out of
-the tree reads text files and a PNG is opaque to it. Keeping the artwork in
-SVG puts every word of it back under that guard.
-
-The source now lives in ``assets/guides/`` rather than beside the PNG,
-because ``docs/guides/images/`` is documentation media that ships with the
-guides and is held to staying lightweight.
-
-Chromium renders it, as it does the README banner, so both pieces of project
-artwork come out of the same renderer the publishing engine uses.
-"""
+"""Render a PNG preview of the self-contained guide diagram SVG in Chromium."""
 
 from __future__ import annotations
 
@@ -44,9 +29,7 @@ def build_architecture(source: Path = DEFAULT_SOURCE, output: Path = DEFAULT_OUT
             page = browser.new_page(
                 viewport={"width": WIDTH, "height": HEIGHT}, device_scale_factor=1
             )
-            # Resolve the shared Folio icon relative to the source SVG.
             page.goto(source.as_uri())
-            page.wait_for_timeout(400)
             page.screenshot(
                 path=str(output),
                 clip={"x": 0, "y": 0, "width": WIDTH, "height": HEIGHT},

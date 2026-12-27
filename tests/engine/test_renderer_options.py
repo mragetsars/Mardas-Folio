@@ -439,12 +439,11 @@ cover_label: Complete Guide
         ),
     )
 
-    # The label is the printed cover's pill: accent text on the soft accent, no shadow or border,
-    # in either mode.
+    # The cover label uses plain accent text on the paper in either mode.
     for html in (light_html, dark_html):
         assert '<span class="md2pdf-cover__eyebrow">Complete Guide</span>' in html
         rule = html.split(".md2pdf-cover__eyebrow {", 1)[1].split("}", 1)[0]
-        assert "background: var(--folio-accent-soft);" in rule
+        assert "background:" not in rule and "border-radius:" not in rule
         assert "color: var(--folio-accent);" in rule
         assert "box-shadow" not in rule and "border:" not in rule
     assert "color-scheme: light;" in light_html
@@ -541,6 +540,9 @@ def test_cover_branding_full_is_explicit(tmp_path):
     assert 'class="md2pdf-cover__mark"><img class="md2pdf-cover__logo"' in html
     mark = html.split(".md2pdf-cover__mark {", 1)[1].split("}", 1)[0]
     assert "inline-size: calc(11 * var(--mm));" in mark
+    assert "background:" not in mark and "border-radius:" not in mark
+    assert 'class="md2pdf-cover__logo" src="data:image/svg+xml;base64,' in html
+    assert '<svg class="md2pdf-cover__decor"' in html
     assert "Mardas Folio" in html
     assert "Markdown to PDF Engine" in html
 

@@ -594,13 +594,11 @@ body.md2pdf-toc-break.md2pdf-h1-break .md2pdf-toc + h1 {
   text-transform: none;
 }
 .md2pdf-cover__mark {
-  width: 9.2mm;
-  height: 9.2mm;
-  flex: 0 0 auto;
   display: grid;
   place-items: center;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #0f172a, #334155);
+  flex: none;
+  width: 11mm;
+  height: 11mm;
 }
 .md2pdf-cover__logo {
   display: block;
@@ -723,7 +721,7 @@ body.md2pdf-toc-break.md2pdf-h1-break .md2pdf-toc + h1 {
 }
 .md2pdf-cover::after { display: none; }
 
-/* v0.7 full-bleed cover refinements: circular optical logo frame */
+/* Full-bleed cover sizing */
 .md2pdf-cover-full-bleed .md2pdf-document,
 .md2pdf-cover-full-bleed .md2pdf-article {
   min-height: 100vh;
@@ -744,18 +742,15 @@ body.md2pdf-toc-break.md2pdf-h1-break .md2pdf-toc + h1 {
   gap: 3mm;
 }
 .md2pdf-cover__mark {
-  width: 12.2mm;
-  height: 12.2mm;
-  border-radius: 999px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  background: linear-gradient(135deg, #0f172a, #1f2937);
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 11mm;
+  height: 11mm;
 }
 .md2pdf-cover__logo {
-  width: 7.2mm !important;
-  height: 7.2mm !important;
+  width: 100% !important;
+  height: 100% !important;
   object-fit: contain;
   object-position: center center;
   transform: none;

@@ -408,7 +408,7 @@ body.md2pdf-mode-dark .md2pdf-cover__brand {{
   border-color: var(--line) !important;
   color: var(--ink) !important;
 }}
-body.md2pdf-mode-dark .md2pdf-cover__mark {{ background: linear-gradient(135deg, var(--accent), var(--accent-2)) !important; }}
+body.md2pdf-mode-dark .md2pdf-cover__mark {{ background: transparent !important; }}
 body.md2pdf-mode-dark .md2pdf-cover__brand-copy strong {{ color: {surface["heading"]} !important; }}
 body.md2pdf-mode-dark .md2pdf-cover__brand-copy em {{ color: var(--muted) !important; }}
 body.md2pdf-mode-dark .md2pdf-cover__release {{
@@ -468,7 +468,7 @@ body.md2pdf-style-modern.md2pdf-palette-emerald:not(.md2pdf-mode-dark) .md2pdf-c
   box-shadow: none !important;
 }
 body.md2pdf-style-modern.md2pdf-palette-emerald:not(.md2pdf-mode-dark) .md2pdf-cover__brand--product .md2pdf-cover__mark {
-  background: linear-gradient(135deg, #10b981, #0d9488) !important;
+  background: transparent !important;
 }
 body.md2pdf-style-modern.md2pdf-palette-emerald:not(.md2pdf-mode-dark) .md2pdf-cover__brand--product .md2pdf-cover__brand-copy em {
   color: #047857 !important;
@@ -563,7 +563,7 @@ body.md2pdf-palette-{appearance.palette}:not(.md2pdf-mode-dark) .md2pdf-cover {{
 }}
 body.md2pdf-palette-{appearance.palette}:not(.md2pdf-mode-dark) .md2pdf-cover__decor--one {{ border-color: color-mix(in srgb, var(--accent) 26%, transparent); }}
 body.md2pdf-palette-{appearance.palette}:not(.md2pdf-mode-dark) .md2pdf-cover__decor--two {{ background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 13%, transparent), color-mix(in srgb, var(--accent-2) 10%, transparent)); }}
-body.md2pdf-palette-{appearance.palette}:not(.md2pdf-mode-dark) .md2pdf-cover__mark {{ background: linear-gradient(135deg, #0a0a0a, var(--accent)); }}
+body.md2pdf-palette-{appearance.palette}:not(.md2pdf-mode-dark) .md2pdf-cover__mark {{ background: transparent !important; }}
 
 {_modern_emerald_guide_css(appearance)}
 {dark_css}

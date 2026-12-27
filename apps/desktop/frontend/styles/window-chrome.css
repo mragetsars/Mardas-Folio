@@ -43,7 +43,12 @@ body[data-chrome] .activity-brand {
   font-size: var(--ui-text-xs);
   -webkit-app-region: drag;
 }
+.window-caption img {
+  flex: none;
+  margin-inline-end: -2px;
+}
 .window-caption strong {
+  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
 }

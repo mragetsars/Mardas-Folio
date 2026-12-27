@@ -8,11 +8,11 @@ from mardas_folio.renderer import _default_logo_path
 from tests._paths import ROOT
 
 
-def test_product_logo_candidates_prefer_canonical_png_assets():
+def test_product_logo_candidates_use_vector_mark_on_covers():
     assert brand_assets.DEFAULT_LOGO_CANDIDATES[0] == brand_assets.PRODUCT_LOGO
-    assert brand_assets.COVER_LABEL_LOGO_CANDIDATES[0] == brand_assets.PRODUCT_LOGO_WHITE
+    assert brand_assets.COVER_LABEL_LOGO_CANDIDATES[0] == brand_assets.PRODUCT_MARK_SVG
     assert _default_logo_path().name == brand_assets.PRODUCT_LOGO
-    assert _default_logo_path(variant="cover-label").name == brand_assets.PRODUCT_LOGO_WHITE
+    assert _default_logo_path(variant="cover-label").name == brand_assets.PRODUCT_MARK_SVG
 
 
 def test_studio_brand_asset_routes_expose_only_current_application_logos():

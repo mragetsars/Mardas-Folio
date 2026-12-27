@@ -58,9 +58,6 @@ html[dir="rtl"] .activity-rail {
   width: 40px;
   height: 34px;
 }
-.activity-brand img {
-  border-radius: 6px;
-}
 .area-nav,
 .activity-actions {
   display: flex;

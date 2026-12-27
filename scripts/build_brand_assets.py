@@ -95,10 +95,7 @@ def build() -> None:
     shutil.copyfile(
         ASSETS / "mardas-folio-app-icon.svg", ROOT / "apps/desktop/frontend/assets/app-icon.svg"
     )
-    shutil.copyfile(
-        ASSETS / "mardas-folio-app-icon.svg",
-        ROOT / "apps/desktop/frontend/assets/workspace-mark.svg",
-    )
+    shutil.copyfile(source, ROOT / "apps/desktop/frontend/assets/workspace-mark.svg")
     generate()
 
 

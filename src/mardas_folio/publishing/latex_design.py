@@ -26,6 +26,7 @@ from ..typeset.canvas import Color, mix
 from ..typeset.fonts import FONT_DIR, Face, FontLibrary, library_for
 from ..typeset.theme import CALLOUT_COLORS, MM, Theme, css_hex
 from . import latex_text as text
+from .design_context import cover_curves
 from .latex_assets import AssetStore
 
 # The native heading gaps, in body sizes: space above and below each level.
@@ -122,7 +123,6 @@ class LatexDesign:
             "folioquote": mix(theme.ink, theme.muted, 0.45),
             "folioinlinecode": mix(theme.ink, theme.accent, 0.25),
             "foliosummary": mix(theme.ink, theme.muted, 0.25),
-            "foliocoverdecor": mix(theme.accent_soft, theme.accent, 0.18),
             "foliocodehll": mix(theme.code, theme.accent, 0.12),
             "foliodiffadd": theme.token_style("gi")[0] or theme.muted,
             "foliodiffdel": theme.token_style("gd")[0] or theme.ink,
@@ -664,8 +664,7 @@ class LatexDesign:
         return rf"\rule[-{_pt(depth)}]{{0pt}}{{{_pt(height + depth)}}}"
 
     def cover(self, cover: Any, inline: Callable[[str], str], logo: str | None) -> str:
-        """The native cover drawn with TikZ: the accent rule, the corner circles, the brand,
-        the label pill, the title block and the details grid, at the PDF's measures.
+        """The native cover drawn with TikZ at the PDF's measures.
 
         Every position is measured from the page's top corner or from the block above, as the
         typesetter flows them, so a longer title moves what follows it down.
@@ -678,8 +677,6 @@ class LatexDesign:
         anchor = "north east" if rtl else "north west"
         align = "right" if rtl else "left"
         sign = -1 if rtl else 1
-        corner = 18 * MM if rtl else width - 18 * MM
-        inner = corner + (16 * MM if rtl else -16 * MM)
         # TikZ sets a node left to right whatever the language: a paragraph node turns right to
         # left in a minipage, a one-line node with \RL{...}, the details table with \setRL.
         direction = r"\setRL " if rtl else ""
@@ -715,11 +712,12 @@ class LatexDesign:
             r"\begin{titlepage}\thispagestyle{empty}",
             r"\begin{tikzpicture}[remember picture,overlay]",
             rf"\coordinate (start) at {at(start, 0)};",
-            rf"\fill[folioaccentsoft] {at(corner, 20 * MM)} circle ({_pt(78 * MM)});",
-            rf"\fill[foliocoverdecor,opacity=0.8] {at(inner, 62 * MM)} circle ({_pt(30 * MM)});",
-            r"\fill[folioaccent] (current page.north west) rectangle"
-            r" ([yshift=-4.2pt]current page.north east);",
         ]
+        for x, y, a, b, c, d, e, f in cover_curves(width, height, rtl):
+            parts.append(
+                rf"\draw[folioaccentline,line width=0.65pt] {at(x, y)}"
+                rf" .. controls {at(a, b)} and {at(c, d)} .. {at(e, f)};"
+            )
         top = max(theme.margin_top, 16 * MM)
         if cover.brand_mode == "subtle" and cover.brand_product:
             words = f"Generated with {inline(cover.brand_name)}"
@@ -736,24 +734,18 @@ class LatexDesign:
                 )
             )
         elif cover.brand_mode != "off":
-            mark = 11 * MM
+            mark = 11 * MM if logo or not cover.brand_product else 0.0
             mark_left = width - left - mark if rtl else left
             tile = rf"\fill[folioaccent,rounded corners={_pt(mark * 0.28)}] {at(mark_left, top)}"
             tile += rf" rectangle {at(mark_left + mark, top + mark)};"
             centre = at(mark_left + mark / 2, top + mark / 2)
             size = f"width={_pt(mark)},height={_pt(mark)}"
-            if logo is not None and cover.brand_product:
-                # The product mark is white, drawn to sit on the accent tile.
-                parts.append(tile)
-                parts.append(
-                    rf"\node[inner sep=0pt] at {centre} {{\includegraphics[{size}]{{{logo}}}}};"
-                )
-            elif logo is not None:
+            if logo is not None:
                 parts.append(
                     rf"\node[inner sep=0pt] at {centre}"
                     rf" {{\includegraphics[{size},keepaspectratio]{{{logo}}}}};"
                 )
-            else:
+            elif mark:
                 initial = inline((cover.brand_name.strip()[:1] or "M").upper())
                 font = rf"\normalfont\bfseries\fontsize{{{_pt(mark * 0.55)}}}{{{_pt(mark * 0.55)}}}\selectfont"
                 parts.append(tile)
@@ -761,7 +753,7 @@ class LatexDesign:
                     rf"\node[inner sep=0pt,text=white,font={font}] at {centre} {{{initial}}};"
                 )
             # The name and the line under it, centred as a pair on the mark.
-            text_x = mark_left - 3.2 * MM if rtl else mark_left + mark + 3.2 * MM
+            text_x = start + sign * (mark + 3.2 * MM) if mark else start
             side = "east" if rtl else "west"
             middle = top + mark / 2
             name_base = middle - 1.2 if cover.brand_footer else middle + 3.2
@@ -788,15 +780,15 @@ class LatexDesign:
         previous = None
         if cover.eyebrow:
             label = inline(cover.eyebrow.upper())
-            pill_height, pill_depth = self._line(body_family, 8.4, 1.2, 700)
+            label_height, label_depth = self._line(body_family, 8.4, 1.2, 700)
             parts.append(
-                rf"\node[anchor={anchor},inner xsep=8pt,inner ysep=4pt,fill=folioaccentsoft,"
-                r"rounded corners=9pt,text=folioaccent,"
-                rf"text height={_pt(pill_height)},text depth={_pt(pill_depth)},"
+                rf"\node[anchor={anchor},inner sep=0pt,"
+                r"text=folioaccent,"
+                rf"text height={_pt(label_height)},text depth={_pt(label_depth)},"
                 r"font=\normalfont\bfseries\fontsize{8.4pt}{10.08pt}\selectfont]"
                 rf" (eyebrow) at {at(start, height * 0.3)} {{{line(label, cover.eyebrow)}}};"
             )
-            previous = ("eyebrow", 9 * MM)
+            previous = ("eyebrow", 7 * MM)
 
         def below(gap: float) -> str:
             if previous is None:

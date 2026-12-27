@@ -282,7 +282,10 @@ def test_modern_emerald_palette_has_strong_guide_identity_contract():
     assert "box-shadow: none !important;" in css
     assert "0 8px 22px" not in css
     assert "md2pdf-cover__brand--product .md2pdf-cover__mark" in css
-    assert "linear-gradient(135deg, #10b981, #0d9488)" in css
+    assert (
+        "background: transparent !important;"
+        in css.split(".md2pdf-cover__mark {")[-1].split("}")[0]
+    )
     assert "#047857" in css
     assert "md2pdf-cover__brand--custom" not in css
     assert "linear-gradient(180deg, #ecfdf5 0%, #ffffff 100%)" in css

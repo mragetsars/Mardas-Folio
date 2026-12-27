@@ -74,8 +74,6 @@ def test_project_logo_assets_are_packaged_and_documented():
         assert _png_dimensions(asset) == (768, 768)
 
     assert readme_png.exists()
-    # 1200 x 400 is the size the identity specifies for the repository
-    # banner; the social card is the same artwork at 1200 x 630.
     assert _png_dimensions(readme_png) == (1200, 400)
 
     for asset in (mark, mark_white, app_icon, gui_mark_mask):
@@ -105,7 +103,7 @@ def test_project_logo_assets_are_packaged_and_documented():
     ).read_bytes() == app_icon.read_bytes()
     assert (
         ROOT / "apps/desktop/frontend/assets/workspace-mark.svg"
-    ).read_bytes() == app_icon.read_bytes()
+    ).read_bytes() == mark.read_bytes()
     assert guide_logo_png.read_bytes() == logo.read_bytes()
 
     # Only colour and placement may differ between the Folio variants.
@@ -115,9 +113,17 @@ def test_project_logo_assets_are_packaged_and_documented():
         paths = ET.parse(asset).findall(".//{*}path")
         assert len(paths) == 1 and paths[0].get("d") == glyph.get("d")
     assert "#FFFFFF" in mark_white.read_text(encoding="utf-8")
-    for artwork in (readme_png.with_suffix(".svg"), ROOT / "assets/guides/architecture.svg"):
-        image = ET.parse(artwork).find("{*}image")
-        assert image is not None and (artwork.parent / image.attrib["href"]).resolve() == app_icon
+    for artwork, size in (
+        (readme_png.with_suffix(".svg"), "1200 400"),
+        (readme_png.with_name("mardas-folio-cover.svg"), "1200 630"),
+        (readme_png.with_name("mardas-folio-wordmark.svg"), "626 116"),
+        (ROOT / "assets/guides/architecture.svg", "1200 600"),
+    ):
+        drawing = ET.parse(artwork)
+        assert drawing.getroot().get("viewBox") == f"0 0 {size}"
+        assert drawing.find(".//{*}image") is None  # Portable, entirely vector artwork.
+        embedded = drawing.find(".//{*}path[@id='folio-mark']")
+        assert embedded is not None and embedded.get("d") == glyph.get("d")
     with Image.open(ROOT / "apps/desktop/src-tauri/icons/icon.ico") as icon:
         assert icon.info["sizes"] == {(n, n) for n in (16, 20, 24, 32, 40, 48, 64, 128, 256)}
         assert icon.getpixel((0, 0))[3] == 0

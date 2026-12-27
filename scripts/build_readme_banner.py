@@ -1,13 +1,5 @@
 #!/usr/bin/env python3
-"""Render the repository landing banner from its SVG source.
-
-Chromium renders it, rather than a standalone SVG rasterizer, because the
-banner shows a line of Persian. CairoSVG shapes Arabic glyphs but does not
-reorder them, so it lays the word out left to right and prints it backwards —
-the one mistake this project cannot make on its own landing artwork. Chromium
-is also the renderer the publishing engine uses, so the banner is produced by
-the pipeline it advertises.
-"""
+"""Render a PNG preview of the self-contained repository banner SVG in Chromium."""
 
 from __future__ import annotations
 
@@ -37,10 +29,7 @@ def build_banner(source: Path = DEFAULT_SOURCE, output: Path = DEFAULT_OUTPUT) -
             page = browser.new_page(
                 viewport={"width": WIDTH, "height": HEIGHT}, device_scale_factor=1
             )
-            # Resolve the shared Folio icon relative to the source SVG.
             page.goto(source.as_uri())
-            # Let the webfonts settle before the frame is captured.
-            page.wait_for_timeout(400)
             page.screenshot(
                 path=str(output),
                 clip={"x": 0, "y": 0, "width": WIDTH, "height": HEIGHT},

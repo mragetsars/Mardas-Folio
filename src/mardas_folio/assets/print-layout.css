@@ -68,7 +68,7 @@
         box-shadow: none !important;
       }
       .md2pdf-cover__brand--product .md2pdf-cover__mark {
-        background: linear-gradient(135deg, var(--accent), var(--accent-2)) !important;
+        background: transparent !important;
       }
       .md2pdf-cover__brand--product .md2pdf-cover__brand-copy em {
         color: color-mix(in srgb, var(--accent) 54%, #64748b) !important;

@@ -63,7 +63,7 @@ from .design_context import (
 from .design_context import (
     _metadata_nested_value as _metadata_nested_value,
 )
-from .design_context import appearance_options
+from .design_context import appearance_options, cover_curves
 from .design_context import apply_resolved_appearance as _apply_resolved_appearance  # noqa: F401
 from .design_context import (
     default_logo_path as _default_logo_path,
@@ -491,7 +491,7 @@ def _cover_brand_html(branding: CoverBranding) -> str:
         )
     mark_html = (
         ""
-        if branding.mode == "subtle"
+        if branding.mode == "subtle" or (branding.product and not branding.logo)
         else f'<span class="md2pdf-cover__mark">{_brand_logo_html(branding)}</span>'
     )
     footer_html = f"<em>{html.escape(branding.footer)}</em>" if branding.footer else ""
@@ -631,6 +631,10 @@ def _cover_html(
         mode="off", name=PRODUCT_BRAND_NAME, footer=PRODUCT_BRAND_FOOTER, logo=None, product=True
     )
     brand_html = _cover_brand_html(branding)
+    edges = "".join(
+        f'<path d="M{x:.2f} {y:.2f} C{a:.2f} {b:.2f} {c:.2f} {d:.2f} {e:.2f} {f:.2f}"/>'
+        for x, y, a, b, c, d, e, f in cover_curves(1000, 1000, document_direction == "rtl")
+    )
     cover_classes = f"md2pdf-cover md2pdf-cover--branding-{branding.mode}"
     if len(str(title)) >= 48:
         cover_classes += " md2pdf-cover--long-title"
@@ -639,8 +643,7 @@ def _cover_html(
 
     return f"""
       <header class="{cover_classes}" lang="{html.escape(str(lang))}" dir="{html.escape(document_direction)}">
-        <div class="md2pdf-cover__decor md2pdf-cover__decor--one" aria-hidden="true"></div>
-        <div class="md2pdf-cover__decor md2pdf-cover__decor--two" aria-hidden="true"></div>
+        <svg class="md2pdf-cover__decor" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">{edges}</svg>
         <section class="md2pdf-cover__top" dir="ltr">
           {brand_html}
         </section>

@@ -1030,7 +1030,7 @@ def test_gui_uses_inline_svg_icons_and_project_vector_brand_mark():
     assert 'href="#icon-file-down"' in html
     assert 'href="#icon-bold"' in html
     assert 'href="#icon-table"' in html
-    assert '<img class="brand-mark" src="/assets/mardas-folio-app-icon.svg" alt=""' in html
+    assert '<img class="brand-mark" src="/assets/mardas-folio-mark.svg" alt=""' in html
     assert '<link rel="icon" href="/assets/mardas-folio-app-icon.svg"' in html
     assert "stroke-width:1.8" in html
 
@@ -1169,7 +1169,7 @@ def test_gui_logo_uses_contain_fit_with_breathing_room():
     html = GUI_HTML.read_text(encoding="utf-8")
 
     assert (
-        ".brand-mark{width:36px;height:36px;display:block;object-fit:contain;flex:0 0 36px}" in html
+        ".brand-mark{width:32px;height:32px;display:block;object-fit:contain;flex:0 0 32px}" in html
     )
 
 

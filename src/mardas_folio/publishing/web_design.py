@@ -144,7 +144,6 @@ def tokens_css(theme: Theme, options: Any, *, resume: bool = False, selector: st
         "--folio-quote": _mix(theme.ink, theme.muted, 0.45),
         "--folio-inline-code": _mix(theme.ink, theme.accent, 0.25),
         "--folio-summary": _mix(theme.ink, theme.muted, 0.25),
-        "--folio-cover-decor": _mix(theme.accent_soft, theme.accent, 0.18),
         "--folio-code-hll": _mix(theme.code, theme.accent, 0.12),
         "--folio-code-added": _mix(
             theme.code, theme.muted if theme.monochrome else (0.1, 0.7, 0.3), 0.14

@@ -1,10 +1,10 @@
 # Mardas Folio
 
-![Mardas Folio](./assets/readme/mardas-folio.png)
+![Mardas Folio](./assets/readme/mardas-folio.svg)
 
 > Desktop Markdown authoring and publishing for Persian, English, and mixed RTL/LTR technical documents
 
-![Language](https://img.shields.io/badge/Python-3.10%2B-9b4d00?style=flat-square&labelColor=292929) ![Typesetter](https://img.shields.io/badge/Typesetter-Native%20%2B%20HarfBuzz-9b4d00?style=flat-square&labelColor=292929) ![Desktop](https://img.shields.io/badge/Desktop-Tauri-9b4d00?style=flat-square&labelColor=292929) ![Version](https://img.shields.io/badge/Version-v1.0.0--beta.16-9b4d00?style=flat-square&labelColor=292929) ![License](https://img.shields.io/badge/License-MIT-9b4d00?style=flat-square&labelColor=292929)
+![Language](https://img.shields.io/badge/Python-3.10%2B-00786e?style=flat-square&labelColor=292929) ![Typesetter](https://img.shields.io/badge/Typesetter-Native%20%2B%20HarfBuzz-00786e?style=flat-square&labelColor=292929) ![Desktop](https://img.shields.io/badge/Desktop-Tauri-00786e?style=flat-square&labelColor=292929) ![Version](https://img.shields.io/badge/Version-v1.0.0--beta.16-00786e?style=flat-square&labelColor=292929) ![License](https://img.shields.io/badge/License-MIT-00786e?style=flat-square&labelColor=292929)
 
 ## Overview
 

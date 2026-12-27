@@ -1092,32 +1092,19 @@ html:lang(fa) .md2pdf-article ol {
     calc(var(--folio-u) * 2);
   aspect-ratio: var(--folio-paper-ratio, 210 / 297);
   overflow: hidden;
-  border-block-start: 4.2pt solid var(--folio-accent);
   background: var(--folio-page);
   break-after: page;
 }
 
 .md2pdf-cover__decor {
   position: absolute;
-  aspect-ratio: 1;
-  border-radius: 50%;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--folio-accent-line);
+  stroke-width: 0.9;
   pointer-events: none;
-}
-
-/* A 78 mm circle centred 18 mm in from the end edge and 20 mm down, and a 30 mm one beside it. */
-.md2pdf-cover__decor--one {
-  inset-block-start: calc(-58 * var(--mm) - 4.2pt);
-  inset-inline-end: calc(-60 * var(--mm));
-  inline-size: calc(156 * var(--mm));
-  background: var(--folio-accent-soft);
-}
-
-.md2pdf-cover__decor--two {
-  inset-block-start: calc(32 * var(--mm) - 4.2pt);
-  inset-inline-end: calc(4 * var(--mm));
-  inline-size: calc(60 * var(--mm));
-  background: var(--folio-cover-decor);
-  opacity: 0.8;
 }
 
 .md2pdf-cover__top,
@@ -1128,7 +1115,7 @@ html:lang(fa) .md2pdf-article ol {
 }
 
 .md2pdf-cover__top {
-  inset-block-start: calc(var(--folio-cover-top, 18) * var(--mm) - 4.2pt);
+  inset-block-start: calc(var(--folio-cover-top, 18) * var(--mm));
 }
 
 .md2pdf-cover__brand {
@@ -1157,12 +1144,6 @@ html:lang(fa) .md2pdf-article ol {
   inline-size: 100%;
   block-size: 100%;
   object-fit: contain;
-}
-
-/* The product mark is white, drawn to sit on the accent tile as the initial does. */
-.md2pdf-cover__brand--product .md2pdf-cover__mark {
-  border-radius: 28%;
-  background: var(--folio-accent);
 }
 
 .md2pdf-cover__logo--fallback {
@@ -1206,10 +1187,7 @@ html:lang(fa) .md2pdf-article ol {
 
 .md2pdf-cover__eyebrow {
   display: inline-block;
-  margin-block-end: calc(9 * var(--mm));
-  padding: calc(1.41 * var(--mm)) calc(2.82 * var(--mm));
-  border-radius: 999px;
-  background: var(--folio-accent-soft);
+  margin-block-end: calc(7 * var(--mm));
   color: var(--folio-accent);
   font-size: calc(2.96 * var(--mm));
   font-weight: 700;

@@ -14,7 +14,10 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
+from bs4 import BeautifulSoup
+
 from ..publishing.design_context import (
+    cover_curves,
     first_metadata_value,
     localized_labels,
     metadata_items,
@@ -30,7 +33,8 @@ from .fonts import library_for
 from .htmlflow import PERSIAN_DIGITS, LayoutBuilder
 from .images import Image, ImageError, load_image, load_image_file
 from .paragraph import Composer, Line, TextStyle
-from .pdf import PdfWriter, ellipse_commands
+from .pdf import PdfWriter
+from .svg import SvgDrawing
 from .theme import MM, Theme, build_theme, length_pt
 
 
@@ -444,16 +448,12 @@ def cover_page(theme: Theme, composer: Composer, cover: CoverContent) -> Page:
     if theme.page is not None:
         page.rect(0, 0, width, height, fill=theme.page)
     accent = theme.accent
-    soft = theme.accent_soft
-    # Quiet geometric decoration in the top end corner and a full-width accent rule.
-    corner_x = 18 * MM if rtl else width - 18 * MM
-    page.path(ellipse_commands(corner_x, 20 * MM, 78 * MM, 78 * MM), fill=soft)
-    page.path(
-        ellipse_commands(corner_x + (16 * MM if rtl else -16 * MM), 62 * MM, 30 * MM, 30 * MM),
-        fill=mix(soft, accent, 0.18),
-        opacity=0.8,
-    )
-    page.rect(0, 0, width, 4.2, fill=accent)
+    for x, y, *curve in cover_curves(width, height, rtl):
+        page.path(
+            [("M", x, y), ("C", *curve)],
+            stroke=theme.accent_line,
+            line_width=0.65,
+        )
     left = theme.margin_x
     content_width = width - 2 * theme.margin_x
     base = TextStyle(theme.family, theme.rtl_family, theme.size, color=theme.ink)
@@ -479,13 +479,8 @@ def cover_page(theme: Theme, composer: Composer, cover: CoverContent) -> Page:
     )
     if eyebrow:
         line = eyebrow[0]
-        pad_x, pad_y = 8.0, 4.0
-        pill_w = line.width + 2 * pad_x
-        pill_h = line.height + 2 * pad_y
-        pill_x = left + content_width - pill_w if rtl else left
-        page.rect(pill_x, y, pill_w, pill_h, fill=soft, radius=pill_h / 2)
-        line.draw(page, pill_x + pad_x - line.offset, y + pad_y)
-        y += pill_h + 9 * MM
+        line.draw(page, left, y)
+        y += line.height + 7 * MM
     title_size = 30.0 if len(cover.title) < 48 else 25.0
     title_lines = _compose(
         composer,
@@ -564,13 +559,18 @@ def _draw_brand(
             x = left + width - lines[0].width if rtl else left
             lines[0].draw(page, x - lines[0].offset, top)
         return
-    logo: Image | None = None
+    logo: Image | SvgDrawing | None = None
     if cover.brand_mode == "full" and cover.brand_logo is not None:
         try:
-            logo = load_image_file(Path(cover.brand_logo))
+            if cover.brand_product and cover.brand_logo.suffix == ".svg":
+                svg = BeautifulSoup(cover.brand_logo.read_text(encoding="utf-8"), "html.parser").svg
+                if svg is not None:
+                    logo = SvgDrawing.from_element(svg)
+            else:
+                logo = load_image_file(cover.brand_logo)
         except (ImageError, OSError):
             logo = None
-    mark = 11 * MM if cover.brand_mode == "full" else 0.0
+    mark = 11 * MM if cover.brand_mode == "full" and (logo or not cover.brand_product) else 0.0
     name_lines = _compose(
         composer,
         cover.brand_name,
@@ -597,11 +597,8 @@ def _draw_brand(
     mark_x = left + width - mark if rtl else left
     text_edge = mark_x - gap if rtl else left + mark + gap
     if mark:
-        if logo is not None and cover.brand_product:
-            # The product mark is white and drawn to sit on the accent tile, like the initial.
-            tile_y = top + (block_height - mark) / 2
-            page.rect(mark_x, tile_y, mark, mark, fill=theme.accent, radius=mark * 0.28)
-            page.image(logo, mark_x, tile_y, mark, mark)
+        if isinstance(logo, SvgDrawing):
+            logo.draw(page, mark_x, top + (block_height - mark) / 2, mark)
         elif logo is not None:
             ratio = logo.width / logo.height if logo.height else 1.0
             logo_w, logo_h = (mark, mark / ratio) if ratio >= 1 else (mark * ratio, mark)
