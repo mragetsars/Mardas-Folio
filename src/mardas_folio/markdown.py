@@ -370,13 +370,20 @@ from .markup.math import (
 )
 
 if TYPE_CHECKING:
+    from bs4.element import AttributeValueList
+
     from .citations import BibliographyLibrary
     from .resume_assets import PublishedWatermark
     from .sheet import Sheet
 
 
-from bs4 import BeautifulSoup, NavigableString
+from typing import cast
+
+from bs4 import BeautifulSoup
+from bs4.element import NavigableString
 from markdown_it import MarkdownIt
+from markdown_it.renderer import RendererHTML
+from markdown_it.utils import OptionsDict
 
 from .appearance import appearance_from_metadata, code_style_for_appearance, resolve_appearance
 from .diagnostics import Diagnostic
@@ -510,7 +517,9 @@ def guess_title(markdown: str, metadata: dict[str, Any]) -> str:
     for index, token in enumerate(tokens):
         if token.type == "heading_open" and token.tag == "h1" and index + 1 < len(tokens):
             inline = tokens[index + 1]
-            rendered = parser.renderer.renderInline(inline.children or [], parser.options, {})
+            rendered = cast(RendererHTML, parser.renderer).renderInline(
+                inline.children or [], parser.options, {}
+            )
             title = BeautifulSoup(rendered, "html.parser").get_text(" ", strip=True)
             if title:
                 return title
@@ -587,8 +596,12 @@ def _classify_mermaid_svg(svg_tag) -> list[str]:
 
 def render_mermaid_placeholders(soup: BeautifulSoup) -> None:
     """Replace Mermaid placeholder code blocks with generated SVG diagrams."""
-    for figure in soup.find_all("figure", class_=lambda c: c and "mermaid-diagram" in c):
-        code_tag = figure.find("code", class_=lambda c: c and "language-mermaid" in c)
+    for figure in soup.find_all(
+        "figure", class_=lambda c: bool(c) and c is not None and "mermaid-diagram" in c
+    ):
+        code_tag = figure.find(
+            "code", class_=lambda c: bool(c) and c is not None and "language-mermaid" in c
+        )
         if code_tag is None:
             continue
         source = code_tag.get_text()
@@ -607,19 +620,19 @@ def render_mermaid_placeholders(soup: BeautifulSoup) -> None:
         if svg_tag is None:
             continue
         for layout_class in _classify_mermaid_svg(svg_tag):
-            existing = set(figure.get("class", []))
+            existing = {item for item in figure.get_attribute_list("class") if item}
             existing.add(layout_class)
-            figure["class"] = sorted(existing)
+            figure["class"] = cast("AttributeValueList", sorted(existing))
         svg_tag["preserveAspectRatio"] = "xMidYMid meet"
         pre = figure.find("pre")
         if pre is not None:
             pre.replace_with(svg_tag)
         else:
             figure.append(svg_tag)
-        classes = set(figure.get("class", []))
+        classes = {item for item in figure.get_attribute_list("class") if item}
         classes.discard("mermaid-diagram--pending")
         classes.add("mermaid-diagram--rendered")
-        figure["class"] = sorted(classes)
+        figure["class"] = cast("AttributeValueList", sorted(classes))
 
 
 def postprocess_html(
@@ -685,7 +698,9 @@ def postprocess_soup(
     profile_tables(soup, lang=lang)
 
     # Explicit page break marker: <div class="page-break"></div> or ---page---
-    for div in soup.find_all("div", class_=lambda c: c and "page-break" in c):
+    for div in soup.find_all(
+        "div", class_=lambda c: bool(c) and c is not None and "page-break" in c
+    ):
         _add_classes(div, "md2pdf-page-break")
 
     # Render HTML details/summary as expanded PDF-friendly disclosure blocks.
@@ -802,7 +817,7 @@ def _settle_tree(soup: BeautifulSoup) -> None:
         for key in (*universal_list_attributes, *list_attributes.get(lowered, ())):
             value = attrs.get(key)
             if isinstance(value, str):
-                attrs[key] = value.split()
+                attrs[key] = cast("AttributeValueList", value.split())
     for text in soup.find_all(string=True):
         if type(text) is not NavigableString or text.strip(_PARSER_SPACES) or text in ("\n", " "):
             continue
@@ -848,6 +863,154 @@ def render_markdown(markdown: str, **options: Any) -> MarkdownRenderResult:
     result, soup = render_markdown_tree(markdown, **options)
     result.body_html = str(soup)
     return result
+
+
+def _document_parser(
+    *, code_style: str, heading_source_lines: tuple[int, ...], source_path: Path | None
+) -> tuple[MarkdownIt, list[Diagnostic]]:
+    """Own the per-render table, code listing and heading rules."""
+    md = MarkdownIt(
+        "gfm-like",
+        {
+            "html": True,
+            "linkify": False,
+            "typographer": True,
+        },
+    )
+    md.enable(["table", "strikethrough"])
+    md.use(inline_highlight)
+    fence_reference_diagnostics: list[Diagnostic] = []
+
+    def render_table_cell_open(
+        renderer: RendererHTML,
+        tokens: list[Any],
+        idx: int,
+        options: dict[str, Any],
+        env: dict[str, Any],
+    ) -> str:
+        token = tokens[idx]
+        inline = tokens[idx + 1]
+        alignment = None
+        width = None
+        if inline.type == "inline" and inline.children:
+            while inline.children:
+                marker = inline.children[0]
+                if marker.type != "html_inline":
+                    break
+                match = re.fullmatch(
+                    r"<!--folio-(?:align:(auto|left|center|right)|width:([1-9][0-9]?|100))-->",
+                    marker.content,
+                )
+                if not match or (match[2] and token.type != "th_open"):
+                    break
+                alignment = alignment or match[1]
+                width = width or match[2]
+                inline.children.pop(0)
+                first = inline.children[0] if inline.children else None
+                if first is not None and first.type == "text":
+                    first.content = first.content.lstrip()
+                    if not first.content:
+                        inline.children.pop(0)
+        if width:
+            token.attrSet("width", width + "%")
+        # Markdown-it emits column alignment from the separator row as CSS.
+        # Folio uses automatic cell alignment unless the cell carries an override.
+        token.attrs.pop("style", None)
+        if alignment in {"left", "center", "right"}:
+            token.attrSet("align", alignment)
+        return renderer.renderToken(tokens, idx, cast(OptionsDict, options), env)
+
+    md.add_render_rule("th_open", render_table_cell_open)
+    md.add_render_rule("td_open", render_table_cell_open)
+
+    def render_fence(
+        renderer: RendererHTML,
+        tokens: list[Any],
+        idx: int,
+        options: dict[str, Any],
+        env: dict[str, Any],
+    ) -> str:
+        """Render fenced code blocks as complete figures, not nested inside <pre><code>.
+
+        markdown-it wraps custom highlighter output unless it starts with <pre>. Our
+        highlighter returns a semantic <figure> with a separate language caption, so
+        using a renderer rule prevents invalid <pre><code><figure> nesting. That
+        nesting used to be normalized later as raw text and could turn ```c into
+        a literal leading "C" inside the code content.
+        """
+        token = tokens[idx]
+        fence_info = parse_code_fence_info(token.info)
+        reference_labels = list(fence_info.get("reference_labels") or [])
+        if len(reference_labels) > 1:
+            fence_reference_diagnostics.append(
+                Diagnostic(
+                    "MARDAS-E604",
+                    "error",
+                    f"Code listing has more than one reference label: {', '.join(reference_labels)}",
+                    path=source_path,
+                    hint="Keep exactly one semantic label on each fenced code block.",
+                )
+            )
+        invalid_label = str(fence_info.get("invalid_reference_label") or "")
+        if invalid_label:
+            fence_reference_diagnostics.append(
+                Diagnostic(
+                    "MARDAS-E605",
+                    "error",
+                    f"Invalid reference label in code fence: {invalid_label}",
+                    path=source_path,
+                    hint=(
+                        "Use a label such as {#lst:training-loop}; names may contain "
+                        "letters, digits, dots, underscores, and hyphens and must end "
+                        "with a letter or digit."
+                    ),
+                )
+            )
+        lang = fence_info["language"]
+        if is_mermaid_language(lang):
+            return (
+                mermaid_placeholder(
+                    token.content,
+                    fence_info["title"] or None,
+                    fence_info["reference_label"] or None,
+                )
+                + "\n"
+            )
+        return (
+            highlight_code(
+                token.content,
+                lang,
+                fence_info["attrs"],
+                code_style=code_style,
+                caption=fence_info["title"] or None,
+                linenos=bool(fence_info["linenos"]),
+                highlight_lines=fence_info["highlight_lines"],
+                added_ranges=fence_info["added_ranges"],
+                removed_ranges=fence_info["removed_ranges"],
+                line_start=int(fence_info.get("line_start") or 1),
+                reference_label=fence_info["reference_label"] or None,
+            )
+            + "\n"
+        )
+
+    md.add_render_rule("fence", render_fence)
+    heading_line_iter = iter(heading_source_lines)
+
+    def render_heading_open(
+        renderer: RendererHTML,
+        tokens: list[Any],
+        idx: int,
+        options: dict[str, Any],
+        env: dict[str, Any],
+    ) -> str:
+        source_line = next(heading_line_iter, None)
+        if source_line is not None:
+            tokens[idx].attrSet("data-source-line", str(max(1, int(source_line))))
+        return renderer.renderToken(tokens, idx, cast(OptionsDict, options), env)
+
+    md.add_render_rule("heading_open", render_heading_open)
+
+    return md, fence_reference_diagnostics
 
 
 def render_markdown_tree(
@@ -915,138 +1078,9 @@ def render_markdown_tree(
     markdown_body = protect_and_transform_math(markdown_body)
     markdown_body = _restore_code_regions(markdown_body, protected_code)
 
-    md = MarkdownIt(
-        "gfm-like",
-        {
-            "html": True,
-            "linkify": False,
-            "typographer": True,
-        },
+    md, fence_reference_diagnostics = _document_parser(
+        code_style=code_style, heading_source_lines=heading_source_lines, source_path=source_path
     )
-    md.enable(["table", "strikethrough"])
-    md.use(inline_highlight)
-    fence_reference_diagnostics: list[Diagnostic] = []
-
-    def render_table_cell_open(
-        tokens: list[Any], idx: int, options: dict[str, Any], env: dict[str, Any]
-    ) -> str:
-        token = tokens[idx]
-        inline = tokens[idx + 1]
-        alignment = None
-        width = None
-        if inline.type == "inline" and inline.children:
-            while inline.children:
-                marker = inline.children[0]
-                if marker.type != "html_inline":
-                    break
-                match = re.fullmatch(
-                    r"<!--folio-(?:align:(auto|left|center|right)|width:([1-9][0-9]?|100))-->",
-                    marker.content,
-                )
-                if not match or (match[2] and token.type != "th_open"):
-                    break
-                alignment = alignment or match[1]
-                width = width or match[2]
-                inline.children.pop(0)
-                first = inline.children[0] if inline.children else None
-                if first is not None and first.type == "text":
-                    first.content = first.content.lstrip()
-                    if not first.content:
-                        inline.children.pop(0)
-        if width:
-            token.attrSet("width", width + "%")
-        # Markdown-it emits column alignment from the separator row as CSS.
-        # Folio uses automatic cell alignment unless the cell carries an override.
-        token.attrs.pop("style", None)
-        if alignment in {"left", "center", "right"}:
-            token.attrSet("align", alignment)
-        return md.renderer.renderToken(tokens, idx, options, env)
-
-    md.renderer.rules["th_open"] = render_table_cell_open
-    md.renderer.rules["td_open"] = render_table_cell_open
-
-    def render_fence(
-        tokens: list[Any], idx: int, options: dict[str, Any], env: dict[str, Any]
-    ) -> str:
-        """Render fenced code blocks as complete figures, not nested inside <pre><code>.
-
-        markdown-it wraps custom highlighter output unless it starts with <pre>. Our
-        highlighter returns a semantic <figure> with a separate language caption, so
-        using a renderer rule prevents invalid <pre><code><figure> nesting. That
-        nesting used to be normalized later as raw text and could turn ```c into
-        a literal leading "C" inside the code content.
-        """
-        token = tokens[idx]
-        fence_info = parse_code_fence_info(token.info)
-        reference_labels = list(fence_info.get("reference_labels") or [])
-        if len(reference_labels) > 1:
-            fence_reference_diagnostics.append(
-                Diagnostic(
-                    "MARDAS-E604",
-                    "error",
-                    f"Code listing has more than one reference label: {', '.join(reference_labels)}",
-                    path=source_path,
-                    hint="Keep exactly one semantic label on each fenced code block.",
-                )
-            )
-        invalid_label = str(fence_info.get("invalid_reference_label") or "")
-        if invalid_label:
-            fence_reference_diagnostics.append(
-                Diagnostic(
-                    "MARDAS-E605",
-                    "error",
-                    f"Invalid reference label in code fence: {invalid_label}",
-                    path=source_path,
-                    hint=(
-                        "Use a label such as {#lst:training-loop}; names may contain "
-                        "letters, digits, dots, underscores, and hyphens and must end "
-                        "with a letter or digit."
-                    ),
-                )
-            )
-        lang = fence_info["language"]
-        if is_mermaid_language(lang):
-            return (
-                mermaid_placeholder(
-                    token.content,
-                    fence_info["title"] or None,
-                    fence_info["reference_label"] or None,
-                )
-                + "\n"
-            )
-        return (
-            highlight_code(
-                token.content,
-                lang,
-                fence_info["attrs"],
-                code_style=code_style,
-                caption=fence_info["title"] or None,
-                linenos=bool(fence_info["linenos"]),
-                highlight_lines=fence_info["highlight_lines"],
-                added_ranges=fence_info["added_ranges"],
-                removed_ranges=fence_info["removed_ranges"],
-                line_start=int(fence_info.get("line_start") or 1),
-                reference_label=fence_info["reference_label"] or None,
-            )
-            + "\n"
-        )
-
-    md.renderer.rules["fence"] = render_fence
-    heading_line_iter = iter(heading_source_lines)
-
-    def render_heading_open(
-        tokens: list[Any],
-        idx: int,
-        options: dict[str, Any],
-        env: dict[str, Any],
-    ) -> str:
-        source_line = next(heading_line_iter, None)
-        if source_line is not None:
-            tokens[idx].attrSet("data-source-line", str(max(1, int(source_line))))
-        return md.renderer.renderToken(tokens, idx, options, env)
-
-    md.renderer.rules["heading_open"] = render_heading_open
-
     soup = BeautifulSoup(md.render(markdown_body), "html.parser")
     append_footnotes_soup(soup, footnote_entries, md, lang=lang, text_hint=markdown_body)
     if not unsafe_html:

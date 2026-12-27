@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import os
 import tempfile
 from dataclasses import replace
 from pathlib import Path
@@ -323,10 +322,10 @@ from .render_contracts import (
 from .render_contracts import (
     ProgressCallback as ProgressCallback,
 )
+from .render_contracts import PublicationTarget, publication_execution
 from .render_contracts import (
     RenderCancelledError as RenderCancelledError,
 )
-from .render_contracts import publication_execution
 from .render_contracts import (
     validate_branding_mode as validate_branding_mode,
 )
@@ -370,16 +369,17 @@ def _render_pdf_result(result: MarkdownRenderResult, options: PdfOptions) -> Pat
     )
     options = prepare_quality_options(options, report=options.quality_log)
     _validate_conversion_paths(options)
-    if options.output_create_only or options.output_pdf_only:
+    target = PublicationTarget.from_options(options)
+    if target.single_output:
         if options.debug_html is not None or options.quality_report is not None:
             raise OutputSidecarUnsupportedError(
                 "Desktop export cannot safely write debug HTML or a quality report yet. "
                 "Clear those paths before exporting."
             )
-    if options.output_create_only and os.path.lexists(options.output_path):
-        raise OutputExistsError(
-            f"The output PDF already exists. Choose a different output file: {options.output_path}"
-        )
+    target.require_available(
+        target.paths.output,
+        f"The output PDF already exists. Choose a different output file: {options.output_path}",
+    )
     appearance = resolved_appearance(result.metadata, options)
     options = appearance_options(options, appearance)
     _check_cancel(options)

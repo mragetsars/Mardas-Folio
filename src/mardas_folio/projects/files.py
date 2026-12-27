@@ -12,11 +12,11 @@ from typing import Callable
 from ..citations import load_bibliography
 from ..config import CONFIG_FILENAME, tomllib
 from ..diagnostics import has_errors
+from ..document_limits import MAX_WORKSPACE_TEXT_BYTES as MAX_WORKSPACE_TEXT_BYTES
 from ..file_io import FILE_WRITE_LOCK, atomic_write_bytes, atomic_write_text
 from .discovery import _kind_for_path, _safe_workspace_file
 from .models import ProjectWorkspace, WorkspaceError
 
-MAX_WORKSPACE_TEXT_BYTES = 4 * 1024 * 1024
 _WORKSPACE_SAVE_LOCK = FILE_WRITE_LOCK
 
 

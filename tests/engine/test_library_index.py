@@ -139,3 +139,46 @@ def test_delete_source_rejects_directory_not_owned_by_a_book(tmp_path: Path) -> 
         EngineService().dispatch("library.delete_source", {"id": "first", "path": str(source)})
     assert original.read_text(encoding="utf-8") == "keep this"
     assert read_index()["revision"] == 1
+
+
+def test_failed_index_commit_restores_source(tmp_path: Path) -> None:
+    import sqlite3
+
+    source = tmp_path / "notes.txt"
+    source.write_bytes(b"preserve my edits")
+    before = [row(str(source))]
+    write_index(0, before)
+    with sqlite3.connect(index_path()) as conn:
+        conn.execute(
+            "CREATE TRIGGER block_change BEFORE UPDATE ON shelf BEGIN SELECT RAISE(ABORT,'write failed'); END"
+        )
+    conn.close()
+    with pytest.raises(EngineError):
+        EngineService().dispatch("library.delete_source", {"id": "first", "path": str(source)})
+    assert source.read_bytes() == b"preserve my edits"
+    assert read_index() == {"revision": 1, "items": before}
+    assert not list(tmp_path.glob(".folio-removing-*"))
+
+
+def test_locked_removal_does_not_block_shelf_and_retries_cleanup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = tmp_path / "locked.txt"
+    source.write_bytes(b"remove")
+    write_index(0, [row(str(source))])
+    unlink = Path.unlink
+
+    def held(path: Path, *args, **kwargs):
+        if path.name.startswith(".folio-removing-"):
+            raise PermissionError("still in use")
+        return unlink(path, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "unlink", held)
+        EngineService().dispatch("library.delete_source", {"id": "first", "path": str(source)})
+        assert read_index() == {"revision": 2, "items": []}
+        assert len(list(tmp_path.glob(".folio-removing-*"))) == 1
+    source.write_bytes(b"replacement")
+    assert read_index() == {"revision": 2, "items": []}
+    assert not list(tmp_path.glob(".folio-removing-*"))
+    assert source.read_bytes() == b"replacement"

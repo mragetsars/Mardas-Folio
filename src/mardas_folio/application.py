@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 from dataclasses import replace
+from functools import partial
 from pathlib import Path, PureWindowsPath
 from typing import Any, Callable, Mapping
 from urllib.parse import unquote, urlsplit
@@ -53,30 +54,28 @@ from .engine_errors import (
 )
 from .file_io import atomic_write_text as _atomic_write_text
 from .file_io import paths_refer_to_same_file as _paths_refer_to_same_file
-from .library import delete_source, read_index, write_index
 from .markdown import MarkdownInputError, MarkdownRenderResult
+from .operations.books import dispatch_books
+from .operations.documents import dispatch_documents
+from .operations.library import dispatch_library
+from .operations.projects import dispatch_projects
+from .operations.publication import dispatch_publication
+from .operations.shared import _load_workspace_request, _unsupported_method, _workspace_call
+from .operations.system import dispatch_system
 from .pdf_preview import (
-    PAGE_IMAGE_MAX_WIDTH,
-    PAGE_IMAGE_MIN_WIDTH,
     PdfPreview,
     pdf_preview_available,
 )
 from .protocol import PROTOCOL_NAME, PROTOCOL_VERSION
 from .publishing.publication import (
-    publication_format,
     publication_preview,
     publish_text,
     requested_format,
 )
-from .publishing.resume_measure import resume_layout_request
-from .publishing.sheet_measure import sheet_layout_request
 from .quality import RenderQualityError
 from .render_contracts import publication_execution
 from .render_requests import (
     OPTION_FIELDS as _OPTION_FIELDS,
-)
-from .render_requests import (
-    path_value as _path_value,
 )
 from .render_requests import (
     pdf_options_from_request as pdf_options_from_request,
@@ -92,50 +91,11 @@ from .renderer import (
     preview_page_payload,
     render_pdf,
 )
-from .request_validation import (
-    mapping as _mapping,
-)
-from .request_validation import (
-    optional_bool as _optional_bool,
-)
-from .request_validation import (
-    optional_int as _optional_int,
-)
-from .request_validation import (
-    optional_string as _optional_string,
-)
-from .request_validation import (
-    required_content as _required_content,
-)
-from .request_validation import (
-    required_string as _required_string,
-)
-from .request_validation import (
-    string_list as _string_list,
-)
-from .request_validation import (
-    validate_params as _validate_params,
-)
 from .runtime import runtime_info
 from .source_documents import compose_source, document_options, prepare_document_source
-from .support import SupportBundleError, create_support_bundle
 from .workspace import (
-    ProjectWorkspace,
-    WorkspaceError,
-    add_workspace_book_chapter,
-    create_book_workspace,
-    duplicate_workspace_book_chapter,
     export_workspace_book_pdf,
-    load_workspace,
     read_workspace_file,
-    remove_workspace_book_chapter,
-    render_workspace_book_html,
-    reorder_workspace_book_chapters,
-    search_workspace,
-    validate_workspace_book_payload,
-    workspace_bibliography,
-    workspace_payload,
-    write_workspace_file,
 )
 
 ProgressCallback = Callable[[str, float], None]
@@ -622,718 +582,42 @@ class EngineService:
         cancelled: CancellationCallback | None = None,
     ) -> dict[str, Any]:
         """Route each request to its use-case family; transport controls live in the sidecar."""
-        handlers = {
-            "library": self._dispatch_library,
-            "system": self._dispatch_system,
-            "document": self._dispatch_documents,
-            "project": self._dispatch_projects,
-            "bibliography": self._dispatch_projects,
-            "book": self._dispatch_books,
-            "publication": self._dispatch_publication,
-            "render": self._dispatch_publication,
-            "preview": self._dispatch_publication,
-            "sheet": self._dispatch_publication,
-            "resume": self._dispatch_publication,
-            "validate": self._dispatch_publication,
+        publication = partial(
+            dispatch_publication,
+            pdf_preview_available=pdf_preview_available,
+            preview_document=preview_document,
+            preview_document_text=preview_document_text,
+            preview_page_document_text=preview_page_document_text,
+            preview_publication_text=preview_publication_text,
+            render_book_project=render_book_project,
+            render_document=render_document,
+            validate_book=validate_book,
+            validate_document=validate_document,
+            validate_document_text=validate_document_text,
+            render_session=self._render_session,
+            preview=self._pdf_preview,
+        )
+        projects = partial(dispatch_projects, _load_workspace_request=_load_workspace_request)
+        handlers: dict[str, Callable[..., dict[str, Any]]] = {
+            "library": partial(dispatch_library, _load_workspace_request=_load_workspace_request),
+            "system": partial(dispatch_system, ENGINE_API_VERSION=ENGINE_API_VERSION),
+            "document": partial(dispatch_documents, resolve_markdown_link=resolve_markdown_link),
+            "project": projects,
+            "bibliography": projects,
+            "book": partial(
+                dispatch_books,
+                _load_workspace_request=_load_workspace_request,
+                export_workspace_book_pdf=export_workspace_book_pdf,
+                render_session=self._render_session,
+            ),
+            "publication": publication,
+            "render": publication,
+            "preview": publication,
+            "sheet": publication,
+            "resume": publication,
+            "validate": publication,
         }
         handler = handlers.get(method.partition(".")[0])
         if handler is None:
             raise _unsupported_method(method)
         return handler(method, params, progress=progress, cancelled=cancelled)
-
-    def _dispatch_library(
-        self,
-        method: str,
-        params: Mapping[str, Any],
-        *,
-        progress: ProgressCallback | None = None,
-        cancelled: CancellationCallback | None = None,
-    ) -> dict[str, Any]:
-        if method == "library.read":
-            _validate_params(params, set())
-            return read_index()
-        if method == "library.write":
-            _validate_params(params, {"expected_revision", "items"})
-            return write_index(params.get("expected_revision"), params.get("items"))
-        if method == "library.delete_source":
-            _validate_params(params, {"id", "path"})
-
-            def is_book_root(path: Path) -> bool:
-                workspace = _load_workspace_request(str(path))
-                return bool(
-                    workspace.root == path
-                    and workspace.config.path
-                    and workspace.config.path.parent == path
-                    and workspace.manifest
-                )
-
-            return delete_source(params.get("id"), params.get("path"), is_book_root=is_book_root)
-        raise _unsupported_method(method)
-
-    def _dispatch_system(
-        self,
-        method: str,
-        params: Mapping[str, Any],
-        *,
-        progress: ProgressCallback | None = None,
-        cancelled: CancellationCallback | None = None,
-    ) -> dict[str, Any]:
-        if method == "system.support_bundle":
-            _validate_params(params, {"output_path"})
-            try:
-                return create_support_bundle(
-                    Path(_required_string(params, "output_path")),
-                    engine_api_version=ENGINE_API_VERSION,
-                )
-            except SupportBundleError as exc:
-                raise EngineError(
-                    str(exc),
-                    code="MARDAS-SUPPORT-BUNDLE-ERROR",
-                ) from exc
-        raise _unsupported_method(method)
-
-    def _dispatch_documents(
-        self,
-        method: str,
-        params: Mapping[str, Any],
-        *,
-        progress: ProgressCallback | None = None,
-        cancelled: CancellationCallback | None = None,
-    ) -> dict[str, Any]:
-        if method in {"document.read", "document.read_text"}:
-            _validate_params(params, {"path"})
-            read = read_document if method == "document.read" else read_text_document
-            return read(_required_string(params, "path"))
-        if method in {"document.save", "document.save_text"}:
-            _validate_params(params, {"path", "content", "expected_revision", "force"})
-            force = _optional_bool(params, "force", default=False)
-            expected_revision = _optional_string(params, "expected_revision")
-            save = save_document if method == "document.save" else save_text_document
-            return save(
-                _required_string(params, "path"),
-                _required_content(params),
-                expected_revision=expected_revision,
-                force=force,
-            )
-        if method == "document.list_assets":
-            _validate_params(params, {"path"})
-            return list_document_assets(_required_string(params, "path"), cancelled=cancelled)
-        if method == "document.import_asset":
-            _validate_params(params, {"document_path", "source_path"})
-            return import_document_asset(
-                _required_string(params, "document_path"),
-                _required_string(params, "source_path"),
-            )
-        if method == "document.resolve_markdown_link":
-            _validate_params(params, {"document_path", "href", "project_path"})
-            return resolve_markdown_link(
-                _required_string(params, "document_path"),
-                _required_string(params, "href"),
-                project_path=_optional_string(params, "project_path"),
-            )
-        raise _unsupported_method(method)
-
-    def _dispatch_projects(
-        self,
-        method: str,
-        params: Mapping[str, Any],
-        *,
-        progress: ProgressCallback | None = None,
-        cancelled: CancellationCallback | None = None,
-    ) -> dict[str, Any]:
-        if method in {"project.open", "project.refresh"}:
-            _validate_params(params, {"path"})
-            workspace = _load_workspace_request(
-                _required_string(params, "path"),
-                cancelled=cancelled,
-                validate_content=True,
-            )
-            payload = workspace_payload(workspace)
-            payload["path"] = str(workspace.root)
-            return payload
-        if method == "project.read":
-            _validate_params(params, {"project_path", "relative_path"})
-            workspace = _load_workspace_request(
-                _required_string(params, "project_path"),
-                cancelled=cancelled,
-            )
-            relative_path = _required_string(params, "relative_path")
-            payload = _workspace_call(lambda: read_workspace_file(workspace, relative_path))
-            absolute_path = (workspace.root / str(payload["path"])).resolve(strict=False)
-            payload["absolute_path"] = str(absolute_path)
-            payload["revision"] = f"{payload['mtime_ns']}:{payload['size']}:{payload['sha256']}"
-            payload["read_only"] = not os.access(absolute_path, os.W_OK)
-            return payload
-        if method == "project.save":
-            _validate_params(
-                params,
-                {"project_path", "relative_path", "content", "expected_sha256"},
-            )
-            content = _required_content(params)
-            # Reject malformed request text before a cancellable project scan.
-            # Shutdown may cancel discovery, but must not hide invalid content.
-            try:
-                content.encode("utf-8")
-            except UnicodeEncodeError as exc:
-                raise _workspace_error(
-                    WorkspaceError(
-                        "Project file content must be valid UTF-8 text.",
-                        code="invalid_project_content",
-                    )
-                ) from exc
-            workspace = _load_workspace_request(
-                _required_string(params, "project_path"),
-                cancelled=cancelled,
-            )
-            relative_path = _required_string(params, "relative_path")
-            payload = _workspace_call(
-                lambda: write_workspace_file(
-                    workspace,
-                    relative_path,
-                    content,
-                    expected_sha256=_required_string(params, "expected_sha256"),
-                )
-            )
-            absolute_path = (workspace.root / str(payload["path"])).resolve(strict=False)
-            payload["absolute_path"] = str(absolute_path)
-            payload["revision"] = f"{payload['mtime_ns']}:{payload['size']}:{payload['sha256']}"
-            payload["read_only"] = not os.access(absolute_path, os.W_OK)
-            return payload
-        if method == "project.search":
-            _validate_params(
-                params,
-                {
-                    "project_path",
-                    "query",
-                    "regex",
-                    "case_sensitive",
-                    "max_results",
-                },
-            )
-            workspace = _load_workspace_request(
-                _required_string(params, "project_path"),
-                cancelled=cancelled,
-            )
-            return _workspace_call(
-                lambda: search_workspace(
-                    workspace,
-                    _required_string(params, "query"),
-                    regex=_optional_bool(params, "regex", default=False),
-                    case_sensitive=_optional_bool(params, "case_sensitive", default=False),
-                    max_results=_optional_int(
-                        params, "max_results", default=200, minimum=1, maximum=500
-                    ),
-                    cancelled=cancelled,
-                )
-            )
-        if method == "bibliography.index":
-            _validate_params(
-                params,
-                {"project_path", "query", "cited_keys", "max_results"},
-            )
-            workspace = _load_workspace_request(
-                _required_string(params, "project_path"),
-                cancelled=cancelled,
-            )
-            cited_keys = _string_list(params.get("cited_keys", ()), "cited_keys")
-            return _workspace_call(
-                lambda: workspace_bibliography(
-                    workspace,
-                    query=_optional_string(params, "query") or "",
-                    cited_keys=cited_keys,
-                    max_results=_optional_int(
-                        params,
-                        "max_results",
-                        default=500,
-                        minimum=1,
-                        maximum=10_000,
-                    ),
-                )
-            )
-        raise _unsupported_method(method)
-
-    def _dispatch_books(
-        self,
-        method: str,
-        params: Mapping[str, Any],
-        *,
-        progress: ProgressCallback | None = None,
-        cancelled: CancellationCallback | None = None,
-    ) -> dict[str, Any]:
-        if method == "book.create":
-            _validate_params(
-                params,
-                {"parent_path", "folder_name", "title", "language", "direction"},
-            )
-            try:
-                workspace = create_book_workspace(
-                    Path(_required_string(params, "parent_path")),
-                    folder_name=_required_string(params, "folder_name"),
-                    title=_required_string(params, "title"),
-                    language=_optional_string(params, "language") or "fa-IR",
-                    direction=_optional_string(params, "direction") or "auto",
-                )
-            except WorkspaceError as exc:
-                raise _workspace_error(exc) from exc
-            payload = workspace_payload(workspace)
-            payload["path"] = str(workspace.root)
-            return payload
-        if method == "book.add_chapter":
-            _validate_params(
-                params,
-                {
-                    "project_path",
-                    "title",
-                    "expected_config_sha256",
-                    "position",
-                    "content",
-                },
-            )
-            workspace = _load_workspace_request(
-                _required_string(params, "project_path"),
-                cancelled=cancelled,
-            )
-            position_value = params.get("position")
-            position = (
-                _optional_int(
-                    params,
-                    "position",
-                    default=0,
-                    minimum=0,
-                    maximum=500,
-                )
-                if position_value is not None
-                else None
-            )
-            try:
-                refreshed, chapter = add_workspace_book_chapter(
-                    workspace,
-                    title=_required_string(params, "title"),
-                    expected_config_sha256=_required_string(params, "expected_config_sha256"),
-                    position=position,
-                    content=(
-                        _required_content(params) if params.get("content") is not None else None
-                    ),
-                )
-            except WorkspaceError as exc:
-                raise _workspace_error(exc) from exc
-            payload = workspace_payload(refreshed)
-            payload["path"] = str(refreshed.root)
-            payload["created_chapter"] = chapter
-            return payload
-        if method == "book.duplicate_chapter":
-            _validate_params(
-                params,
-                {
-                    "project_path",
-                    "relative_path",
-                    "title",
-                    "expected_config_sha256",
-                },
-            )
-            workspace = _load_workspace_request(
-                _required_string(params, "project_path"),
-                cancelled=cancelled,
-            )
-            try:
-                refreshed, chapter = duplicate_workspace_book_chapter(
-                    workspace,
-                    relative_path=_required_string(params, "relative_path"),
-                    title=_optional_string(params, "title"),
-                    expected_config_sha256=_required_string(params, "expected_config_sha256"),
-                )
-            except WorkspaceError as exc:
-                raise _workspace_error(exc) from exc
-            payload = workspace_payload(refreshed)
-            payload["path"] = str(refreshed.root)
-            payload["created_chapter"] = chapter
-            return payload
-        if method == "book.reorder_chapters":
-            _validate_params(
-                params,
-                {"project_path", "ordered_paths", "expected_config_sha256"},
-            )
-            workspace = _load_workspace_request(
-                _required_string(params, "project_path"),
-                cancelled=cancelled,
-            )
-            try:
-                refreshed = reorder_workspace_book_chapters(
-                    workspace,
-                    ordered_paths=_string_list(params.get("ordered_paths", ()), "ordered_paths"),
-                    expected_config_sha256=_required_string(params, "expected_config_sha256"),
-                )
-            except WorkspaceError as exc:
-                raise _workspace_error(exc) from exc
-            payload = workspace_payload(refreshed)
-            payload["path"] = str(refreshed.root)
-            return payload
-        if method == "book.remove_chapter":
-            _validate_params(
-                params,
-                {
-                    "project_path",
-                    "relative_path",
-                    "expected_config_sha256",
-                },
-            )
-            workspace = _load_workspace_request(
-                _required_string(params, "project_path"),
-                cancelled=cancelled,
-            )
-            try:
-                refreshed = remove_workspace_book_chapter(
-                    workspace,
-                    relative_path=_required_string(params, "relative_path"),
-                    expected_config_sha256=_required_string(params, "expected_config_sha256"),
-                )
-            except WorkspaceError as exc:
-                raise _workspace_error(exc) from exc
-            payload = workspace_payload(refreshed)
-            payload["path"] = str(refreshed.root)
-            return payload
-        if method == "book.validate":
-            _validate_params(params, {"project_path"})
-            workspace = _load_workspace_request(
-                _required_string(params, "project_path"),
-                cancelled=cancelled,
-            )
-            try:
-                payload, refreshed = validate_workspace_book_payload(
-                    workspace,
-                    progress=progress,
-                    cancelled=cancelled,
-                )
-            except WorkspaceError as exc:
-                raise _workspace_error(exc) from exc
-            payload["project"] = workspace_payload(refreshed)
-            payload["project"]["path"] = str(refreshed.root)
-            return payload
-        if method == "book.preview":
-            _validate_params(params, {"project_path"})
-            workspace = _load_workspace_request(
-                _required_string(params, "project_path"),
-                cancelled=cancelled,
-            )
-            try:
-                html, refreshed = render_workspace_book_html(
-                    workspace,
-                    progress=progress,
-                    cancelled=cancelled,
-                )
-            except WorkspaceError as exc:
-                raise _workspace_error(exc) from exc
-            project = workspace_payload(refreshed)
-            project["path"] = str(refreshed.root)
-            return {"html": html, "project": project}
-        if method == "book.export":
-            _validate_params(
-                params, {"project_path", "output_path", "create_only", "replace_existing"}
-            )
-            output_path = Path(_required_string(params, "output_path")).expanduser()
-            create_only = _optional_bool(params, "create_only", default=False)
-            replace_existing = _optional_bool(params, "replace_existing", default=False)
-            if create_only and replace_existing:
-                raise EngineError(
-                    "Replacing a publication cannot use the create-only flag.",
-                    code="MARDAS-INVALID-PARAMS",
-                )
-            workspace = _load_workspace_request(
-                _required_string(params, "project_path"),
-                cancelled=cancelled,
-            )
-            try:
-                built, suggested_name, refreshed = export_workspace_book_pdf(
-                    workspace,
-                    output_path,
-                    session=self._render_session(),
-                    progress=progress,
-                    cancelled=cancelled,
-                    create_only=create_only,
-                    replace_existing=replace_existing,
-                )
-            except WorkspaceError as exc:
-                raise _workspace_error(exc) from exc
-            except OutputExistsError as exc:
-                raise EngineError(str(exc), code="MARDAS-OUTPUT-EXISTS") from exc
-            except OutputSidecarUnsupportedError as exc:
-                raise EngineError(str(exc), code="MARDAS-OUTPUT-SIDECAR-UNSUPPORTED") from exc
-            except OutputPathError as exc:
-                raise EngineError(str(exc), code="MARDAS-OUTPUT-PATH-COLLISION") from exc
-            except OSError as exc:
-                raise EngineError(str(exc), code="MARDAS-OUTPUT-WRITE") from exc
-            project = workspace_payload(refreshed)
-            project["path"] = str(refreshed.root)
-            return {
-                "output_path": str(built),
-                "size_bytes": built.stat().st_size,
-                "suggested_name": suggested_name,
-                "project": project,
-            }
-        raise _unsupported_method(method)
-
-    def _dispatch_publication(
-        self,
-        method: str,
-        params: Mapping[str, Any],
-        *,
-        progress: ProgressCallback | None = None,
-        cancelled: CancellationCallback | None = None,
-    ) -> dict[str, Any]:
-        if method == "preview.pdf_release":
-            _validate_params(params, {"pdf_id"})
-            return {"released": self._pdf_preview.release(_required_string(params, "pdf_id"))}
-        if method in {"preview.pdf", "preview.pdf_page"}:
-            if not pdf_preview_available():
-                raise _unsupported_method(method)
-            if method == "preview.pdf_page":
-                _validate_params(params, {"pdf_id", "page_number", "width_px"})
-                return self._pdf_preview.page_image(
-                    _required_string(params, "pdf_id"),
-                    _optional_int(params, "page_number", default=0, minimum=1, maximum=2**31 - 1),
-                    None
-                    if params.get("width_px") is None
-                    else _optional_int(
-                        params,
-                        "width_px",
-                        default=0,
-                        minimum=PAGE_IMAGE_MIN_WIDTH,
-                        maximum=PAGE_IMAGE_MAX_WIDTH,
-                    ),
-                )
-            _validate_params(params, {"input_path", "config_path", "discover_config", "options"})
-            options = pdf_options_from_request(
-                input_path=_required_string(params, "input_path"),
-                config_path=_optional_string(params, "config_path"),
-                discover_config=_optional_bool(params, "discover_config", default=True),
-                options=_mapping(params.get("options", {}), "options"),
-                cancelled=cancelled,
-            )
-            try:
-                return self._pdf_preview.render(options, session=self._render_session())
-            except (MarkdownInputError, OutputPathError, RenderQualityError, OSError) as exc:
-                raise EngineError(str(exc), code="MARDAS-PDF-PREVIEW-FAILED") from exc
-        if method == "resume.measure":
-            _validate_params(
-                params, {"input_path", "content", "config_path", "discover_config", "options"}
-            )
-            content = _required_content(params)
-            options = pdf_options_from_request(
-                input_path=_required_string(params, "input_path"),
-                config_path=_optional_string(params, "config_path"),
-                discover_config=_optional_bool(params, "discover_config", default=True),
-                options=_mapping(params.get("options", {}), "options"),
-                cancelled=cancelled,
-                source_content=content,
-            )
-            return resume_layout_request(options, content, session=self._render_session())
-        if method in {"sheet.measure", "sheet.continue_cell"}:
-            allowed = {"input_path", "content", "config_path", "discover_config", "options"}
-            if method == "sheet.continue_cell":
-                allowed |= {"page_id", "cell_id"}
-            _validate_params(params, allowed)
-            content = _required_content(params)
-            options = pdf_options_from_request(
-                input_path=_required_string(params, "input_path"),
-                config_path=_optional_string(params, "config_path"),
-                discover_config=_optional_bool(params, "discover_config", default=True),
-                options=_mapping(params.get("options", {}), "options"),
-                cancelled=cancelled,
-                source_content=content,
-            )
-            return sheet_layout_request(
-                method,
-                options,
-                content,
-                page_id=_optional_string(params, "page_id"),
-                cell_id=_optional_string(params, "cell_id"),
-                session=self._render_session(),
-                cancelled=cancelled,
-            )
-        if method == "publication.inspect_output":
-            _validate_params(params, {"output_path"})
-            candidate = Path(_required_string(params, "output_path")).expanduser()
-            try:
-                publication_format(candidate)
-            except OutputPathError as exc:
-                raise EngineError(str(exc), code="MARDAS-INVALID-PARAMS") from exc
-            return {"exists": os.path.lexists(candidate)}
-        if method == "render.document":
-            _validate_params(
-                params,
-                {
-                    "input_path",
-                    "output_path",
-                    "config_path",
-                    "discover_config",
-                    "options",
-                    "create_only",
-                    "replace_existing",
-                },
-            )
-            output_path = _optional_string(params, "output_path")
-            create_only = _optional_bool(params, "create_only", default=False)
-            replace_existing = _optional_bool(params, "replace_existing", default=False)
-            if replace_existing and (create_only or not output_path):
-                raise EngineError(
-                    "Replacing a publication requires an explicit output path and no create-only flag.",
-                    code="MARDAS-INVALID-PARAMS",
-                )
-            options = pdf_options_from_request(
-                input_path=_required_string(params, "input_path"),
-                output_path=output_path,
-                config_path=_optional_string(params, "config_path"),
-                discover_config=_optional_bool(params, "discover_config", default=True),
-                options=_mapping(params.get("options", {}), "options"),
-                progress=progress,
-                cancelled=cancelled,
-                replace_existing=replace_existing,
-            )
-            options.output_create_only = create_only
-            return render_document(options, session=self._render_session())
-        if method == "validate.document":
-            _validate_params(
-                params,
-                {"input_path", "output_path", "config_path", "discover_config", "options"},
-            )
-            options = pdf_options_from_request(
-                input_path=_required_string(params, "input_path"),
-                output_path=_optional_string(params, "output_path"),
-                config_path=_optional_string(params, "config_path"),
-                discover_config=_optional_bool(params, "discover_config", default=True),
-                options=_mapping(params.get("options", {}), "options"),
-                cancelled=cancelled,
-            )
-            return validate_document(options)
-        if method in {
-            "validate.document_text",
-            "preview.document_text",
-            "preview.document_page",
-        }:
-            _validate_params(
-                params,
-                {"input_path", "content", "config_path", "discover_config", "options"},
-            )
-            content = _required_content(params)
-            options = pdf_options_from_request(
-                input_path=_required_string(params, "input_path"),
-                config_path=_optional_string(params, "config_path"),
-                discover_config=_optional_bool(params, "discover_config", default=True),
-                options=_mapping(params.get("options", {}), "options"),
-                cancelled=cancelled,
-                source_content=content,
-            )
-            if method == "validate.document_text":
-                return validate_document_text(options, content)
-            if method == "preview.document_page":
-                return preview_page_document_text(options, content)
-            return preview_document_text(options, content)
-        if method == "preview.publication":
-            _validate_params(
-                params,
-                {"input_path", "content", "config_path", "discover_config", "options", "format"},
-            )
-            output_format = _required_string(params, "format")
-            if output_format not in {"html", "latex"}:
-                raise EngineError(
-                    "format must be html or latex.",
-                    code="MARDAS-INVALID-PARAMS",
-                    details={"parameter": "format"},
-                )
-            content = _required_content(params)
-            options = pdf_options_from_request(
-                input_path=_required_string(params, "input_path"),
-                config_path=_optional_string(params, "config_path"),
-                discover_config=_optional_bool(params, "discover_config", default=True),
-                options=_mapping(params.get("options", {}), "options"),
-                cancelled=cancelled,
-                source_content=content,
-            )
-            try:
-                return preview_publication_text(options, content, output_format)
-            except MarkdownInputError as exc:
-                raise EngineValidationError(
-                    "Document validation failed.",
-                    (Diagnostic("MARDAS-E203", "error", str(exc), path=options.input_path),),
-                ) from exc
-        if method == "preview.document":
-            _validate_params(
-                params,
-                {"input_path", "output_path", "config_path", "discover_config", "options"},
-            )
-            source = _required_string(params, "input_path")
-            preview_path = _required_string(params, "output_path")
-            options = pdf_options_from_request(
-                input_path=source,
-                output_path=str(Path(preview_path).with_suffix(".pdf")),
-                config_path=_optional_string(params, "config_path"),
-                discover_config=_optional_bool(params, "discover_config", default=True),
-                options=_mapping(params.get("options", {}), "options"),
-                cancelled=cancelled,
-            )
-            target = Path(preview_path).expanduser().resolve(strict=False)
-            return preview_document(options, output_path=target)
-        if method in {"render.book", "validate.book"}:
-            allowed = (
-                {"config_path"}
-                if method == "validate.book"
-                else {"config_path", "output_path", "debug_html"}
-            )
-            _validate_params(params, allowed)
-            config_path = Path(_required_string(params, "config_path")).expanduser().resolve()
-            if method == "validate.book":
-                return validate_book(config_path, cancelled=cancelled)
-            output_value = _optional_string(params, "output_path")
-            debug_value = _optional_string(params, "debug_html")
-            base_dir = config_path.parent
-            return render_book_project(
-                config_path,
-                output_path=(
-                    _path_value(output_value, base_dir=base_dir, resolve_leaf=False)
-                    if output_value
-                    else None
-                ),
-                debug_html=(_path_value(debug_value, base_dir=base_dir) if debug_value else None),
-                progress=progress,
-                cancelled=cancelled,
-                session=self._render_session(),
-            )
-        raise _unsupported_method(method)
-
-
-def _unsupported_method(method: str) -> EngineError:
-    return EngineError(
-        f"Unsupported application method: {method}",
-        code="MARDAS-METHOD-NOT-FOUND",
-        details={"method": method},
-    )
-
-
-def _workspace_error(exc: WorkspaceError) -> EngineError:
-    return EngineError(
-        str(exc),
-        code=f"MARDAS-{exc.code.replace('_', '-').upper()}",
-        details={
-            "status": exc.status,
-            "diagnostics": [item.to_dict() for item in exc.diagnostics],
-        },
-    )
-
-
-def _workspace_call(callback: Callable[[], dict[str, Any]]) -> dict[str, Any]:
-    try:
-        return callback()
-    except WorkspaceError as exc:
-        raise _workspace_error(exc) from exc
-
-
-def _load_workspace_request(
-    path: str,
-    *,
-    cancelled: CancellationCallback | None = None,
-    validate_content: bool = False,
-) -> ProjectWorkspace:
-    try:
-        return load_workspace(Path(path), cancelled=cancelled, validate_content=validate_content)
-    except WorkspaceError as exc:
-        raise _workspace_error(exc) from exc

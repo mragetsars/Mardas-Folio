@@ -7,7 +7,7 @@ from importlib import resources
 
 from .appearance import math_scale_vars, resolve_appearance
 from .page_geometry import _css_page_size
-from .render_contracts import PdfOptions
+from .render_contracts import PdfOptions, ResolvedPrintSettings
 
 
 @lru_cache(maxsize=1)
@@ -21,26 +21,28 @@ def layout_css(
     options: PdfOptions, *, cover_full_bleed: bool = False, document_direction: str = "rtl"
 ) -> tuple[str, str]:
     """Return publication CSS and root classes; direction is normalized by the renderer."""
+    settings = ResolvedPrintSettings.from_options(options)
+    page = settings.page
     appearance = resolve_appearance(style=options.style, palette=options.palette, mode=options.mode)
     inline_math_scale, display_math_scale = math_scale_vars(appearance.style)
     margins = (
         "0"
         if cover_full_bleed
         else (
-            f"var(--page-margin-top, {options.margin_top}) "
-            f"var(--page-margin-x, {options.margin_x}) "
-            f"var(--page-margin-bottom, {options.margin_bottom})"
+            f"var(--page-margin-top, {page.margin_top}) "
+            f"var(--page-margin-x, {page.margin_x}) "
+            f"var(--page-margin-bottom, {page.margin_bottom})"
         )
     )
     variables = f"""
       @page {{
-        size: {_css_page_size(options.page_size)};
+        size: {_css_page_size(page.page_size)};
         margin: {margins};
       }}
       :root {{
-        --page-margin-top: {"0" if cover_full_bleed else options.margin_top};
-        --page-margin-bottom: {"0" if cover_full_bleed else options.margin_bottom};
-        --page-margin-x: {"0" if cover_full_bleed else options.margin_x};
+        --page-margin-top: {"0" if cover_full_bleed else page.margin_top};
+        --page-margin-bottom: {"0" if cover_full_bleed else page.margin_bottom};
+        --page-margin-x: {"0" if cover_full_bleed else page.margin_x};
         --md2pdf-document-direction: {document_direction};
         --md2pdf-inline-math-scale: {inline_math_scale};
         --md2pdf-display-math-scale: {display_math_scale};
@@ -54,14 +56,10 @@ def layout_css(
         "serif": 'Georgia, "Noto Naskh Arabic", "Times New Roman", serif',
         "vazirmatn": '"Vazirmatn", "Noto Sans Arabic", Tahoma, sans-serif',
     }
-    size, leading = float(options.body_size_pt), float(options.body_leading)
-    if not 7 <= size <= 30 or not 1 <= leading <= 2.5:
-        raise ValueError("Invalid body typography")
-    if options.paragraph_align not in {"justify", "start", "center", "end"}:
-        raise ValueError("Invalid paragraph alignment")
-    if options.body_font != "theme" and options.body_font not in families:
-        raise ValueError("Invalid body font")
-    family = families.get(options.body_font)
+    body = settings.body
+    body.validate_print(families)
+    size, leading = float(body.size), float(body.leading)
+    family = families.get(body.font)
     font_rule = f"font-family: {family};" if family else ""
     prose = """
       body .md2pdf-document .md2pdf-article :is(p, li):not(:where(
@@ -73,7 +71,7 @@ def layout_css(
     # body size, which it scales to fit the page.
     typography = f"""{prose} {{
         font-size: {size:g}pt; line-height: {leading:g}; {font_rule}
-        text-align: {options.paragraph_align}; text-align-last: auto; orphans: 2; widows: 2;
+        text-align: {body.alignment}; text-align-last: auto; orphans: 2; widows: 2;
       }}
       :root {{ --md2pdf-body-size: {size:g}pt; }}"""
     classes = []

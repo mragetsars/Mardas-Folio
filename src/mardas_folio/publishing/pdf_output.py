@@ -36,6 +36,7 @@ from ..render_contracts import (
     OutputExistsError,
     OutputPathError,
     PdfOptions,
+    PublicationPaths,
     begin_publication_commit,
 )
 from .design_context import (
@@ -236,10 +237,9 @@ def _path_identity_key(path: Path) -> str:
 
 
 def _validate_conversion_paths(options: PdfOptions) -> None:
-    input_path = Path(options.input_path)
-    output_path = Path(options.output_path)
-    debug_html = Path(options.debug_html) if options.debug_html else None
-    quality_report = Path(options.quality_report) if options.quality_report else None
+    paths = PublicationPaths.from_options(options)
+    input_path, output_path = paths.source, paths.output
+    debug_html, quality_report = paths.debug, paths.report
 
     if not input_path.exists():
         raise OutputPathError(f"Input Markdown file not found: {input_path}")
@@ -252,32 +252,7 @@ def _validate_conversion_paths(options: PdfOptions) -> None:
     if quality_report and quality_report.exists() and quality_report.is_dir():
         raise OutputPathError(f"Quality report path is a directory: {quality_report}")
 
-    pairs = [("input Markdown", input_path, "output PDF", output_path)]
-    if debug_html:
-        pairs.extend(
-            [
-                ("input Markdown", input_path, "debug HTML", debug_html),
-                ("output PDF", output_path, "debug HTML", debug_html),
-            ]
-        )
-    if quality_report:
-        pairs.extend(
-            [
-                ("input Markdown", input_path, "quality report", quality_report),
-                ("output PDF", output_path, "quality report", quality_report),
-            ]
-        )
-        if debug_html:
-            pairs.append(("debug HTML", debug_html, "quality report", quality_report))
-    for label, path in options.auxiliary_source_files:
-        for output_label, candidate in (
-            ("output PDF", output_path),
-            ("debug HTML", debug_html),
-            ("quality report", quality_report),
-        ):
-            if candidate is not None:
-                pairs.append((label, path, output_label, candidate))
-    for left_label, left, right_label, right in pairs:
+    for left_label, left, right_label, right in paths.collision_pairs():
         if _paths_refer_to_same_file(left, right):
             raise OutputPathError(
                 f"The {left_label} and {right_label} paths must reference different files."

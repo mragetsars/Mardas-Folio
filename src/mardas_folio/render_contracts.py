@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
@@ -116,6 +117,85 @@ class MarkdownReferenceSettings(TypedDict, total=False):
     citation_style: str | None
     bibliography_title: str | None
     bibliography_include_uncited: bool | None
+
+
+@dataclass(frozen=True, slots=True)
+class PageSettings:
+    """Page dimensions before a backend converts CSS lengths to points or mm."""
+
+    page_size: str
+    margin_top: str
+    margin_bottom: str
+    margin_x: str
+
+    @classmethod
+    def from_options(cls, options: object) -> PageSettings:
+        return cls(
+            getattr(options, "page_size", "A4"),
+            getattr(options, "margin_top", "18mm"),
+            getattr(options, "margin_bottom", "20mm"),
+            getattr(options, "margin_x", "16mm"),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class BodyTypography:
+    font: str
+    size: float
+    leading: float
+    alignment: str
+
+    @classmethod
+    def from_options(cls, options: object) -> BodyTypography:
+        return cls(
+            getattr(options, "body_font", "theme"),
+            getattr(options, "body_size_pt", 11.0),
+            getattr(options, "body_leading", 1.6),
+            getattr(options, "paragraph_align", "justify"),
+        )
+
+    def validate_print(self, families: dict[str, str]) -> None:
+        if not 7 <= float(self.size) <= 30 or not 1 <= float(self.leading) <= 2.5:
+            raise ValueError("Invalid body typography")
+        if self.alignment not in {"justify", "start", "center", "end"}:
+            raise ValueError("Invalid paragraph alignment")
+        if self.font != "theme" and self.font not in families:
+            raise ValueError("Invalid body font")
+
+
+@dataclass(frozen=True, slots=True)
+class PublicationPaths:
+    """Snapshot input protection and artifact paths before a write begins."""
+
+    source: Path
+    output: Path
+    debug: Path | None
+    report: Path | None
+    auxiliary: tuple[tuple[str, Path], ...]
+
+    @classmethod
+    def from_options(cls, options: PdfOptions) -> PublicationPaths:
+        return cls(
+            Path(options.input_path),
+            Path(options.output_path),
+            Path(options.debug_html) if options.debug_html is not None else None,
+            Path(options.quality_report) if options.quality_report is not None else None,
+            options.auxiliary_source_files,
+        )
+
+    def collision_pairs(self) -> Iterator[tuple[str, Path, str, Path]]:
+        outputs = [("output PDF", self.output)]
+        if self.debug is not None:
+            outputs.append(("debug HTML", self.debug))
+        if self.report is not None:
+            outputs.append(("quality report", self.report))
+        for index, (name, path) in enumerate(outputs):
+            yield "input Markdown", self.source, name, path
+            for other, candidate in outputs[:index]:
+                yield other, candidate, name, path
+        for label, source in self.auxiliary:
+            for name, path in outputs:
+                yield label, source, name, path
 
 
 @dataclass(slots=True)
@@ -239,13 +319,59 @@ class PdfOptions:
         return bibliography + self.protected_inputs + artwork
 
 
+@dataclass(frozen=True, slots=True)
+class ResolvedPrintSettings:
+    page: PageSettings
+    body: BodyTypography
+
+    @classmethod
+    def from_options(cls, options: object) -> ResolvedPrintSettings:
+        return cls(PageSettings.from_options(options), BodyTypography.from_options(options))
+
+
+@dataclass(frozen=True, slots=True)
+class PublicationTarget:
+    paths: PublicationPaths
+    create_only: bool
+    single_output: bool
+
+    @classmethod
+    def from_options(cls, options: PdfOptions) -> PublicationTarget:
+        return cls(
+            PublicationPaths.from_options(options),
+            options.output_create_only,
+            options.output_create_only or options.output_pdf_only,
+        )
+
+    def require_available(self, target: Path, message: str) -> None:
+        if self.create_only and os.path.lexists(target):
+            raise OutputExistsError(message)
+
+
+@dataclass(frozen=True, slots=True)
+class PublicationExecution:
+    """Invocation-local progress, cancellation and mutable report."""
+
+    progress: ProgressCallback | None
+    cancelled: CancellationCallback | None
+    report: RenderQualityLog = field(default_factory=RenderQualityLog)
+
+    def bind(self, request: PdfOptions) -> PdfOptions:
+        return replace(
+            request,
+            progress=self.progress,
+            cancelled=self.cancelled,
+            quality_log=self.report,
+            protected_inputs=tuple(request.protected_inputs),
+            bibliography_sources=tuple(request.bibliography_sources or ()),
+        )
+
+
 @contextmanager
 def publication_execution(request: PdfOptions) -> Iterator[PdfOptions]:
-    """Give each invocation a fresh report while preserving its cancellation controller."""
-    execution = replace(request, quality_log=RenderQualityLog())
+    """The public options object exposes the last completed run for legacy callers."""
+    execution = PublicationExecution(request.progress, request.cancelled)
     try:
-        yield execution
+        yield execution.bind(request)
     finally:
-        # Legacy Python callers read the last completed attempt from the request.
-        # Rebind it instead of changing a report another request may still hold.
-        request.quality_log = execution.quality_log
+        request.quality_log = execution.report

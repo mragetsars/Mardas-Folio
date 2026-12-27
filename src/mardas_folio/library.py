@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import shutil
 import sqlite3
 import stat
 import sys
@@ -14,6 +13,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .engine_errors import EngineError
+from .library_removal import reconcile_removals, remove_and_commit
 
 MAX_ITEMS = 1500
 MAX_INDEX_BYTES = 4 * 1024 * 1024
@@ -141,6 +141,7 @@ def _index(connection: sqlite3.Connection) -> tuple[int, str]:
         "CREATE TABLE IF NOT EXISTS shelf "
         "(slot INTEGER PRIMARY KEY CHECK(slot = 1), revision INTEGER NOT NULL, items TEXT NOT NULL)"
     )
+    reconcile_removals(connection)
     row = connection.execute("SELECT revision, items FROM shelf WHERE slot = 1").fetchone()
     return row or (0, "[]")
 
@@ -150,7 +151,8 @@ def read_index() -> dict[str, Any]:
     try:
         if not path.exists():
             return {"revision": 0, "items": []}
-        with closing(sqlite3.connect(path, timeout=3)) as conn:
+        with closing(sqlite3.connect(path, timeout=3)) as conn, conn:
+            conn.execute("BEGIN IMMEDIATE")
             revision, payload = _index(conn)
         items = json.loads(payload)
         _payload(items)
@@ -235,21 +237,16 @@ def delete_source(
                 if book:
                     if not stat.S_ISDIR(status.st_mode) or not is_book_root(source):
                         raise EngineError("The source is not a book project folder.", code=failure)
-                    shutil.rmtree(source)
                 else:
                     if not stat.S_ISREG(status.st_mode) or source == index.resolve():
                         raise EngineError("The source is not a document file.", code=failure)
-                    source.unlink()
             remaining = [
                 item
                 for item in items
                 if item["id"] != item_id
                 and not (book and Path(item["path"]).is_relative_to(source))
             ]
-            conn.execute(
-                "INSERT OR REPLACE INTO shelf VALUES (1, ?, ?)", (revision + 1, _payload(remaining))
-            )
-            conn.commit()
+            remove_and_commit(conn, source, status, revision, _payload(remaining))
         return {"revision": revision + 1, "items": remaining}
     except EngineError:
         raise

@@ -6,7 +6,7 @@ import re
 from typing import Any
 
 from .appearance import page_background, resolve_appearance
-from .render_contracts import PdfOptions
+from .render_contracts import PageSettings, PdfOptions
 
 CSS_PAGE_SIZE_RE = re.compile(
     r"^(?:[A-Za-z][A-Za-z0-9-]*(?:\s+(?:portrait|landscape))?|\d+(?:\.\d+)?(?:mm|cm|in|px|pt)\s+\d+(?:\.\d+)?(?:mm|cm|in|px|pt))$",
@@ -140,7 +140,8 @@ def page_geometry(options: PdfOptions) -> dict[str, Any]:
     the only unit that survives the trip to a browser at an arbitrary zoom.
     """
 
-    css_size = _css_page_size(options.page_size)
+    page = PageSettings.from_options(options)
+    css_size = _css_page_size(page.page_size)
     match = CUSTOM_PAGE_DIMENSIONS_RE.fullmatch(css_size)
     if match:
         width_mm = _css_length_mm(match.group("width"))
@@ -154,9 +155,9 @@ def page_geometry(options: PdfOptions) -> dict[str, Any]:
         except ValueError:
             return fallback
 
-    top = margin(options.margin_top, 18.0)
-    bottom = margin(options.margin_bottom, 20.0)
-    side = margin(options.margin_x, 16.0)
+    top = margin(page.margin_top, 18.0)
+    bottom = margin(page.margin_bottom, 20.0)
+    side = margin(page.margin_x, 16.0)
     # A margin box has to leave something to print in; a document configured
     # with margins wider than the paper is a configuration error, not a page.
     content_width = max(width_mm - (side * 2), 10.0)

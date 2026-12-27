@@ -3,7 +3,10 @@ from __future__ import annotations
 import html
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Iterable
+from typing import TYPE_CHECKING, Callable, Iterable, cast
+
+if TYPE_CHECKING:
+    from bs4.element import AttributeValueList
 from urllib.parse import unquote, urlsplit
 
 from bs4 import BeautifulSoup
@@ -309,15 +312,54 @@ def _restore_cross_chapter_links(
                 continue
             link["href"] = f"#{target_id}"
             classes = [
-                value for value in link.get("class", []) if value != "md2pdf-local-link-blocked"
+                value
+                for value in link.get_attribute_list("class")
+                if value and value != "md2pdf-local-link-blocked"
             ]
             if classes:
-                link["class"] = classes
+                link["class"] = cast("AttributeValueList", classes)
             elif link.has_attr("class"):
                 del link["class"]
             link.attrs.pop("data-md2pdf-source", None)
             link.attrs.pop("title", None)
             link["data-md2pdf-book-link"] = "cross-chapter"
+
+
+def _join_chapters(
+    manifest: BookManifest, prepared: list[_PreparedChapter]
+) -> tuple[list[str], list[tuple[int, str, str, str]], list[BookChapterSummary]]:
+    """Build body and navigation from the same post-link chapter order."""
+    all_entries: list[tuple[int, str, str, str]] = []
+    summaries: list[BookChapterSummary] = []
+    rendered_bodies: list[str] = []
+    for item in prepared:
+        separator = (
+            '<div class="md2pdf-page-break md2pdf-book-chapter-break" aria-hidden="true"></div>'
+            if rendered_bodies and manifest.chapter_page_break
+            else ""
+        )
+        try:
+            source_label = item.chapter.path.relative_to(manifest.root).as_posix()
+        except ValueError:  # pragma: no cover - manifest containment prevents this
+            source_label = item.chapter.path.name
+        rendered_bodies.append(
+            f'{separator}<section class="md2pdf-book-chapter" '
+            f'data-book-chapter="{item.chapter.index}" '
+            f'data-book-source="{html.escape(source_label)}">'
+            f"{item.soup}</section>"
+        )
+        all_entries.extend(item.entries)
+        summaries.append(
+            BookChapterSummary(
+                index=item.chapter.index,
+                path=item.chapter.path,
+                title=item.title,
+                headings=len(item.entries),
+                metadata_keys=tuple(sorted(str(key) for key in item.result.metadata)),
+            )
+        )
+
+    return rendered_bodies, all_entries, summaries
 
 
 def render_book(
@@ -329,8 +371,6 @@ def render_book(
 ) -> tuple[BookRenderBundle | None, tuple[Diagnostic, ...]]:
     diagnostics: list[Diagnostic] = []
     config_values = manifest.config.values
-    all_entries: list[tuple[int, str, str, str]] = []
-    summaries: list[BookChapterSummary] = []
     chapter_results: list[MarkdownRenderResult] = []
     prepared: list[_PreparedChapter] = []
     css_blocks: list[str] = []
@@ -453,34 +493,7 @@ def render_book(
     if progress:
         progress("Resolving book links and references", 0.74)
     _restore_cross_chapter_links(prepared, diagnostics)
-    rendered_bodies: list[str] = []
-    for item in prepared:
-        separator = (
-            '<div class="md2pdf-page-break md2pdf-book-chapter-break" aria-hidden="true"></div>'
-            if rendered_bodies and manifest.chapter_page_break
-            else ""
-        )
-        try:
-            source_label = item.chapter.path.relative_to(manifest.root).as_posix()
-        except ValueError:  # pragma: no cover - manifest containment prevents this
-            source_label = item.chapter.path.name
-        rendered_bodies.append(
-            f'{separator}<section class="md2pdf-book-chapter" '
-            f'data-book-chapter="{item.chapter.index}" '
-            f'data-book-source="{html.escape(source_label)}">'
-            f"{item.soup}</section>"
-        )
-        all_entries.extend(item.entries)
-        summaries.append(
-            BookChapterSummary(
-                index=item.chapter.index,
-                path=item.chapter.path,
-                title=item.title,
-                headings=len(item.entries),
-                metadata_keys=tuple(sorted(str(key) for key in item.result.metadata)),
-            )
-        )
-
+    rendered_bodies, all_entries, summaries = _join_chapters(manifest, prepared)
     first_metadata = dict(chapter_results[0].metadata)
     for key, config_key in (
         ("title", "title"),

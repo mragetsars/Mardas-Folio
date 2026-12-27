@@ -11,10 +11,10 @@ import os
 from pathlib import Path
 from typing import Any
 
+from .document_limits import MAX_DOCUMENT_BYTES as MAX_DOCUMENT_BYTES
 from .engine_errors import EngineError
 from .file_io import FILE_WRITE_LOCK, atomic_write_bytes
 
-MAX_DOCUMENT_BYTES = 8 * 1024 * 1024
 MARKDOWN_DOCUMENT_EXTENSIONS = frozenset({".md", ".markdown"})
 TEXT_DOCUMENT_EXTENSIONS = frozenset({".bib", ".json", ".toml", ".txt", ".yaml", ".yml"})
 

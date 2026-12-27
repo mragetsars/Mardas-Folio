@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import re
 import secrets
 import stat
@@ -20,6 +19,7 @@ from ..render_contracts import (
     OutputPathError,
     OutputSidecarUnsupportedError,
     PdfOptions,
+    PublicationTarget,
     RenderCancelledError,
     begin_publication_commit,
 )
@@ -218,18 +218,20 @@ def _stage_assets(
 def publish_text(
     result: MarkdownRenderResult, options: PdfOptions, *, book: bool = False
 ) -> tuple[Path, tuple[Diagnostic, ...]]:
-    requested = options.output_path.expanduser()
+    destination = PublicationTarget.from_options(options)
+    paths = destination.paths
+    requested = paths.output.expanduser()
     target = requested.parent.resolve() / requested.name
     output_format = publication_format(target)
     if output_format == "pdf":
         raise ValueError("PDF publication requires the paginated renderer.")
-    if options.debug_html is not None or options.quality_report is not None:
+    if paths.debug is not None or paths.report is not None:
         raise OutputSidecarUnsupportedError(
             "Clear the PDF debug HTML and quality report paths for this output format."
         )
     inputs = (
-        options.input_path,
-        *(path for _, path in options.auxiliary_source_files),
+        paths.source,
+        *(path for _, path in paths.auxiliary),
         *(path for _, path in result.referenced_files),
     )
 
@@ -239,8 +241,7 @@ def publish_text(
         _check_destination(target, inputs)
 
     before_commit()
-    if options.output_create_only and os.path.lexists(target):
-        raise OutputExistsError("The publication destination already exists.")
+    destination.require_available(target, "The publication destination already exists.")
 
     warnings: tuple[str, ...] = ()
     assets: dict[str, bytes] = {}
@@ -270,11 +271,11 @@ def publish_text(
                 target,
                 rendered.encode("utf-8"),
                 before_replace=before_source_commit,
-                create_only=options.output_create_only,
+                create_only=destination.create_only,
                 preserve_leaf=True,
             )
         except FileExistsError as exc:
-            if not options.output_create_only:
+            if not destination.create_only:
                 raise
             raise OutputExistsError("The publication destination already exists.") from exc
         rollback.pop_all()

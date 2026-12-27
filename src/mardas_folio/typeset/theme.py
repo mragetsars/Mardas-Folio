@@ -15,6 +15,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
+from ..render_contracts import ResolvedPrintSettings
 from .canvas import Color, hex_color, mix
 
 MM = 72 / 25.4
@@ -332,7 +333,10 @@ def build_theme(
         accent_soft = mix(background, accent, 0.18 if dark else 0.08)
         accent_line = mix(background, accent, 0.55)
 
-    font_key = str(getattr(options, "body_font", "theme") or "theme").strip().lower()
+    settings = ResolvedPrintSettings.from_options(options)
+    body = settings.body
+    page_settings = settings.page
+    font_key = str(body.font or "theme").strip().lower()
     font_key = "sans" if font_key == "theme" else FONT_ALIASES.get(font_key, font_key)
     family, rtl_family = FONT_SETS.get(font_key, FONT_SETS["sans"])
     heading_key = str(getattr(options, "heading_font", "") or "").strip().lower()
@@ -355,17 +359,17 @@ def build_theme(
         scale = TYPE_SCALES["balanced"]
     scale = min(1.5, max(1.0, scale))
 
-    size = min(30.0, max(7.0, float(getattr(options, "body_size_pt", 11.0) or 11.0)))
-    leading = min(2.5, max(1.0, float(getattr(options, "body_leading", 1.6) or 1.6)))
-    align = str(getattr(options, "paragraph_align", "justify") or "justify").strip().lower()
+    size = min(30.0, max(7.0, float(body.size or 11.0)))
+    leading = min(2.5, max(1.0, float(body.leading or 1.6)))
+    align = str(body.alignment or "justify").strip().lower()
     if align not in ("justify", "start", "end", "left", "right", "center"):
         align = "justify"
 
     width = page_width_mm * MM
     height = page_height_mm * MM
-    margin_top = length_pt(getattr(options, "margin_top", "18mm"), 18 * MM)
-    margin_bottom = length_pt(getattr(options, "margin_bottom", "20mm"), 20 * MM)
-    margin_x = length_pt(getattr(options, "margin_x", "16mm"), 16 * MM)
+    margin_top = length_pt(page_settings.margin_top, 18 * MM)
+    margin_bottom = length_pt(page_settings.margin_bottom, 20 * MM)
+    margin_x = length_pt(page_settings.margin_x, 16 * MM)
     margin_x = min(margin_x, width / 2 - 36)
     margin_top = min(margin_top, height / 3)
     margin_bottom = min(margin_bottom, height / 3)

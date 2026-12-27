@@ -8,6 +8,10 @@ from dataclasses import asdict, dataclass, fields, replace
 from typing import Any
 from uuid import uuid4
 
+from .document_limits import MAX_CELL_MARKDOWN
+from .document_limits import MAX_SHEET_CELLS as MAX_SHEET_CELLS
+from .document_limits import MAX_SHEET_PAGES as MAX_SHEET_PAGES
+from .document_limits import MAX_SHEET_TRACKS as MAX_SHEET_TRACKS
 from .document_store import MAX_DOCUMENT_BYTES
 from .engine_errors import EngineError
 from .page_geometry import _css_length_mm, _css_page_size, validate_page_size
@@ -16,9 +20,6 @@ from .render_contracts import PdfOptions
 SHEET_TYPE = "mardas-folio-sheet"
 SHEET_VERSION = 1
 SHEET_EXTENSION = ".sheet.json"
-MAX_SHEET_PAGES = 128
-MAX_SHEET_CELLS = 1024
-MAX_SHEET_TRACKS = 24
 DEFAULT_MIN_FONT_PT = 7.0  # smallest size the fit policy shrinks to unless a Sheet allows less
 _IDENTIFIER = re.compile(r"[A-Za-z0-9_-]{1,64}")
 _LANGUAGE = re.compile(r"[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8}){0,7}")
@@ -298,7 +299,7 @@ def _parse_cell(value: Any, path: str) -> SheetCell:
     cell = _object(value, path, {field.name for field in fields(SheetCell)})
     return SheetCell(
         id=_identifier(cell.get("id"), f"{path}.id"),
-        markdown=_text(cell.get("markdown", ""), f"{path}.markdown", 256 * 1024),
+        markdown=_text(cell.get("markdown", ""), f"{path}.markdown", MAX_CELL_MARKDOWN),
         row=_integer(cell.get("row", 0), f"{path}.row", 0, MAX_SHEET_TRACKS - 1),
         column=_integer(cell.get("column", 0), f"{path}.column", 0, MAX_SHEET_TRACKS - 1),
         row_span=_integer(cell.get("row_span", 1), f"{path}.row_span", 1, MAX_SHEET_TRACKS),

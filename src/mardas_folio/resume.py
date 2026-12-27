@@ -14,6 +14,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from .diagnostics import Diagnostic
+from .document_limits import MAX_RESUME_BYTES as MAX_SOURCE_BYTES
 from .markdown import MarkdownRenderResult
 from .resume_assets import PHOTO_SIZES, ResumePhoto, ResumeWatermark, parse_artwork, resolve_artwork
 from .resume_dates import (
@@ -27,7 +28,6 @@ from .resume_dates import (
 )
 
 RESUME_KIND = "mardas-resume"
-MAX_SOURCE_BYTES = 4 * 1024 * 1024
 MAX_SECTIONS = 100
 MAX_ENTRIES = 1000
 SECTION_TITLES = {
