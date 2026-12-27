@@ -402,3 +402,35 @@ def test_build_html_contains_footnote_print_polish(tmp_path: Path):
         in html
     )
     assert 'class="footnote-item footnote-item--latin footnote-item--ltr"' in html
+
+
+def test_long_cover_brand_wraps_before_the_page_curves(tmp_path: Path) -> None:
+    import pytest
+
+    pdfium = pytest.importorskip("pypdfium2")
+
+    source = tmp_path / "article.md"
+    source.write_text("# Article\n\nBody.\n", encoding="utf-8")
+    name = "International Journal of Digital Publishing and the Arts"
+    for direction in ("ltr", "rtl"):
+        output = tmp_path / f"{direction}.pdf"
+        convert(
+            PdfOptions(
+                source,
+                output,
+                document_direction=direction,
+                branding="full",
+                brand_name=name,
+                brand_logo=Path("docs/guides/images/logo.png").resolve(),
+            )
+        )
+        with pdfium.PdfDocument(output) as pdf:
+            page = pdf[0]
+            width, height = page.get_size()
+            text = page.get_textpage()
+            # The outermost curve starts 47% across the page from the brand side.
+            start, end = (0, 0.47) if direction == "ltr" else (0.53, 1)
+            brand = text.get_text_bounded(
+                left=start * width, bottom=0.8 * height, right=end * width, top=height
+            )
+            assert " ".join(brand.split()) == name

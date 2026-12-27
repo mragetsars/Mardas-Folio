@@ -11,6 +11,10 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 - Adopted the turquoise Folio mark across the desktop, Studio and published documents.
 - Separated the application icon from the brand mark and revised publication artwork.
 
+### Fixed
+
+- Preserved HTML cover proportions and kept branding clear of the cover curves.
+
 ## 1.0.0-beta.15 - 2026-12-15
 
 ### Changed

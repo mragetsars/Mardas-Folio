@@ -1120,6 +1120,7 @@ html:lang(fa) .md2pdf-article ol {
 
 .md2pdf-cover__brand {
   display: flex;
+  max-inline-size: calc(45cqw - var(--folio-cover-inset, 16) * var(--mm));
   align-items: center;
   gap: calc(3.2 * var(--mm));
 }
@@ -1161,6 +1162,8 @@ html:lang(fa) .md2pdf-article ol {
 
 .md2pdf-cover__brand-copy {
   display: grid;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
   line-height: 1.22;
 }
 

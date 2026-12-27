@@ -571,11 +571,15 @@ def _draw_brand(
         except (ImageError, OSError):
             logo = None
     mark = 11 * MM if cover.brand_mode == "full" and (logo or not cover.brand_product) else 0.0
+    # The first curve starts at 47% of the paper width. Keep the brand
+    # on the start side, including the margin, logo and gap.
+    gap = 3.2 * MM if mark else 0.0
+    text_width = max(base.size, 0.45 * theme.page_width - left - mark - gap)
     name_lines = _compose(
         composer,
         cover.brand_name,
         base.derive(size=9.2, weight=700, color=theme.heading),
-        width * 0.6,
+        text_width,
         direction=direction,
         leading=1.2,
     )
@@ -584,7 +588,7 @@ def _draw_brand(
             composer,
             cover.brand_footer,
             base.derive(size=7.8, color=theme.muted),
-            width * 0.6,
+            text_width,
             direction=direction,
             leading=1.25,
         )
@@ -593,7 +597,6 @@ def _draw_brand(
     )
     text_height = sum(line.height for line in name_lines + footer_lines)
     block_height = max(mark, text_height)
-    gap = 3.2 * MM if mark else 0.0
     mark_x = left + width - mark if rtl else left
     text_edge = mark_x - gap if rtl else left + mark + gap
     if mark:
