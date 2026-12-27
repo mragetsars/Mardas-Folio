@@ -255,14 +255,14 @@ from pypdf import PdfReader
 reader = PdfReader(str(root / "dist" / "book.pdf"))
 destinations = set(reader.named_destinations)
 for expected in (
-    "/xref-fig-model",
-    "/xref-tbl-metrics",
-    "/xref-eq-energy",
-    "/xref-lst-loop",
+    "xref-fig-model",
+    "xref-tbl-metrics",
+    "xref-eq-energy",
+    "xref-lst-loop",
 ):
     if expected not in destinations:
         raise SystemExit(f"Cross-reference destination is missing: {expected}")
-if len([name for name in destinations if name.startswith("/bib-")]) != 2:
+if len([name for name in destinations if name.startswith("bib-")]) != 2:
     raise SystemExit("Bibliography destinations are missing from the installed-wheel PDF")
 PY_PROJECT
 "$venv_bin/folio-gui" --version

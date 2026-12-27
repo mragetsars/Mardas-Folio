@@ -19,6 +19,7 @@ from bs4 import BeautifulSoup
 from playwright.sync_api import expect, sync_playwright
 
 from lib.audit.desktop import DEFAULT_DIST, ROOT, serve
+from mardas_folio import __version__
 from mardas_folio.application import preview_document_text, preview_page_document_text
 from mardas_folio.renderer import PdfOptions
 
@@ -115,7 +116,7 @@ globalThis.__TAURI__ = {
     if (command === 'pick_markdown_files') return [data.rich.path, data.fresh.path, data.security.path];
     if (command === 'pick_markdown_file') return data[audit.pick].path;
     if (command === 'sidecar_request') {
-      if (args.method === 'system.health') return {engine_version: '2.1.0', runtime: {platform: 'actual-backend-payload-audit'}};
+      if (args.method === 'system.health') return {engine_version: __FOLIO_VERSION__, runtime: {platform: 'actual-backend-payload-audit'}};
       if (args.method === 'system.capabilities') return {methods: ['preview.document_page']};
       if (args.method === 'document.list_assets') return {assets: []};
       if (args.method === 'document.read') {
@@ -353,7 +354,7 @@ def initialise(
     # Match Tauri's freezePrototype bootstrap, which ordinary Chromium does not
     # enable. MathJax must render with this hardening still in place.
     page.add_init_script("Object.freeze(Object.prototype)")
-    page.add_init_script(BRIDGE)
+    page.add_init_script(BRIDGE.replace("__FOLIO_VERSION__", json.dumps(__version__)))
     page.add_init_script(
         "localStorage.setItem('mardas.desktop.locale', " + json.dumps(locale) + ");"
         "localStorage.setItem('mardas.desktop.preferences.v1', JSON.stringify("

@@ -645,7 +645,7 @@ def test_release_gate_verifies_installed_project_commands() -> None:
     assert "cited_entries" in script
     assert "bibliography_entries" in script
     assert "references.bib" in script
-    assert "bib-" in script
+    assert 'name.startswith("bib-")' in script
     assert "mardas_folio.workspace" in script
     assert "workspace_payload" in script
     assert 'grep -F -- "--project"' in script
@@ -656,10 +656,10 @@ def test_release_gate_verifies_installed_project_commands() -> None:
     assert "Persistent-renderer smoke" in script
     assert "render_pool.py" in script
     assert "studio_jobs.py" in script
-    assert "xref-fig-model" in script
-    assert "xref-tbl-metrics" in script
-    assert "xref-eq-energy" in script
-    assert "xref-lst-loop" in script
+    assert '"xref-fig-model"' in script
+    assert '"xref-tbl-metrics"' in script
+    assert '"xref-eq-energy"' in script
+    assert '"xref-lst-loop"' in script
     assert "tests/engine/test_cross_references.py" in _read("docs/RELEASE.md")
     assert "tests/engine/test_cross_references.py" in _read("docs/MAINTENANCE.md")
     assert "tests/engine/test_citations.py" in _read("docs/RELEASE.md")
