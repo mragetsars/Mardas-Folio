@@ -14,6 +14,17 @@ Pre-1.0 headings identify development milestones. Dates mark their first contrib
 ### Fixed
 
 - Preserved HTML cover proportions and kept branding clear of the cover curves.
+- Rejected a Sheet filename when saving a Résumé and protected library documents when interrupted removal records are malformed.
+- Checked native PDF cross-references and bibliography destinations using their actual names.
+
+### Security
+
+- Disabled stable-channel update checks and installation in prerelease builds.
+
+### Added
+
+- Added version synchronization and consistency checks across Python, Rust, Tauri, npm and the documentation.
+- Added a cleanup preview with explicit categories and checks for ownership, changed files and symbolic links.
 
 ## 1.0.0-beta.15 - 2026-12-15
 
