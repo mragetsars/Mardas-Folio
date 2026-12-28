@@ -27,6 +27,7 @@ from ..publishing.design_context import (
     stringify_metadata_value,
 )
 from ..render_contracts import WatermarkOptions
+from .bidi import has_rtl
 from .canvas import Page, mix
 from .flow import draw_flow_page, page_of_names, paginate
 from .fonts import library_for
@@ -664,7 +665,14 @@ def _draw_details(
         for value in values[:6]:
             value_lines.extend(
                 _compose(
-                    composer, value, value_style, column_width, direction=direction, leading=1.35
+                    composer,
+                    value,
+                    value_style,
+                    column_width,
+                    # Keep identifiers such as 1.0.0-beta.1 in visual order on RTL covers.
+                    direction="rtl" if rtl and has_rtl(value) else "ltr",
+                    align="right" if rtl else "left",
+                    leading=1.35,
                 )
             )
         cards.append((label_lines, value_lines))

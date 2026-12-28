@@ -8,6 +8,8 @@ from types import SimpleNamespace
 import pytest
 
 from mardas_folio.typeset import svg
+from mardas_folio.typeset.canvas import Page
+from mardas_folio.typeset.document import _draw_details
 from mardas_folio.typeset.flow import Box, Frame, Gap, PageBreak, page_of_names, paginate
 from mardas_folio.typeset.htmlflow import LayoutBuilder, LineObject
 from mardas_folio.typeset.mathlayout import MathFormula
@@ -166,6 +168,32 @@ def test_local_footnotes_ride_on_the_citing_line_with_nested_lists() -> None:
     assert len(citing[0].notes) == 3
     assert "fn-1" in citing[0].notes[0].names
     assert len(boxes) == 1
+
+
+@pytest.mark.parametrize(("direction", "label"), [("rtl", "نسخه"), ("ltr", "Version")])
+def test_cover_versions_keep_visual_order_and_align_with_the_label(direction, label) -> None:
+    theme = build_theme(SimpleNamespace(), direction=direction)
+    builder = LayoutBuilder(theme)
+    page = Page(theme.page_width, theme.page_height)
+    version = "2.3.4-beta.16"
+    _draw_details(
+        page,
+        theme,
+        builder.composer,
+        [(label, [version])],
+        builder.body,
+        theme.margin_x,
+        theme.content_width,
+        theme.rtl,
+        0,
+    )
+    text = [op for op in page.ops if op[0] == "text"]
+    runs = sorted((op[1], op[3]) for op in text if op[2] > text[0][2])
+    assert "".join(run.text for _, run in runs) == version
+    if theme.rtl:
+        assert runs[-1][0] + runs[-1][1].width == pytest.approx(theme.page_width - theme.margin_x)
+    else:
+        assert runs[0][0] == pytest.approx(theme.margin_x)
 
 
 def test_rtl_document_mirrors_list_markers_into_the_right_margin() -> None:
