@@ -58,6 +58,10 @@ def changelog_versions(text: str) -> list[str]:
     return versions
 
 
+def guide_status(version: str) -> str:
+    return "Prerelease" if Version(version).is_prerelease else "Stable"
+
+
 def check_versions(root: Path, *, installed: bool = False) -> str:
     version = project_version(root)
     python = python_version(version)
@@ -95,6 +99,12 @@ def check_versions(root: Path, *, installed: bool = False) -> str:
         paths = re.findall(r"Mardas-Folio-([^/\s]+?)-runtime-", text)
         expect(f"{name} runtime examples", set(paths), {version})
         if name in GUIDES:
+            front, _, _ = text.partition("\n---")
+            expect(
+                f"{name} cover status",
+                re.findall(r'^status: "([^"]+)"$', front, re.MULTILINE),
+                [guide_status(version)],
+            )
             expect(
                 f"{name} front matter", text.split("\n---", 1)[0].count(f'version: "{version}"'), 1
             )

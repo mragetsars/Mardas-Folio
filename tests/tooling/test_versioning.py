@@ -8,7 +8,7 @@ from datetime import date
 
 import pytest
 from bump_version import bump
-from check_version_consistency import CHANGELOG, FILES, changelog_versions, check_versions
+from check_version_consistency import CHANGELOG, FILES, GUIDES, changelog_versions, check_versions
 from extract_release_notes import extract_release_notes
 from generate_update_manifest import UpdateManifestError, build_update_manifest
 from packaging.version import Version
@@ -135,6 +135,21 @@ def test_checked_bump_preserves_dependencies_and_old_notes(version_tree):
         f'name = "mardas-folio"\nversion = "{final}"'.encode(),
     ) == (root / cargo).read_bytes().replace(b"\r\n", b"\n")
     assert "Existing notes." in (root / CHANGELOG).read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("name", GUIDES)
+def test_guide_cover_follows_release_stage_without_changing_examples(version_tree, name):
+    root, final = version_tree
+    guide = root / name
+    for version, status in [(f"{final}-rc.1", "Prerelease"), (final, "Stable")]:
+        bump(root, version, day=DAY, notes="Reviewed changes.")
+        text = guide.read_text(encoding="utf-8")
+        front, _, body = text.partition("\n---")
+        assert f'status: "{status}"' in front
+        assert 'status: "Draft"' in body
+    guide.write_text(text.replace('status: "Stable"', 'status: "Prerelease"', 1), encoding="utf-8")
+    with pytest.raises(ValueError, match="cover status"):
+        check_versions(root)
 
 
 def test_mid_bump_failure_restores_original_files(version_tree, monkeypatch):

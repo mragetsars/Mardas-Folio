@@ -52,7 +52,8 @@ checker again before packaging. No version command commits, tags or publishes.
 
 The tool updates the application entries in both lockfiles, the package
 manifests, the macOS property list, the README badge and paths, both guides and
-the changelog. Rebuild the frontend, Python distributions and desktop runtime
+the changelog. Both guide covers follow the release stage. Example document
+statuses inside the guides stay independent. Rebuild the frontend, Python distributions and desktop runtime
 as described in [the release checklist](RELEASE.md). Use `--installed` with
 the checker after reinstalling to verify the distribution in that environment.
 

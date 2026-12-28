@@ -13,7 +13,7 @@ import tempfile
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from check_version_consistency import CHANGELOG, FILES, GUIDES, check_versions
+from check_version_consistency import CHANGELOG, FILES, GUIDES, check_versions, guide_status
 from packaging.version import Version
 
 from lib.paths import ROOT
@@ -48,6 +48,9 @@ def updated(name: str, text: str, old: str, new: str, day: date, notes: str) -> 
             "Version-v" + old.replace("-", "--") + "-", "Version-v" + new.replace("-", "--") + "-"
         )
     if name in GUIDES:
+        front, separator, body = text.partition("\n---")
+        front = front.replace(f'status: "{guide_status(old)}"', f'status: "{guide_status(new)}"')
+        text = front + separator + body
         text = text.replace(f'version: "{old}"', f'version: "{new}"')
         text = re.sub(rf"(\b[Vv]ersion |نسخه ){re.escape(old)}(?![.\d-])", rf"\g<1>{new}", text)
     if name in GUIDES or name == "README.md":
