@@ -278,6 +278,28 @@ def _capture_responsive_surfaces(page: Any, directory: Path) -> list[dict[str, A
     return cases
 
 
+def _settings_checks(page: Any) -> dict[str, bool]:
+    def choices_visible(group: str, *others: str) -> bool:
+        section = page.locator("details.settings-section").filter(
+            has=page.locator(f'[data-choice-group="{group}"]')
+        )
+        if section.count() != 1:
+            return False
+        if section.get_attribute("open") is None:
+            section.locator("summary").click()
+        for name in (group, *others):
+            buttons = section.locator(f'[data-choice-group="{name}"] button[data-choice-value]')
+            if not buttons.count():
+                return False
+            buttons.first.wait_for(state="visible")
+        return True
+
+    return {
+        "appearance_section_visible": choices_visible("palette", "mode"),
+        "branding_section_visible": choices_visible("branding"),
+    }
+
+
 def _capture_studio(
     html_text: str,
     url: str,
@@ -452,10 +474,7 @@ def _capture_studio(
                 "title": page.title(),
                 "export_button_visible": page.locator("#exportPdfBtn").is_visible(),
                 "document_section_visible": page.locator("#titleInput").is_visible(),
-                "appearance_section_visible": page.locator('[data-choice-group="style"]').count()
-                > 0,
-                "branding_section_visible": page.locator('[data-choice-group="branding"]').count()
-                > 0,
+                **_settings_checks(page),
                 "publication_quality_section_present": page.locator(
                     "#publicationQualitySection"
                 ).count()
