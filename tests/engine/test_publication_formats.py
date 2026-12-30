@@ -22,6 +22,7 @@ from mardas_folio.publishing import publication
 from mardas_folio.publishing.latex import asset_directory
 from mardas_folio.publishing.latex_math import extract_formula
 from mardas_folio.render_contracts import PdfOptions, RenderCancelledError
+from tests._images import solid_png
 
 from .test_sheet import _crowded
 
@@ -398,10 +399,7 @@ def test_generated_multilingual_latex_compiles(tmp_path: Path) -> None:
 
 
 def _png(path: Path, color: str = "#2563eb") -> Path:
-    from PIL import Image
-
-    Image.new("RGB", (24, 16), color).save(path, "PNG")
-    return path
+    return solid_png(path, 24, 16, color)
 
 
 def test_latex_text_escapes_markup_and_isolates_scripts() -> None:

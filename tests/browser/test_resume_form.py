@@ -4,10 +4,10 @@ import json
 from pathlib import Path
 
 import pytest
-from PIL import Image
 from playwright.sync_api import expect
 
 from mardas_folio.resume import parse_resume
+from tests._images import solid_png
 
 MATHJAX = Path(__file__).parents[2] / "src" / "mardas_folio" / "assets" / "mathjax"
 
@@ -40,7 +40,7 @@ def test_resume_document_editing_round_trips_source(
         encoding="utf-8",
     )
     asset = tmp_path / "fictional-headshot.png"
-    Image.new("RGB", (48, 32), "#017789").save(asset)
+    solid_png(asset, 48, 32, "#017789")
     engine_service.dispatch(
         "library.write",
         {

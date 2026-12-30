@@ -8,7 +8,7 @@ from pathlib import Path
 import yaml
 from bs4 import BeautifulSoup
 from packaging.version import Version
-from PIL import Image
+from visual_qa import read_png
 
 from mardas_folio import __version__
 from mardas_folio.markdown import render_markdown_file
@@ -56,6 +56,29 @@ def _png_dimensions(path: Path) -> tuple[int, int]:
     data = path.read_bytes()
     assert data.startswith(b"\x89PNG\r\n\x1a\n")
     return struct.unpack(">II", data[16:24])
+
+
+def test_windows_icon_contains_the_expected_png_frames(tmp_path: Path) -> None:
+    data = (ROOT / "apps/desktop/src-tauri/icons/icon.ico").read_bytes()
+    expected = {16, 20, 24, 32, 40, 48, 64, 128, 256}
+    assert struct.unpack_from("<HHH", data) == (0, 1, len(expected))
+    sizes = set()
+    for index in range(len(expected)):
+        width, height, length, offset = struct.unpack_from("<BB6xII", data, 6 + 16 * index)
+        # ICO encodes a 256-pixel dimension with a zero byte.
+        size = width or 256
+        assert size == (height or 256)
+        assert 6 + 16 * len(expected) <= offset < offset + length <= len(data)
+        frame = tmp_path / f"{size}.png"
+        frame.write_bytes(data[offset : offset + length])
+        image = read_png(frame)
+        assert (image.width, image.height, image.channels) == (size, size, 4)
+        if size == 256:
+            # Check exact colors on the original frame, before downsampling.
+            assert image.pixels[3] == 0
+            assert (0, 184, 169, 255) in struct.iter_unpack("4B", image.pixels)
+        sizes.add(size)
+    assert sizes == expected
 
 
 def test_project_logo_assets_are_packaged_and_documented():
@@ -125,10 +148,6 @@ def test_project_logo_assets_are_packaged_and_documented():
         assert drawing.find(".//{*}image") is None  # Portable, entirely vector artwork.
         embedded = drawing.find(".//{*}path[@id='folio-mark']")
         assert embedded is not None and embedded.get("d") == glyph.get("d")
-    with Image.open(ROOT / "apps/desktop/src-tauri/icons/icon.ico") as icon:
-        assert icon.info["sizes"] == {(n, n) for n in (16, 20, 24, 32, 40, 48, 64, 128, 256)}
-        assert icon.getpixel((0, 0))[3] == 0
-        assert (0, 184, 169, 255) in icon.get_flattened_data()
     assert not (ROOT / "docs/guides/images/logo.svg").exists()
     architecture = ROOT / "docs/guides/images/architecture.png"
     assert architecture.exists()

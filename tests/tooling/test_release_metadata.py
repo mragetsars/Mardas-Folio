@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from packaging.requirements import Requirement
 from packaging.version import Version
 
 from mardas_folio import __version__
@@ -30,6 +31,20 @@ def _project_version() -> str:
     match = re.search(r'^version = "([^"]+)"', _read("pyproject.toml"), re.MULTILINE)
     assert match, "project.version is missing from pyproject.toml"
     return match.group(1)
+
+
+@pytest.mark.parametrize(("python_version", "release"), [("3.10", "0.56.4"), ("3.11", "0.57.0")])
+def test_shaping_dependency_supports_each_python_baseline(python_version, release):
+    project = tomllib.loads(_read("pyproject.toml"))["project"]
+    active = [
+        dep
+        for dep in map(Requirement, project["dependencies"])
+        if dep.name == "uharfbuzz"
+        and (dep.marker is None or dep.marker.evaluate({"python_version": python_version}))
+    ]
+    assert len(active) == 1
+    assert release in active[0].specifier
+    assert ("0.57.0" in active[0].specifier) == (python_version == "3.11")
 
 
 def test_project_version_metadata_matches() -> None:

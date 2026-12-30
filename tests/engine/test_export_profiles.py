@@ -11,6 +11,7 @@ from bs4 import BeautifulSoup
 from pypdf import PdfReader
 
 from mardas_folio.application import EngineService
+from tests._images import page_rgb
 
 SMOKE = os.environ.get("MARDAS_RENDER_SMOKE") == "1"
 ARTICLE = (
@@ -188,7 +189,7 @@ def test_note_controls_change_the_rendered_page(tmp_path: Path) -> None:
         out = tmp_path / f"{name}.pdf"
         render_document(PdfOptions(src, out, cover=False, no_header_footer=True, **settings))
         with pypdfium2.PdfDocument(out) as pdf:
-            return hashlib.sha256(pdf[0].render(scale=1).to_pil().tobytes()).digest()
+            return hashlib.sha256(page_rgb(pdf[0])[2]).digest()
 
     plain = pixels("plain")
     assert pixels("neutral", palette="neutral") == plain
