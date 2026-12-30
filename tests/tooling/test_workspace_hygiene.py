@@ -130,6 +130,17 @@ def test_symlinks_are_never_traversed(tmp_path: Path, where: str) -> None:
     assert link.is_symlink() and (outside / "generated").read_bytes() == b"test"
 
 
+def test_zero_days_ignores_clock_skew_after_validation(tmp_path: Path) -> None:
+    target = _finished(tmp_path)
+    # A filesystem can round modifications past the cleanup process's clock.
+    future = target.stat().st_mtime + 60
+    os.utime(target, (future, future))
+    assert main(["--apply", "--category", "packages", "--older-than", "1"], root=tmp_path) == 0
+    assert target.exists()
+    assert _apply(tmp_path) == 0
+    assert not target.exists()
+
+
 def test_cache_requires_producer_marker_and_recognized_entries(tmp_path: Path) -> None:
     cache = tmp_path / ".ruff_cache"
     cache.mkdir()

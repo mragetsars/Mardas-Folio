@@ -74,7 +74,7 @@ def main(argv: list[str] | None = None, *, root: Path = ROOT) -> int:
         type=int,
         default=14,
         metavar="DAYS",
-        help="retain newer entries (default 14 days)",
+        help="retain newer entries (default 14 days, 0 disables the age filter)",
     )
     args = parser.parse_args(argv)
     if args.older_than < 0:
@@ -93,7 +93,7 @@ def main(argv: list[str] | None = None, *, root: Path = ROOT) -> int:
                 if not path.exists():
                     continue
                 result = inspect(path)
-                if result.latest > cutoff:
+                if args.older_than > 0 and result.latest > cutoff:
                     print(f"KEEP {relative} (modified within {args.older_than} days)")
                     continue
                 reason = (
