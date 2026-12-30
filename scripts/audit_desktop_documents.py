@@ -52,8 +52,18 @@ def run_audit(dist: Path, output: Path) -> dict[str, object]:
                 page.keyboard.press("Control+End")
                 page.keyboard.insert_text("\n\nMARKER_A")
                 expect(mirror).to_have_value(source + "\n\nMARKER_A")
+                # CodeMirror can adjust the viewport on the next animation frame
+                # after the text mirror has already received the edit.
+                marker = page.locator(".cm-line", has_text="MARKER_A")
+                expect(marker).to_be_in_viewport()
+                scroll_a = page.wait_for_function("""async () => {
+                    await document.fonts.ready;
+                    const scroller = document.querySelector('.cm-scroller');
+                    const top = scroller.scrollTop;
+                    await new Promise(requestAnimationFrame);
+                    return top > 0 && scroller.scrollTop === top && top;
+                }""").json_value()
                 cursor_a = page.locator("#cursor-status").inner_text()
-                scroll_a = page.locator(".cm-scroller").evaluate("node => node.scrollTop")
 
                 create_article(page)
                 expect(page.locator(".document-tab")).to_have_count(2)
@@ -73,6 +83,7 @@ def run_audit(dist: Path, output: Path) -> dict[str, object]:
                     "expected => Math.abs(document.querySelector('.cm-scroller').scrollTop - expected) < 3",
                     arg=scroll_a,
                 )
+                expect(marker).to_be_in_viewport()
                 page.keyboard.press("Control+z")
                 expect(mirror).to_have_value(source)
                 page.keyboard.press("Control+Shift+Z")
