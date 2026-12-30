@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -20,6 +21,7 @@ from mardas_folio.engine_errors import EngineError
 from mardas_folio.publishing import latex_text as text
 from mardas_folio.publishing import publication
 from mardas_folio.publishing.latex import asset_directory
+from mardas_folio.publishing.latex_assets import AssetStore
 from mardas_folio.publishing.latex_math import extract_formula
 from mardas_folio.render_contracts import PdfOptions, RenderCancelledError
 from tests._images import solid_png
@@ -396,6 +398,18 @@ def test_generated_multilingual_latex_compiles(tmp_path: Path) -> None:
     )
     assert run.returncode == 0, run.stdout[-2400:]
     assert tex.with_suffix(".pdf").read_bytes().startswith(b"%PDF-")
+
+
+def test_latex_without_optional_image_converter(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setitem(sys.modules, "PIL.Image", None)
+    assets = AssetStore("figures")
+    original = _png(tmp_path / "figure.png").read_bytes()
+    assert assets.raster("image/png", original)
+    assert list(assets.files.values()) == [original]
+    assert not assets.warnings
+    assert assets.raster("image/gif", b"GIF89a") is None
+    assert any("GIF" in warning and "left out" in warning for warning in assets.warnings)
+    assert len(assets.files) == 1
 
 
 def _png(path: Path, color: str = "#2563eb") -> Path:

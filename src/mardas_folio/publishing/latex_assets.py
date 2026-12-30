@@ -7,6 +7,7 @@ import hashlib
 import io
 import re
 from collections.abc import Callable
+from importlib import import_module
 from types import TracebackType
 from urllib.parse import unquote_to_bytes
 
@@ -82,9 +83,9 @@ class AssetStore:
 
 def _to_png(data: bytes) -> bytes | None:
     try:
-        from PIL import Image
-
-        with Image.open(io.BytesIO(data)) as image:
+        # Optional for formats outside the native PNG and JPEG paths.
+        image_module = import_module("PIL.Image")
+        with image_module.open(io.BytesIO(data)) as image:
             image.seek(0)
             frame = image.convert("RGBA" if "A" in image.getbands() else "RGB")
             buffer = io.BytesIO()
