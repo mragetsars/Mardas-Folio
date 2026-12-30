@@ -44,9 +44,13 @@ timeout "${MARDAS_RELEASE_SMOKE_TIMEOUT:-240}" \
 test -s "$tmp_pdf"
 
 bash scripts/build_examples.sh
+guide_pdfs=()
+while IFS= read -r pdf; do
+  guide_pdfs+=("$pdf")
+done < <(bash scripts/build_examples.sh --list)
+[[ "${#guide_pdfs[@]}" == 6 ]]
 python scripts/check_pdf_preflight.py \
-  examples/GUIDE.en.pdf \
-  examples/GUIDE.fa.pdf \
+  "${guide_pdfs[@]}" \
   --pages "$preflight_pages" \
   --timeout "$preflight_timeout" \
   --output build/release/pdf-preflight.json

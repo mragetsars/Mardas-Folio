@@ -19,8 +19,9 @@ The documentation has four jobs:
 | `docs/README.md` | Directory index for the guide-first documentation model. | Update whenever docs are added, removed, or reclassified. |
 | `docs/guides/GUIDE.en.md` | Complete English user manual, feature reference, and live rendering sample. | Must teach user-facing features and start with valid YAML front matter. |
 | `docs/guides/GUIDE.fa.md` | Complete Persian user manual and RTL/Persian live rendering sample. | Must mirror user-facing coverage while preserving Persian readability and RTL samples. |
-| `examples/GUIDE.en.pdf` | Generated English guide PDF. | Rebuild with `scripts/build_examples.sh`; never hand-edit. |
-| `examples/GUIDE.fa.pdf` | Generated Persian guide PDF. | Rebuild with `scripts/build_examples.sh`; visually inspect RTL output. |
+| `examples/GUIDE.en.pdf`, `examples/GUIDE.fa.pdf` | Markdown samples | Inspect the cover, linked contents, references and bidirectional text. |
+| `examples/GUIDE.en.sheet.pdf`, `examples/GUIDE.fa.sheet.pdf` | Sheet samples | Check each page for overflow and verify the shrink example. |
+| `examples/GUIDE.en.resume.pdf`, `examples/GUIDE.fa.resume.pdf` | Résumé samples | Verify pagination, fictional contacts and hidden sections. |
 | `docs/guides/GUIDE.en.sheet.json`, `docs/guides/GUIDE.fa.sheet.json` | Native Sheet guides in English and Persian, and Sheet regression fixtures. | Must stay valid Sheets that publish to PDF, HTML and LaTeX with no overflowing cell. |
 | `docs/guides/GUIDE.en.resume.json`, `docs/guides/GUIDE.fa.resume.json` | Native Résumé guides in English and Persian, and Résumé regression fixtures. | Must stay valid, clearly fictional résumés that publish to PDF, HTML and LaTeX. |
 | `docs/CHANGELOG.md` | Release ledger. | Keep descending, accurate, and free of roadmap entries. |
@@ -101,7 +102,7 @@ Rules:
 
 - entries are sorted newest to oldest;
 - each version appears once;
-- commit the Markdown guides and referenced media. Regenerate the PDFs for release artifacts and keep them out of Git and source distributions.
+- commit the six editable guides and required assets. Rebuild the complete PDF set with `scripts/build_examples.sh`. The [sample site](https://mragetsars.github.io/Mardas-Folio/) serves one current set. Keep generated PDFs out of Git, source distributions and versioned releases.
 - development/audit artifacts should not be committed unless they are intended as permanent tooling;
 - when a release patch changes user-facing behavior, bump version metadata and refresh the guide PDFs through `scripts/build_examples.sh`.
 

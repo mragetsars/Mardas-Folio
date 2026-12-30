@@ -137,7 +137,7 @@ jobs:
           rm -rf build/release-core
           mkdir -p build/release-core
           cp dist/*.whl dist/*.tar.gz dist/*.spdx.json build/release-core/
-          cp examples/GUIDE.en.pdf examples/GUIDE.fa.pdf build/release-core/
+          # The gate checks all six PDFs. Guide PDFs publishes them separately on Pages.
           python scripts/finalize_release_artifacts.py \
             --artifact-dir build/release-core \
             --version "${{ steps.metadata.outputs.version }}" \

@@ -249,7 +249,17 @@ Mardas Folio uses a guide-first documentation model; the guides are both the use
 - Native guides you can open in the app or publish: the Sheet guide ([English](./docs/guides/GUIDE.en.sheet.json), [فارسی](./docs/guides/GUIDE.fa.sheet.json)) and the Résumé guide ([English](./docs/guides/GUIDE.en.resume.json), [فارسی](./docs/guides/GUIDE.fa.resume.json)).
 - [Documentation map](./docs/README.md) — index for release, maintenance, security, and documentation policy.
 
-Build both PDF guides with `./scripts/build_examples.sh` after installing the development dependencies. The script writes print samples under `examples/`. The release workflow regenerates and distributes them alongside the application.
+### PDF samples
+
+[Browse all six guides](https://mragetsars.github.io/Mardas-Folio/) or open a PDF directly.
+
+| Document | English | فارسی |
+| --- | --- | --- |
+| Markdown | [English PDF](https://mragetsars.github.io/Mardas-Folio/GUIDE.en.pdf) | [راهنمای مارک‌داون](https://mragetsars.github.io/Mardas-Folio/GUIDE.fa.pdf) |
+| Sheet | [English PDF](https://mragetsars.github.io/Mardas-Folio/GUIDE.en.sheet.pdf) | [راهنمای برگه](https://mragetsars.github.io/Mardas-Folio/GUIDE.fa.sheet.pdf) |
+| Résumé | [English PDF](https://mragetsars.github.io/Mardas-Folio/GUIDE.en.resume.pdf) | [راهنمای رزومه](https://mragetsars.github.io/Mardas-Folio/GUIDE.fa.resume.pdf) |
+
+These links always point to the latest verified set. To build all six locally, install the development dependencies and run `./scripts/build_examples.sh`. The PDFs go into `examples/` and stay out of Git.
 
 Operations references: [Changelog](./docs/CHANGELOG.md), [Release checklist](./docs/RELEASE.md), [Maintenance workflow](./docs/MAINTENANCE.md), [Distribution](./docs/DISTRIBUTION.md), [Updates](./docs/UPDATES.md), [Security policy](./docs/SECURITY.md), [Release signing](./docs/RELEASE_SIGNING.md), and [Documentation policy](./docs/DOCUMENTATION.md).
 

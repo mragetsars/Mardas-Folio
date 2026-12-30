@@ -65,7 +65,7 @@ Markdown -> Structured HTML -> Folio typesetter -> PDF
 Folio sets every page itself. It converts Markdown into structured HTML, then shapes each line with HarfBuzz, orders mixed Persian and English text with the Unicode bidirectional algorithm, breaks paragraphs with the Knuth–Plass algorithm, sets formulas from the OpenType MATH table of Libertinus Math, draws Mermaid diagrams and SVG images as vectors, and writes a PDF with embedded, subset fonts. No browser takes part in publishing.
 
 > [!NOTE]
-> This guide is both documentation and a rendering sample. Run `./scripts/build_examples.sh` from the repository root to generate both PDF guides under `examples/`.
+> This guide is both documentation and a rendering sample. Run `./scripts/build_examples.sh` from the repository root to build all six PDFs under `examples/` (Markdown, Sheet and Résumé in English and Persian).
 
 > [!TIP]
 > Mardas Folio now keeps user-facing feature documentation in this guide instead of maintaining parallel feature-reference pages. Release, maintenance, security, and changelog files remain under `docs/` for project operations.
@@ -1498,7 +1498,7 @@ folio docs/report.md -o build/report.pdf --debug-html build/report.html
 
 ## Verifying Release Artifacts
 
-Official release artifacts include a deterministic wheel, source distribution, English/Persian guide PDFs, an SPDX 2.3 runtime SBOM, `RELEASE-MANIFEST.json`, and `CHECKSUMS.sha256`. Platform-specific offline Python bundles are built separately on Linux, Windows, and macOS.
+The [six current PDF samples](https://mragetsars.github.io/Mardas-Folio/) are published separately on GitHub Pages. Official release artifacts include a deterministic wheel, source distribution, an SPDX 2.3 runtime SBOM, `RELEASE-MANIFEST.json`, and `CHECKSUMS.sha256`. Platform-specific offline Python bundles are built separately on Linux, Windows, and macOS.
 
 Verify checksums before installation:
 
@@ -1571,8 +1571,7 @@ For important public PDFs, run a quick preflight after building the examples. Th
 
 ```bash
 python scripts/check_pdf_preflight.py \
-  examples/GUIDE.en.pdf \
-  examples/GUIDE.fa.pdf \
+  examples/GUIDE.{en,fa}{,.sheet,.resume}.pdf \
   --pages 1,2,3 \
   --output build/pdf-preflight.json
 ```

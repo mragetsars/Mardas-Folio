@@ -9,10 +9,7 @@ Feature documentation is intentionally **not** split into separate reference pag
 - [English guide](./guides/GUIDE.en.md) — complete English user manual and live rendering sample.
 - [راهنمای فارسی](./guides/GUIDE.fa.md) — complete Persian user manual and RTL/Persian live rendering sample.
 
-Run `./scripts/build_examples.sh` in the repository root to build both PDFs. The release workflow attaches the generated files to its artifacts. A fresh checkout includes the sources.
-
-- `examples/GUIDE.en.pdf`
-- `examples/GUIDE.fa.pdf`
+Get [all six PDF samples](https://mragetsars.github.io/Mardas-Folio/) or run `./scripts/build_examples.sh` in the repository root to build them under `examples/`. Git tracks the editable sources and required assets. See [sample publishing](./MAINTENANCE.md#publishing-the-current-samples) for verification and updates.
 
 ### Native document guides
 

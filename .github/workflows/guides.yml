@@ -1,0 +1,88 @@
+name: Guide PDFs
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: folio-guide-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      upload: ${{ steps.upload.outputs.artifact_id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install renderer and PDF checks
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
+          python -m pip install -e . pytest 'pypdfium2>=5.15.2,<6'
+      - name: Check guide content, sheet fit and hidden résumé fields
+        env:
+          MARDAS_RENDER_SMOKE: '1'
+          PYTEST_DISABLE_PLUGIN_AUTOLOAD: '1'
+        run: python -m pytest -q tests/engine/test_native_guides.py tests/tooling/test_guide_samples.py tests/tooling/test_workspace_hygiene.py::test_generated_guides_stay_out_of_git_and_versioned_releases
+      - name: Render and validate only the six public samples
+        run: |
+          bash scripts/build_examples.sh --site "$RUNNER_TEMP/guides"
+          python scripts/check_pdf_preflight.py "$RUNNER_TEMP"/guides/*.pdf --pages 1,2,3 --fail-on-warning
+      - name: Stage the complete site
+        id: upload
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/guides
+          retention-days: 1
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Skip superseded commits and old reruns
+        id: tip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/commits/master" --jq '.sha')
+          if [[ "$tip" == "$GITHUB_SHA" ]]; then echo "current=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Publish all guides together
+        id: publish
+        if: steps.tip.outputs.current == 'true'
+        uses: actions/deploy-pages@v4
+
+  remove-transfer:
+    needs: [build, deploy]
+    if: needs.build.outputs.upload != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Remove this run's temporary Pages archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ needs.build.outputs.upload }}
+        run: |
+          [[ "$ARTIFACT_ID" =~ ^[0-9]+$ ]]
+          gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID"

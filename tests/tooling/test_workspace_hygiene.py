@@ -16,23 +16,36 @@ from clean_workspace import main  # noqa: E402
 from lib.build.paths import MARKER, mark_output, prepare_output  # noqa: E402
 
 
-def test_generated_guides_are_untracked_release_assets() -> None:
+def test_generated_guides_stay_out_of_git_and_versioned_releases(tmp_path: Path) -> None:
     if not (ROOT / ".git").exists():
         pytest.skip("Git index checks only apply to checkouts")
-    names = [f"examples/GUIDE.{language}.pdf" for language in ("en", "fa")]
+    names = [
+        f"{directory}/GUIDE.{language}{kind}.pdf"
+        for directory in ("examples", "docs/guides")
+        for language in ("en", "fa")
+        for kind in ("", ".sheet", ".resume")
+    ]
     tracked = subprocess.check_output(
-        ["git", "ls-files", "--", "examples/*.pdf", "*.pyc", "*.pyo"], cwd=ROOT
+        ["git", "ls-files", "--", "examples/*.pdf", "docs/guides/*.pdf", "*.pyc", "*.pyo"], cwd=ROOT
     )
     assert not tracked
+    # Exercise the shared rules without relying on a developer's local excludes.
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    (tmp_path / ".gitignore").write_bytes((ROOT / ".gitignore").read_bytes())
     ignored = subprocess.check_output(
-        ["git", "check-ignore", "--no-index", *names], cwd=ROOT, text=True
+        ["git", "-c", f"core.excludesFile={os.devnull}", "check-ignore", "--no-index", *names],
+        cwd=tmp_path,
+        text=True,
     )
     assert ignored.splitlines() == names
     workflow = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
     gate = (ROOT / "scripts/release_gate.sh").read_text(encoding="utf-8")
     assert "scripts/build_examples.sh" in gate
     assert "scripts/release_gate.sh" in workflow
-    assert all(name in gate and name in workflow for name in names)
+    assert "scripts/build_examples.sh --list" in gate
+    assert '"${guide_pdfs[@]}"' in gate
+    assert "examples/" not in workflow
+    assert "GUIDE." not in workflow
 
 
 def test_frontend_bundles_public_runtime_and_not_local_notes(tmp_path: Path) -> None:

@@ -65,7 +65,7 @@ Markdown -> Structured HTML -> Folio typesetter -> PDF
 Folio همه صفحه‌ها را خودش حروف‌چینی می‌کند. ابتدا Markdown به HTML ساختاریافته تبدیل می‌شود؛ سپس هر سطر با HarfBuzz شکل‌دهی می‌شود، ترتیب متن ترکیبی فارسی و انگلیسی با الگوریتم دوجهتی Unicode تعیین می‌شود، پاراگراف‌ها با الگوریتم Knuth–Plass شکسته می‌شوند، فرمول‌ها از جدول OpenType MATH فونت Libertinus Math چیده می‌شوند، نمودارهای Mermaid و تصویرهای SVG به‌صورت برداری رسم می‌شوند و PDF با فونت‌های embedشده و subset نوشته می‌شود. هیچ مرورگری در انتشار نقش ندارد.
 
 > [!NOTE]
-> این راهنما هم دستور استفاده از برنامه است و هم نمونهٔ رندر. برای ساخت PDF هر دو راهنما، دستور `./scripts/build_examples.sh` را از ریشهٔ مخزن اجرا کنید. فایل‌ها در پوشهٔ `examples/` قرار می‌گیرند.
+> این راهنما هم دستور استفاده از برنامه است و هم نمونهٔ رندر. برای ساخت هر شش PDF راهنما (مارک‌داون، برگه و رزومه به فارسی و انگلیسی)، دستور `./scripts/build_examples.sh` را از ریشهٔ مخزن اجرا کنید. فایل‌ها در پوشهٔ `examples/` قرار می‌گیرند.
 
 > [!TIP]
 > مستندات کاربر در همین guide نگه داشته می‌شود و صفحه‌های feature/reference موازی حذف شده‌اند تا متن آموزشی و نمونه‌های PDF از هم جدا و ناسازگار نشوند. فایل‌های release، maintenance، security و changelog فقط برای عملیات پروژه در پوشه `docs/` باقی مانده‌اند.
@@ -1421,7 +1421,7 @@ folio docs/report.md -o build/report.pdf --debug-html build/report.html
 
 ## اعتبارسنجی فایل‌های Release
 
-خروجی رسمی release شامل wheel بازتولیدپذیر، source distribution، PDF راهنماهای فارسی و English، فایل SBOM با قالب SPDX 2.3، فایل `RELEASE-MANIFEST.json` و فایل `CHECKSUMS.sha256` است. بسته‌های نصب آفلاین Python برای Linux، Windows و macOS به‌صورت جداگانه ساخته می‌شوند.
+[آخرین نسخهٔ هر شش راهنمای PDF](https://mragetsars.github.io/Mardas-Folio/) جداگانه در GitHub Pages منتشر می‌شود. خروجی رسمی release شامل wheel بازتولیدپذیر، source distribution، فایل SBOM با قالب SPDX 2.3، فایل `RELEASE-MANIFEST.json` و فایل `CHECKSUMS.sha256` است. بسته‌های نصب آفلاین Python برای Linux، Windows و macOS به‌صورت جداگانه ساخته می‌شوند.
 
 قبل از نصب، checksumها را بررسی کنید:
 
@@ -1494,8 +1494,7 @@ folio input.md -o output.pdf --debug-html output.html
 
 ```bash
 python scripts/check_pdf_preflight.py \
-  examples/GUIDE.en.pdf \
-  examples/GUIDE.fa.pdf \
+  examples/GUIDE.{en,fa}{,.sheet,.resume}.pdf \
   --pages 1,2,3 \
   --output build/pdf-preflight.json
 ```

@@ -143,7 +143,7 @@ Verify that Studio returns `429 export_queue_full` when the bounded queue is exh
 
 ## Generated examples
 
-The guide PDFs in `examples/` are generated artifacts that should match the current Markdown guides. The helper sets a default `SOURCE_DATE_EPOCH` so PDF metadata dates stay deterministic across repeat builds. Regenerate them with:
+Run the helper from the repository root to rebuild all six PDFs in `examples/`. It renders Markdown, Sheet and Résumé in English and Persian, with a default `SOURCE_DATE_EPOCH` for repeatable metadata dates. It checks language, title, outline and page content before replacing any previous output. List the exact paths with `./scripts/build_examples.sh --list`.
 
 ```bash
 ./scripts/build_examples.sh
@@ -155,14 +155,20 @@ Override `SOURCE_DATE_EPOCH` only when a release intentionally needs a different
 MARDAS_BUILD_EXAMPLES_COMMAND_TIMEOUT=300 ./scripts/build_examples.sh
 ```
 
+### Publishing the current samples
+
+On pushes to `master`, [Guide PDFs](../.github/workflows/guides.yml) validates the native fixtures and renders into a new directory with `--site`. Poppler checks fonts and rasterizes the first three pages of each PDF. Only the landing page and the six checked PDFs go to [GitHub Pages](https://mragetsars.github.io/Mardas-Folio/). Keep Pages configured for GitHub Actions. No publication branch or release attachment is needed.
+
+If a build fails, the previous site stays live. Fix the source and push again, or run **Guide PDFs** manually on the latest `master`. Older commits skip deployment. After deployment the workflow removes its transfer archive. A one-day retention limit covers interrupted runs. Verify all six README links and check that `git ls-files -- 'examples/*.pdf' 'docs/guides/*.pdf'` prints nothing.
+
 ### Native document guides
 
-The Sheet and Résumé guides in `docs/guides/*.sheet.json` and `docs/guides/*.resume.json` are published on demand, not committed. The output format follows the extension of `-o`:
+The Sheet and Résumé guides in `docs/guides/*.sheet.json` and `docs/guides/*.resume.json` are editable sources. For additional HTML and LaTeX checks, choose the output format with the extension of `-o`.
 
 ```bash
 for guide in docs/guides/GUIDE.*.sheet.json docs/guides/GUIDE.*.resume.json; do
   name=$(basename "$guide" .json)
-  for ext in pdf html tex; do
+  for ext in html tex; do
     folio "$guide" -o "build/guides/$name.$ext"
   done
 done
@@ -221,7 +227,7 @@ The script verifies the previous `dist/` inventory before replacing it. Move any
 
 The `Release Artifacts` GitHub Actions workflow runs on `v*` tags and manual dispatch. It invokes `scripts/release_gate.sh` as the single release contract, including render smoke, guide rebuild and PDF preflight, Visual QA, deterministic distribution builds, clean-wheel installation, packaged-asset and entry-point verification, SPDX SBOM generation, release-manifest validation, and checksum generation.
 
-After the core artifacts pass, Linux, Windows, and macOS runners each resolve a platform-specific offline wheelhouse and build a deterministic offline Python bundle with `scripts/build_offline_bundle.py`. A final Linux job combines the core files, guide PDFs, and offline bundles, revalidates the complete manifest, then creates SLSA provenance and SBOM attestations through GitHub's OIDC/Sigstore service.
+After the core artifacts pass, Linux, Windows, and macOS runners each resolve a platform-specific offline wheelhouse and build a deterministic offline Python bundle with `scripts/build_offline_bundle.py`. A final Linux job combines the core files and offline bundles, revalidates the complete manifest, then creates SLSA provenance and SBOM attestations through GitHub's OIDC/Sigstore service.
 
 Useful local commands:
 
@@ -258,7 +264,7 @@ The frozen sidecar also excludes Pillow, roughly 18 MB. It is not a dependency o
 Keep each patch focused on one change. Use a scoped subject such as
 `fix(editor): restore focus after closing search`. Run `./scripts/check.sh` before
 formatting patches. Keep the guide sources and required media in Git. The
-release workflow regenerates and distributes both PDF guides.
+Guide PDFs workflow updates all six samples together on GitHub Pages.
 
 ## Workspace cleanup
 

@@ -177,8 +177,11 @@ git push origin refs/tags/vX.Y.Z
 ```
 
 The `Release Artifacts` workflow runs on `v*` tags. Verify the Python
-distributions, regenerated guide PDFs and the matching changelog section before
-publishing the draft. Keep generated PDF files out of Git.
+distributions and the matching changelog section before publishing the draft.
+The gate rebuilds and checks all six PDFs. Review both languages for each type,
+including Sheet cell fit and résumé page breaks. Keep PDFs out of Git and
+versioned assets. [Guide PDFs](./MAINTENANCE.md#publishing-the-current-samples)
+maintains the [current set](https://mragetsars.github.io/Mardas-Folio/) separately.
 
 ### Verify a draft before publishing it
 

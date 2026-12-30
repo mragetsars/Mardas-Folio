@@ -8,6 +8,7 @@ include pyproject.toml
 include pyrightconfig.json
 include apps/desktop/src-tauri/Cargo.lock
 recursive-include docs *.png *.bib *.json
+include docs/guide-samples.html
 recursive-include scripts *.py *.sh
 recursive-include packaging *.py *.spec
 recursive-include schemas *.json

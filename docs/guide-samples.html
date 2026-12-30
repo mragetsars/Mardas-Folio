@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>PDF guides · Mardas Folio</title>
+<style>
+  :root { --fg:#182321; --bg:#fafcfb; --line:#cedbd7; --accent:#006e62; --muted:#526360 }
+  @media (prefers-color-scheme: dark) {
+    :root { --fg:#eef7f5; --bg:#101514; --line:#374441; --accent:#60d7c6; --muted:#a5b8b4 }
+  }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:var(--fg); font:1rem/1.6 system-ui,sans-serif }
+  main { max-width:48rem; margin:auto; padding:clamp(2rem,10vh,6rem) 1.25rem }
+  header { display:flex; align-items:center; gap:.65rem; font-weight:650; letter-spacing:-.025em }
+  svg { width:2.3rem }
+  h1 { font-size:clamp(2.5rem,7vw,4.2rem); letter-spacing:-.055em; line-height:1.08; margin:.65em 0 .2em }
+  p { margin:0; max-width:55ch; color:var(--muted) }
+  section { margin:2.4rem 0 1.6rem; border-bottom:1px solid var(--line) }
+  article { display:flex; align-items:center; gap:1rem; flex-wrap:wrap; border-top:1px solid var(--line); padding:1.4rem 0 }
+  article div { flex:1 1 17rem }
+  h2 { margin:0; font-size:1.23rem; letter-spacing:-.025em }
+  article p, footer { font-size:.93rem }
+  a { color:var(--accent); text-underline-offset:.24em }
+  article a { padding:.55rem .75rem; border:1px solid var(--line); border-radius:.5rem; text-decoration:none; font-weight:600 }
+  a:hover { text-decoration:underline }
+  a:focus-visible { outline:3px solid var(--accent); outline-offset:4px }
+  @media(max-width:34rem) { article div { flex-basis:100% } }
+</style>
+<main>
+  <header><svg viewBox="0 0 1024 1024" aria-hidden="true"><path id="folio-mark" fill="#00A396" d="M237.6,259.9c0-35-6.3-59.3-33.2-80.3c-7.3-5.7-16.4-11.3-16.4-21.4c0-10,8.9-15.9,18.3-21.3 c36.8-21.4,88.3-40.7,138.8-40.7c67.9,0,100.3,34.8,106.4,82c1.3,10.1,2,25.4,13.5,25.4c9.3,0,17.9-10,27.2-19.9 c55.7-59.2,139.4-116.4,263-116.4c70.3,0,165.3,18.5,165.3,94.2c0,22.9-8.7,48.8-22.1,82.9c-13.5,34.3-26.4,63.3-35.5,83 c-5.1,11-11.7,25-29.2,25c-12,0-23.7-6.6-35.7-12.4c-36.3-17.7-79.3-30.6-132.9-30.6c-131.9,0-239.4,77.8-294.8,144.3 c-5.7,6.9-11.1,13.8-11.1,21.8c0,7.6,4.8,12,12.4,12c9.1,0,17.4-6.3,27-12.9c53.7-37,129.9-71.9,231.8-71.9 c63.3,0,158.7,13.4,158.7,76.9c0,16.4-6.4,36.2-19.2,68.7c-10.7,27.2-20.8,50.5-29.2,68.7c-4.9,10.7-11,23.6-27.6,23.6 c-11.4,0-21.7-6.1-32.8-11.9c-42.1-22.3-90.3-38.3-151.5-38.3c-126,0-245.5,68.3-245.5,155.4c0,48.5,37,85.1,83.5,85.1 c27,0,49.7-12.3,65.6-23c9.3-6.3,17-12.5,26.1-12.5c8.6,0,14.2,5.6,14.2,16.5c0,10-4.7,22.5-13.7,38.3 c-21.2,37.1-74.2,106.4-175.7,106.4c-94.3,0-179.4-59.9-179.4-193.4c0-87,36.1-176.5,70.5-263.6 C206.3,418.3,237.6,337.5,237.6,259.9z"/></svg>Mardas Folio</header>
+  <h1>PDF guides</h1>
+  <p>Explore three document types in English and Persian. Each sample is a PDF exported by Folio from its editable guide.</p>
+  <section aria-label="Current samples">
+    <article>
+      <div><h2>Markdown</h2><p>A manual with a linked table of contents and references.</p></div>
+      <a href="GUIDE.en.pdf" aria-label="English Markdown PDF">English ↗</a>
+      <a href="GUIDE.fa.pdf" lang="fa" dir="rtl" aria-label="راهنمای مارک‌داون به فارسی">فارسی ↖</a>
+    </article>
+    <article>
+      <div><h2>Sheet</h2><p>Page layouts, grids, and text fitting.</p></div>
+      <a href="GUIDE.en.sheet.pdf" aria-label="English Sheet PDF">English ↗</a>
+      <a href="GUIDE.fa.sheet.pdf" lang="fa" dir="rtl" aria-label="راهنمای برگه به فارسی">فارسی ↖</a>
+    </article>
+    <article>
+      <div><h2>Résumé</h2><p>A fictional résumé with sections and a timeline.</p></div>
+      <a href="GUIDE.en.resume.pdf" aria-label="English Résumé PDF">English ↗</a>
+      <a href="GUIDE.fa.resume.pdf" lang="fa" dir="rtl" aria-label="راهنمای رزومه به فارسی">فارسی ↖</a>
+    </article>
+  </section>
+  <footer><a href="https://github.com/mragetsars/Mardas-Folio/tree/master/docs/guides">Open the editable guides on GitHub</a></footer>
+</main>
+</html>

@@ -135,9 +135,9 @@ def test_example_builds_set_deterministic_pdf_dates() -> None:
 
     assert "SOURCE_DATE_EPOCH" in script
     assert "1735689600" in script
+    assert "scripts/guide_samples.py" in script
+    script = _read("scripts/guide_samples.py")
     assert "mardas_folio.cli" in script
-    assert "docs/guides/GUIDE.en.md" in script
-    assert "docs/guides/GUIDE.fa.md" in script
     assert "run_command" in script
     assert "--progress" in script
     # Amber is the palette closest to the product's own accent: its dark accent
