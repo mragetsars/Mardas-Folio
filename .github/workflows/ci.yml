@@ -402,6 +402,11 @@ jobs:
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@1.97.1
+        with:
+          components: rustfmt
+
+      - name: Check Rust formatting
+        run: cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml --check
 
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
@@ -441,7 +446,6 @@ jobs:
 
       - name: Run locked Rust tests
         run: |
-          cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml --check
           cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --locked
 
       - name: Build native Windows packages
@@ -495,6 +499,11 @@ jobs:
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@1.97.1
+        with:
+          components: rustfmt
+
+      - name: Check Rust formatting
+        run: cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml --check
 
       - name: Install Tauri Linux system dependencies
         if: runner.os == 'Linux'
@@ -527,7 +536,6 @@ jobs:
 
       - name: Run locked Rust tests
         run: |
-          cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml --check
           cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --locked
 
       - name: Build standalone runtime

@@ -288,6 +288,18 @@ def test_native_desktop_builds_use_the_committed_cargo_lock() -> None:
     assert ci.count("cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --locked") == 2
 
 
+@pytest.mark.parametrize("job", ["windows-desktop-installer", "unix-desktop-packages"])
+def test_native_ci_installs_rustfmt_before_formatting(job: str) -> None:
+    steps = yaml.safe_load(_read(".github/workflows/ci.yml"))["jobs"][job]["steps"]
+    check = next(i for i, step in enumerate(steps) if "cargo fmt " in step.get("run", ""))
+    setup = next(
+        step for step in steps[:check] if step.get("uses", "").startswith("dtolnay/rust-toolchain@")
+    )
+    components = setup.get("with", {}).get("components", "")
+    assert "rustfmt" in {name.strip() for name in components.split(",")}
+    assert "--check" in steps[check]["run"]
+
+
 def test_release_gate_consolidates_release_checks() -> None:
     script = ROOT.joinpath("scripts", "release_gate.sh").read_text(encoding="utf-8")
     release_doc = _read("docs/RELEASE.md")
