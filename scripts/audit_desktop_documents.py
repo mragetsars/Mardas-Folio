@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
@@ -13,7 +12,6 @@ from playwright.sync_api import expect, sync_playwright
 from lib.audit.desktop import (
     DEFAULT_DIST,
     INIT_SCRIPT,
-    choose_new_article,
     create_article,
     open_files_from_editor,
     serve,
@@ -110,10 +108,12 @@ def run_audit(dist: Path, output: Path) -> dict[str, object]:
                 title = page.locator('#frontmatter-form [name="title"]')
                 expect(title).to_have_value("A long title")
                 expect(page.locator('#frontmatter-form [name="author"]')).to_be_disabled()
-                page.locator('#frontmatter-form button[type="submit"]').click()
+                apply_metadata = page.locator("#metadata-apply")
+                expect(apply_metadata).to_be_disabled()
                 expect(mirror).to_have_value(yaml)
                 title.fill("New title")
-                page.locator('#frontmatter-form button[type="submit"]').click()
+                expect(apply_metadata).to_be_enabled()
+                apply_metadata.click()
                 expect(mirror).to_have_value(
                     yaml.replace("title: >-\n  A long\n  title", 'title: "New title"')
                 )
@@ -248,19 +248,21 @@ def run_delayed_image_scope_audit(dist: Path) -> dict[str, object]:
         page.evaluate("globalThis.__scopeBlocked = true")
         page.locator(".tab-activate").nth(1).click()
         page.wait_for_function("() => globalThis.__scopeResolvers.length > 0")
-        # New document opens the Library's New menu; leaving the editor supersedes
-        # the suspended activation, so its late grant must not bring the editor back.
+        # A new tab supersedes the suspended activation. Its late grant must
+        # leave the new tab selected until the user chooses a document type.
         page.locator("#tab-new-document").click()
         page.evaluate("""() => {
             globalThis.__scopeBlocked = false;
             globalThis.__scopeResolvers.splice(0).forEach(resolve => resolve(null));
         }""")
-        expect(page.locator("#library-view")).to_have_class(re.compile(r"\bactive\b"))
-        choose_new_article(page)
+        expect(page.locator("#new-tab-page")).to_be_visible()
+        expect(page.locator("#document-tab-new")).to_have_attribute("aria-selected", "true")
+        create_article(page)
         expect(page.locator(".document-tab")).to_have_count(4)
         expect(page.locator(".tab-activate").last).to_have_attribute("aria-selected", "true")
         expect(mirror).to_have_value("")
-        # Closing the only open document must invalidate an in-flight file read.
+        # A confirmed file open can finish in the background. Closing the last
+        # document invalidates its activation and keeps the new tab selected.
         pending_context = browser.new_context(viewport={"width": 1280, "height": 900})
         pending_page = pending_context.new_page()
         pending_page.add_init_script(INIT_SCRIPT)
@@ -283,14 +285,18 @@ def run_delayed_image_scope_audit(dist: Path) -> dict[str, object]:
         open_files_from_editor(pending_page)
         pending_page.wait_for_function("() => typeof globalThis.__pendingRead === 'function'")
         pending_page.locator(".document-tab.active .tab-close").click()
-        expect(pending_page.locator("#editor-empty")).to_be_visible()
+        expect(pending_page.locator("#new-tab-page")).to_be_visible()
         pending_page.evaluate(r"""() => globalThis.__pendingRead({
             path: '/fixtures/late.md', content: '# Late document\n',
             revision: 'late', kind: 'markdown', read_only: false
         })""")
-        expect(pending_page.locator(".document-tab")).to_have_count(1)
-        expect(pending_page.locator("#editor-empty")).to_be_visible()
-        expect(pending_page.locator(".document-tab.active")).to_have_count(0)
+        late = pending_page.get_by_role("tab", name="late.md", exact=False)
+        expect(late).to_have_attribute("aria-selected", "false")
+        expect(pending_page.locator(".document-tab")).to_have_count(2)
+        expect(pending_page.locator("#new-tab-page")).to_be_visible()
+        expect(pending_page.locator("#document-tab-new")).to_have_attribute("aria-selected", "true")
+        late.click()
+        expect(pending_page.locator("#markdown-editor")).to_have_value("# Late document\n")
         pending_context.close()
         context.close()
         browser.close()
@@ -346,7 +352,7 @@ def run_tab_overflow_audit(dist: Path) -> dict[str, object]:
 
 
 def run_local_markdown_link_audit(dist: Path) -> dict[str, object]:
-    """A rendered local link opens its file and heading without a browser URL."""
+    """An editor link opens its file and heading without navigating the WebView."""
     with serve(dist) as url, sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True)
         context = browser.new_context(viewport={"width": 1100, "height": 760})
@@ -354,24 +360,23 @@ def run_local_markdown_link_audit(dist: Path) -> dict[str, object]:
         page.add_init_script(INIT_SCRIPT)
         page.add_init_script(r"""
             localStorage.setItem('mardas.desktop.preferences.v1', JSON.stringify({
-                onboardingComplete: true, sidePreview: true
+                onboardingComplete: true, viewMode: 'source', autoPreview: false
             }));
             const baseInvoke = globalThis.__TAURI__.core.invoke;
             globalThis.__TAURI__.core.invoke = async (command, args = {}) => {
-                if (command === 'pick_library_files') return ['/fixtures/first.md'];
+                if (command === 'take_launch_files') return ['/fixtures/first.md'];
                 if (command === 'sidecar_request') {
                     const path = args.params?.path || args.params?.input_path;
                     if (args.method === 'document.read') return {
-                        path, content: path.endsWith('next.md') ? '# Destination\n' : '# First\n',
+                        path, content: path.endsWith('next.md')
+                            ? 'Intro\n'.repeat(149) + '# Destination\n'
+                            : '# First\n\n[Next chapter](next.md#destination)\n\n[Image](image.png)\n',
                         revision: 'fixture', kind: 'markdown', read_only: false
                     };
                     if (args.method === 'preview.document_text') {
-                        const first = path.endsWith('first.md');
                         return {
-                            body_html: first
-                                ? '<h1 id="first">First</h1><p><a class="md2pdf-local-link-blocked" data-md2pdf-source="next.md#destination">Next chapter</a></p><p><a class="md2pdf-local-link-blocked" data-md2pdf-source="image.png">Image</a></p>'
-                                : '<p>Intro</p>'.repeat(120) + '<h1 id="destination">Destination</h1>',
-                            source_map: [{id: first ? 'first' : 'destination', line: first ? 1 : 150, level: 1}],
+                            body_html: '<p>Intro</p>'.repeat(149) + '<h1 id="destination">Destination</h1>',
+                            source_map: [{id: 'destination', line: 150, level: 1}],
                             diagnostics: []
                         };
                     }
@@ -384,27 +389,30 @@ def run_local_markdown_link_audit(dist: Path) -> dict[str, object]:
             };
         """)
         page.goto(url, wait_until="networkidle")
-        # Rendered Markdown, and so its links, is shown in the side preview.
-        page.locator("#shelf-import").click()
-        link = page.locator('#preview-document a[data-mardas-markdown-href="next.md#destination"]')
-        expect(link).to_be_visible()
-        expect(link).to_have_attribute("role", "link")
-        expect(page.locator('#preview-document a[aria-disabled="true"]')).to_have_count(1)
-        link.focus()
+
+        def open_link_menu(label: str) -> None:
+            line = page.locator(".cm-line", has_text=label)
+            expect(line).to_be_visible()
+            point = line.evaluate("""node => {
+                const range = document.createRange();
+                range.selectNodeContents(node);
+                const rect = [...range.getClientRects()].find(r => r.width > 20 && r.width < node.offsetWidth);
+                return {x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2};
+            }""")
+            page.mouse.click(point["x"], point["y"], button="right")
+
+        follow = page.locator('[data-context-action="followLink"]')
+        open_link_menu("Image")
+        expect(follow).not_to_be_visible()
+        page.keyboard.press("Escape")
+        open_link_menu("Next chapter")
+        expect(follow).to_be_enabled()
+        follow.focus()
         page.keyboard.press("Enter")
-        expect(page.locator("#editor-title")).to_have_text("next.md")
+        expect(page.locator("#editor-title")).to_contain_text("next.md")
         expect(page.locator(".document-tab")).to_have_count(2)
-        # The linked heading sits below 120 paragraphs; following the link scrolls
-        # the preview until the heading is inside the pane.
-        page.wait_for_function("""() => {
-            const preview = document.querySelector('#preview-document');
-            const pane = preview.getBoundingClientRect();
-            const heading = [...preview.querySelectorAll('[data-preview-source-id]')]
-                .find(node => node.dataset.previewSourceId === 'destination');
-            if (!heading || preview.scrollTop <= 100) return false;
-            const box = heading.getBoundingClientRect();
-            return box.top >= pane.top - 1 && box.bottom <= pane.bottom + 1;
-        }""")
+        expect(page.locator(".cm-line", has_text="Destination")).to_be_in_viewport()
+        expect(page.locator(".cm-activeLine")).to_contain_text("Destination")
         assert page.evaluate("globalThis.__resolvedLink.href") == "next.md#destination"
         assert not page.evaluate("location.pathname.endsWith('next.md')")
         context.close()

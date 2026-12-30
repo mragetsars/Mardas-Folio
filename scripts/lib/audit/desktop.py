@@ -122,28 +122,21 @@ def open_workspace_export(page: Any, selector: str | None = "#workspace-export")
         page.locator(selector).click()
 
 
-def open_new_menu(page: Any) -> None:
-    """Open the Library's New menu from whichever control the current view shows."""
-    for selector in ("#tab-new-document", "#editor-create"):
-        if page.locator(selector).is_visible():
-            page.locator(selector).click()
-            return
-    page.locator("#shelf-add").press("ArrowDown")
-
-
-def choose_new_article(page: Any) -> None:
-    """Pick Article in the open New menu, then open the card it adds to the Library."""
-    page.locator('#shelf-type-list button:has([data-type="article"])').click()
-    card = page.locator('#shelf-grid [data-type="article"] .library-open:focus')
-    expect(card).to_be_focused()
-    page.keyboard.press("Enter")
-    expect(page.locator("#workspace-view")).to_have_class(re.compile(r"\bactive\b"))
-
-
 def create_article(page: Any) -> None:
-    """Create an empty Markdown article the way a user does and open it in the editor."""
-    open_new_menu(page)
-    choose_new_article(page)
+    """Create an article from the current Library or workspace surface."""
+    if page.locator("#shelf-add").is_visible():
+        page.locator("#shelf-add").press("ArrowDown")
+        page.locator('#shelf-type-list button:has([data-type="article"])').click()
+        card = page.locator('#shelf-grid [data-type="article"] .library-open:focus')
+        expect(card).to_be_focused()
+        page.keyboard.press("Enter")
+    else:
+        panel = page.locator("#new-tab-page")
+        if not panel.is_visible():
+            page.locator("#tab-new-document").click()
+        panel.locator('.new-tab-type[data-type="article"]').click()
+        expect(panel).to_be_hidden()
+    expect(page.locator("#workspace-view")).to_have_class(re.compile(r"\bactive\b"))
 
 
 def open_files_from_editor(page: Any) -> None:
