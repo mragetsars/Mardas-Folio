@@ -13,6 +13,7 @@ import sys
 import tempfile
 import time
 import zipfile
+from importlib import import_module
 from pathlib import Path
 from typing import Iterable
 
@@ -175,7 +176,7 @@ def _archive_runtime(runtime_dir: Path, archive_path: Path) -> None:
 
 def build(args: argparse.Namespace) -> tuple[Path, Path | None]:
     try:
-        import PyInstaller  # noqa: F401
+        import_module("PyInstaller")
     except ImportError as exc:
         raise SystemExit(
             "PyInstaller is required. Install the desktop build dependencies with "
